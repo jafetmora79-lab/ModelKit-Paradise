@@ -1,0 +1,590 @@
+extends Node3D
+## Builds the workshop, loads the wolf kit and wires up the HUD.
+##
+## Controls: left-drag a part to move it, right-drag orbit, middle-drag / Shift+right-drag pan, wheel zoom.
+## 1 stage, 2 tray, 3 both, 4 build pads. H = where does the piece I'm holding (or hovering) go. T = tidy the tray.
+
+const TRAY_ANCHOR := Vector3(9.0, 0.2, 4.0)   # lower-left corner of the parts tray (screen-left is +X)
+
+var kit: Kit
+var def: Dictionary = {}
+var _menu: CanvasLayer
+var _menu_box: VBoxContainer
+var _menu_stats: Label
+var rig: OrbitCamera
+var economy := Economy.new()
+
+var _hud: CanvasLayer
+var _progress_label: Label
+var _progress_bar: ProgressBar
+var _status_label: Label
+var _stats_label: Label
+var _photo_button: Button
+var _env: Environment
+var _sun: DirectionalLight3D
+var _floor_mat: StandardMaterial3D
+var studio: Studio
+var feed: FeedUI
+var _tray_board: MeshInstance3D
+var _hover: Node3D
+var _manual_label: RichTextLabel
+var _guided_button: Button
+var _paint_button: Button
+var _card: PanelContainer
+var _card_tex: TextureRect
+var _last_sticker := -1
+var _sticker_button: Button
+var _sheet: TextureRect
+var _hint_token := 0
+var _stats_timer := 0.0
+
+
+func _ready() -> void:
+	economy.load_save()
+	_build_world()
+	if KitDefs.selected == "":
+		_show_menu()
+	else:
+		_start(KitDefs.selected)
+
+
+func _show_menu() -> void:
+	_menu = CanvasLayer.new()
+	add_child(_menu)
+	var bg := ColorRect.new()
+	bg.color = Color(0.08, 0.09, 0.12, 0.92)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(bg)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.custom_minimum_size = Vector2(420, 0)
+	box.position = Vector2(-210, -140)
+	box.add_theme_constant_override("separation", 14)
+	_menu.add_child(box)
+	var t := Label.new()
+	t.text = "KIT BUILDER\nChoose a kit to build"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", 26)
+	box.add_child(t)
+	_menu_stats = Label.new()
+	_menu_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_menu_stats.modulate = Color(1.0, 0.85, 0.4)
+	box.add_child(_menu_stats)
+	_menu_box = box
+	_fill_shop()
+
+
+func _fill_shop() -> void:
+	for c in _menu_box.get_children():
+		if c is Button:
+			c.queue_free()
+	_menu_stats.text = "Followers: %d     Money: $%d" % [economy.followers, economy.money]
+	for id in KitDefs.IDS:
+		var d := KitDefs.get_def(id)
+		var b := Button.new()
+		var price: int = d["price"]
+		var need: int = d["need_followers"]
+		var owned := economy.has_kit(id)
+		var can := economy.followers >= need and economy.money >= price
+		if owned:
+			b.text = "%s\n%s" % [d["title"], d["blurb"]]
+		else:
+			b.text = "%s   -   BUY $%d%s\n%s" % [d["title"], price, ("  (needs %d followers)" % need) if economy.followers < need else "", d["blurb"]]
+			b.modulate = Color(1, 1, 1) if can else Color(1, 1, 1, 0.55)
+		b.custom_minimum_size = Vector2(420, 84)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func():
+			if not economy.has_kit(id):
+				var err := economy.buy_kit(id, price, need)
+				if err != "":
+					_menu_stats.text = err
+					return
+				_fill_shop()
+				_menu_stats.text = "Bought %s! Click it to build." % d["title"]
+				return
+			KitDefs.selected = id
+			_menu.queue_free()
+			_start(id))
+		_menu_box.add_child(b)
+		_menu_box.move_child(b, _menu_box.get_child_count() - 2)
+
+
+func _start(id: String) -> void:
+	def = KitDefs.get_def(id)
+	_build_kit()
+	_build_hud()
+	studio = Studio.new()
+	add_child(studio)
+	studio.setup(_env, _sun, _floor_mat, rig, kit, economy, def["stage_center"], def["finish_dist"], _hud, _tray_board, def["title"])
+	studio.closed.connect(_on_studio_closed)
+	studio.posted.connect(_on_posted)
+	feed = FeedUI.new()
+	add_child(feed)
+	feed.setup(economy)
+	feed.closed.connect(func(): _hud.visible = true)
+	_refresh_hud()
+
+
+func _change_kit() -> void:
+	KitDefs.selected = ""
+	get_tree().reload_current_scene()
+
+
+# ---------------------------------------------------------------- world
+
+func _build_world() -> void:
+	var env := Environment.new()
+	_env = env
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.13, 0.15, 0.18)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.58, 0.65)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 150, 0)
+	sun.light_energy = 0.9
+	sun.shadow_enabled = false
+	_sun = sun
+	add_child(sun)
+
+	var floor_mesh := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(120, 120)
+	floor_mesh.mesh = plane
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color(0.2, 0.22, 0.26)
+	fmat.roughness = 0.9
+	_floor_mat = fmat
+	floor_mesh.material_override = fmat
+	floor_mesh.position.y = -0.02
+	add_child(floor_mesh)
+
+	rig = OrbitCamera.new()
+	rig.name = "CameraRig"
+	add_child(rig)
+
+
+func _build_kit() -> void:
+	kit = Kit.new()
+	kit.name = "Kit"
+	add_child(kit)
+	kit.def = def
+	if def["stickers"] != "":
+		kit.sticker_scene = load(def["stickers"])
+	kit.marker_data = JSON.parse_string(def["markers"])
+	kit.setup(load(def["assembled"]), load(def["flat"]), TRAY_ANCHOR)
+	kit.part_placed.connect(_on_part_placed)
+	kit.module_completed.connect(_on_module_completed)
+	kit.module_attached.connect(_on_module_attached)
+	kit.kit_completed.connect(_on_kit_completed)
+
+	# Backing board behind the tray so the parts read clearly.
+	var b := kit.tray_bounds
+	_tray_board = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(b.size.x + 1.5, b.size.y + 1.5, 0.1)
+	_tray_board.mesh = box
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.32, 0.36, 0.42)
+	_tray_board.material_override = m
+	_tray_board.position = b.get_center() + Vector3(0, 0, 1.2)
+	add_child(_tray_board)
+
+	# start zoomed out so both the stage (wolf blueprint) and the parts tray are in view
+	var ov := _overview()
+	rig.target = ov[0]
+	rig.distance = ov[1]
+
+
+func _focus_stage() -> void:
+	rig.focus(def["stage_center"], def["stage_dist"])
+
+
+func _focus_finish() -> void:
+	rig.focus(def["stage_center"] + Vector3(0.3, -0.1, 0), def["finish_dist"])
+
+
+func _overview() -> Array:
+	var tc := kit.tray_bounds.get_center()
+	var c: Vector3 = (tc + def["stage_center"]) * 0.5
+	return [c, maxf(24.0, kit.tray_bounds.size.y * 1.35 + 8.0)]
+
+
+func _focus_overview() -> void:
+	var ov := _overview()
+	rig.focus(ov[0], ov[1])
+
+
+func _focus_pads() -> void:
+	rig.focus(kit.pads_center, clampf(kit.pads_width * 0.6, 20.0, 46.0))
+
+
+func _focus_tray() -> void:
+	var c := kit.tray_bounds.get_center()
+	rig.focus(c, maxf(kit.tray_bounds.size.x, kit.tray_bounds.size.y) * 1.25)
+
+
+# ---------------------------------------------------------------- input
+
+func _process(delta: float) -> void:
+	economy.tick(delta)
+	_stats_timer += delta
+	if _stats_timer > 0.5 and _stats_label != null:
+		_stats_timer = 0.0
+		_stats_label.text = _stats_text()
+	# airbrush: holding the left button over a glowing part sprays it
+	if kit != null and kit.is_complete() and kit.paint_pending() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		kit.spray(kit.part_at(rig.camera, get_viewport().get_mouse_position()), delta)
+
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if kit == null or (studio != null and studio.active) or (feed != null and feed.visible):
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and kit.is_complete() and kit.sticker_pending() and not kit.paint_pending():
+			if kit.try_place_sticker(rig.camera, event.position):
+				_set_status("Stuck on!")
+			else:
+				_set_status("Click the blinking sticker spot on the wolf")
+			return
+		if event.pressed:
+			var n := kit.pick(rig.camera, event.position)
+			if n != null and not kit.is_unlocked(n):
+				_hover = n
+				_set_status("Not in this step - follow the manual (or switch Guided off with G)")
+			elif n != null and n is MeshInstance3D and not kit.is_cut(n):
+				kit.snip(n)
+				_hover = n
+				_set_status("SNIP! Clipped off the sprue - now drag it to the build area")
+			elif n != null:
+				_hint_token += 1
+				kit.begin_drag(n, rig.camera, event.position)
+				_hover = n
+				_set_status("Holding the %s piece - press H to see where it goes" % kit.module_name_of(n) if n is MeshInstance3D \
+					else "Carrying the %s - drop it on the wolf (H shows where)" % kit.module_name_of(n))
+		elif kit.is_dragging():
+			var held := kit.dragged()
+			if kit.end_drag():
+				_set_status("Snapped!")
+			else:
+				_set_status("Not quite - press H while holding a piece to see where it goes")
+			_hover = held
+	elif event is InputEventMouseMotion:
+		if kit.is_dragging():
+			kit.update_drag(rig.camera, event.position)
+		else:
+			var h := kit.pick(rig.camera, event.position)
+			if h != null:
+				_hover = h
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1: _focus_stage()
+			KEY_2: _focus_tray()
+			KEY_3: _focus_overview()
+			KEY_4: _focus_pads()
+			KEY_H: _on_hint()
+			KEY_T: _on_tidy()
+			KEY_G: _on_guided()
+			KEY_P: _on_paint_toggle()
+			KEY_K: kit.debug_finish_coat()
+			KEY_L: kit.debug_place_sticker()
+			KEY_S: _on_sticker_toggle()
+
+
+# ---------------------------------------------------------------- HUD
+
+func _build_hud() -> void:
+	_hud = CanvasLayer.new()
+	add_child(_hud)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(margin)
+
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(320, 0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(box)
+
+	_stats_label = _label(box)
+	_progress_label = _label(box)
+	_progress_bar = ProgressBar.new()
+	_progress_bar.show_percentage = false
+	_progress_bar.custom_minimum_size = Vector2(300, 14)
+	_progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_progress_bar)
+	_status_label = _label(box)
+
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	_button(row, "Hint (H)", _on_hint)
+	_button(row, "Stage (1)", _focus_stage)
+	_button(row, "Tray (2)", _focus_tray)
+	_button(row, "Both (3)", _focus_overview)
+	_button(row, "Pads (4)", _focus_pads)
+	var row2 := HBoxContainer.new()
+	box.add_child(row2)
+	_button(row2, "Tidy tray (T)", _on_tidy)
+	_button(row2, "Auto-build (debug)", func(): kit.auto_place_all())
+	_photo_button = _button(row2, "Photo studio", _on_photo)
+	_button(row2, "Feed", _on_feed)
+	_photo_button.disabled = true
+
+	_guided_button = _button(row2, "Guided: ON (G)", _on_guided)
+	var row3 := HBoxContainer.new()
+	box.add_child(row3)
+	_paint_button = _button(row3, "Paint this kit: NO (P)", _on_paint_toggle)
+	_sticker_button = _button(row3, "Stickers: NO (S)", _on_sticker_toggle)
+	_sticker_button.visible = def["stickers"] != ""
+	_button(row3, "Shop / change kit", _change_kit)
+	_card = PanelContainer.new()
+	_card.anchor_top = 1.0
+	_card.anchor_bottom = 1.0
+	_card.offset_left = 16
+	_card.offset_top = -170
+	_card.offset_bottom = -16
+	_card.offset_right = 240
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = Color(0.97, 0.97, 0.97, 0.95)
+	csb.set_content_margin_all(8)
+	csb.set_corner_radius_all(6)
+	_card.add_theme_stylebox_override("panel", csb)
+	_card_tex = TextureRect.new()
+	_card_tex.custom_minimum_size = Vector2(200, 130)
+	_card_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_card_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_card_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_child(_card_tex)
+	_card.visible = false
+	_hud.add_child(_card)
+	kit.paint_changed.connect(_refresh_manual)
+	kit.paint_changed.connect(_refresh_hud)
+
+	# the manual, pinned to the right
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.offset_left = -330
+	panel.offset_right = -12
+	panel.offset_top = 12
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.96, 0.94, 0.88, 0.94)
+	sb.set_content_margin_all(12)
+	sb.set_corner_radius_all(6)
+	panel.add_theme_stylebox_override("panel", sb)
+	_manual_label = RichTextLabel.new()
+	_manual_label.bbcode_enabled = true
+	_manual_label.fit_content = true
+	_manual_label.scroll_active = false
+	_manual_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_manual_label.add_theme_color_override("default_color", Color(0.1, 0.1, 0.12))
+	panel.add_child(_manual_label)
+	_hud.add_child(panel)
+	kit.step_changed.connect(_refresh_manual)
+	kit.part_cut.connect(func(_k): _refresh_manual())
+	kit.part_placed.connect(func(_k, _a, _b): _refresh_manual())
+	_refresh_manual()
+
+	var help := _label(box)
+	help.text = "Click a part: clip it   Yellow peg -> cyan hole   Left-drag: move   Right-drag: orbit   Middle-drag: pan   Wheel: zoom   H: where does it go?"
+	help.add_theme_font_size_override("font_size", 12)
+	help.modulate = Color(1, 1, 1, 0.6)
+
+
+func _on_guided() -> void:
+	kit.set_guided(not kit.guided)
+	_guided_button.text = "Guided: %s (G)" % ("ON" if kit.guided else "OFF")
+	_set_status("Guided mode %s" % ("on: follow the manual" if kit.guided else "off: build in any order"))
+
+
+func _on_paint_toggle() -> void:
+	kit.set_paint_enabled(not kit.paint_enabled)
+	_paint_button.text = "Paint this kit: %s (P)" % ("YES" if kit.paint_enabled else "NO")
+	_set_status("Paint ON: parts come as raw grey plastic. When the kit is built you sweep the mouse over the glowing parts to spray the preset colours" if kit.paint_enabled else "Paint OFF: the kit keeps its moulded colours")
+	if kit.paint_enabled and kit.is_complete():
+		_focus_finish()
+
+
+func _on_sticker_toggle() -> void:
+	if def["stickers"] == "":
+		return
+	kit.set_stickers_enabled(not kit.stickers_enabled)
+	_sticker_button.text = "Stickers: %s (S)" % ("YES" if kit.stickers_enabled else "NO")
+	_set_status("Stickers ON: after building (and painting) you place each sticker where it blinks" if kit.stickers_enabled else "Stickers OFF")
+	if kit.stickers_enabled and kit.is_complete():
+		_focus_stage()
+
+
+func _mark(i: int, done: int, cur := -2) -> String:
+	if i < done:
+		return "[color=#2a8a3a]OK[/color]"
+	if i == done and cur != -1:
+		return "[color=#c7791a]next[/color]"
+	return "[color=#777]--[/color]"
+
+
+func _pretty(n: String) -> String:
+	return n.replace("_", " ")
+
+
+func _refresh_manual() -> void:
+	if _manual_label == null:
+		return
+	var m := kit.current_module()
+	var t := "[b]ASSEMBLY MANUAL[/b]\n"
+	if m == null and (kit.paint_enabled or kit.stickers_enabled):
+		t = "[b]FINISHING GUIDE[/b]  %s design\n" % def["design"]
+		if kit.paint_enabled:
+			t += "\n[b]PAINT[/b]\n"
+			for i in kit.paint_steps().size():
+				var st: Dictionary = kit.paint_steps()[i]
+				t += "%s  %d. %s\n" % [_mark(i, kit.paint_step), i + 1, st["name"]]
+			if kit.paint_pending():
+				var pg := kit.paint_progress()
+				t += "\n[b]How:[/b] hold the LEFT mouse button and sweep over the parts glowing [color=#0a9fc0]cyan[/color] until each one turns to its real colours. Parts done: %d / %d\n" % [pg.x, pg.y]
+		if kit.stickers_enabled:
+			t += "\n[b]STICKERS[/b]  (%d / %d)\n" % [kit.sticker_done, kit.sticker_total()]
+			if kit.sticker_pending():
+				t += "[b]Now:[/b] %s\n" % kit.sticker_label(kit.sticker_done) if not kit.paint_pending() else "after the paint is done\n"
+				if not kit.paint_pending():
+					t += "\n[b]How:[/b] the sticker you hold is shown bottom-left. The camera flies to the spot - [b]click the blinking sticker[/b] on the wolf to stick it on.\n"
+		if not kit.finish_pending():
+			t += "\n[b]All done![/b] Take a photo to post your build."
+		_manual_label.text = t
+		return
+	if m == null:
+		_manual_label.text = t + "\n[b]All steps complete![/b]\nTake a photo to post your build."
+		return
+	t += "Step %d of %d\n\n" % [kit.step_number(), kit.steps().size()]
+	if m.in_place:
+		t += "[b]Build the Body[/b]\n1. Clip these parts off the sprue with the nippers (click them on the tray)\n2. Plug them onto the wolf's frame in the centre\n\n"
+	else:
+		t += "[b]Build the %s[/b]\n1. Clip these parts off the sprue (click them on the tray)\n2. Plug them together on its pad\n3. Carry the finished %s to the wolf\n\n" % [m.name, m.name]
+	for k in m.part_names:
+		var mark := "[color=#2a8a3a]OK[/color]" if kit.placed[k] else ("[color=#c7791a]clipped[/color]" if kit.cut[k] else "[color=#777]on sprue[/color]")
+		t += "%s  %s\n" % [mark, _pretty(k)]
+	if m.complete() and not m.attached:
+		t += "\n[b]Now carry it to the wolf.[/b]"
+	_manual_label.text = t
+
+
+func _label(parent: Control) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+func _button(parent: Control, text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+
+func _stats_text() -> String:
+	return "Followers: %d    Money: $%d    Kits: %d" % [economy.followers, economy.money, economy.kits_built]
+
+
+func _refresh_hud() -> void:
+	_stats_label.text = _stats_text()
+	_progress_label.text = "Parts: %d / %d     Modules on the wolf: %d / %d" % [kit.placed_count(), kit.total(), kit.attached_count(), kit.module_total()]
+	_progress_bar.max_value = maxf(kit.total(), 1)
+	_progress_bar.value = kit.placed_count()
+	_photo_button.disabled = not kit.is_complete() or kit.finish_pending()
+	if _card:
+		var show_card := kit.is_complete() and kit.sticker_pending() and not kit.paint_pending()
+		_card.visible = show_card
+		if show_card:
+			_card_tex.texture = kit.sticker_texture(kit.sticker_done)
+			if _last_sticker != kit.sticker_done:
+				_last_sticker = kit.sticker_done
+				rig.focus_view(kit.sticker_target(kit.sticker_done), 6.5, kit.sticker_normal(kit.sticker_done))
+				_set_status("Click the blinking sticker: %s" % kit.sticker_label(kit.sticker_done))
+
+
+func _set_status(text: String) -> void:
+	_status_label.text = text
+
+
+# ---------------------------------------------------------------- events
+
+func _on_part_placed(_name: String, _placed: int, _total: int) -> void:
+	_refresh_hud()
+
+
+func _on_module_completed(module_name: String) -> void:
+	_set_status("%s finished! Drag it onto the wolf (H shows where)." % module_name if module_name != "Body" else "Body finished - now build the other modules and attach them.")
+	_refresh_hud()
+
+
+func _on_module_attached(module_name: String, _count: int, _total: int) -> void:
+	if module_name != "Body":
+		_set_status("%s attached!" % module_name)
+	_refresh_hud()
+
+
+func _on_kit_completed() -> void:
+	_set_status("Kit complete! Now paint it: sweep the mouse over the glowing parts (hold left button)" if kit.finish_pending() else "Kit complete! Take a photo to post it.")
+	_refresh_hud()
+	_focus_finish() if kit.finish_pending() else _focus_stage()
+
+
+func _on_tidy() -> void:
+	var n := kit.tidy()
+	_set_status("Sent %d loose pieces back to the tray" % n if n > 0 else "Nothing to tidy")
+
+
+## H: where does THIS piece go? Uses the piece you're holding, else the one you last pointed at.
+func _on_hint() -> void:
+	var n: Node3D = kit.dragged() if kit.is_dragging() else _hover
+	if n == null or not is_instance_valid(n):
+		_set_status("Pick up a piece (or point at one) and press H to see where it goes")
+		return
+	if n is MeshInstance3D and kit.placed.get(String(n.name), false):
+		_set_status("That piece is already in place")
+		return
+	var target := kit.hint_for(n)
+	_set_status("Hint: this goes %s" % kit.describe_target(n))
+	# frame the piece and its target together so you can see both
+	var from := kit.subject_center(n)
+	var dist := clampf(from.distance_to(target) * 1.3, 12.0, 44.0)
+	rig.focus((from + target) / 2.0 + Vector3(0, 1, 0), dist)
+	# a hint on a piece you are only pointing at fades after a few seconds; while holding it stays
+	if not kit.is_dragging():
+		_hint_token += 1
+		var token := _hint_token
+		await get_tree().create_timer(4.0).timeout
+		if token == _hint_token and not kit.is_dragging():
+			kit.hide_hint()
+
+
+func _on_photo() -> void:
+	studio.open(kit.paint_enabled)
+
+
+func _on_feed() -> void:
+	_hud.visible = false
+	feed.show_feed()
+
+
+func _on_studio_closed() -> void:
+	_refresh_hud()
+
+
+func _on_posted(post: Dictionary) -> void:
+	_set_status("Posted! %d stars - followers and money roll in over the next minute" % int(post.get("stars", 1)))
+	_refresh_hud()
+	_on_feed()

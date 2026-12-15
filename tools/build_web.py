@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Export the game for the web and prepare it for hosts that only serve a few file types.
+
+  python3 tools/build_web.py /path/to/godot  /output/dir
+
+Needs Godot 4.5 + its web export templates. The engine (.wasm, gzip) and the game data (.pck) are written as
+base64 .txt files and index.html gets a small fetch() shim that decodes them.
+"""
+import base64, gzip, os, re, shutil, subprocess, sys, tempfile
+
+godot, out = sys.argv[1], os.path.abspath(sys.argv[2])
+project = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.makedirs(out, exist_ok=True)
+tmp = tempfile.mkdtemp()
+subprocess.run([godot, "--headless", "--path", project, "--export-release", "Web", os.path.join(tmp, "index.html")], check=True)
+
+for name in ("index.wasm", "index.pck"):
+    data = open(os.path.join(tmp, name), "rb").read()
+    if name.endswith(".wasm"):
+        data = gzip.compress(data, 9)
+        name = "index.wasm.gz"
+    open(os.path.join(out, name + ".b64.txt"), "w").write(base64.b64encode(data).decode())
+
+for name in ("index.js", "index.audio.worklet.js", "index.audio.position.worklet.js", "index.png", "index.icon.png", "index.apple-touch-icon.png"):
+    shutil.copy(os.path.join(tmp, name), out)
+
+html = open(os.path.join(tmp, "index.html")).read()
+shim = """<script>
+// The host only serves a few file types: the engine (gzip) and the game data (.pck) are stored as base64 text
+// files and decoded here before Godot's loader asks for them.
+(function () {
+	const realFetch = window.fetch.bind(window);
+	async function b64bytes(path) {
+		const r = await realFetch(path);
+		if (!r.ok) throw new Error('failed to load ' + path);
+		const bin = atob(await r.text());
+		const out = new Uint8Array(bin.length);
+		for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+		return out;
+	}
+	window.fetch = async function (input, init) {
+		const url = ((input instanceof Request) ? input.url : String(input)).split('?')[0];
+		try {
+			if (url.endsWith('index.wasm')) {
+				const gz = await b64bytes(url.replace(/index\\.wasm$/, 'index.wasm.gz.b64.txt'));
+				const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
+				return new Response(stream, { status: 200, headers: { 'Content-Type': 'application/wasm' } });
+			}
+			if (url.endsWith('index.pck')) {
+				const bytes = await b64bytes(url.replace(/index\\.pck$/, 'index.pck.b64.txt'));
+				return new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
+			}
+		} catch (e) { console.error(e); }
+		return realFetch(input, init);
+	};
+})();
+</script>"""
+assert '<script src="index.js"></script>' in html
+html = html.replace('<script src="index.js"></script>', shim + '\n<script src="index.js"></script>', 1)
+html = re.sub(r"<title>.*?</title>", '<title>Kit Builder - Wolf Mech</title>\n\t\t<meta name="claude:search" content="A 3D model-kit building game in the browser. Build a mechanical wolf mecha in sub-assemblies: put the parts of each leg, the head, tail and pods together on build pads, then carry each finished module onto the wolf. Take a photo to gain followers and money. Similar to a Gunpla or Zoids model-kit builder, a small puzzle and tycoon prototype.">', html, count=1)
+open(os.path.join(out, "index.html"), "w").write(html)
+shutil.rmtree(tmp)
+print("built", out)

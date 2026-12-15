@@ -1,0 +1,142 @@
+class_name Economy
+extends RefCounted
+## The money / followers loop. Photos become posts; a post's likes, comments, followers and cash
+## arrive over REAL time (so the feed keeps growing, even between visits).
+
+const SAVE_PATH := "user://save.json"
+const TAU := 40.0            # seconds: a post has earned ~63% of its final reach after this long
+const MAX_POSTS := 24
+const USERS := ["mecha_mia", "sprue_queen", "nippers_ned", "panel_liner", "snap_fit_sam", "topcoat_tina", "plastic_pete",
+	"tiny_turret", "mochi_mecha", "ryuji_builds", "grey_primer", "hex_bolt", "kit_witch", "build_bot_9", "lowpoly_leo"]
+const GREAT := ["Those panel lines are SO clean.", "Okay this is unreal.", "Instant follow.", "The lighting on this is perfect.",
+	"Where do I get this kit?!", "Display shelf material.", "This belongs in a catalogue.", "Heavy respect for that finish."]
+const GOOD := ["Looks great!", "Love the colours.", "Nice build, nice angle.", "Clean snap fit, well done.", "That pose though.", "Solid work."]
+const MEH := ["Cool kit!", "Nice start - try a different angle next time.", "Needs better lighting but I like it.",
+	"Paint it next time, it will pop!", "Not bad!", "Welcome to the hobby :)"]
+
+var money := 100
+var followers := 0
+var kits_built := 0
+var owned: Array = ["wolf"]
+var posts: Array = []        # newest first
+var _dirty := false
+var _save_timer := 0.0
+
+
+## Build a post from a finished photo. `thumb_b64` is a base64 JPG, `info` carries kit/backdrop/angle/score data.
+func add_post(info: Dictionary) -> Dictionary:
+	var stars := int(info.get("stars", 1))
+	var mult: float = [0.4, 0.7, 1.0, 1.6, 2.6][clampi(stars, 1, 5) - 1]
+	var likes := int(round((15.0 + followers * 0.35) * mult * randf_range(0.8, 1.25)))
+	var follow := int(round(likes * 0.18)) + (3 if stars >= 4 else 0)
+	var cash := stars * 15 + int(likes * 0.4)
+	var post := {
+		"id": Time.get_ticks_usec(), "t": Time.get_unix_time_from_system(),
+		"kit": info.get("kit", ""), "caption": info.get("caption", ""), "stars": stars, "score": info.get("score", 0),
+		"breakdown": info.get("breakdown", []), "backdrop": info.get("backdrop", 0), "angle": info.get("angle", 0),
+		"thumb": info.get("thumb", ""),
+		"likes_final": likes, "follow_final": follow, "money_final": cash,
+		"credited_f": 0, "credited_m": 0, "comments": _make_comments(stars, bool(info.get("painted", false))),
+	}
+	posts.push_front(post)
+	if posts.size() > MAX_POSTS:
+		posts.resize(MAX_POSTS)
+	kits_built += 1
+	_dirty = true
+	save()
+	return post
+
+
+func _make_comments(stars: int, painted: bool) -> Array:
+	var pool: Array = GREAT if stars >= 5 else (GOOD if stars >= 3 else MEH)
+	var n := clampi(stars + randi_range(0, 2), 2, 6)
+	var out: Array = []
+	var users := USERS.duplicate()
+	users.shuffle()
+	for i in n:
+		var text: String = pool[randi() % pool.size()]
+		if not painted and stars <= 3 and i == 0:
+			text = "Paint it next time, it will pop!"
+		out.append({"u": users[i], "text": text, "at": randf_range(4.0, 110.0)})
+	out.sort_custom(func(a, b): return a["at"] < b["at"])
+	return out
+
+
+static func progress(age: float) -> float:
+	return 1.0 - exp(-maxf(age, 0.0) / TAU)
+
+
+## Current visible numbers of one post.
+static func live(post: Dictionary, now: float) -> Dictionary:
+	var age := now - float(post["t"])
+	var p := progress(age)
+	var shown: Array = []
+	for c in post["comments"]:
+		if age >= float(c["at"]):
+			shown.append(c)
+	return {"likes": int(post["likes_final"] * p), "followers": int(post["follow_final"] * p),
+		"money": int(post["money_final"] * p), "comments": shown, "age": age, "done": p > 0.985}
+
+
+## Credits the followers / money earned so far. Call about once a second. Returns true if anything changed.
+func tick(delta: float) -> bool:
+	var now := Time.get_unix_time_from_system()
+	var changed := false
+	for post in posts:
+		var l := live(post, now)
+		var df: int = l["followers"] - int(post["credited_f"])
+		var dm: int = l["money"] - int(post["credited_m"])
+		if df > 0 or dm > 0:
+			followers += maxi(df, 0)
+			money += maxi(dm, 0)
+			post["credited_f"] = l["followers"]
+			post["credited_m"] = l["money"]
+			changed = true
+			_dirty = true
+	_save_timer += delta
+	if _dirty and _save_timer > 5.0:
+		save()
+	return changed
+
+
+func has_kit(id: String) -> bool:
+	return owned.has(id)
+
+
+## Returns "" on success, else the reason it failed.
+func buy_kit(id: String, price: int, need_followers: int) -> String:
+	if owned.has(id):
+		return "Already yours"
+	if followers < need_followers:
+		return "Needs %d followers" % need_followers
+	if money < price:
+		return "Needs $%d" % price
+	money -= price
+	owned.append(id)
+	save()
+	return ""
+
+
+func save() -> void:
+	_save_timer = 0.0
+	_dirty = false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"money": money, "followers": followers, "kits_built": kits_built, "owned": owned, "posts": posts}))
+
+
+func load_save() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var data = JSON.parse_string(f.get_as_text())
+	if data is Dictionary:
+		money = int(data.get("money", money))
+		followers = int(data.get("followers", followers))
+		kits_built = int(data.get("kits_built", kits_built))
+		var o = data.get("owned", ["wolf"])
+		if o is Array and not o.is_empty():
+			owned = o
+		var p = data.get("posts", [])
+		if p is Array:
+			posts = p

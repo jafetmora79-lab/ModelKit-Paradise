@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Kit Region Painter</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="importmap">{"imports":{"three":"./three.module.js","three/addons/":"./addons/"}}</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171a20;color:#e6e8ec;font:13px/1.35 system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+#side{width:310px;min-width:310px;background:#1f232b;border-right:1px solid #2d333d;padding:10px;overflow-y:auto}
+#view{flex:1;position:relative}canvas{display:block;width:100%;height:100%}
+h1{font-size:15px;margin:0 0 2px}h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8d97a8;margin:14px 0 6px}
+button,select,input{font:inherit}button{background:#2c333f;color:#e6e8ec;border:1px solid #3a4250;border-radius:6px;padding:5px 9px;cursor:pointer}
+button:hover{background:#364050}button.on{background:#2f6fed;border-color:#5b93ff}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}.row label{display:flex;gap:6px;align-items:center;flex:1;min-width:100%}
+input[type=range]{flex:1}input[type=text]{background:#14171c;border:1px solid #3a4250;color:#e6e8ec;border-radius:5px;padding:4px 6px;min-width:0}
+.g{display:flex;gap:6px;align-items:center;padding:4px;border-radius:6px;border:1px solid transparent;margin-bottom:3px}.g.sel{border-color:#5b93ff;background:#262d3a}
+.sw{width:22px;height:22px;border-radius:5px;border:2px solid #0006;flex:none;cursor:pointer}.g input{flex:1}.cnt{color:#8d97a8;font-size:11px;width:44px;text-align:right}
+.x{padding:1px 6px}#hud{position:absolute;left:10px;bottom:10px;background:#000a;padding:6px 10px;border-radius:8px;pointer-events:none}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8d97a8;text-align:center;pointer-events:none;font-size:15px}
+textarea{width:100%;height:70px;background:#14171c;color:#9fb0c8;border:1px solid #3a4250;border-radius:6px;font:11px monospace}
+.hint{color:#8d97a8;font-size:11px}
+</style></head><body>
+<div id="side">
+<h1>Kit Region Painter</h1><div class="hint">Paint which part each face belongs to, then export. Claude cuts the model along your regions.</div>
+<h2>1 · Model</h2>
+<div class="row"><button id="mRhino">Rhino</button><button id="mWolf">Wolf</button><button id="mFile">Open GLB…</button><input id="file" type="file" accept=".glb" hidden></div>
+<h2>2 · Groups (parts)</h2>
+<div id="groups"></div>
+<div class="row"><input id="newName" type="text" placeholder="new part name, e.g. Lower jaw" style="flex:1"><button id="addG">Add</button></div>
+<div class="hint">Click a swatch to select it. 1–9 selects groups.</div>
+<h2>3 · Tool</h2>
+<div class="row" id="tools">
+<button data-t="brush" class="on" title="B">Brush</button><button data-t="piece" title="F">Fill piece</button><button data-t="patch" title="P">Fill patch</button><button data-t="erase" title="E">Erase</button><button data-t="orbit" title="O">Orbit only</button></div>
+<div class="row"><label>Brush size <input id="rad" type="range" min="1" max="30" value="6"><span id="radv">6%</span></label>
+<label>Patch angle <input id="ang" type="range" min="5" max="80" value="35"><span id="angv">35°</span></label></div>
+<div class="row"><label><input id="front" type="checkbox" checked> Only faces facing the camera</label><label><input id="prot" type="checkbox"> Don't overwrite other groups</label></div>
+<div class="hint"><b>Brush</b>: paint a blob. <b>Fill piece</b>: whole loose chunk under the cursor. <b>Fill patch</b>: spreads across smooth surface and stops at sharp edges (angle slider). Right-drag = orbit, wheel = zoom, middle-drag = pan. Ctrl+Z = undo.</div>
+<h2>View</h2>
+<div class="row"><label>Colour overlay <input id="op" type="range" min="10" max="100" value="70"></label>
+<label><input id="tex" type="checkbox" checked> Show original texture</label><label><input id="wire" type="checkbox"> Wireframe (see the mesh)</label></div>
+<h2>4 · Export</h2>
+<div class="row"><button id="undo">Undo</button><button id="clear">Clear all</button><button id="dl">Download regions.json</button></div>
+<div class="hint" id="prog"></div>
+<textarea id="out" readonly placeholder="The export appears here. If the download is blocked, copy this text into a file."></textarea>
+<div class="row"><button id="copy">Copy</button><button id="load">Load saved regions…</button><input id="lf" type="file" accept=".json" hidden></div>
+</div>
+<div id="view"><canvas id="c"></canvas><div id="msg">Choose a model on the left</div><div id="hud"></div></div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id);
+const PAL=['#ff5a5f','#ffb400','#3ddc84','#2f9bff','#b36bff','#ff7ad9','#00d2c8','#c7e600','#ff8a3d','#8ab4ff','#a0522d','#9ae6b4'];
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();scene.background=new THREE.Color('#20242c');
+const cam=new THREE.PerspectiveCamera(40,1,0.001,100);
+scene.add(new THREE.HemisphereLight(0xffffff,0x445066,1.5));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);scene.add(sun);scene.add(sun.target);
+const ctl=new OrbitControls(cam,renderer.domElement);ctl.enableDamping=false;
+function resize(){const v=$('view');renderer.setSize(v.clientWidth,v.clientHeight,false);cam.aspect=v.clientWidth/v.clientHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+let M=null; // model state
+let groups=[],sel=0,tool='brush',undo=[],name='';
+function setTool(t){tool=t;document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ ctl.mouseButtons={LEFT:t==='orbit'?THREE.MOUSE.ROTATE:-1,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.ROTATE}}
+document.querySelectorAll('#tools button').forEach(b=>b.onclick=()=>setTool(b.dataset.t));setTool('brush');
+
+function toast(t){$('msg').textContent=t;$('msg').style.display=t?'flex':'none'}
+async function loadB64(url){toast('Loading…');const r=await fetch(url);const s=atob(await r.text());const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
+$('mRhino').onclick=async()=>open(await loadB64('rhino.glb.b64.txt'),'rhino');
+$('mWolf').onclick=async()=>open(await loadB64('wolf.glb.b64.txt'),'wolf');
+$('mFile').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(f)open(await f.arrayBuffer(),f.name.replace(/\.glb$/i,''))};
+
+function open(buf,nm){
+ toast('Parsing…');
+ new GLTFLoader().parse(buf,'',gltf=>{
+  gltf.scene.updateMatrixWorld(true);let best=null;
+  gltf.scene.traverse(o=>{if(o.isMesh&&(!best||o.geometry.attributes.position.count>best.geometry.attributes.position.count))best=o});
+  if(!best){toast('No mesh found in that file');return}
+  build(best,nm);toast('');
+ },err=>toast('Could not read the file: '+err.message));
+}
+function build(mesh,nm){
+ if(M){scene.remove(M.base);scene.remove(M.over);M.base.geometry.dispose()}
+ name=nm;
+ let g=mesh.geometry.clone();g.applyMatrix4(mesh.matrixWorld);
+ if(g.index)g=g.toNonIndexed();
+ for(const k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k);
+ const pos=g.attributes.position.array,F=pos.length/9;
+ const cen=new Float32Array(F*3),nrm=new Float32Array(F*3);
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
+ for(let f=0;f<F;f++){a.fromArray(pos,f*9);b.fromArray(pos,f*9+3);c.fromArray(pos,f*9+6);
+  cen[f*3]=(a.x+b.x+c.x)/3;cen[f*3+1]=(a.y+b.y+c.y)/3;cen[f*3+2]=(a.z+b.z+c.z)/3;
+  n.subVectors(c,b).cross(a.clone().sub(b)).normalize();nrm[f*3]=n.x;nrm[f*3+1]=n.y;nrm[f*3+2]=n.z}
+ g.computeBoundingBox();const bb=g.boundingBox,size=bb.getSize(new THREE.Vector3()),ctr=bb.getCenter(new THREE.Vector3());
+ // welded vertices -> components + face adjacency
+ const q=1/(Math.max(size.x,size.y,size.z)*1e-5),vid=new Map(),V=new Int32Array(F*3);let nv=0;
+ for(let i=0;i<F*3;i++){const k=Math.round(pos[i*3]*q)+','+Math.round(pos[i*3+1]*q)+','+Math.round(pos[i*3+2]*q);let v=vid.get(k);if(v===undefined){v=nv++;vid.set(k,v)}V[i]=v}
+ const par=new Int32Array(nv).map((_,i)=>i);const find=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+ for(let f=0;f<F;f++){const a=find(V[f*3]);for(let j=1;j<3;j++){const b=find(V[f*3+j]);if(a!==b)par[b]=a}}
+ const comp=new Int32Array(F);for(let f=0;f<F;f++)comp[f]=find(V[f*3]);
+ const compFaces=new Map();for(let f=0;f<F;f++){const k=comp[f];if(!compFaces.has(k))compFaces.set(k,[]);compFaces.get(k).push(f)}
+ const ed=new Map(),adj=Array.from({length:F},()=>[]);
+ for(let f=0;f<F;f++)for(let j=0;j<3;j++){const u=V[f*3+j],w=V[f*3+(j+1)%3],k=u<w?u*nv+w:w*nv+u;const o=ed.get(k);if(o===undefined)ed.set(k,f);else{adj[f].push(o);adj[o].push(f)}}
+ const col=new Float32Array(F*12);const cg=new THREE.BufferGeometry();
+ cg.setAttribute('position',g.attributes.position);cg.setAttribute('color',new THREE.BufferAttribute(col,4));
+ const mat=mesh.material.clone();mat.side=THREE.DoubleSide;
+ const base=new THREE.Mesh(g,mat);
+ const over=new THREE.Mesh(cg,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+ scene.add(base);scene.add(over);
+ M={F,pos,cen,nrm,comp,compFaces,adj,labels:new Int16Array(F).fill(-1),base,over,col,size:Math.max(size.x,size.y,size.z),ctr,mat0:mat.map};
+ const d=M.size*1.9;ctl.target.copy(ctr);cam.position.copy(ctr).add(new THREE.Vector3(.6,.35,1).normalize().multiplyScalar(d));cam.near=M.size/200;cam.far=M.size*30;cam.updateProjectionMatrix();ctl.update();
+ undo=[];groups=[];sel=0;
+ const saved=restore();
+ if(!saved){const d=$('newName');}
+ repaintAll();renderGroups();stats();
+ $('tex').dispatchEvent(new Event('change'));$('wire').dispatchEvent(new Event('change'));
+}
+const hex=h=>new THREE.Color(h);
+function paintFace(f){const L=M.labels[f],o=f*12;
+ if(L<0||!groups[L]){for(let i=0;i<3;i++)M.col[o+i*4+3]=0}
+ else{const c=hex(groups[L].color);for(let i=0;i<3;i++){M.col[o+i*4]=c.r;M.col[o+i*4+1]=c.g;M.col[o+i*4+2]=c.b;M.col[o+i*4+3]=+$('op').value/100}}}
+let dirty=false;function touch(){dirty=true}
+function repaintAll(){for(let f=0;f<M.F;f++)paintFace(f);touch()}
+$('op').oninput=()=>{repaintAll()};
+$('tex').onchange=e=>{if(M){M.base.material.map=e.target.checked?M.mat0:null;M.base.material.color.set(e.target.checked?0xffffff:0x9aa3b2);M.base.material.needsUpdate=true}};
+$('wire').onchange=e=>{if(M){M.base.material.wireframe=e.target.checked}};
+function apply(faces,label){ // records undo
+ const prot=$('prot').checked,ch=[],prev=[];
+ for(const f of faces){const p=M.labels[f];if(p===label)continue;if(prot&&p>=0&&label>=0)continue;ch.push(f);prev.push(p)}
+ if(!ch.length)return;for(const f of ch){M.labels[f]=label;paintFace(f)}
+ cur.push([ch,prev]);touch();
+}
+let cur=null;
+function endStroke(){if(cur&&cur.length){undo.push(cur);if(undo.length>80)undo.shift();save();stats();renderGroups(true)}cur=null}
+function doUndo(){const s=undo.pop();if(!s)return;for(let i=s.length-1;i>=0;i--){const[ch,prev]=s[i];for(let k=0;k<ch.length;k++){M.labels[ch[k]]=prev[k];paintFace(ch[k])}}touch();save();stats();renderGroups(true)}
+$('undo').onclick=doUndo;
+$('clear').onclick=()=>{if(!M||!confirm('Remove all painted regions?'))return;M.labels.fill(-1);undo=[];repaintAll();save();stats();renderGroups(true)};
+
+// ---- groups UI
+function addGroup(nm){const i=groups.length;groups.push({name:nm||('Part '+(i+1)),color:PAL[i%PAL.length]});sel=i;renderGroups();save()}
+$('addG').onclick=()=>{addGroup($('newName').value.trim());$('newName').value=''};
+$('newName').onkeydown=e=>{if(e.key==='Enter')$('addG').click()};
+function renderGroups(countsOnly){
+ const cnt=new Array(groups.length).fill(0);if(M)for(let f=0;f<M.F;f++){const l=M.labels[f];if(l>=0)cnt[l]++}
+ if(countsOnly){document.querySelectorAll('.cnt').forEach((e,i)=>e.textContent=cnt[i]);return}
+ const box=$('groups');box.innerHTML='';
+ groups.forEach((g,i)=>{const d=document.createElement('div');d.className='g'+(i===sel?' sel':'');
+  d.innerHTML=`<div class="sw" style="background:${g.color}"></div><input type="text" value="${g.name.replace(/"/g,'&quot;')}"><span class="cnt">${cnt[i]}</span><button class="x" title="delete group">×</button>`;
+  d.querySelector('.sw').onclick=()=>{sel=i;renderGroups()};
+  d.querySelector('input').oninput=e=>{g.name=e.target.value;save()};
+  d.querySelector('input').onfocus=()=>{sel=i;document.querySelectorAll('.g').forEach((x,j)=>x.classList.toggle('sel',j===i))};
+  d.querySelector('.x').onclick=()=>{if(!confirm('Delete group "'+g.name+'"? Its faces become unassigned.'))return;
+   for(let f=0;f<M.F;f++){if(M.labels[f]===i)M.labels[f]=-1;else if(M.labels[f]>i)M.labels[f]--}
+   groups.splice(i,1);sel=Math.max(0,Math.min(sel,groups.length-1));undo=[];repaintAll();renderGroups();save();stats()};
+  box.appendChild(d)})
+}
+function stats(){if(!M)return;let n=0;for(let f=0;f<M.F;f++)if(M.labels[f]>=0)n++;$('prog').textContent=`${n.toLocaleString()} of ${M.F.toLocaleString()} faces assigned (${(100*n/M.F).toFixed(1)}%). Unassigned faces go to the nearest group.`}
+
+// ---- picking + tools
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let painting=false;
+function pick(e){const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,cam);
+ const h=ray.intersectObject(M.base,false)[0];return h||null}
+function brushAt(h){const r=M.size*(+$('rad').value)/100,r2=r*r,p=h.point,front=$('front').checked,dir=ray.ray.direction,out=[];
+ const C=M.cen,N=M.nrm;for(let f=0;f<M.F;f++){const dx=C[f*3]-p.x,dy=C[f*3+1]-p.y,dz=C[f*3+2]-p.z;if(dx*dx+dy*dy+dz*dz>r2)continue;
+  if(front&&N[f*3]*dir.x+N[f*3+1]*dir.y+N[f*3+2]*dir.z>0.05)continue;out.push(f)}return out}
+function patchAt(h){const ang=Math.cos(+$('ang').value*Math.PI/180),N=M.nrm,seen=new Uint8Array(M.F),out=[h.faceIndex],st=[h.faceIndex];seen[h.faceIndex]=1;
+ while(st.length){const f=st.pop();for(const g of M.adj[f]){if(seen[g])continue;const d=N[f*3]*N[g*3]+N[f*3+1]*N[g*3+1]+N[f*3+2]*N[g*3+2];if(d<ang)continue;seen[g]=1;out.push(g);st.push(g)}}return out}
+function act(e){
+ if(!M||tool==='orbit')return;const h=pick(e);if(!h)return;
+ const lab=tool==='erase'?-1:sel;if(lab>=0&&!groups.length){toast('Add a group first');setTimeout(()=>toast(''),1500);return}
+ let faces;if(tool==='brush'||tool==='erase')faces=brushAt(h);else if(tool==='piece')faces=M.compFaces.get(M.comp[h.faceIndex]);else faces=patchAt(h);
+ apply(faces,lab)}
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.button!==0||tool==='orbit'||!M)return;painting=true;cur=[];renderer.domElement.setPointerCapture(e.pointerId);act(e)});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(painting&&(tool==='brush'||tool==='erase'))act(e);
+ if(M&&!painting){const h=pick(e);$('hud').textContent=h?`face ${h.faceIndex} · piece ${M.comp[h.faceIndex]} (${M.compFaces.get(M.comp[h.faceIndex]).length} faces)`:''}});
+addEventListener('pointerup',()=>{if(painting){painting=false;endStroke()}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.target.type==='text')return;
+ const k=e.key.toLowerCase();
+ if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();doUndo()}
+ else if(k==='b')setTool('brush');else if(k==='f')setTool('piece');else if(k==='p')setTool('patch');else if(k==='e')setTool('erase');else if(k==='o')setTool('orbit');
+ else if(k==='['){$('rad').value=Math.max(1,+$('rad').value-1);$('rad').oninput()}else if(k===']'){$('rad').value=Math.min(30,+$('rad').value+1);$('rad').oninput()}
+ else if(/^[1-9]$/.test(k)&&groups[+k-1]){sel=+k-1;renderGroups()}});
+$('rad').oninput=()=>$('radv').textContent=$('rad').value+'%';$('ang').oninput=()=>$('angv').textContent=$('ang').value+'°';
+
+// ---- export / save
+function exportObj(){const rle=[];let p=M.labels[0],n=0;for(let f=0;f<M.F;f++){if(M.labels[f]===p)n++;else{rle.push([p,n]);p=M.labels[f];n=1}}rle.push([p,n]);
+ const check=[];for(let f=0;f<M.F;f+=Math.max(1,Math.floor(M.F/200)))check.push([f,+M.cen[f*3].toFixed(5),+M.cen[f*3+1].toFixed(5),+M.cen[f*3+2].toFixed(5)]);
+ return {tool:'kit-region-painter',version:1,model:name,faceCount:M.F,groups:groups.map((g,i)=>({id:i,name:g.name,color:g.color})),rle,check}}
+function showOut(){if(!M)return null;const t=JSON.stringify(exportObj());$('out').value=t;return t}
+$('dl').onclick=()=>{const t=showOut();if(!t)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=`regions_${name}.json`;a.click()};
+$('copy').onclick=async()=>{const t=showOut();if(!t)return;try{await navigator.clipboard.writeText(t)}catch(_){$('out').select();document.execCommand('copy')}};
+function key(){return 'krp:'+name+':'+(M?M.F:0)}
+function save(){if(!M)return;try{localStorage.setItem(key(),JSON.stringify(exportObj()))}catch(_){}}
+function applyObj(o){if(!M||o.faceCount!==M.F){toast('That file is for a different model ('+o.faceCount+' faces)');setTimeout(()=>toast(''),2500);return false}
+ groups=o.groups.map(g=>({name:g.name,color:g.color}));let f=0;for(const[l,n]of o.rle){for(let i=0;i<n;i++)M.labels[f++]=l}sel=0;undo=[];repaintAll();renderGroups();stats();return true}
+function restore(){try{const s=localStorage.getItem(key());if(s)return applyObj(JSON.parse(s))}catch(_){}return false}
+$('load').onclick=()=>$('lf').click();
+$('lf').onchange=async e=>{const f=e.target.files[0];if(f&&applyObj(JSON.parse(await f.text())))save()};
+(function loop(){requestAnimationFrame(loop);sun.position.copy(cam.position);sun.target.position.copy(ctl.target);
+ if(dirty&&M){M.over.geometry.attributes.color.needsUpdate=true;dirty=false}ctl.update();renderer.render(scene,cam)})();
+</script></body></html>

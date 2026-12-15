@@ -1,0 +1,1237 @@
+class_name Kit
+extends Node3D
+## One buildable model kit, built the way real kits are: in sub-assemblies.
+##
+## A kit is two glTF files with identical part names:
+##   * the ASSEMBLED model - every part's final (target) transform
+##   * the FLAT parts sheet - every part's starting place on the tray
+##
+## Parts are grouped into MODULES (head, tail, pods, each leg, body - see module_name()).
+## 1. Drag a part from the tray onto its module's build pad; it snaps into place.
+## 2. When all parts of a module are in, the module becomes ONE unit you can carry.
+## 3. Drag the unit onto the wolf's blueprint; it snaps into its final place.
+## The body is the frame: it is built directly on the stage (no carrying step).
+
+signal part_placed(part_name: String, placed_count: int, total: int)
+signal module_completed(module_name: String)
+signal module_attached(module_name: String, attached_count: int, module_total: int)
+signal kit_completed
+
+const SNAP_DISTANCE := 0.9       # world units: release this close to snap
+const SNAP_SCREEN_PX := 70.0     # ...or this close on screen (depth is forgiven)...
+const SNAP_FAR := 9.0            # ...as long as the real distance is under this
+const SNAP_FAR_UNIT := 26.0      # carried modules sit on a pad far in front of the wolf, so forgive much more depth
+const GHOST_DISTANCE := 2.5      # preview the target when this close
+const MIN_PICK_SIZE := 0.25      # thin plates still get a grabbable box
+const PAD_Z := -9.0              # build pads sit in a row in front of the stage
+const PAD_GAP := 1.6
+const PAD_ORDER := ["Head", "Tail", "Pod L", "Pod R", "Front Leg L", "Front Leg R", "Hind Leg L", "Hind Leg R"]
+
+class Mod:
+	var name := ""
+	var part_names: Array[String] = []
+	var placed_count := 0
+	var in_place := false          # built straight on the stage, no carrying
+	var center := Vector3.ZERO     # final centre of the whole module
+	var size := Vector3.ZERO
+	var pad_pos := Vector3.ZERO    # centre of its build pad
+	var unit: Node3D = null        # exists once every part is in
+	var attached := false
+	var label: Label3D = null
+
+	func complete() -> bool:
+		return placed_count == part_names.size()
+
+var parts: Dictionary = {}        # String -> MeshInstance3D
+var targets: Dictionary = {}      # String -> Transform3D (FINAL pose, global)
+var tray_xf: Dictionary = {}      # String -> Transform3D (start pose on the tray)
+var placed: Dictionary = {}       # String -> bool
+var mod_of: Dictionary = {}       # String -> Mod
+var modules: Array[Mod] = []
+var tray_bounds := AABB()
+var pads_center := Vector3(4, 2, PAD_Z)
+var pads_width := 30.0
+var def: Dictionary = {}
+var bounds := AABB(Vector3(-45, 0.0, -28), Vector3(110, 32, 45))   # carried things stay inside
+
+var _reference: Node3D
+var _ref_meshes: Dictionary = {}  # String -> MeshInstance3D (the blueprint copy of each part)
+var _bp_mat: StandardMaterial3D
+var _hi_mat: StandardMaterial3D
+var _drag: Node3D
+var _cam: Camera3D
+var _grab_offset := Vector3.ZERO
+var _ghost: MeshInstance3D
+var _highlighted: Mod
+var _tweens: Dictionary = {}
+var cut: Dictionary = {}          # String -> bool (clipped off the sprue)
+var _gates: Dictionary = {}       # String -> Array[MeshInstance3D]
+var guided := true                # manual mode: only the current step's parts can be used
+var _lock_mat: StandardMaterial3D
+var _snip_player: AudioStreamPlayer
+const STEP_ORDER := ["Body", "Head", "Front Leg L", "Front Leg R", "Hind Leg L", "Hind Leg R", "Tail", "Pod L", "Pod R"]
+signal part_cut(part_name: String)
+signal paint_changed()
+var sticker_scene: PackedScene
+var _time := 0.0
+var marker_data: Array = []       # [{a, b, p, r, d}] joints (Blender axes)
+var _markers: Array = []          # [{a, b, na, nb}]
+signal step_changed()      # String -> Tween (a part's snap animation)
+
+
+func setup(assembled_scene: PackedScene, flat_scene: PackedScene, tray_anchor: Vector3) -> void:
+	# 1. Reference assembly: final transforms, kept as a faint blueprint.
+	var ref := assembled_scene.instantiate() as Node3D
+	ref.name = "Reference"
+	add_child(ref)
+	for mi in _meshes(ref):
+		targets[String(mi.name)] = mi.global_transform
+		_ref_meshes[String(mi.name)] = mi
+	_bp_mat = _unshaded(Color(0.45, 0.75, 1.0, 0.13))
+	_bp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_hi_mat = _unshaded(Color(0.2, 1.0, 1.0, 0.55))
+	_hi_mat.no_depth_test = true
+	for k in _ref_meshes:
+		var rm := _ref_meshes[k] as MeshInstance3D
+		rm.material_override = _bp_mat
+		rm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_reference = ref
+
+	# 2. Tray: the flat sheet, lower-left corner at tray_anchor.
+	var tray := flat_scene.instantiate() as Node3D
+	tray.name = "TrayImport"
+	add_child(tray)
+	var flat := _meshes(tray)
+	var tb := _combined_aabb(flat)
+	tray.position += tray_anchor - tb.position
+	tray_bounds = AABB(tray_anchor, tb.size)
+
+	# 3. Parts: reparent under the kit (keeping pose), add pick boxes.
+	for mi in flat:
+		var key := String(mi.name)
+		if not targets.has(key):
+			push_warning("Kit: part '%s' is on the tray but not in the assembly - skipped" % key)
+			continue
+		mi.reparent(self, true)
+		_apply_albedo(mi)
+		parts[key] = mi
+		placed[key] = false
+		tray_xf[key] = mi.global_transform
+		_add_pick_body(mi)
+	tray.queue_free()
+
+	_build_modules()
+	_build_sprue()
+	_build_markers()
+	_build_stickers()
+
+	# 4. The ghost shows where a held part goes.
+	_ghost = MeshInstance3D.new()
+	_ghost.name = "Ghost"
+	_ghost.material_override = _hi_mat
+	_ghost.visible = false
+	add_child(_ghost)
+
+
+var _albedo_tex: Texture2D
+var _albedo_mat: StandardMaterial3D
+
+
+## Kits made from a textured Meshy model: show the ORIGINAL texture (lossless import, mipmaps, anisotropic filtering).
+func _apply_albedo(mi: MeshInstance3D) -> void:
+	var path: String = def.get("albedo", "")
+	if path == "":
+		return
+	if _albedo_tex == null:
+		_albedo_tex = load(path)
+		_albedo_mat = StandardMaterial3D.new()
+		_albedo_mat.albedo_texture = _albedo_tex
+		_albedo_mat.roughness = 0.85
+		_albedo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED   # safety net: a part can never look open/see-through
+		_albedo_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for i in mi.mesh.get_surface_count():
+		mi.set_surface_override_material(i, _albedo_mat)
+
+
+# ---------------------------------------------------------------- modules
+
+static func module_name(n: String) -> String:
+	var side := ""
+	for t in n.split("_"):
+		if t == "L" or t == "R":
+			side = t
+	if _has_prefix(n, ["Head", "Neck"]):
+		return "Head"
+	if n.begins_with("Pod_"):
+		return "Pod " + side
+	if n.begins_with("Tail"):
+		return "Tail"
+	if _has_prefix(n, ["Leg_Front", "Armor_Front", "Armor_Pauldron"]):
+		return "Front Leg " + side
+	if _has_prefix(n, ["Leg_Hind", "Armor_Hind", "Armor_Thigh"]):
+		return "Hind Leg " + side
+	return "Body"
+
+
+func _module_of(k: String) -> String:
+	return def["module_fn"].call(k) if def.has("module_fn") else module_name(k)
+
+
+func paint_steps() -> Array:
+	return def.get("paint_steps", PAINT_STEPS)
+
+
+static func _has_prefix(n: String, prefixes: Array) -> bool:
+	for p in prefixes:
+		if n.begins_with(p):
+			return true
+	return false
+
+
+func _build_modules() -> void:
+	var by_name := {}
+	for k in parts:
+		var nm := _module_of(k)
+		if not by_name.has(nm):
+			var m := Mod.new()
+			m.name = nm
+			by_name[nm] = m
+			modules.append(m)
+		var mod := by_name[nm] as Mod
+		mod.part_names.append(k)
+		mod_of[k] = mod
+	# final bounds of every module
+	for m in modules:
+		var box := AABB()
+		var first := true
+		for k in m.part_names:
+			var b := (targets[k] as Transform3D) * (parts[k] as MeshInstance3D).get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+		m.center = box.get_center()
+		m.size = box.size
+		m.in_place = (m.name == "Body")
+		m.part_names.sort()
+	# lay the carried modules out in a row of pads (screen-left is +X, so the row runs toward -X)
+	var ordered: Array[Mod] = []
+	for nm in def.get("pad_order", PAD_ORDER):
+		if by_name.has(nm):
+			ordered.append(by_name[nm])
+	for m in modules:
+		if not m.in_place and not ordered.has(m):
+			ordered.append(m)
+	var total_w := 0.0
+	for m in ordered:
+		total_w += maxf(m.size.x, 2.5) + PAD_GAP
+	pads_width = total_w
+	var cum := 0.0
+	for m in ordered:
+		var w := maxf(m.size.x, 2.5) + PAD_GAP
+		m.pad_pos = Vector3(pads_center.x + total_w / 2.0 - (cum + w / 2.0), m.size.y / 2.0 + 0.25, PAD_Z)
+		cum += w
+		var pad := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(w - 0.4, 0.12, maxf(m.size.z, 2.0) + 1.0)
+		pad.mesh = pb
+		var pm := StandardMaterial3D.new()
+		pm.albedo_color = Color(0.25, 0.4, 0.55)
+		pad.material_override = pm
+		pad.position = Vector3(m.pad_pos.x, 0.06, PAD_Z)
+		pad.name = "Pad_" + m.name.replace(" ", "")
+		add_child(pad)
+		_make_label(m, Vector3(m.pad_pos.x, 0.9, PAD_Z - maxf(m.size.z, 2.0) / 2.0 - 1.6))
+	for m in modules:
+		if m.in_place:
+			m.pad_pos = m.center
+			_make_label(m, m.center + Vector3(0, m.size.y / 2.0 + 3.5, 0))
+	for m in modules:
+		_update_label(m)
+
+
+func _make_label(m: Mod, pos: Vector3) -> void:
+	var l := Label3D.new()
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.pixel_size = 0.012
+	l.font_size = 52
+	l.outline_size = 12
+	l.position = pos
+	l.name = "Label_" + m.name.replace(" ", "")
+	add_child(l)
+	m.label = l
+
+
+func _update_label(m: Mod) -> void:
+	if m.label == null:
+		return
+	if m.attached:
+		m.label.text = "%s\nDONE" % m.name
+		m.label.modulate = Color(0.5, 1.0, 0.6)
+	elif m.complete():
+		m.label.text = "%s\nCARRY TO WOLF" % m.name
+		m.label.modulate = Color(1.0, 0.85, 0.3)
+	else:
+		m.label.text = "%s\n%d / %d" % [m.name, m.placed_count, m.part_names.size()]
+		m.label.modulate = Color(1, 1, 1)
+
+
+## Where a part goes while its module is being built (the pad, or the stage for the body).
+func piece_target(key: String) -> Transform3D:
+	var t: Transform3D = targets[key]
+	var m := mod_of[key] as Mod
+	t.origin += m.pad_pos - m.center
+	return t
+
+
+# ---------------------------------------------------------------- queries
+
+func total() -> int:
+	return parts.size()
+
+
+func placed_count() -> int:
+	var n := 0
+	for k in placed:
+		if placed[k]:
+			n += 1
+	return n
+
+
+func module_total() -> int:
+	return modules.size()
+
+
+func attached_count() -> int:
+	var n := 0
+	for m in modules:
+		if m.attached:
+			n += 1
+	return n
+
+
+func is_complete() -> bool:
+	return module_total() > 0 and attached_count() == module_total()
+
+
+func is_dragging() -> bool:
+	return _drag != null
+
+
+func dragged() -> Node3D:
+	return _drag
+
+
+func part_center(mi: MeshInstance3D) -> Vector3:
+	return mi.global_transform * mi.get_aabb().get_center()
+
+
+## Centre of whatever is being carried (a part, or a finished module unit).
+func subject_center(n: Node3D) -> Vector3:
+	return part_center(n as MeshInstance3D) if n is MeshInstance3D else n.global_position
+
+
+## Where that thing wants to go.
+func subject_target_center(n: Node3D) -> Vector3:
+	if n is MeshInstance3D:
+		var key := String(n.name)
+		return piece_target(key) * (n as MeshInstance3D).get_aabb().get_center()
+	return (_mod_of_unit(n)).center
+
+
+func subject_distance(n: Node3D) -> float:
+	return subject_center(n).distance_to(subject_target_center(n))
+
+
+func target_center(part_name: String) -> Vector3:
+	return piece_target(part_name) * (parts[part_name] as MeshInstance3D).get_aabb().get_center()
+
+
+func part_distance(mi: MeshInstance3D) -> float:
+	return subject_distance(mi)
+
+
+## Distance of a part from its FINAL place in the finished model.
+func final_distance(mi: MeshInstance3D) -> float:
+	var key := String(mi.name)
+	return part_center(mi).distance_to((targets[key] as Transform3D) * mi.get_aabb().get_center())
+
+
+func describe_target(n: Node3D) -> String:
+	if n is MeshInstance3D:
+		var m := mod_of[String(n.name)] as Mod
+		return "on the wolf's body (see the cyan ghost)" if m.in_place else "on the %s pad (cyan ghost)" % m.name
+	return "onto the wolf - the %s part is highlighted on the blueprint" % _mod_of_unit(n).name
+
+
+func module_name_of(n: Node3D) -> String:
+	return mod_of[String(n.name)].name if n is MeshInstance3D else _mod_of_unit(n).name
+
+
+# ---------------------------------------------------------------- picking / dragging
+
+## The part or finished unit under the cursor (not yet placed / attached), or null.
+func pick(cam: Camera3D, screen_pos: Vector2) -> Node3D:
+	var from := cam.project_ray_origin(screen_pos)
+	var to := from + cam.project_ray_normal(screen_pos) * 500.0
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return null
+	var n := (hit["collider"] as Node).get_parent() as Node3D
+	if n == null:
+		return null
+	if n is MeshInstance3D:
+		return null if placed.get(String(n.name), true) else n
+	if n.has_meta("module"):
+		return null if _mod_of_unit(n).attached else n
+	return null
+
+
+func begin_drag(n: Node3D, cam: Camera3D, screen_pos: Vector2) -> void:
+	_drag = n
+	_cam = cam
+	hide_hint()
+	var c := subject_center(n)
+	var plane := Plane(-cam.global_transform.basis.z, c)
+	var hit = plane.intersects_ray(cam.project_ray_origin(screen_pos), cam.project_ray_normal(screen_pos))
+	_grab_offset = c - (hit if hit != null else c)
+
+
+func update_drag(cam: Camera3D, screen_pos: Vector2) -> void:
+	if _drag == null:
+		return
+	_cam = cam
+	var c := subject_center(_drag)
+	var plane := Plane(-cam.global_transform.basis.z, c)
+	var hit = plane.intersects_ray(cam.project_ray_origin(screen_pos), cam.project_ray_normal(screen_pos))
+	if hit == null:
+		return
+	var want: Vector3 = (hit as Vector3) + _grab_offset
+	want = want.clamp(bounds.position, bounds.end)   # never let a piece fly off into space
+	_drag.global_position += want - c
+	if _is_close(_drag):
+		_preview(_drag)
+	else:
+		hide_hint()
+
+
+## Returns true if the dropped part/unit snapped into place.
+func end_drag() -> bool:
+	if _drag == null:
+		return false
+	var n := _drag
+	_drag = null
+	hide_hint()
+	return try_snap(n, _cam)
+
+
+func try_snap(n: Node3D, cam: Camera3D = null) -> bool:
+	if not _can_snap(n, cam):
+		return false
+	if n is MeshInstance3D:
+		_place(String(n.name), true)
+	else:
+		_attach_unit(_mod_of_unit(n), true)
+	return true
+
+
+func _can_snap(n: Node3D, cam: Camera3D) -> bool:
+	if n is MeshInstance3D and placed.get(String(n.name), true):
+		return false
+	var d := subject_distance(n)
+	if d <= SNAP_DISTANCE:
+		return true
+	return cam != null and d <= _far(n) and _screen_distance(cam, subject_center(n), subject_target_center(n)) <= SNAP_SCREEN_PX * (1.0 if n is MeshInstance3D else 1.6)
+
+
+func _far(n: Node3D) -> float:
+	return SNAP_FAR if n is MeshInstance3D else SNAP_FAR_UNIT
+
+
+func _is_close(n: Node3D) -> bool:
+	var d := subject_distance(n)
+	if d <= GHOST_DISTANCE:
+		return true
+	return _cam != null and d <= _far(n) and _screen_distance(_cam, subject_center(n), subject_target_center(n)) <= SNAP_SCREEN_PX * 2.0
+
+
+func _screen_distance(cam: Camera3D, a: Vector3, b: Vector3) -> float:
+	if cam.is_position_behind(a) or cam.is_position_behind(b):
+		return INF
+	return cam.unproject_position(a).distance_to(cam.unproject_position(b))
+
+
+## Debug / test helper: build everything instantly.
+func auto_place_all() -> void:
+	for m in modules:
+		for k in m.part_names:
+			if not placed[k]:
+				_place(k, false)
+		if m.unit != null and not m.attached:
+			_attach_unit(m, false)
+
+
+## Send every loose part back to its place on the tray. Returns how many moved.
+func tidy() -> int:
+	var n := 0
+	for k in parts:
+		if placed[k]:
+			continue
+		var mi := parts[k] as MeshInstance3D
+		if (mi.global_transform.origin - (tray_xf[k] as Transform3D).origin).length() < 0.01:
+			continue
+		var tw := create_tween()
+		tw.tween_property(mi, "global_transform", tray_xf[k], 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		n += 1
+	return n
+
+
+# ---------------------------------------------------------------- hints
+
+## Show where this part/unit goes. Returns the world position of its target.
+func hint_for(n: Node3D) -> Vector3:
+	_preview(n)
+	return subject_target_center(n)
+
+
+func hide_hint() -> void:
+	if _ghost:
+		_ghost.visible = false
+	_set_highlight(null)
+
+
+func _preview(n: Node3D) -> void:
+	if n is MeshInstance3D:
+		var key := String(n.name)
+		_ghost.mesh = (n as MeshInstance3D).mesh
+		_ghost.global_transform = piece_target(key)
+		_ghost.visible = true
+		_set_highlight(null)
+	else:
+		_ghost.visible = false
+		_set_highlight(_mod_of_unit(n))
+
+
+func _set_highlight(m: Mod) -> void:
+	if _highlighted != null:
+		for k in _highlighted.part_names:
+			(_ref_meshes[k] as MeshInstance3D).material_override = _bp_mat
+	_highlighted = m
+	if m != null:
+		for k in m.part_names:
+			(_ref_meshes[k] as MeshInstance3D).material_override = _hi_mat
+
+
+# ---------------------------------------------------------------- internals
+
+func _place(key: String, animate: bool) -> void:
+	var mi := parts[key] as MeshInstance3D
+	var m := mod_of[key] as Mod
+	placed[key] = true
+	_free_gates(key)
+	cut[key] = true
+	mi.material_overlay = null
+	var body := mi.get_node_or_null("PickBody")
+	if body:
+		body.queue_free()
+	var target := piece_target(key)
+	if animate:
+		var tw := create_tween()
+		tw.tween_property(mi, "global_transform", target, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_tweens[key] = tw
+	else:
+		mi.global_transform = target
+	m.placed_count += 1
+	if m.in_place:
+		(_ref_meshes[key] as MeshInstance3D).visible = false   # blueprint fills in as you build
+	_refresh_markers()
+	part_placed.emit(key, placed_count(), total())
+	if m.complete():
+		_module_done(m)
+	else:
+		_update_label(m)
+
+
+func _module_done(m: Mod) -> void:
+	if m.in_place:
+		_attach_done(m)
+		return
+	# turn the finished module into a single carryable unit sitting on its pad
+	var unit := Node3D.new()
+	unit.name = "Unit_" + m.name.replace(" ", "")
+	unit.set_meta("module", m.name)
+	add_child(unit)
+	unit.global_position = m.pad_pos
+	for k in m.part_names:
+		var pmi := parts[k] as MeshInstance3D
+		if _tweens.has(k) and (_tweens[k] as Tween).is_valid():
+			(_tweens[k] as Tween).kill()          # finish pending snaps first so nothing animates inside the unit
+			pmi.global_transform = piece_target(k)
+		pmi.reparent(unit, true)
+	var body := StaticBody3D.new()
+	body.name = "UnitBody"
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(maxf(m.size.x, MIN_PICK_SIZE), maxf(m.size.y, MIN_PICK_SIZE), maxf(m.size.z, MIN_PICK_SIZE))
+	shape.shape = box
+	body.add_child(shape)
+	unit.add_child(body)
+	m.unit = unit
+	_update_label(m)
+	module_completed.emit(m.name)
+
+
+func _attach_unit(m: Mod, animate: bool) -> void:
+	var unit := m.unit
+	var body := unit.get_node_or_null("UnitBody")
+	if body:
+		body.queue_free()
+	if animate:
+		var tw := create_tween()
+		tw.tween_property(unit, "global_position", m.center, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		unit.global_position = m.center
+	for k in m.part_names:
+		(_ref_meshes[k] as MeshInstance3D).visible = false
+	_attach_done(m)
+
+
+func _attach_done(m: Mod) -> void:
+	m.attached = true
+	_update_label(m)
+	_refresh_locks()
+	_refresh_markers()
+	if m.in_place:
+		module_completed.emit(m.name)
+	module_attached.emit(m.name, attached_count(), module_total())
+	if is_complete():
+		if _reference:
+			_reference.visible = false
+		_paint_refresh()
+		kit_completed.emit()
+
+
+func _mod_of_unit(unit: Node) -> Mod:
+	var nm: String = unit.get_meta("module")
+	for m in modules:
+		if m.name == nm:
+			return m
+	return null
+
+
+func _unshaded(c: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return mat
+
+
+func _add_pick_body(mi: MeshInstance3D) -> void:
+	var aabb := mi.get_aabb()
+	var body := StaticBody3D.new()
+	body.name = "PickBody"
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(maxf(aabb.size.x, MIN_PICK_SIZE), maxf(aabb.size.y, MIN_PICK_SIZE), maxf(aabb.size.z, MIN_PICK_SIZE))
+	shape.shape = box
+	shape.position = aabb.get_center()
+	body.add_child(shape)
+	mi.add_child(body)
+
+
+var _studio_hidden: Array = []
+
+
+## Photo studio: hide everything that is not the finished model (blueprint, pads, labels, markers...).
+func set_studio(on: bool) -> void:
+	if on:
+		_studio_hidden.clear()
+		for c in get_children():
+			var n := String(c.name)
+			if c is Node3D and (n == "Reference" or n == "Ghost" or n == "Sprue" or n == "TrayImport" or n.begins_with("Pad_") or n.begins_with("Label_")) and c.visible:
+				_studio_hidden.append(c)
+		for mi in _meshes(self):
+			var n := String(mi.name)
+			if (n.begins_with("Peg") or n.begins_with("Hole")) and mi.visible:
+				_studio_hidden.append(mi)
+		for c in _studio_hidden:
+			c.visible = false
+	else:
+		for c in _studio_hidden:
+			if is_instance_valid(c):
+				c.visible = true
+		_studio_hidden.clear()
+	for k in parts:
+		_set_pick_enabled(parts[k], not on)
+
+
+func _set_pick_enabled(mi: Node, on: bool) -> void:
+	for b in mi.get_children():
+		if b is StaticBody3D or b is Area3D:
+			for s in b.get_children():
+				if s is CollisionShape3D:
+					s.disabled = not on
+
+
+## Screen-space bounding rectangle of the built model (for photo composition).
+func screen_rect(cam: Camera3D) -> Rect2:
+	var r := Rect2()
+	var first := true
+	for k in parts:
+		var mi := parts[k] as MeshInstance3D
+		if mi == null or not mi.visible:
+			continue
+		var bb := mi.get_aabb()
+		for i in 8:
+			var p := mi.global_transform * bb.get_endpoint(i)
+			if cam.is_position_behind(p):
+				continue
+			var sp := cam.unproject_position(p)
+			if first:
+				r = Rect2(sp, Vector2.ZERO)
+				first = false
+			else:
+				r = r.expand(sp)
+	return r
+
+
+func _meshes(root: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		out.append(n as MeshInstance3D)
+	return out
+
+
+func _combined_aabb(list: Array[MeshInstance3D]) -> AABB:
+	var box := AABB()
+	var first := true
+	for mi in list:
+		var b := mi.global_transform * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+# ---------------------------------------------------------------- manual steps
+
+func steps() -> Array[Mod]:
+	var out: Array[Mod] = []
+	for nm in def.get("step_order", STEP_ORDER):
+		for m in modules:
+			if m.name == nm:
+				out.append(m)
+	for m in modules:
+		if not out.has(m):
+			out.append(m)
+	return out
+
+
+func current_module() -> Mod:
+	for m in steps():
+		if not m.attached:
+			return m
+	return null
+
+
+func step_number() -> int:
+	var i := 0
+	for m in steps():
+		i += 1
+		if not m.attached:
+			return i
+	return i
+
+
+func is_unlocked(n: Node3D) -> bool:
+	if not guided:
+		return true
+	var cm := current_module()
+	return cm == null or module_name_of(n) == cm.name
+
+
+func is_cut(n: Node3D) -> bool:
+	return n is MeshInstance3D and cut.get(String(n.name), false)
+
+
+func set_guided(on: bool) -> void:
+	guided = on
+	_refresh_locks()
+
+
+func _refresh_locks() -> void:
+	var cm := current_module()
+	for k in parts:
+		var mi := parts[k] as MeshInstance3D
+		var locked: bool = guided and cm != null and (mod_of[k] as Mod) != cm and not placed[k]
+		mi.material_overlay = _lock_mat if locked else null
+	step_changed.emit()
+
+
+# ---------------------------------------------------------------- sprue + nippers
+
+func _build_sprue() -> void:
+	_lock_mat = StandardMaterial3D.new()
+	_lock_mat.albedo_color = Color(0.08, 0.09, 0.12, 0.5)
+	_lock_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var plastic := StandardMaterial3D.new()
+	plastic.albedo_color = Color(0.62, 0.64, 0.68)
+	plastic.roughness = 0.5
+	var sprue := Node3D.new()
+	sprue.name = "Sprue"
+	add_child(sprue)
+	for k in parts:
+		var mi := parts[k] as MeshInstance3D
+		var bb := (tray_xf[k] as Transform3D) * mi.get_aabb()
+		var c := bb.get_center()
+		var pad := 0.25
+		var hx := bb.size.x / 2.0 + pad
+		var hy := bb.size.y / 2.0 + pad
+		var t := 0.07
+		# frame (stays on the tray as leftover sprue)
+		_bar(sprue, plastic, Vector3(c.x, c.y + hy, c.z), Vector3(hx * 2.0 + t, t, t))
+		_bar(sprue, plastic, Vector3(c.x, c.y - hy, c.z), Vector3(hx * 2.0 + t, t, t))
+		_bar(sprue, plastic, Vector3(c.x + hx, c.y, c.z), Vector3(t, hy * 2.0, t))
+		_bar(sprue, plastic, Vector3(c.x - hx, c.y, c.z), Vector3(t, hy * 2.0, t))
+		# gates: short plastic stalks joining the part to the frame
+		var gl: Array[MeshInstance3D] = []
+		gl.append(_bar(self, plastic, Vector3(c.x - hx / 2.0, c.y, c.z), Vector3(hx, t * 1.3, t * 1.3)))
+		gl.append(_bar(self, plastic, Vector3(c.x + hx / 2.0, c.y, c.z), Vector3(hx, t * 1.3, t * 1.3)))
+		_gates[k] = gl
+		cut[k] = false
+	_snip_player = AudioStreamPlayer.new()
+	_snip_player.stream = _make_snip_sound()
+	_snip_player.volume_db = -4.0
+	add_child(_snip_player)
+	_refresh_locks()
+
+
+func _bar(parent: Node, mat: Material, pos: Vector3, size: Vector3) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	m.mesh = b
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	m.global_position = pos
+	return m
+
+
+func _make_snip_sound() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * 0.09)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in n:
+		var env := exp(-float(i) / (rate * 0.012))
+		var v := rng.randf_range(-1.0, 1.0) * env * 0.6 + sin(i * 0.35) * env * 0.3
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
+
+
+## Nippers: clip a part off the sprue. Returns true if it was newly clipped.
+func snip(n: Node3D) -> bool:
+	if not (n is MeshInstance3D):
+		return false
+	var key := String(n.name)
+	if cut.get(key, true):
+		return false
+	cut[key] = true
+	_free_gates(key, true)
+	_refresh_markers()
+	if _snip_player:
+		_snip_player.play()
+	# little pop so the clip feels physical
+	var mi := n as MeshInstance3D
+	var tw := create_tween()
+	tw.tween_property(mi, "global_position", mi.global_position + Vector3(0, 0, -0.5), 0.08)
+	tw.tween_property(mi, "global_position", mi.global_position + Vector3(0, 0, -0.2), 0.1)
+	part_cut.emit(key)
+	return true
+
+
+func _free_gates(key: String, animate := false) -> void:
+	if not _gates.has(key):
+		return
+	for g in _gates[key]:
+		if not is_instance_valid(g):
+			continue
+		if animate:
+			var tw := create_tween()
+			tw.tween_property(g, "scale", Vector3(0.01, 0.01, 0.01), 0.12)
+			tw.tween_callback(g.queue_free)
+		else:
+			g.queue_free()
+	_gates.erase(key)
+
+
+# ---------------------------------------------------------------- peg / hole markers
+
+func _build_markers() -> void:
+	var peg_mat := _marker_mat(Color(1.0, 0.85, 0.1, 0.95))
+	var hole_mat := _marker_mat(Color(0.2, 0.9, 1.0, 0.95))
+	for d in marker_data:
+		var a := String(d["a"])
+		var b := String(d["b"])
+		if not (parts.has(a) and parts.has(b)):
+			continue
+		var pb: Array = d["p"]
+		var db: Array = d["d"]
+		var world := Vector3(pb[0], pb[2], -pb[1])          # Blender Z-up -> Godot Y-up
+		var dir := Vector3(db[0], db[2], -db[1]).normalized()
+		var r := float(d["r"])
+		var na := _marker_node(a, world + dir * 0.35, dir, r, true, peg_mat)
+		var nb := _marker_node(b, world, dir, r, false, hole_mat)
+		_markers.append({"a": a, "b": b, "na": na, "nb": nb})
+	_refresh_markers()
+
+
+func _marker_mat(c: Color) -> StandardMaterial3D:
+	var m := _unshaded(c)
+	m.no_depth_test = true
+	m.render_priority = 10
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func _marker_node(part: String, world: Vector3, dir: Vector3, r: float, is_peg: bool, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "Peg" if is_peg else "Hole"
+	if is_peg:
+		var c := CylinderMesh.new()
+		c.top_radius = r * 0.9
+		c.bottom_radius = r * 0.9
+		c.height = 0.03
+		mi.mesh = c
+	else:
+		var t := TorusMesh.new()
+		t.inner_radius = r * 0.85
+		t.outer_radius = r * 1.35
+		mi.mesh = t
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var xf := targets[part] as Transform3D
+	mi.position = xf.affine_inverse() * world
+	var ldir := (xf.basis.inverse() * dir).normalized()
+	mi.basis = Basis(Quaternion(Vector3.UP, ldir))
+	(parts[part] as MeshInstance3D).add_child(mi)
+	return mi
+
+
+## A joint is shown while it still needs plugging together, on parts you have clipped.
+func _refresh_markers() -> void:
+	for mk in _markers:
+		var a := String(mk["a"])
+		var b := String(mk["b"])
+		var ma := mod_of[a] as Mod
+		var mb := mod_of[b] as Mod
+		var show_a := false
+		var show_b := false
+		if ma == mb:
+			var open: bool = not (placed[a] and placed[b])
+			show_a = open and cut[a]
+			show_b = open and cut[b]
+		else:
+			var open: bool = ma.complete() and mb.complete() and not (ma.attached and mb.attached)
+			show_a = open
+			show_b = open
+		(mk["na"] as Node3D).visible = show_a
+		(mk["nb"] as Node3D).visible = show_b
+
+
+# ---------------------------------------------------------------- optional paint
+# The kit's real colours come from the Meshy texture (baked into vertex colours). Painting does not invent colours:
+# it brings each part from raw grey plastic to its designed colours as the player sweeps the mouse over it.
+
+const PAINT_STEPS := [
+	{"name": "Body & tail", "prefix": ["Body", "Tail"]},
+	{"name": "Legs & paws", "prefix": ["Leg_"]},
+	{"name": "Head & ears", "prefix": ["Head"]},
+	{"name": "Shoulder pods", "prefix": ["Pod"]},
+]
+const PAINT_SHADER := """
+shader_type spatial;
+uniform vec3 raw_col = vec3(0.66, 0.67, 0.69);
+uniform float prog = 0.0;
+uniform float hl = 0.0;
+uniform bool use_tex = false;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+void fragment() {
+	vec3 orig = use_tex ? texture(albedo_tex, UV).rgb : COLOR.rgb;
+	vec3 col = mix(raw_col, orig, prog);
+	float pulse = 0.5 + 0.5 * sin(TIME * 5.0);
+	float glow = hl * (1.0 - prog);
+	col = mix(col, vec3(0.2, 0.9, 1.0), glow * (0.22 + 0.3 * pulse));
+	ALBEDO = col;
+	ROUGHNESS = mix(0.9, 0.5, prog);
+	EMISSION = vec3(0.1, 0.7, 0.9) * glow * pulse * 0.2;
+}
+"""
+
+var paint_enabled := false
+var paint_step := 0
+var _paint_shader: Shader
+var _paint_mats: Dictionary = {}   # part -> ShaderMaterial
+var _paint_prog: Dictionary = {}   # part -> float 0..1
+
+
+func paint_group(k: String) -> int:
+	for i in paint_steps().size():
+		for p in paint_steps()[i]["prefix"]:
+			if k.begins_with(p):
+				return i
+	return paint_steps().size() - 1
+
+
+func _ensure_paint() -> void:
+	if _paint_shader != null:
+		return
+	_paint_shader = Shader.new()
+	_paint_shader.code = PAINT_SHADER
+	for k in parts:
+		var m := ShaderMaterial.new()
+		m.shader = _paint_shader
+		if _albedo_tex != null:
+			m.set_shader_parameter("use_tex", true)
+			m.set_shader_parameter("albedo_tex", _albedo_tex)
+		_paint_mats[k] = m
+		_paint_prog[k] = 0.0
+
+
+func set_paint_enabled(on: bool) -> void:
+	paint_enabled = on
+	paint_step = 0
+	if on:
+		_ensure_paint()
+		for k in parts:
+			_paint_prog[k] = 0.0
+			(_paint_mats[k] as ShaderMaterial).set_shader_parameter("prog", 0.0)
+	for k in parts:
+		(parts[k] as MeshInstance3D).material_override = _paint_mats[k] if on else null
+	_paint_refresh()
+
+
+func paint_pending() -> bool:
+	return paint_enabled and paint_step < paint_steps().size()
+
+
+func finish_pending() -> bool:
+	return paint_pending() or sticker_pending()
+
+
+## Parts of the current paint step.
+func paint_required() -> Array:
+	var out: Array = []
+	if not paint_pending():
+		return out
+	for k in parts:
+		if paint_group(k) == paint_step:
+			out.append(k)
+	return out
+
+
+## [done, total] parts of the current step.
+func paint_progress() -> Vector2i:
+	var req := paint_required()
+	var done := 0
+	for k in req:
+		if (_paint_prog[k] as float) >= 1.0:
+			done += 1
+	return Vector2i(done, req.size())
+
+
+func _paint_refresh() -> void:
+	var on := paint_pending()
+	for k in _paint_mats:
+		var glow := on and paint_group(k) == paint_step and (_paint_prog[k] as float) < 1.0
+		(_paint_mats[k] as ShaderMaterial).set_shader_parameter("hl", 1.0 if glow else 0.0)
+	# spray targets only exist while painting (so they never block picking up pieces)
+	var want := on and is_complete()
+	for k in parts:
+		var mi := parts[k] as MeshInstance3D
+		var b := mi.get_node_or_null("PaintBody")
+		if want and b == null:
+			var aabb := mi.get_aabb()
+			var body := StaticBody3D.new()
+			body.name = "PaintBody"
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = aabb.size.max(Vector3(0.2, 0.2, 0.2))
+			shape.shape = box
+			shape.position = aabb.get_center()
+			body.add_child(shape)
+			mi.add_child(body)
+		elif not want and b != null:
+			b.queue_free()
+	paint_changed.emit()
+
+
+## The part under the mouse (only while the kit is being painted), or "".
+func part_at(cam: Camera3D, screen_pos: Vector2) -> String:
+	var from := cam.project_ray_origin(screen_pos)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(screen_pos) * 500.0))
+	if hit.is_empty():
+		return ""
+	var n := (hit["collider"] as Node).get_parent()
+	return String(n.name) if n is MeshInstance3D and parts.has(String(n.name)) else ""
+
+
+## Airbrush: call every frame the mouse is held over a part.
+func spray(key: String, dt: float) -> void:
+	if not (is_complete() and paint_pending()) or key == "" or paint_group(key) != paint_step:
+		return
+	var pr := _paint_prog[key] as float
+	if pr >= 1.0:
+		return
+	pr = minf(1.0, pr + dt * 0.9)
+	_paint_prog[key] = pr
+	(_paint_mats[key] as ShaderMaterial).set_shader_parameter("prog", pr)
+	if pr >= 1.0:
+		(_paint_mats[key] as ShaderMaterial).set_shader_parameter("hl", 0.0)
+		if _snip_player:
+			_snip_player.play()
+		var pg := paint_progress()
+		if pg.x >= pg.y:
+			paint_step += 1
+			_paint_refresh()
+		else:
+			paint_changed.emit()
+
+
+# ---------------------------------------------------------------- optional stickers (fixed placement, one at a time)
+
+const STICKER_NAMES := {"num": "Number 03", "wolf": "Wolf emblem", "warn": "Warning triangle", "stripes": "Orange slashes", "dstripes": "Dark slashes"}
+var stickers_enabled := false
+var sticker_done := 0
+var _stk: Array = []   # [{tex, side, part, node, normal}]
+
+
+func _build_stickers() -> void:
+	if sticker_scene == null:
+		return
+	var root := sticker_scene.instantiate() as Node3D
+	add_child(root)
+	var found: Array = []
+	for mi in _meshes(root):
+		var bits := String(mi.name).split("__")
+		if bits.size() < 2 or not parts.has(bits[1]):
+			continue
+		var head := bits[0].split("_")     # Stk, NN, tex, side
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = load("res://assets/kits/wolf/stickers/%s.png" % head[2])
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.roughness = 0.4
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+		var g := mi.global_transform
+		var arrays := mi.mesh.surface_get_arrays(0)
+		var nsum := Vector3.ZERO
+		for nv in arrays[Mesh.ARRAY_NORMAL]:
+			nsum += nv
+		var normal := (g.basis * nsum).normalized()
+		mi.get_parent().remove_child(mi)
+		var part := parts[bits[1]] as MeshInstance3D
+		part.add_child(mi)
+		mi.transform = (targets[bits[1]] as Transform3D).affine_inverse() * g
+		mi.material_override = mat
+		mi.visible = false
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		found.append({"idx": int(head[1]), "tex": head[2], "side": head[3], "part": bits[1], "node": mi, "normal": normal})
+	found.sort_custom(func(a, b): return a["idx"] < b["idx"])
+	_stk = found
+	root.queue_free()
+
+
+func set_stickers_enabled(on: bool) -> void:
+	stickers_enabled = on
+	sticker_done = 0
+	for e in _stk:
+		(e["node"] as GeometryInstance3D).visible = false
+		(e["node"] as GeometryInstance3D).transparency = 0.0
+	paint_changed.emit()
+
+
+func sticker_pending() -> bool:
+	return stickers_enabled and sticker_done < _stk.size()
+
+
+func sticker_total() -> int:
+	return _stk.size()
+
+
+func sticker_entry(i: int) -> Dictionary:
+	return _stk[i] if i >= 0 and i < _stk.size() else {}
+
+
+func sticker_label(i: int) -> String:
+	var e := sticker_entry(i)
+	if e.is_empty():
+		return ""
+	var side := "left" if e["side"] == "L" else "right"
+	var part := String(e["part"]).replace("_", " ").replace(" L ", " ").replace(" R ", " ")
+	return "%s - %s side, %s" % [STICKER_NAMES.get(e["tex"], e["tex"]), side, part]
+
+
+func sticker_texture(i: int) -> Texture2D:
+	var e := sticker_entry(i)
+	return load("res://assets/kits/wolf/stickers/%s.png" % e["tex"]) if not e.is_empty() else null
+
+
+func sticker_target(i: int) -> Vector3:
+	var n := sticker_entry(i)["node"] as MeshInstance3D
+	return n.global_transform * n.get_aabb().get_center()
+
+
+func sticker_normal(i: int) -> Vector3:
+	return (sticker_entry(i)["normal"] as Vector3)
+
+
+## Click on the blinking spot to stick the current sticker.
+func try_place_sticker(cam: Camera3D, screen_pos: Vector2) -> bool:
+	if not (is_complete() and not paint_pending() and sticker_pending()):
+		return false
+	var c := sticker_target(sticker_done)
+	if cam.is_position_behind(c) or cam.unproject_position(c).distance_to(screen_pos) > 80.0:
+		return false
+	var n := sticker_entry(sticker_done)["node"] as GeometryInstance3D
+	n.transparency = 0.6
+	create_tween().tween_property(n, "transparency", 0.0, 0.25)
+	sticker_done += 1
+	if _snip_player:
+		_snip_player.play()
+	paint_changed.emit()
+	return true
+
+
+func _process(dt: float) -> void:
+	_time += dt
+	if is_complete() and not paint_pending() and sticker_pending():
+		var n := sticker_entry(sticker_done)["node"] as GeometryInstance3D
+		n.visible = true
+		n.transparency = 0.5 + 0.4 * sin(_time * 7.0)
+
+
+## Debug / test helper: finish the current paint step instantly.
+func debug_finish_coat() -> void:
+	if not paint_pending():
+		return
+	for key in paint_required():
+		_paint_prog[key] = 1.0
+		(_paint_mats[key] as ShaderMaterial).set_shader_parameter("prog", 1.0)
+	paint_step += 1
+	_paint_refresh()
+
+
+## Debug / test helper: stick the next sticker.
+func debug_place_sticker() -> void:
+	if sticker_pending() and not paint_pending():
+		(sticker_entry(sticker_done)["node"] as GeometryInstance3D).transparency = 0.0
+		sticker_done += 1
+		paint_changed.emit()

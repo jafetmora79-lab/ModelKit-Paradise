@@ -1,0 +1,1094 @@
+{
+ "parts": {
+  "0": {
+   "module": "Head",
+   "comps": [
+    0,
+    56,
+    57,
+    58,
+    59,
+    60,
+    62,
+    82,
+    85,
+    88,
+    90,
+    92,
+    94,
+    95
+   ],
+   "faces": 3516
+  },
+  "1": {
+   "module": "Chassis",
+   "comps": [
+    1,
+    76
+   ],
+   "faces": 1542
+  },
+  "2": {
+   "module": "Hind Leg L",
+   "comps": [
+    2
+   ],
+   "faces": 1341
+  },
+  "3": {
+   "module": "Hind Leg R",
+   "comps": [
+    3
+   ],
+   "faces": 1306
+  },
+  "4": {
+   "module": "Tail",
+   "comps": [
+    4
+   ],
+   "faces": 1174
+  },
+  "5": {
+   "module": "Weapon",
+   "comps": [
+    5,
+    77
+   ],
+   "faces": 730
+  },
+  "6": {
+   "module": "Head",
+   "comps": [
+    6
+   ],
+   "faces": 598
+  },
+  "7": {
+   "module": "Head",
+   "comps": [
+    7
+   ],
+   "faces": 598
+  },
+  "8": {
+   "module": "Front Leg L",
+   "comps": [
+    8,
+    79,
+    81
+   ],
+   "faces": 606
+  },
+  "9": {
+   "module": "Front Leg R",
+   "comps": [
+    9,
+    78,
+    80
+   ],
+   "faces": 576
+  },
+  "10": {
+   "module": "Front Leg L",
+   "comps": [
+    10,
+    65
+   ],
+   "faces": 528
+  },
+  "11": {
+   "module": "Hind Leg R",
+   "comps": [
+    11
+   ],
+   "faces": 454
+  },
+  "12": {
+   "module": "Front Leg R",
+   "comps": [
+    12
+   ],
+   "faces": 432
+  },
+  "13": {
+   "module": "Hind Leg L",
+   "comps": [
+    13
+   ],
+   "faces": 410
+  },
+  "14": {
+   "module": "Head",
+   "comps": [
+    14,
+    86,
+    87
+   ],
+   "faces": 428
+  },
+  "15": {
+   "module": "Head",
+   "comps": [
+    15,
+    91
+   ],
+   "faces": 356
+  },
+  "16": {
+   "module": "Front Leg L",
+   "comps": [
+    16
+   ],
+   "faces": 354
+  },
+  "17": {
+   "module": "Front Leg R",
+   "comps": [
+    17
+   ],
+   "faces": 339
+  },
+  "18": {
+   "module": "Hind Leg R",
+   "comps": [
+    18
+   ],
+   "faces": 318
+  },
+  "19": {
+   "module": "Head",
+   "comps": [
+    19
+   ],
+   "faces": 314
+  },
+  "20": {
+   "module": "Head",
+   "comps": [
+    20
+   ],
+   "faces": 306
+  },
+  "21": {
+   "module": "Head",
+   "comps": [
+    21
+   ],
+   "faces": 290
+  },
+  "22": {
+   "module": "Chassis",
+   "comps": [
+    22
+   ],
+   "faces": 264
+  },
+  "23": {
+   "module": "Chassis",
+   "comps": [
+    23
+   ],
+   "faces": 258
+  },
+  "24": {
+   "module": "Head",
+   "comps": [
+    24,
+    93
+   ],
+   "faces": 257
+  },
+  "25": {
+   "module": "Head",
+   "comps": [
+    25
+   ],
+   "faces": 254
+  },
+  "26": {
+   "module": "Head",
+   "comps": [
+    26
+   ],
+   "faces": 247
+  },
+  "27": {
+   "module": "Head",
+   "comps": [
+    27
+   ],
+   "faces": 245
+  },
+  "28": {
+   "module": "Head",
+   "comps": [
+    28,
+    89
+   ],
+   "faces": 224
+  },
+  "29": {
+   "module": "Hind Leg R",
+   "comps": [
+    29,
+    69,
+    75
+   ],
+   "faces": 306
+  },
+  "30": {
+   "module": "Head",
+   "comps": [
+    30
+   ],
+   "faces": 186
+  },
+  "31": {
+   "module": "Chassis",
+   "comps": [
+    31,
+    63,
+    83
+   ],
+   "faces": 266
+  },
+  "32": {
+   "module": "Chassis",
+   "comps": [
+    32,
+    64,
+    84
+   ],
+   "faces": 266
+  },
+  "33": {
+   "module": "Hind Leg L",
+   "comps": [
+    33,
+    70
+   ],
+   "faces": 242
+  },
+  "34": {
+   "module": "Front Leg L",
+   "comps": [
+    34,
+    74
+   ],
+   "faces": 232
+  },
+  "35": {
+   "module": "Front Leg R",
+   "comps": [
+    35,
+    66,
+    71
+   ],
+   "faces": 294
+  },
+  "36": {
+   "module": "Head",
+   "comps": [
+    36
+   ],
+   "faces": 182
+  },
+  "37": {
+   "module": "Tail",
+   "comps": [
+    37
+   ],
+   "faces": 180
+  },
+  "38": {
+   "module": "Chassis",
+   "comps": [
+    38
+   ],
+   "faces": 176
+  },
+  "39": {
+   "module": "Chassis",
+   "comps": [
+    39
+   ],
+   "faces": 176
+  },
+  "40": {
+   "module": "Hind Leg L",
+   "comps": [
+    40
+   ],
+   "faces": 168
+  },
+  "41": {
+   "module": "Hind Leg L",
+   "comps": [
+    41
+   ],
+   "faces": 146
+  },
+  "42": {
+   "module": "Head",
+   "comps": [
+    42
+   ],
+   "faces": 144
+  },
+  "43": {
+   "module": "Head",
+   "comps": [
+    43
+   ],
+   "faces": 144
+  },
+  "44": {
+   "module": "Head",
+   "comps": [
+    44
+   ],
+   "faces": 126
+  },
+  "45": {
+   "module": "Head",
+   "comps": [
+    45
+   ],
+   "faces": 126
+  },
+  "46": {
+   "module": "Chassis",
+   "comps": [
+    46
+   ],
+   "faces": 126
+  },
+  "47": {
+   "module": "Chassis",
+   "comps": [
+    47,
+    72
+   ],
+   "faces": 177
+  },
+  "48": {
+   "module": "Front Leg L",
+   "comps": [
+    48
+   ],
+   "faces": 124
+  },
+  "49": {
+   "module": "Head",
+   "comps": [
+    49
+   ],
+   "faces": 122
+  },
+  "50": {
+   "module": "Head",
+   "comps": [
+    50
+   ],
+   "faces": 122
+  },
+  "51": {
+   "module": "Front Leg R",
+   "comps": [
+    51
+   ],
+   "faces": 122
+  },
+  "52": {
+   "module": "Hind Leg R",
+   "comps": [
+    52
+   ],
+   "faces": 122
+  },
+  "53": {
+   "module": "Hind Leg L",
+   "comps": [
+    53
+   ],
+   "faces": 120
+  },
+  "54": {
+   "module": "Chassis",
+   "comps": [
+    54
+   ],
+   "faces": 112
+  },
+  "55": {
+   "module": "Chassis",
+   "comps": [
+    55
+   ],
+   "faces": 108
+  },
+  "67": {
+   "module": "Chassis",
+   "comps": [
+    61,
+    73
+   ],
+   "faces": 116
+  },
+  "73": {
+   "module": "Tail",
+   "comps": [
+    67
+   ],
+   "faces": 60
+  },
+  "68": {
+   "module": "Hind Leg L",
+   "comps": [
+    68
+   ],
+   "faces": 60
+  }
+ },
+ "connectors": [
+  {
+   "child": 0,
+   "parent": 1,
+   "type": "ball",
+   "pos": [
+    -0.2323,
+    -0.0029,
+    0.0659
+   ],
+   "kind": "module"
+  },
+  {
+   "child": 8,
+   "parent": 22,
+   "type": "ball",
+   "pos": [
+    -0.2154,
+    -0.1215,
+    -0.078
+   ],
+   "kind": "module"
+  },
+  {
+   "child": 9,
+   "parent": 54,
+   "type": "ball",
+   "pos": [
+    -0.1797,
+    0.1011,
+    -0.0537
+   ],
+   "kind": "module"
+  },
+  {
+   "child": 2,
+   "parent": 31,
+   "type": "ball",
+   "pos": [
+    0.1062,
+    -0.0955,
+    0.0347
+   ],
+   "kind": "module"
+  },
+  {
+   "child": 3,
+   "parent": 32,
+   "type": "ball",
+   "pos": [
+    0.1134,
+    0.0998,
+    0.0248
+   ],
+   "kind": "module"
+  },
+  {
+   "child": 4,
+   "parent": 1,
+   "type": "ball",
+   "pos": [
+    0.181,
+    0.0005,
+    0.056
+   ],
+   "kind": "module"
+  },
+  {
+   "child": 5,
+   "parent": 47,
+   "type": "keyed",
+   "pos": [
+    0.085,
+    0.0255,
+    0.1255
+   ],
+   "kind": "module"
+  },
+  {
+   "child": 31,
+   "parent": 1,
+   "type": "peg",
+   "pos": [
+    0.095,
+    -0.0535,
+    -0.0085
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 32,
+   "parent": 1,
+   "type": "peg",
+   "pos": [
+    0.0952,
+    0.0549,
+    -0.0085
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 38,
+   "parent": 1,
+   "type": "peg",
+   "pos": [
+    -0.1795,
+    0.0689,
+    -0.0084
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 39,
+   "parent": 1,
+   "type": "peg",
+   "pos": [
+    -0.1792,
+    -0.0645,
+    -0.0093
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 47,
+   "parent": 1,
+   "type": "tabs",
+   "pos": [
+    0.1143,
+    0.0365,
+    0.083
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 67,
+   "parent": 1,
+   "type": "peg",
+   "pos": [
+    0.051,
+    -0.0364,
+    0.0818
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 23,
+   "parent": 38,
+   "type": "peg",
+   "pos": [
+    -0.1973,
+    0.0857,
+    -0.0212
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 54,
+   "parent": 38,
+   "type": "peg",
+   "pos": [
+    -0.1826,
+    0.0828,
+    -0.0271
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 55,
+   "parent": 39,
+   "type": "peg",
+   "pos": [
+    -0.1825,
+    -0.0798,
+    -0.0266
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 22,
+   "parent": 55,
+   "type": "peg",
+   "pos": [
+    -0.2007,
+    -0.0937,
+    -0.0437
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 46,
+   "parent": 1,
+   "type": "peg",
+   "pos": [
+    -0.0785,
+    0.0015,
+    0.0595
+   ],
+   "kind": "part-floating"
+  },
+  {
+   "child": 6,
+   "parent": 0,
+   "type": "tabs",
+   "pos": [
+    -0.381,
+    0.0286,
+    0.098
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 7,
+   "parent": 0,
+   "type": "tabs",
+   "pos": [
+    -0.381,
+    -0.0247,
+    0.098
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 15,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.3551,
+    0.004,
+    0.007
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 19,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.3301,
+    0.0022,
+    0.0176
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 20,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.391,
+    0.002,
+    0.1283
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 24,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.3771,
+    -0.0472,
+    0.0248
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 25,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.3748,
+    0.0476,
+    0.0215
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 26,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.3556,
+    0.0429,
+    0.0205
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 27,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.3584,
+    -0.0407,
+    0.0227
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 28,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.3657,
+    0.0544,
+    0.035
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 30,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.2771,
+    -0.0562,
+    0.0765
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 36,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.2791,
+    0.062,
+    0.0765
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 42,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.3443,
+    0.0744,
+    0.0593
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 43,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.35,
+    -0.07,
+    0.0555
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 44,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.4421,
+    -0.0179,
+    0.008
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 45,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.4429,
+    0.0225,
+    0.0109
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 49,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.4177,
+    -0.0317,
+    0.0674
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 50,
+   "parent": 0,
+   "type": "peg",
+   "pos": [
+    -0.4246,
+    0.041,
+    0.0635
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 21,
+   "parent": 20,
+   "type": "tabs",
+   "pos": [
+    -0.3377,
+    0.003,
+    0.1531
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 14,
+   "parent": 36,
+   "type": "peg",
+   "pos": [
+    -0.236,
+    0.0315,
+    0.1165
+   ],
+   "kind": "part-floating"
+  },
+  {
+   "child": 16,
+   "parent": 8,
+   "type": "hinge",
+   "pos": [
+    -0.197,
+    -0.1152,
+    -0.1058
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 10,
+   "parent": 16,
+   "type": "hinge",
+   "pos": [
+    -0.2659,
+    -0.1207,
+    -0.1798
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 34,
+   "parent": 10,
+   "type": "peg",
+   "pos": [
+    -0.2847,
+    -0.1233,
+    -0.2336
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 48,
+   "parent": 34,
+   "type": "peg",
+   "pos": [
+    -0.3286,
+    -0.131,
+    -0.2112
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 17,
+   "parent": 9,
+   "type": "hinge",
+   "pos": [
+    -0.1915,
+    0.1174,
+    -0.1083
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 12,
+   "parent": 17,
+   "type": "hinge",
+   "pos": [
+    -0.2632,
+    0.1294,
+    -0.1799
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 35,
+   "parent": 12,
+   "type": "peg",
+   "pos": [
+    -0.2747,
+    0.1772,
+    -0.2229
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 51,
+   "parent": 35,
+   "type": "peg",
+   "pos": [
+    -0.3273,
+    0.1437,
+    -0.2098
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 40,
+   "parent": 2,
+   "type": "peg",
+   "pos": [
+    0.2091,
+    -0.1243,
+    -0.1087
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 41,
+   "parent": 2,
+   "type": "peg",
+   "pos": [
+    0.219,
+    -0.1177,
+    -0.0886
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 13,
+   "parent": 40,
+   "type": "hinge",
+   "pos": [
+    0.1957,
+    -0.1313,
+    -0.1721
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 33,
+   "parent": 13,
+   "type": "peg",
+   "pos": [
+    0.1715,
+    -0.1385,
+    -0.206
+   ],
+   "kind": "part-floating"
+  },
+  {
+   "child": 53,
+   "parent": 33,
+   "type": "peg",
+   "pos": [
+    0.129,
+    -0.144,
+    -0.2275
+   ],
+   "kind": "part-floating"
+  },
+  {
+   "child": 68,
+   "parent": 13,
+   "type": "peg",
+   "pos": [
+    0.198,
+    -0.1355,
+    -0.2085
+   ],
+   "kind": "part-floating"
+  },
+  {
+   "child": 18,
+   "parent": 3,
+   "type": "hinge",
+   "pos": [
+    0.2126,
+    0.1283,
+    -0.1278
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 11,
+   "parent": 18,
+   "type": "hinge",
+   "pos": [
+    0.2015,
+    0.1289,
+    -0.1839
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 29,
+   "parent": 11,
+   "type": "peg",
+   "pos": [
+    0.183,
+    0.133,
+    -0.209
+   ],
+   "kind": "part-floating"
+  },
+  {
+   "child": 52,
+   "parent": 29,
+   "type": "peg",
+   "pos": [
+    0.1515,
+    0.134,
+    -0.2215
+   ],
+   "kind": "part-floating"
+  },
+  {
+   "child": 37,
+   "parent": 4,
+   "type": "peg",
+   "pos": [
+    0.4584,
+    -0.0079,
+    0.0757
+   ],
+   "kind": "part"
+  },
+  {
+   "child": 73,
+   "parent": 4,
+   "type": "peg",
+   "pos": [
+    0.253,
+    -0.022,
+    0.0555
+   ],
+   "kind": "part-floating"
+  }
+ ]
+}

@@ -121,6 +121,16 @@ func _fill_shop() -> void:
 			_start(id))
 		_menu_box.add_child(b)
 		_menu_box.move_child(b, _menu_box.get_child_count() - 2)
+	# testing shortcut while the kits are being tuned
+	var tb := Button.new()
+	tb.text = "TEST: +50 followers, +$500"
+	tb.focus_mode = Control.FOCUS_NONE
+	tb.pressed.connect(func():
+		economy.followers += 50
+		economy.money += 500
+		_fill_shop())
+	_menu_box.add_child(tb)
+	_menu_box.move_child(tb, _menu_box.get_child_count() - 2)
 
 
 func _start(id: String) -> void:

@@ -1,0 +1,72 @@
+{
+ "name": "quadruped",
+ "doc": "Rules run top to bottom, first match wins. Variables are per welded island, in body-normalised coordinates: u 0=nose..1=tail, v -1..1 across the body (+ = creature's right), w 0=ground..1=top; c_* = centroid, lo_*/hi_* = extent, span_* = extent size; faces, closed, flat (thinnest bbox side / longest), disc (1 if round, short, closed). {side} becomes L/R from the sign of c_v.",
+ "modules": [
+  {
+   "name": "Top Mount",
+   "rule": "lo_w > 0.66 and faces > 300 and span_u > 0.25",
+   "connector": "keyed",
+   "order": 9,
+   "limb": false
+  },
+  {
+   "name": "Tail",
+   "rule": "lo_u > 0.62 and span_v < 0.25 and c_w > 0.3 and hi_u > 0.8",
+   "connector": "peg",
+   "order": 7,
+   "limb": false
+  },
+  {
+   "name": "Head",
+   "rule": "c_u < 0.29 and c_w > 0.35",
+   "connector": "peg",
+   "order": 2,
+   "limb": false
+  },
+  {
+   "name": "Front Leg {side}",
+   "rule": "c_u < 0.45 and c_w < 0.38 and abs(c_v) > 0.15",
+   "connector": "peg",
+   "order": 3,
+   "limb": true
+  },
+  {
+   "name": "Hind Leg {side}",
+   "rule": "c_u > 0.5 and c_w < 0.38 and abs(c_v) > 0.15",
+   "connector": "peg",
+   "order": 5,
+   "limb": true
+  },
+  {
+   "name": "Chassis",
+   "rule": "True",
+   "connector": "root",
+   "order": 1,
+   "limb": false
+  }
+ ],
+ "part_rules": [
+  {
+   "connector": "axle",
+   "rule": "disc == 1"
+  },
+  {
+   "connector": "tabs",
+   "rule": "flat < 0.22"
+  },
+  {
+   "connector": "peg",
+   "rule": "True"
+  }
+ ],
+ "fused_island_faces": 900,
+ "tiny_island_faces": 90,
+ "small_island_vote_faces": 250,
+ "target_parts": [
+  30,
+  36
+ ],
+ "armor_follow_faces": 1000,
+ "max_necks": 14,
+ "neck_min_conf": 0.25
+}

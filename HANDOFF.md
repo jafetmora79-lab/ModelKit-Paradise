@@ -18,6 +18,9 @@ Engine: Godot 4.5, GDScript. Ships as a **web build** (Compatibility renderer). 
 | Save | `user://save.json` (money, followers, kits_built, owned, posts incl. base64 thumbs) |
 | Hosting | Private artifact page. See "Web build" below |
 
+## Kit pipeline V2 (in progress)
+See `tools/kitpipe/README.md`, `docs/lion/v1/` (previews) and `configs/lion/kit.config.json`. Planning stages work for the lion (36 parts); geometry generation is not built yet.
+
 ## Next steps (suggested order)
 1. **Articulated posing** in the studio (rigid parts pivoting on peg joints; presets stand/stride/crouch/attack). Do NOT use Meshy's auto-rigger - kits are separate rigid parts.
 2. More kits (see `docs/PIPELINE.md`) + rhino stickers + paint the remaining rhino regions with the Region Painter.

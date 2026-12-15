@@ -49,6 +49,9 @@ func _ready() -> void:
 				for id in KitDefs.IDS:
 					if not economy.owned.has(id):
 						economy.owned.append(id)
+			if "boost=1" in q:
+				economy.followers = maxi(economy.followers, 50)
+				economy.money = maxi(economy.money, 500)
 			for id in KitDefs.IDS:
 				if ("kit=" + id) in q:
 					KitDefs.selected = id

@@ -1,0 +1,66 @@
+{
+ "sel": [
+  {
+   "role": "structural peg (head)",
+   "parent": 1,
+   "child": 1000,
+   "pos": [
+    -0.19117807108476614,
+    -0.018719517771191532,
+    -0.008460964457616939
+   ],
+   "axis": [
+    0.6743,
+    0.6685,
+    -0.3139
+   ],
+   "radius": 0.013600453734397888,
+   "length": 0.03536117970943451,
+   "type": "peg"
+  },
+  {
+   "role": "mechanical axle (leg)",
+   "parent": 4001,
+   "child": 4002,
+   "pos": [
+    0.03397807108476612,
+    0.03147807108476612,
+    0.0264
+   ],
+   "axis": [
+    0.0216,
+    -0.9998,
+    0.001
+   ],
+   "radius": 0.01,
+   "length": 0.026000000000000002,
+   "type": "axle"
+  },
+  {
+   "role": "keyed mount (weapon)",
+   "parent": 1,
+   "child": 5,
+   "pos": [
+    0.10264144668642541,
+    0.0017,
+    0.16224144668642543
+   ],
+   "axis": [
+    0.0351,
+    -0.0002,
+    -0.9994
+   ],
+   "radius": 0.01210889294743538,
+   "length": 0.03148312166333199,
+   "type": "keyed"
+  }
+ ],
+ "files": [
+  "Chassis_Block_01.glb",
+  "Top_Mount_Spike_01.glb",
+  "Head_Group_04.glb",
+  "Hind_Leg_R_Block_01.glb",
+  "Hind_Leg_R_Group_01.glb",
+  "Remainder.glb"
+ ]
+}

@@ -985,6 +985,7 @@
    "faces": 1
   }
  },
+ "corrections": {},
  "modules": {
   "Head": {
    "root": 1000,
@@ -996,10 +997,8 @@
     7,
     14,
     15,
-    19,
     20,
-    25,
-    28
+    25
    ],
    "order": 2,
    "connector": "peg"
@@ -1008,7 +1007,6 @@
    "root": 1,
    "parts": [
     1,
-    3002,
     5004
    ],
    "order": 1,
@@ -1019,8 +1017,10 @@
    "parts": [
     3000,
     3001,
+    3002,
     13,
-    33
+    33,
+    61
    ],
    "order": 5,
    "connector": "peg"
@@ -1032,7 +1032,8 @@
     4001,
     4002,
     11,
-    29
+    29,
+    47
    ],
    "order": 5,
    "connector": "peg"
@@ -1057,12 +1058,12 @@
    "connector": "keyed"
   },
   "Front Leg L": {
-   "root": 8,
+   "root": 10,
    "parts": [
     8,
     10,
-    22,
-    34
+    16,
+    39
    ],
    "order": 3,
    "connector": "peg"
@@ -1072,8 +1073,8 @@
    "parts": [
     9,
     12,
-    23,
-    35
+    35,
+    38
    ],
    "order": 3,
    "connector": "peg"
@@ -1097,7 +1098,7 @@
     1000
    ],
    "faces": 2457,
-   "name": "Head_Group_02",
+   "name": "Head_Group_04",
    "var": {
     "c_u": 0.19,
     "c_v": -0.377,
@@ -1145,7 +1146,7 @@
     "flat": 0.378,
     "disc": 0.0
    },
-   "connector": "axle",
+   "connector": "peg",
    "parent": 1000
   },
   "1002": {
@@ -1161,7 +1162,7 @@
     1002
    ],
    "faces": 1514,
-   "name": "Head_Group_03",
+   "name": "Head_Group_05",
    "var": {
     "c_u": 0.201,
     "c_v": 0.409,
@@ -1178,30 +1179,18 @@
     "flat": 0.639,
     "disc": 0.0
    },
-   "connector": "axle",
+   "connector": "peg",
    "parent": 1001
   },
   "1": {
    "module": "Chassis",
    "islands": [
     1,
-    32,
-    38,
-    39,
     46,
-    47,
-    54,
-    55,
-    61,
-    64,
-    67,
-    72,
-    73,
-    76,
-    84
+    76
    ],
-   "faces": 2859,
-   "name": "Chassis_Group_01",
+   "faces": 1668,
+   "name": "Chassis_Block_01",
    "var": {
     "c_u": 0.44,
     "c_v": 0.01,
@@ -1274,7 +1263,7 @@
    "parent": 3000
   },
   "3002": {
-   "module": "Chassis",
+   "module": "Hind Leg L",
    "islands": [
     31,
     63,
@@ -1282,7 +1271,7 @@
     3002
    ],
    "faces": 639,
-   "name": "Chassis_Group_02",
+   "name": "Hind_Leg_L_Group_01",
    "var": {
     "c_u": 0.599,
     "c_v": -0.602,
@@ -1300,7 +1289,7 @@
     "disc": 0.0
    },
    "connector": "axle",
-   "parent": 1
+   "parent": 3001
   },
   "4000": {
    "module": "Hind Leg R",
@@ -1309,7 +1298,7 @@
     4000
    ],
    "faces": 859,
-   "name": "Hind_Leg_R_Block_05",
+   "name": "Hind_Leg_R_Block_04",
    "var": {
     "c_u": 0.703,
     "c_v": 0.671,
@@ -1326,7 +1315,7 @@
     "flat": 0.89,
     "disc": 0.0
    },
-   "connector": "axle",
+   "connector": "peg",
    "parent": 1
   },
   "4001": {
@@ -1335,7 +1324,7 @@
     4001
    ],
    "faces": 467,
-   "name": "Hind_Leg_R_Block_02",
+   "name": "Hind_Leg_R_Block_01",
    "var": {
     "c_u": 0.631,
     "c_v": 0.649,
@@ -1358,10 +1347,13 @@
   "4002": {
    "module": "Hind Leg R",
    "islands": [
+    32,
+    64,
+    84,
     4002
    ],
-   "faces": 298,
-   "name": "Hind_Leg_R_Block_01",
+   "faces": 564,
+   "name": "Hind_Leg_R_Group_01",
    "var": {
     "c_u": 0.602,
     "c_v": 0.622,
@@ -1378,7 +1370,7 @@
     "flat": 0.464,
     "disc": 0.0
    },
-   "connector": "peg",
+   "connector": "axle",
    "parent": 4001
   },
   "5000": {
@@ -1492,7 +1484,7 @@
     5004
    ],
    "faces": 182,
-   "name": "Chassis_Block_01",
+   "name": "Chassis_Block_02",
    "var": {
     "c_u": 0.672,
     "c_v": 0.003,
@@ -1595,12 +1587,12 @@
    "module": "Front Leg L",
    "islands": [
     8,
-    16,
+    22,
     79,
     81
    ],
-   "faces": 960,
-   "name": "Front_Leg_L_Group_01",
+   "faces": 870,
+   "name": "Front_Leg_L_Group_02",
    "var": {
     "c_u": 0.314,
     "c_v": -0.613,
@@ -1615,20 +1607,21 @@
     "faces": 544.0,
     "closed": 0.0,
     "flat": 0.833,
-    "disc": 0.0
+    "disc": 1.0
    },
    "connector": "axle",
-   "parent": 1
+   "parent": 16
   },
   "9": {
    "module": "Front Leg R",
    "islands": [
     9,
     17,
+    23,
     78,
     80
    ],
-   "faces": 915,
+   "faces": 1173,
    "name": "Front_Leg_R_Group_01",
    "var": {
     "c_u": 0.315,
@@ -1644,19 +1637,22 @@
     "faces": 512.0,
     "closed": 1.0,
     "flat": 0.851,
-    "disc": 0.0
+    "disc": 1.0
    },
-   "connector": "axle",
+   "connector": "peg",
    "parent": 1
   },
   "10": {
    "module": "Front Leg L",
    "islands": [
     10,
-    65
+    34,
+    48,
+    65,
+    74
    ],
-   "faces": 528,
-   "name": "Front_Leg_L_Block_02",
+   "faces": 884,
+   "name": "Front_Leg_L_Group_01",
    "var": {
     "c_u": 0.234,
     "c_v": -0.631,
@@ -1674,7 +1670,7 @@
     "disc": 0.0
    },
    "connector": "peg",
-   "parent": 8
+   "parent": 1
   },
   "11": {
    "module": "Hind Leg R",
@@ -1683,7 +1679,7 @@
     69
    ],
    "faces": 514,
-   "name": "Hind_Leg_R_Block_04",
+   "name": "Hind_Leg_R_Block_03",
    "var": {
     "c_u": 0.701,
     "c_v": 0.686,
@@ -1789,11 +1785,12 @@
    "module": "Head",
    "islands": [
     15,
+    19,
     90,
     91
    ],
-   "faces": 358,
-   "name": "Head_Block_01",
+   "faces": 672,
+   "name": "Head_Group_03",
    "var": {
     "c_u": 0.174,
     "c_v": 0.011,
@@ -1810,34 +1807,34 @@
     "flat": 0.305,
     "disc": 0.0
    },
-   "connector": "axle",
+   "connector": "peg",
    "parent": 1000
   },
-  "19": {
-   "module": "Head",
+  "16": {
+   "module": "Front Leg L",
    "islands": [
-    19
+    16
    ],
-   "faces": 314,
-   "name": "Head_Disc_04",
+   "faces": 354,
+   "name": "Front_Leg_L_Disc_01",
    "var": {
-    "c_u": 0.231,
-    "c_v": 0.011,
-    "c_w": 0.479,
-    "lo_u": 0.162,
-    "hi_u": 0.307,
-    "lo_w": 0.289,
-    "hi_w": 0.602,
-    "span_u": 0.145,
-    "span_v": 0.114,
-    "span_w": 0.313,
-    "faces": 314.0,
+    "c_u": 0.269,
+    "c_v": -0.62,
+    "c_w": 0.225,
+    "lo_u": 0.208,
+    "hi_u": 0.354,
+    "lo_w": 0.123,
+    "hi_w": 0.303,
+    "span_u": 0.147,
+    "span_v": 0.224,
+    "span_w": 0.18,
+    "faces": 354.0,
     "closed": 1.0,
-    "flat": 0.28,
+    "flat": 0.587,
     "disc": 1.0
    },
    "connector": "axle",
-   "parent": 1001
+   "parent": 10
   },
   "20": {
    "module": "Head",
@@ -1846,7 +1843,7 @@
     21
    ],
    "faces": 596,
-   "name": "Head_Disc_01",
+   "name": "Head_Block_01",
    "var": {
     "c_u": 0.147,
     "c_v": 0.011,
@@ -1861,72 +1858,21 @@
     "faces": 306.0,
     "closed": 1.0,
     "flat": 0.433,
-    "disc": 1.0
+    "disc": 0.0
    },
-   "connector": "axle",
+   "connector": "peg",
    "parent": 1001
-  },
-  "22": {
-   "module": "Front Leg L",
-   "islands": [
-    22
-   ],
-   "faces": 264,
-   "name": "Front_Leg_L_Disc_01",
-   "var": {
-    "c_u": 0.313,
-    "c_v": -0.603,
-    "c_w": 0.48,
-    "lo_u": 0.252,
-    "hi_u": 0.398,
-    "lo_w": 0.342,
-    "hi_w": 0.661,
-    "span_u": 0.146,
-    "span_v": 0.168,
-    "span_w": 0.319,
-    "faces": 264.0,
-    "closed": 1.0,
-    "flat": 0.402,
-    "disc": 1.0
-   },
-   "connector": "axle",
-   "parent": 8
-  },
-  "23": {
-   "module": "Front Leg R",
-   "islands": [
-    23
-   ],
-   "faces": 258,
-   "name": "Front_Leg_R_Disc_01",
-   "var": {
-    "c_u": 0.314,
-    "c_v": 0.622,
-    "c_w": 0.483,
-    "lo_u": 0.253,
-    "hi_u": 0.399,
-    "lo_w": 0.342,
-    "hi_w": 0.661,
-    "span_u": 0.146,
-    "span_v": 0.168,
-    "span_w": 0.319,
-    "faces": 258.0,
-    "closed": 1.0,
-    "flat": 0.402,
-    "disc": 1.0
-   },
-   "connector": "axle",
-   "parent": 9
   },
   "25": {
    "module": "Head",
    "islands": [
     25,
     26,
+    28,
     92
    ],
-   "faces": 503,
-   "name": "Head_Disc_02",
+   "faces": 719,
+   "name": "Head_Group_02",
    "var": {
     "c_u": 0.149,
     "c_v": 0.369,
@@ -1941,35 +1887,9 @@
     "faces": 254.0,
     "closed": 1.0,
     "flat": 0.633,
-    "disc": 1.0
+    "disc": 0.0
    },
-   "connector": "axle",
-   "parent": 1001
-  },
-  "28": {
-   "module": "Head",
-   "islands": [
-    28
-   ],
-   "faces": 216,
-   "name": "Head_Disc_03",
-   "var": {
-    "c_u": 0.157,
-    "c_v": 0.446,
-    "c_w": 0.565,
-    "lo_u": 0.102,
-    "hi_u": 0.225,
-    "lo_w": 0.509,
-    "hi_w": 0.594,
-    "span_u": 0.123,
-    "span_v": 0.307,
-    "span_w": 0.085,
-    "faces": 216.0,
-    "closed": 1.0,
-    "flat": 0.347,
-    "disc": 1.0
-   },
-   "connector": "axle",
+   "connector": "peg",
    "parent": 1001
   },
   "29": {
@@ -1980,7 +1900,7 @@
     75
    ],
    "faces": 368,
-   "name": "Hind_Leg_R_Block_03",
+   "name": "Hind_Leg_R_Block_02",
    "var": {
     "c_u": 0.666,
     "c_v": 0.695,
@@ -2028,34 +1948,6 @@
    "connector": "peg",
    "parent": 13
   },
-  "34": {
-   "module": "Front Leg L",
-   "islands": [
-    34,
-    48,
-    74
-   ],
-   "faces": 356,
-   "name": "Front_Leg_L_Block_01",
-   "var": {
-    "c_u": 0.189,
-    "c_v": -0.649,
-    "c_w": 0.054,
-    "lo_u": 0.171,
-    "hi_u": 0.215,
-    "lo_w": 0.005,
-    "hi_w": 0.121,
-    "span_u": 0.044,
-    "span_v": 0.245,
-    "span_w": 0.116,
-    "faces": 182.0,
-    "closed": 1.0,
-    "flat": 0.471,
-    "disc": 0.0
-   },
-   "connector": "peg",
-   "parent": 10
-  },
   "35": {
    "module": "Front Leg R",
    "islands": [
@@ -2083,6 +1975,115 @@
    },
    "connector": "peg",
    "parent": 12
+  },
+  "38": {
+   "module": "Front Leg R",
+   "islands": [
+    38,
+    54
+   ],
+   "faces": 288,
+   "name": "Front_Leg_R_Disc_01",
+   "var": {
+    "c_u": 0.318,
+    "c_v": 0.375,
+    "c_w": 0.448,
+    "lo_u": 0.282,
+    "hi_u": 0.355,
+    "lo_w": 0.382,
+    "hi_w": 0.511,
+    "span_u": 0.072,
+    "span_v": 0.076,
+    "span_w": 0.13,
+    "faces": 176.0,
+    "closed": 0.0,
+    "flat": 0.405,
+    "disc": 1.0
+   },
+   "connector": "axle",
+   "parent": 9
+  },
+  "39": {
+   "module": "Front Leg L",
+   "islands": [
+    39,
+    55
+   ],
+   "faces": 284,
+   "name": "Front_Leg_L_Disc_02",
+   "var": {
+    "c_u": 0.318,
+    "c_v": -0.358,
+    "c_w": 0.448,
+    "lo_u": 0.283,
+    "hi_u": 0.355,
+    "lo_w": 0.382,
+    "hi_w": 0.511,
+    "span_u": 0.072,
+    "span_v": 0.078,
+    "span_w": 0.13,
+    "faces": 176.0,
+    "closed": 0.0,
+    "flat": 0.415,
+    "disc": 1.0
+   },
+   "connector": "axle",
+   "parent": 8
+  },
+  "47": {
+   "module": "Hind Leg R",
+   "islands": [
+    47,
+    72
+   ],
+   "faces": 177,
+   "name": "Hind_Leg_R_Plate_01",
+   "var": {
+    "c_u": 0.586,
+    "c_v": 0.257,
+    "c_w": 0.671,
+    "lo_u": 0.477,
+    "hi_u": 0.652,
+    "lo_w": 0.621,
+    "hi_w": 0.704,
+    "span_u": 0.174,
+    "span_v": 0.083,
+    "span_w": 0.083,
+    "faces": 125.0,
+    "closed": 0.0,
+    "flat": 0.182,
+    "disc": 0.0
+   },
+   "connector": "peg",
+   "parent": 4002
+  },
+  "61": {
+   "module": "Hind Leg L",
+   "islands": [
+    61,
+    67,
+    73
+   ],
+   "faces": 176,
+   "name": "Hind_Leg_L_Spike_01",
+   "var": {
+    "c_u": 0.551,
+    "c_v": -0.249,
+    "c_w": 0.664,
+    "lo_u": 0.477,
+    "hi_u": 0.596,
+    "lo_w": 0.621,
+    "hi_w": 0.699,
+    "span_u": 0.119,
+    "span_v": 0.074,
+    "span_w": 0.078,
+    "faces": 64.0,
+    "closed": 1.0,
+    "flat": 0.238,
+    "disc": 0.0
+   },
+   "connector": "peg",
+   "parent": 3002
   }
  },
  "connectors": [
@@ -2112,23 +2113,25 @@
   {
    "parent": 1000,
    "child": 1001,
-   "type": "axle",
+   "type": "peg",
    "pos": [
-    -0.4321,
-    -0.0243,
-    0.0298
+    -0.3914,
+    -0.028,
+    0.0331
    ],
    "axis": [
-    0.1087,
-    0.994,
-    -0.0154
+    0.0482,
+    -0.9984,
+    -0.0282
    ],
    "radius": 0.0055,
    "length": 0.0165,
-   "confidence": 1.0,
-   "notes": [],
+   "confidence": 0.7,
+   "notes": [
+    "little wall around connector (may break the surface)"
+   ],
    "kind": "part",
-   "clearance": 0.95
+   "clearance": 0.0
   },
   {
    "parent": 1000,
@@ -2156,16 +2159,16 @@
   {
    "parent": 1000,
    "child": 15,
-   "type": "axle",
+   "type": "peg",
    "pos": [
-    -0.351,
-    -0.0668,
-    0.0034
+    -0.3535,
+    -0.0179,
+    0.0059
    ],
    "axis": [
-    0.6864,
-    0.6956,
-    0.212
+    -0.247,
+    -0.9652,
+    -0.0861
    ],
    "radius": 0.0047,
    "length": 0.0142,
@@ -2174,28 +2177,28 @@
     "little wall around connector (may break the surface)"
    ],
    "kind": "part",
-   "clearance": 0.11
+   "clearance": 0.07
   },
   {
    "parent": 1001,
    "child": 1002,
-   "type": "axle",
+   "type": "peg",
    "pos": [
-    -0.432,
-    0.0288,
-    0.0297
+    -0.3719,
+    0.058,
+    0.0629
    ],
    "axis": [
-    0.1371,
-    -0.9902,
-    -0.0259
+    -0.22,
+    0.746,
+    -0.6285
    ],
    "radius": 0.0055,
    "length": 0.0165,
    "confidence": 1.0,
    "notes": [],
    "kind": "part",
-   "clearance": 0.95
+   "clearance": 0.71
   },
   {
    "parent": 1001,
@@ -2222,59 +2225,17 @@
   },
   {
    "parent": 1001,
-   "child": 19,
-   "type": "axle",
-   "pos": [
-    -0.2686,
-    0.0022,
-    -0.0112
-   ],
-   "axis": [
-    -0.0099,
-    -0.9999,
-    -0.0097
-   ],
-   "radius": 0.0055,
-   "length": 0.0165,
-   "confidence": 1.0,
-   "notes": [],
-   "kind": "part",
-   "clearance": 1.49
-  },
-  {
-   "parent": 1001,
    "child": 20,
-   "type": "axle",
+   "type": "peg",
    "pos": [
-    -0.3531,
+    -0.3893,
     0.0021,
-    0.1507
+    0.1272
    ],
    "axis": [
-    0.0746,
-    -0.995,
-    -0.0657
-   ],
-   "radius": 0.0055,
-   "length": 0.0165,
-   "confidence": 1.0,
-   "notes": [],
-   "kind": "part",
-   "clearance": 0.78
-  },
-  {
-   "parent": 1001,
-   "child": 25,
-   "type": "axle",
-   "pos": [
-    -0.3508,
-    0.0709,
-    0.0035
-   ],
-   "axis": [
-    -0.6857,
-    0.6946,
-    -0.2178
+    -0.531,
+    -0.0006,
+    -0.8474
    ],
    "radius": 0.0055,
    "length": 0.0165,
@@ -2283,28 +2244,30 @@
     "little wall around connector (may break the surface)"
    ],
    "kind": "part",
-   "clearance": 0.25
+   "clearance": 0.45
   },
   {
    "parent": 1001,
-   "child": 28,
-   "type": "axle",
+   "child": 25,
+   "type": "peg",
    "pos": [
-    -0.432,
-    0.0288,
-    0.0297
+    -0.3712,
+    0.0388,
+    0.0235
    ],
    "axis": [
-    0.1371,
-    -0.9902,
-    -0.0259
+    0.0096,
+    -0.996,
+    0.0886
    ],
    "radius": 0.0055,
    "length": 0.0165,
-   "confidence": 1.0,
-   "notes": [],
+   "confidence": 0.7,
+   "notes": [
+    "little wall around connector (may break the surface)"
+   ],
    "kind": "part",
-   "clearance": 0.95
+   "clearance": 0.1
   },
   {
    "parent": 7,
@@ -2354,40 +2317,17 @@
   },
   {
    "parent": 1,
-   "child": 3002,
-   "type": "axle",
-   "pos": [
-    0.0928,
-    -0.0704,
-    0.026
-   ],
-   "axis": [
-    0.0023,
-    1.0,
-    0.0027
-   ],
-   "radius": 0.0077,
-   "length": 0.0231,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.11
-  },
-  {
-   "parent": 1,
    "child": 3000,
    "type": "peg",
    "pos": [
-    0.0745,
-    -0.0598,
-    -0.0411
+    0.0673,
+    -0.0633,
+    -0.0396
    ],
    "axis": [
-    -0.8091,
-    0.4329,
-    0.3975
+    -0.8281,
+    0.3984,
+    0.3943
    ],
    "radius": 0.0118,
    "length": 0.0355,
@@ -2396,7 +2336,7 @@
     "parts do not touch: connector guessed between centres"
    ],
    "kind": "module",
-   "clearance": 0.13
+   "clearance": 0.28
   },
   {
    "parent": 3000,
@@ -2443,6 +2383,32 @@
    "clearance": 0.96
   },
   {
+   "parent": 3001,
+   "child": 3002,
+   "type": "axle",
+   "pos": [
+    0.0932,
+    -0.0896,
+    0.0258
+   ],
+   "axis": [
+    -0.0006,
+    1.0,
+    0.0002
+   ],
+   "radius": 0.0109,
+   "length": 0.0435,
+   "confidence": 0.64,
+   "notes": [
+    "little wall around connector (may break the surface)"
+   ],
+   "kind": "part",
+   "source": "ring",
+   "ring_island": 63,
+   "ring_score": 0.827,
+   "clearance": 0.24
+  },
+  {
    "parent": 13,
    "child": 33,
    "type": "peg",
@@ -2466,18 +2432,41 @@
    "clearance": 0.4
   },
   {
-   "parent": 1,
-   "child": 4000,
-   "type": "axle",
+   "parent": 3002,
+   "child": 61,
+   "type": "peg",
    "pos": [
-    0.0931,
-    0.0718,
-    0.026
+    0.104,
+    -0.0728,
+    0.0444
    ],
    "axis": [
-    -0.0155,
-    -0.9999,
-    0.0019
+    -0.1481,
+    -0.5407,
+    -0.8281
+   ],
+   "radius": 0.0071,
+   "length": 0.0212,
+   "confidence": 0.2,
+   "notes": [
+    "parts do not touch: connector guessed between centres"
+   ],
+   "kind": "part",
+   "clearance": 0.37
+  },
+  {
+   "parent": 1,
+   "child": 4000,
+   "type": "peg",
+   "pos": [
+    0.0686,
+    0.0656,
+    -0.0482
+   ],
+   "axis": [
+    -0.8159,
+    -0.3799,
+    0.4359
    ],
    "radius": 0.0118,
    "length": 0.0355,
@@ -2486,7 +2475,7 @@
     "parts do not touch: connector guessed between centres"
    ],
    "kind": "module",
-   "clearance": 0.03
+   "clearance": 0.63
   },
   {
    "parent": 4000,
@@ -2558,39 +2547,65 @@
   {
    "parent": 4001,
    "child": 4002,
-   "type": "peg",
+   "type": "axle",
    "pos": [
-    0.1079,
-    0.1169,
-    -0.0235
+    0.0931,
+    0.0906,
+    0.0264
    ],
    "axis": [
-    0.7099,
-    0.0603,
-    -0.7017
+    -0.0216,
+    0.9998,
+    -0.001
    ],
-   "radius": 0.0144,
-   "length": 0.0433,
-   "confidence": 0.7,
+   "radius": 0.01,
+   "length": 0.0401,
+   "confidence": 0.65,
    "notes": [
     "little wall around connector (may break the surface)"
    ],
    "kind": "part",
-   "clearance": 0.51
+   "source": "ring",
+   "ring_island": 64,
+   "ring_score": 0.861,
+   "clearance": 0.39
+  },
+  {
+   "parent": 4002,
+   "child": 47,
+   "type": "peg",
+   "pos": [
+    0.1043,
+    0.0741,
+    0.049
+   ],
+   "axis": [
+    -0.1499,
+    0.5768,
+    -0.803
+   ],
+   "radius": 0.0077,
+   "length": 0.0231,
+   "confidence": 0.2,
+   "notes": [
+    "parts do not touch: connector guessed between centres"
+   ],
+   "kind": "part",
+   "clearance": 0.17
   },
   {
    "parent": 1,
    "child": 5000,
    "type": "peg",
    "pos": [
-    0.1804,
-    0.0049,
-    0.0301
+    0.1732,
+    0.0014,
+    0.0315
    ],
    "axis": [
-    -0.9993,
-    0.0173,
-    -0.0347
+    -0.9996,
+    0.0023,
+    -0.0276
    ],
    "radius": 0.0118,
    "length": 0.0355,
@@ -2599,7 +2614,7 @@
     "parts do not touch: connector guessed between centres"
    ],
    "kind": "module",
-   "clearance": 0.15
+   "clearance": 0.04
   },
   {
    "parent": 5000,
@@ -2689,137 +2704,154 @@
   },
   {
    "parent": 1,
+   "child": 10,
+   "type": "peg",
+   "pos": [
+    -0.1786,
+    -0.0608,
+    -0.0923
+   ],
+   "axis": [
+    0.6393,
+    0.3627,
+    0.6781
+   ],
+   "radius": 0.0118,
+   "length": 0.0355,
+   "confidence": 0.2,
+   "notes": [
+    "parts do not touch: connector guessed between centres"
+   ],
+   "kind": "module",
+   "clearance": 0.99
+  },
+  {
+   "parent": 10,
+   "child": 16,
+   "type": "axle",
+   "pos": [
+    -0.229,
+    -0.1191,
+    -0.1428
+   ],
+   "axis": [
+    -0.8934,
+    -0.0288,
+    -0.4483
+   ],
+   "radius": 0.0178,
+   "length": 0.2842,
+   "confidence": 0.59,
+   "notes": [
+    "little wall around connector (may break the surface)"
+   ],
+   "kind": "part",
+   "source": "ring",
+   "ring_island": 16,
+   "ring_score": 0.682,
+   "clearance": 0.22
+  },
+  {
+   "parent": 16,
    "child": 8,
    "type": "axle",
    "pos": [
-    -0.1841,
-    -0.0896,
-    -0.0278
+    -0.1843,
+    -0.1177,
+    -0.0865
+   ],
+   "axis": [
+    0.2458,
+    -0.0007,
+    -0.9693
+   ],
+   "radius": 0.0151,
+   "length": 0.1108,
+   "confidence": 0.62,
+   "notes": [
+    "little wall around connector (may break the surface)"
+   ],
+   "kind": "part",
+   "source": "ring",
+   "ring_island": 8,
+   "ring_score": 0.771,
+   "clearance": 0.1
+  },
+  {
+   "parent": 8,
+   "child": 39,
+   "type": "axle",
+   "pos": [
+    -0.1831,
+    -0.0895,
+    -0.0274
    ],
    "axis": [
     -0.0813,
     0.9966,
     0.0138
    ],
-   "radius": 0.0096,
-   "length": 0.0287,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "module",
-   "clearance": 0.44
-  },
-  {
-   "parent": 8,
-   "child": 22,
-   "type": "axle",
-   "pos": [
-    -0.1866,
-    -0.1158,
-    -0.0105
-   ],
-   "axis": [
-    0.1361,
-    0.9762,
-    -0.1688
-   ],
-   "radius": 0.0159,
-   "length": 0.0476,
-   "confidence": 0.7,
+   "radius": 0.0097,
+   "length": 0.0417,
+   "confidence": 0.64,
    "notes": [
     "little wall around connector (may break the surface)"
    ],
    "kind": "part",
-   "clearance": 0.07
-  },
-  {
-   "parent": 8,
-   "child": 10,
-   "type": "peg",
-   "pos": [
-    -0.2614,
-    -0.119,
-    -0.1797
-   ],
-   "axis": [
-    0.1859,
-    -0.0016,
-    0.9826
-   ],
-   "radius": 0.0137,
-   "length": 0.041,
-   "confidence": 1.0,
-   "notes": [],
-   "kind": "part",
-   "clearance": 0.96
-  },
-  {
-   "parent": 10,
-   "child": 34,
-   "type": "peg",
-   "pos": [
-    -0.2894,
-    -0.1176,
-    -0.2276
-   ],
-   "axis": [
-    0.9444,
-    0.0447,
-    0.3257
-   ],
-   "radius": 0.0111,
-   "length": 0.0333,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.32
+   "source": "ring",
+   "ring_island": 55,
+   "ring_score": 0.839,
+   "clearance": 0.52
   },
   {
    "parent": 1,
    "child": 9,
+   "type": "peg",
+   "pos": [
+    -0.1248,
+    0.0872,
+    0.0406
+   ],
+   "axis": [
+    0.38,
+    -0.7153,
+    -0.5864
+   ],
+   "radius": 0.0047,
+   "length": 0.0142,
+   "confidence": 0.42,
+   "notes": [
+    "tiny contact patch",
+    "little wall around connector (may break the surface)"
+   ],
+   "kind": "module",
+   "clearance": 0.04
+  },
+  {
+   "parent": 9,
+   "child": 38,
    "type": "axle",
    "pos": [
-    -0.1833,
+    -0.1828,
     0.0925,
-    -0.0282
+    -0.0277
    ],
    "axis": [
     -0.0321,
     -0.9993,
     0.0173
    ],
-   "radius": 0.0109,
-   "length": 0.0328,
-   "confidence": 1.0,
-   "notes": [],
-   "kind": "module",
-   "clearance": 0.6
-  },
-  {
-   "parent": 9,
-   "child": 23,
-   "type": "axle",
-   "pos": [
-    -0.1862,
-    0.1196,
-    -0.0092
-   ],
-   "axis": [
-    0.5453,
-    0.4334,
-    -0.7175
-   ],
-   "radius": 0.016,
-   "length": 0.048,
-   "confidence": 0.7,
+   "radius": 0.0095,
+   "length": 0.0399,
+   "confidence": 0.64,
    "notes": [
     "little wall around connector (may break the surface)"
    ],
    "kind": "part",
-   "clearance": 0.23
+   "source": "ring",
+   "ring_island": 54,
+   "ring_score": 0.844,
+   "clearance": 0.58
   },
   {
    "parent": 9,
@@ -2907,25 +2939,22 @@
   {
    "name": "Head",
    "parts": [
-    "Head_Group_02",
+    "Head_Group_04",
     "Head_Group_01",
-    "Head_Group_03",
+    "Head_Group_05",
     "Head_Plate_01",
     "Head_Plate_02",
     "Head_Block_02",
+    "Head_Group_03",
     "Head_Block_01",
-    "Head_Disc_04",
-    "Head_Disc_01",
-    "Head_Disc_02",
-    "Head_Disc_03"
+    "Head_Group_02"
    ]
   },
   {
    "name": "Chassis",
    "parts": [
-    "Chassis_Group_01",
-    "Chassis_Group_02",
-    "Chassis_Block_01"
+    "Chassis_Block_01",
+    "Chassis_Block_02"
    ]
   },
   {
@@ -2933,18 +2962,21 @@
    "parts": [
     "Hind_Leg_L_Block_04",
     "Hind_Leg_L_Block_01",
+    "Hind_Leg_L_Group_01",
     "Hind_Leg_L_Block_03",
-    "Hind_Leg_L_Block_02"
+    "Hind_Leg_L_Block_02",
+    "Hind_Leg_L_Spike_01"
    ]
   },
   {
    "name": "Hind Leg R",
    "parts": [
-    "Hind_Leg_R_Block_05",
-    "Hind_Leg_R_Block_02",
-    "Hind_Leg_R_Block_01",
     "Hind_Leg_R_Block_04",
-    "Hind_Leg_R_Block_03"
+    "Hind_Leg_R_Block_01",
+    "Hind_Leg_R_Group_01",
+    "Hind_Leg_R_Block_03",
+    "Hind_Leg_R_Block_02",
+    "Hind_Leg_R_Plate_01"
    ]
   },
   {
@@ -2965,10 +2997,10 @@
   {
    "name": "Front Leg L",
    "parts": [
+    "Front_Leg_L_Group_02",
     "Front_Leg_L_Group_01",
-    "Front_Leg_L_Block_02",
     "Front_Leg_L_Disc_01",
-    "Front_Leg_L_Block_01"
+    "Front_Leg_L_Disc_02"
    ]
   },
   {
@@ -2976,54 +3008,202 @@
    "parts": [
     "Front_Leg_R_Group_01",
     "Front_Leg_R_Block_02",
-    "Front_Leg_R_Disc_01",
-    "Front_Leg_R_Block_01"
+    "Front_Leg_R_Block_01",
+    "Front_Leg_R_Disc_01"
    ]
   }
  ],
  "timings_s": {
-  "load+weld": 0.2,
-  "cuts": 6.1,
+  "load+weld": 0.3,
+  "cuts": 6.2,
   "exploded": 3.6,
-  "connectors": 5.4,
-  "total": 15.3
+  "connectors": 5.9,
+  "total": 16.0
  },
  "part_numbers": {
-  "1000": 19,
-  "1001": 18,
-  "1002": 20,
-  "1": 2,
-  "3000": 26,
-  "3001": 23,
-  "3002": 3,
-  "4000": 31,
-  "4001": 28,
-  "4002": 27,
+  "1000": 16,
+  "1001": 13,
+  "1002": 17,
+  "1": 1,
+  "3000": 23,
+  "3001": 20,
+  "3002": 24,
+  "4000": 29,
+  "4001": 26,
+  "4002": 30,
   "5000": 35,
   "5001": 34,
   "5002": 33,
   "5003": 32,
-  "5004": 1,
+  "5004": 2,
   "5": 36,
-  "6": 21,
-  "7": 22,
-  "8": 7,
-  "9": 11,
+  "6": 18,
+  "7": 19,
+  "8": 6,
+  "9": 10,
   "10": 5,
-  "11": 30,
-  "12": 9,
-  "13": 25,
-  "14": 13,
-  "15": 12,
-  "19": 17,
-  "20": 14,
-  "22": 6,
-  "23": 10,
-  "25": 15,
-  "28": 16,
-  "29": 29,
-  "33": 24,
-  "34": 4,
-  "35": 8
+  "11": 28,
+  "12": 8,
+  "13": 22,
+  "14": 12,
+  "15": 15,
+  "16": 3,
+  "20": 11,
+  "25": 14,
+  "29": 27,
+  "33": 21,
+  "35": 7,
+  "38": 9,
+  "39": 4,
+  "47": 31,
+  "61": 25
+ },
+ "prototype": {
+  "connections": [
+   {
+    "role": "structural peg (head)",
+    "parent": "Chassis_Block_01",
+    "child": "Head_Group_04",
+    "type": "peg",
+    "moved_from_contact": 0.057,
+    "wall_clearance_min_over_need": 1.0,
+    "internal_volume_ok": true,
+    "hidden_fraction": 1.0,
+    "exterior_safe": true,
+    "path_blocked_fraction": 0.0,
+    "path_blockers": {},
+    "path_free": true,
+    "valid": true
+   },
+   {
+    "role": "mechanical axle (leg)",
+    "parent": "Hind_Leg_R_Block_01",
+    "child": "Hind_Leg_R_Group_01",
+    "type": "axle",
+    "moved_from_contact": 0.071,
+    "wall_clearance_min_over_need": 1.12,
+    "internal_volume_ok": true,
+    "hidden_fraction": 1.0,
+    "exterior_safe": true,
+    "path_blocked_fraction": 0.07,
+    "path_blockers": {
+     "Top_Mount_Spike_01": 11,
+     "Hind_Leg_R_Group_01": 9,
+     "Chassis_Block_01": 8
+    },
+    "path_free": false,
+    "valid": false
+   },
+   {
+    "role": "keyed mount (weapon)",
+    "parent": "Chassis_Block_01",
+    "child": "Top_Mount_Spike_01",
+    "type": "keyed",
+    "moved_from_contact": 0.053,
+    "wall_clearance_min_over_need": 1.19,
+    "internal_volume_ok": true,
+    "hidden_fraction": 1.0,
+    "exterior_safe": true,
+    "path_blocked_fraction": 0.02,
+    "path_blockers": {
+     "Chassis_Block_01": 9,
+     "Hind_Leg_L_Spike_01": 6,
+     "Top_Mount_Spike_01": 1
+    },
+    "path_free": true,
+    "valid": true
+   }
+  ],
+  "files": [
+   "Chassis_Block_01.glb",
+   "Top_Mount_Spike_01.glb",
+   "Head_Group_04.glb",
+   "Hind_Leg_R_Block_01.glb",
+   "Hind_Leg_R_Group_01.glb",
+   "Remainder.glb"
+  ],
+  "connectors": [
+   {
+    "role": "structural peg (head)",
+    "parent": 1,
+    "child": 1000,
+    "type": "peg",
+    "pos": [
+     -0.19117807108476614,
+     -0.018719517771191532,
+     -0.008460964457616939
+    ],
+    "axis": [
+     0.6743,
+     0.6685,
+     -0.3139
+    ],
+    "radius": 0.013600453734397888,
+    "length": 0.03536117970943451
+   },
+   {
+    "role": "mechanical axle (leg)",
+    "parent": 4001,
+    "child": 4002,
+    "type": "axle",
+    "pos": [
+     0.03397807108476612,
+     0.03147807108476612,
+     0.0264
+    ],
+    "axis": [
+     0.0216,
+     -0.9998,
+     0.001
+    ],
+    "radius": 0.01,
+    "length": 0.026000000000000002
+   },
+   {
+    "role": "keyed mount (weapon)",
+    "parent": 1,
+    "child": 5,
+    "type": "keyed",
+    "pos": [
+     0.10264144668642541,
+     0.0017,
+     0.16224144668642543
+    ],
+    "axis": [
+     0.0351,
+     -0.0002,
+     -0.9994
+    ],
+    "radius": 0.01210889294743538,
+    "length": 0.03148312166333199
+   }
+  ],
+  "timings_s": {
+   "map polygons": 0.3,
+   "setup": 1.6,
+   "validate+build": 0.5,
+   "export": 0.2
+  },
+  "reassembly": {
+   "original_polygons": 23118,
+   "reassembled_polygons": 23118,
+   "max_position_error": 0.0,
+   "max_uv_error": 0.2894479980071386,
+   "uv_mismatch_polygons": 2,
+   "unmatched": 0
+  },
+  "assembled_vs_original": {
+   "side": {
+    "mean_abs_diff_0_255": 0.0,
+    "pixels_over_24": 0,
+    "pixels_over_24_pct": 0.0
+   },
+   "q": {
+    "mean_abs_diff_0_255": 0.0,
+    "pixels_over_24": 0,
+    "pixels_over_24_pct": 0.0
+   }
+  },
+  "render_s": 16.6
  }
 }

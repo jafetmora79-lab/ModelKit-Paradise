@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Kit Corrector</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="importmap">{"imports":{"three":"../region_painter/three.module.js","three/addons/":"../region_painter/addons/"}}</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171a20;color:#e6e8ec;font:13px/1.35 system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+#side{width:330px;min-width:330px;background:#1f232b;border-right:1px solid #2d333d;padding:10px;overflow-y:auto}#view{flex:1;position:relative}canvas{display:block;width:100%;height:100%}
+h1{font-size:15px;margin:0 0 2px}h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8d97a8;margin:14px 0 6px}
+button,select,input{font:inherit}button{background:#2c333f;color:#e6e8ec;border:1px solid #3a4250;border-radius:6px;padding:5px 9px;cursor:pointer}button:hover{background:#364050}button.on{background:#2f6fed;border-color:#5b93ff}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}.row label{display:flex;gap:6px;align-items:center;flex:1;min-width:100%}input[type=range]{flex:1}
+select,input[type=text]{background:#14171c;border:1px solid #3a4250;color:#e6e8ec;border-radius:5px;padding:4px 6px;min-width:0}.hint{color:#8d97a8;font-size:11px}
+#hud{position:absolute;left:10px;bottom:10px;background:#000a;padding:6px 10px;border-radius:8px;pointer-events:none;max-width:70%}
+#list div{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid #2d333d;padding:2px 0;font-size:11px}textarea{width:100%;height:60px;background:#14171c;color:#9fb0c8;border:1px solid #3a4250;border-radius:6px;font:11px monospace}
+</style></head><body>
+<div id="side">
+<h1>Kit Corrector</h1><div class="hint">Only for regions the automatic planner flagged. Click geometry to select a whole connected piece.</div>
+<h2>1 · Load</h2>
+<div class="row"><button id="bGlb">Model .glb</button><button id="bView">viewer.json</button><input id="fGlb" type="file" accept=".glb" hidden><input id="fView" type="file" accept=".json" hidden></div>
+<div class="hint" id="loadst">Run <code>kitpipe.py viewer model.glb work/NAME</code> to create viewer.json.</div>
+<h2>Selected</h2><div id="sel" class="hint">nothing</div>
+<h2>2 · Reassign to another assembly</h2>
+<div class="row"><select id="mod"></select><input id="newmod" type="text" placeholder="or new module name" style="flex:1"></div>
+<div class="row"><label><input type="checkbox" id="mir1" checked> mirror to the opposite side</label><button id="doAssign">Reassign selected piece</button></div>
+<h2>3 · Local cutting plane (for a fused piece)</h2>
+<div class="row"><button id="planeAt">Plane at last click</button><button id="planeView">Align to view</button></div>
+<div class="row"><label>Yaw <input id="pyaw" type="range" min="-180" max="180" value="0"></label><label>Pitch <input id="ppit" type="range" min="-90" max="90" value="0"></label><label>Offset <input id="poff" type="range" min="-100" max="100" value="0"></label></div>
+<div class="row"><select id="sideA"></select><span class="hint">front side →</span></div><div class="row"><select id="sideB"></select><span class="hint">back side →</span></div>
+<div class="row"><label><input type="checkbox" id="mir2" checked> mirror to the opposite side</label><button id="doPlane">Save cutting plane</button></div>
+<h2>4 · Joint centre / axis</h2>
+<div class="row"><button id="jAt">Joint centre at last click</button><button id="jNormal">Axis = surface normal</button></div>
+<div class="row"><label>Axis yaw <input id="jyaw" type="range" min="-180" max="180" value="0"></label><label>Axis pitch <input id="jpit" type="range" min="-90" max="90" value="0"></label><label>Size <input id="jsz" type="range" min="1" max="60" value="12"><span id="jszv"></span></label></div>
+<div class="row"><select id="jtype"><option>peg</option><option>axle</option><option>tabs</option><option>keyed</option></select><select id="jpar" style="flex:1"></select></div>
+<div class="hint">Child = the part of the selected piece. Parent = dropdown.</div>
+<div class="row"><label><input type="checkbox" id="mir3" checked> mirror to the opposite side</label><button id="doJoint">Save joint</button></div>
+<h2>View</h2><div class="row"><label><input type="checkbox" id="tex"> Show original texture</label></div>
+<h2>Saved corrections</h2><div id="list" class="hint">none yet</div>
+<div class="row" style="margin-top:8px"><button id="undo">Undo last</button><button id="dl">Download corrections.json</button></div>
+<textarea id="out" placeholder="corrections JSON appears here (fallback copy)"></textarea>
+</div>
+<div id="view"><div id="hud">Left-click: select piece · right-drag: orbit · middle/shift: pan · wheel: zoom</div></div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id);
+const view=$('view');const renderer=new THREE.WebGLRenderer({antialias:true});view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x20242c);
+const cam=new THREE.PerspectiveCamera(40,1,0.01,100);cam.position.set(-0.8,0.5,1.2);
+const ctl=new OrbitControls(cam,renderer.domElement);ctl.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.PAN,RIGHT:THREE.MOUSE.ROTATE};
+scene.add(new THREE.HemisphereLight(0xffffff,0x445566,1.6));const dl=new THREE.DirectionalLight(0xffffff,1.2);dl.position.set(2,3,2);scene.add(dl);
+function resize(){renderer.setSize(view.clientWidth,view.clientHeight);cam.aspect=view.clientWidth/view.clientHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+let V=null,mesh=null,geo=null,texMat=null,flatMat=null,colAttr=null;let corr={assign:{},plane_cuts:[],joints:[]};
+let selIsland=-1,lastHit=null,history=[];
+const PAL=['#e05a5a','#e0a35a','#d6d65a','#7bd65a','#5ad6a8','#5ab4e0','#7a6ae0','#c35ae0','#e05aa3','#9aa3b0','#b08a5a','#6aa07a'];
+const modCol={};function colOf(m){if(!modCol[m])modCol[m]=new THREE.Color(PAL[Object.keys(modCol).length%PAL.length]);return modCol[m]}
+// Blender (x,y,z) <-> glTF/three (x,z,-y)... three = (bx, bz, -by)
+const toB=v=>[v.x,-v.z,v.y],toT=b=>new THREE.Vector3(b[0],b[2],-b[1]);
+const swapLR=n=>n.replace(/\bL$/,'@').replace(/\bR$/,'L').replace('@','R');
+function faceModule(f){const p=V.face_part[f];return p>=0&&V.parts[p]?assignedModule(f):'(none)'}
+function assignedModule(f){const isl=V.face_island[f];const o=corr.assign[isl];return o||V.parts[V.face_part[f]].module}
+function repaint(){if(!geo||!V)return;const n=V.face_part.length;for(let f=0;f<n;f++){let c=colOf(faceModule(f)).clone();if(V.face_island[f]===selIsland)c.lerp(new THREE.Color(1,1,1),0.65);for(let k=0;k<3;k++)colAttr.setXYZ(f*3+k,c.r,c.g,c.b)}colAttr.needsUpdate=true}
+async function loadGlb(buf){new GLTFLoader().parse(buf,'',g=>{let m=null;g.scene.traverse(o=>{if(o.isMesh&&!m)m=o});if(mesh)scene.remove(mesh);geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry;
+ colAttr=new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3);geo.setAttribute('color',colAttr);
+ texMat=new THREE.MeshBasicMaterial({map:m.material.map});flatMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+ mesh=new THREE.Mesh(geo,flatMat);scene.add(mesh);geo.computeBoundingBox();const bb=geo.boundingBox;ctl.target.copy(bb.getCenter(new THREE.Vector3()));if(V)repaint();$('loadst').textContent='model loaded'+(V?' · ready':' · now load viewer.json')})}
+$('bGlb').onclick=()=>$('fGlb').click();$('bView').onclick=()=>$('fView').click();
+$('fGlb').onchange=async e=>loadGlb(await e.target.files[0].arrayBuffer());
+$('fView').onchange=async e=>{V=JSON.parse(await e.target.files[0].text());init()};
+const q=new URLSearchParams(location.search);if(q.get('viewer'))fetch(q.get('viewer')).then(r=>r.json()).then(j=>{V=j;init()});
+if(q.get('model'))fetch(q.get('model')).then(r=>r.text()).then(t=>{const s=atob(t.trim());const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);loadGlb(u.buffer)});
+let islandPart={};
+function init(){islandPart={};for(const p in V.parts)for(const i of V.parts[p].islands)islandPart[i]=+p;
+ for(const id of ['mod','sideA','sideB'])$(id).innerHTML=V.modules.map(m=>`<option>${m}</option>`).join('');
+ $('jpar').innerHTML=Object.entries(V.parts).map(([p,v])=>`<option value="${p}">${v.name}</option>`).join('');
+ if(geo)repaint();$('loadst').textContent=(mesh?'model loaded · ':'')+'viewer.json loaded'}
+// ---- picking
+const ray=new THREE.Raycaster();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0)down=[e.clientX,e.clientY]});
+renderer.domElement.addEventListener('pointerup',e=>{if(e.button!==0||!down||!mesh||!V)return;if(Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return;
+ const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),cam);
+ const h=ray.intersectObject(mesh)[0];if(!h)return;lastHit={p:h.point.clone(),n:h.face.normal.clone(),f:h.faceIndex};select(V.face_island[h.faceIndex])});
+function select(isl){selIsland=isl;const p=islandPart[isl];const f=V.islands[isl]?V.islands[isl].faces:'?';
+ $('sel').innerHTML=isl<0?'nothing (no island here)':`island <b>${isl}</b> (${f} faces) · part <b>${p>=0&&V.parts[p]?V.parts[p].name:'-'}</b> · module <b>${corr.assign[isl]||(V.parts[p]||{}).module}</b>`+(V.partner[isl]!==undefined?` · mirror partner island ${V.partner[isl]}`:' · no mirror partner');
+ if(p!==undefined&&V.parts[p])$('mod').value=corr.assign[isl]||V.parts[p].module;repaint()}
+// ---- reassign
+$('doAssign').onclick=()=>{if(selIsland<0)return;const m=$('newmod').value.trim()||$('mod').value;const rec={type:'assign',islands:{}};rec.islands[selIsland]=m;
+ if($('mir1').checked&&V.partner[selIsland]!==undefined)rec.islands[V.partner[selIsland]]=swapLR(m);
+ for(const i in rec.islands)corr.assign[i]=rec.islands[i];history.push(rec);if(!V.modules.includes(m)){V.modules.push(m);init()}select(selIsland);listUpdate()};
+// ---- cutting plane
+let planeMesh=null,planeState=null;
+function planeNormal(){const y=$('pyaw').value*Math.PI/180,p=$('ppit').value*Math.PI/180;return new THREE.Vector3(Math.cos(p)*Math.sin(y),Math.sin(p),Math.cos(p)*Math.cos(y))}
+function drawPlane(){if(!planeState)return;if(planeMesh)scene.remove(planeMesh);const d=V?Math.hypot(...V.bbox[1].map((x,i)=>x-V.bbox[0][i])):1;const n=planeNormal();
+ planeMesh=new THREE.Mesh(new THREE.PlaneGeometry(d*0.3,d*0.3),new THREE.MeshBasicMaterial({color:0x2f6fed,transparent:true,opacity:0.35,side:THREE.DoubleSide,depthTest:false}));
+ planeMesh.position.copy(planeState.origin).addScaledVector(n,$('poff').value/100*d*0.1);planeMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);scene.add(planeMesh)}
+$('planeAt').onclick=()=>{if(!lastHit)return;planeState={origin:lastHit.p.clone(),island:selIsland};drawPlane()};
+$('planeView').onclick=()=>{const d=new THREE.Vector3();cam.getWorldDirection(d);d.negate();$('ppit').value=Math.asin(d.y)*180/Math.PI;$('pyaw').value=Math.atan2(d.x,d.z)*180/Math.PI;drawPlane()};
+for(const id of ['pyaw','ppit','poff'])$(id).oninput=drawPlane;
+function mirrorB(p,n){const lat=V.lat;p=p.slice();n=n.slice();p[lat]=2*V.mid-p[lat];n[lat]=-n[lat];return[p,n]}
+$('doPlane').onclick=()=>{if(!planeState)return;const d=Math.hypot(...V.bbox[1].map((x,i)=>x-V.bbox[0][i]));const n=planeNormal();const o=planeState.origin.clone().addScaledVector(n,$('poff').value/100*d*0.1);
+ const rec={type:'plane',island:planeState.island,origin:toB(o),normal:toB(n),front:$('sideA').value,back:$('sideB').value};const out=[rec];
+ if($('mir2').checked&&V.partner[rec.island]!==undefined){const [mp,mn]=mirrorB(rec.origin,rec.normal);out.push({type:'plane',island:V.partner[rec.island],origin:mp,normal:mn,front:swapLR(rec.front),back:swapLR(rec.back),mirrored:true})}
+ corr.plane_cuts.push(...out);history.push({type:'planes',n:out.length});listUpdate()};
+// ---- joints
+let jState=null,arrow=null;
+function jAxis(){const y=$('jyaw').value*Math.PI/180,p=$('jpit').value*Math.PI/180;return new THREE.Vector3(Math.cos(p)*Math.sin(y),Math.sin(p),Math.cos(p)*Math.cos(y))}
+function drawJoint(){if(!jState)return;if(arrow)scene.remove(arrow);const d=Math.hypot(...V.bbox[1].map((x,i)=>x-V.bbox[0][i]));const r=$('jsz').value/1000*d;$('jszv').textContent=(r/d*100).toFixed(1)+'%';
+ arrow=new THREE.ArrowHelper(jAxis(),jState.pos,r*5,0x3cff6a,r*1.6,r*1.1);arrow.line.material.depthTest=false;arrow.cone.material.depthTest=false;scene.add(arrow);
+ const s=new THREE.Mesh(new THREE.SphereGeometry(r,16,10),new THREE.MeshBasicMaterial({color:0xffd800,depthTest:false}));s.position.copy(jState.pos);arrow.add(s);s.position.set(0,0,0);}
+$('jAt').onclick=()=>{if(!lastHit)return;jState={pos:lastHit.p.clone(),child:selIsland};drawJoint()};
+$('jNormal').onclick=()=>{if(!lastHit)return;const n=lastHit.n.clone().negate();$('jpit').value=Math.asin(n.y)*180/Math.PI;$('jyaw').value=Math.atan2(n.x,n.z)*180/Math.PI;drawJoint()};
+for(const id of ['jyaw','jpit','jsz'])$(id).oninput=drawJoint;
+$('doJoint').onclick=()=>{if(!jState)return;const d=Math.hypot(...V.bbox[1].map((x,i)=>x-V.bbox[0][i]));const child=islandPart[jState.child];const par=+$('jpar').value;if(child===undefined||child<0){alert('select the child piece first');return}
+ const rec={type:'joint',parent:par,child:child,jtype:$('jtype').value,pos:toB(jState.pos),axis:toB(jAxis()),radius:+(($('jsz').value/1000)*d).toFixed(4)};const out=[{parent:rec.parent,child:rec.child,type:rec.jtype,pos:rec.pos,axis:rec.axis,radius:rec.radius}];
+ const pc=i=>{for(const isl of V.parts[i].islands)if(V.partner[isl]!==undefined)return islandPart[V.partner[isl]];return undefined};
+ if($('mir3').checked){const mp=pc(par),mc=pc(child);if(mp!==undefined&&mc!==undefined){const [p2,a2]=mirrorB(rec.pos,rec.axis);out.push({parent:mp,child:mc,type:rec.jtype,pos:p2,axis:a2,radius:rec.radius,mirrored:true})}}
+ corr.joints.push(...out.map(o=>(o.pos=o.pos.map(x=>+x.toFixed(4)),o.axis=o.axis.map(x=>+x.toFixed(4)),o)));history.push({type:'joints',n:out.length});listUpdate()};
+// ---- list / undo / export
+function listUpdate(){const L=[];for(const i in corr.assign)L.push(`<div><span>island ${i} → ${corr.assign[i]}</span></div>`);corr.plane_cuts.forEach((c,k)=>L.push(`<div><span>plane on island ${c.island}${c.mirrored?' (mirror)':''}: ${c.front} | ${c.back}</span></div>`));
+ corr.joints.forEach(j=>L.push(`<div><span>joint ${j.type} ${V.parts[j.child].name} → ${V.parts[j.parent].name}${j.mirrored?' (mirror)':''}</span></div>`));$('list').innerHTML=L.join('')||'none yet';$('out').value=JSON.stringify({corrections:corr})}
+$('undo').onclick=()=>{const h=history.pop();if(!h)return;if(h.type==='assign')for(const i in h.islands)delete corr.assign[i];else if(h.type==='planes')corr.plane_cuts.splice(-h.n);else if(h.type==='joints')corr.joints.splice(-h.n);repaint();listUpdate()};
+$('dl').onclick=()=>{const b=new Blob([JSON.stringify({corrections:corr},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='corrections.json';a.click()};
+$('tex').onchange=e=>{if(mesh)mesh.material=e.target.checked?texMat:flatMat};
+window.__kc={corr:()=>corr,select,get state(){return {sel:selIsland,hit:lastHit}},setHit:(f)=>{lastHit={p:new THREE.Vector3(),n:new THREE.Vector3(0,0,1),f}}};
+(function loop(){requestAnimationFrame(loop);ctl.update();renderer.render(scene,cam)})();
+</script></body></html>

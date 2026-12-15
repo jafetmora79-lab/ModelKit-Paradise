@@ -52,3 +52,9 @@ Publishing so far: artifact "Kit Builder - Wolf Mech" (private claude.ai artifac
 
 ## People / working style
 Owner is a hobbyist designer driving with natural-language requests; wants lean credit use ("save credits"), visible results, honest reports (say what is untested). Team = Claude + Blender + Meshy AI.
+
+## Kit pipeline V2 - mechanical interpretation + 3-connection prototype (lion)
+- Tools: `tools/kitpipe/{kitpipe,kit_preview,kit_proto,kit_proto_render}.py`, `tools/kit_corrector/index.html` (select island, reassign, plane cut, manual joint, mirror -> `corrections.json`, consumed by `kitpipe.py apply`).
+- Results in `docs/lion/v2/` and `configs/lion/`. End-to-end about 40 s. Reassembly exact (23,118/23,118 polygons, 0.0 position error); assembled-vs-original render diff 0.0.
+- Validation: head peg VALID, weapon keyed mount VALID, leg axle INVALID (insertion path 7% blocked; threshold 5%, not loosened).
+- Not done: plane cuts are stored but not consumed (no cutting stage); chassis core is one fused island; jaw hinge / mane roots not separated; only the quadruped template; rhino/scorpion/mantis shrimp untested (scorpion + mantis shrimp GLBs needed); no sprue, no game integration.

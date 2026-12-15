@@ -43,6 +43,29 @@ def weld_islands(glb):
     return o, bm, comps
 
 
+def fit_ring(P):
+    """Geometric circle validation (size-independent). Tries each principal axis as the ring/cylinder axis, fits a circle to the cross-section
+    (Kasa fit) and scores how round the rim really is. Returns None if no axis gives a round rim."""
+    import numpy as np
+    if len(P) < 40: return None
+    c0 = P.mean(0); Q = P - c0; ev, evec = np.linalg.eigh(Q.T @ Q / len(Q)); best = None
+    for k in range(3):
+        ax = evec[:, k]; u, v = [evec[:, j] for j in range(3) if j != k]
+        x, y, h = Q @ u, Q @ v, Q @ ax
+        A = np.c_[2 * x, 2 * y, np.ones(len(x))]; sol = np.linalg.lstsq(A, x * x + y * y, rcond=None)[0]
+        cx, cy = sol[0], sol[1]; r = np.hypot(x - cx, y - cy); R = float(r.max())
+        rim = r > 0.8 * R
+        if rim.sum() < 12: continue
+        circ = float(1 - r[rim].std() / r[rim].mean() * 3)               # 1 = perfect circle; 3x std penalises lumpy rims
+        # roundness in angle: the rim must surround the centre, not sit on one side
+        ang = np.arctan2(y[rim] - cy, x[rim] - cx); cover = float(len(np.unique(np.floor((ang + np.pi) / (2 * np.pi) * 12))) / 12)
+        depth = float(h.max() - h.min())
+        sc = circ * cover
+        if best is None or sc > best["score"]:
+            best = dict(score=round(sc, 3), circ=round(circ, 3), cover=round(cover, 2), R=R, depth=depth, axis=ax.tolist(), center=(c0 + cx * u + cy * v + h.mean() * ax * 0).tolist())
+    return best
+
+
 def analyze(glb, work):
     import numpy as np
     from scipy.spatial import cKDTree
@@ -53,7 +76,8 @@ def analyze(glb, work):
         vs = list({v.index for f in fs for v in f.verts})
         P = np.array([bm.verts[j].co[:] for j in vs])
         Q = P - P.mean(0); ev, evec = np.linalg.eigh(Q.T @ Q / max(len(Q), 1))   # principal axes (thin axis = evec[:,0])
-        isl.append(dict(id=i, faces=len(fs), area=float(sum(f.calc_area() for f in fs)), thin=evec[:, 0].tolist(),
+        ring = fit_ring(P) if len(fs) < 900 else None
+        isl.append(dict(id=i, ring=ring, faces=len(fs), area=float(sum(f.calc_area() for f in fs)), thin=evec[:, 0].tolist(),
                         closed=all(len(e.link_faces) == 2 for f in fs for e in f.edges),
                         lo=P.min(0).tolist(), hi=P.max(0).tolist(), c=P.mean(0).tolist(), P=P))
     NB = 200
@@ -122,7 +146,7 @@ def island_vars(d, fr):
                 lo_u=min(ua, ub), hi_u=max(ua, ub), lo_w=w(d["lo"][2]), hi_w=w(d["hi"][2]),
                 span_u=abs(ub - ua), span_v=(d["hi"][lat] - d["lo"][lat]) / W / 2, span_w=(d["hi"][2] - d["lo"][2]) / H,
                 faces=d["faces"], closed=d["closed"], flat=e[0] / max(e[2], 1e-9),
-                disc=int(d["closed"] and e[0] / max(e[2], 1e-9) < 0.65 and e[1] / max(e[2], 1e-9) > 0.8))
+                disc=0)
 
 
 def split_at_necks(an, tpl, cfg, diag, fr):
@@ -214,17 +238,37 @@ def classify(work, template, forward=None):
     tpl_name = template or cfg.get("template", "quadruped")
     tpl = json.load(open(os.path.join(HERE, "templates", tpl_name + ".json")))
     fr = frame(an, forward or cfg.get("forward"))
-    over = cfg.get("assign", {}); merge = {int(k): int(v) for k, v in cfg.get("merge", {}).items()}
+    corr = cfg.get("corrections", {})
+    over = dict(cfg.get("assign", {}), **corr.get("assign", {})); merge = {int(k): int(v) for k, v in cfg.get("merge", {}).items()}
     diag = float(np.linalg.norm(np.array(an["bbox"][1]) - np.array(an["bbox"][0])))
     an, necks = split_at_necks(an, tpl, cfg, diag, fr)
     I = {d["id"]: d for d in an["islands"]}
     mod, limb = {}, {}
+    RING_MIN = tpl.get("ring_min_score", 0.68)
+    ringv = {d["id"]: d["ring"] for d in an["islands"] if d.get("ring") and d["ring"]["score"] >= RING_MIN and d["faces"] >= 60 and d["ring"]["depth"] <= tpl.get("ring_max_depth_ratio", 1.6) * 2 * d["ring"]["R"]}   # long cylinders (barrels) are not pivots
     for d in an["islands"]:
-        d["v"] = island_vars(d, fr)
+        d["v"] = island_vars(d, fr); d["v"]["disc"] = int(d["id"] in ringv)      # geometric validation, not bbox ratios
         if str(d["id"]) in over: mod[d["id"]] = over[str(d["id"])]; continue
         for m in tpl["modules"]:      # segments of a fused island belong to the module of the whole island
             if eval(m["rule"], {"__builtins__": {}}, dict(d.get("pv") or d["v"], c_v=d["v"]["c_v"], abs=abs, min=min, max=max)):
                 name = m["name"].replace("{side}", "R" if d["v"]["c_v"] > 0 else "L"); mod[d["id"]] = name; limb[name] = m.get("limb", False); break
+    # pivot anchors: a validated ring on the left/right of the body is a limb pivot (shoulder, hip, knee, ankle) wherever it sits vertically;
+    # armor sitting around a pivot belongs to that limb's assembly
+    ring_mod = {}
+    for i, rg in ringv.items():
+        if abs(I[i]["v"]["c_v"]) < 0.15: continue
+        var = dict(I[i]["v"], c_w=0.2, lo_w=0.0)
+        for m in tpl["modules"]:
+            if m.get("limb") and eval(m["rule"], {"__builtins__": {}}, dict(var, abs=abs, min=min, max=max)):
+                ring_mod[i] = m["name"].replace("{side}", "R" if var["c_v"] > 0 else "L"); break
+    for i, m in ring_mod.items():
+        if str(i) not in over: mod[i] = m
+    for d in an["islands"]:
+        i = d["id"]
+        if str(i) in over or i in ring_mod or d["faces"] >= tpl["armor_follow_faces"] or mod[i] != "Chassis" or not ring_mod: continue
+        k = min(ring_mod, key=lambda r: np.linalg.norm(np.array(I[r]["ring"]["center"]) - np.array(d["c"])))
+        reach = tpl.get("armor_ring_reach", 0.11) * diag
+        if np.linalg.norm(np.array(I[k]["ring"]["center"]) - np.array(d["c"])) < reach and np.sign(I[k]["v"]["c_v"]) == np.sign(d["v"]["c_v"]): mod[i] = ring_mod[k]
     adj = {}
     for k in an["contacts"]:
         adj.setdefault(k["a"], {})[k["b"]] = k["n"]; adj.setdefault(k["b"], {})[k["a"]] = k["n"]
@@ -307,12 +351,7 @@ def classify(work, template, forward=None):
             if ev[0] > 0.5 * ev[1] and len(pts) >= 8: conf *= 0.6; note.append("contact is not planar (axis uncertain)")
         smallest = lambda p: min(min(I[i]["hi"][k] - I[i]["lo"][k] for k in range(3)) for i in pv[p]["islands"][:1])
         r = min(0.3 * max(min(e), 0.0) if min(e) > 0 else 0.01 * diag, 0.25 * smallest(ch), 0.25 * smallest(par)); r = max(r, 0.004 * diag)
-        disc = [i for p in (par, ch) for i in pv[p]["islands"] if I[i]["v"]["disc"] and I[i]["faces"] > 60]
-        if ctype == "root" or ctype == "peg" or ctype == "axle":
-            if disc and ctype != "keyed" and len(pv[ch]["islands"]) + len(pv[par]["islands"]) > 0 and any(np.linalg.norm(np.array(I[i]["c"]) - pos) < 0.08 * diag for i in disc):
-                i = min(disc, key=lambda i: np.linalg.norm(np.array(I[i]["c"]) - pos)); ctype = "axle"; pos = np.array(I[i]["c"]); axis = np.array(I[i]["thin"])
-                r = max(0.3 * min(I[i]["hi"][k] - I[i]["lo"][k] for k in range(3)) * 2, r) if False else r
-            elif ctype == "axle": ctype = "peg"
+        if ctype == "axle": ctype = "peg"
         return dict(parent=par, child=ch, type=ctype, pos=[round(float(x), 4) for x in pos], axis=[round(float(x), 4) for x in axis],
                     radius=round(float(r), 4), length=round(float(3 * r), 4), confidence=round(conf, 2), notes=note)
     conns = []
@@ -336,14 +375,33 @@ def classify(work, template, forward=None):
             if v not in done:
                 u = min(done, key=lambda p: float(np.linalg.norm(centroid(p) - centroid(v))))
                 c = connector(u, v, "peg"); c["kind"] = "part"; conns.append(c); done.add(v)
+    # 4. mechanical pivots override contact-surface guesses: the axle goes through the ring's real centre along its real axis
+    for i, rg in ringv.items():
+        X = of.get(i)
+        if X is None: continue
+        nb = {}
+        for j, n in adj.get(i, {}).items():
+            if of.get(j) is not None and of[j] != X: nb[of[j]] = nb.get(of[j], 0) + n
+        Y = max(nb, key=nb.get) if nb else None
+        ctr = np.array(rg["center"]); ax = np.array(rg["axis"]); R = rg["R"]
+        for c in conns:
+            if {c["parent"], c["child"]} == {X, Y} or (Y is None and X in (c["parent"], c["child"])) or (X in (c["parent"], c["child"]) and np.linalg.norm(np.array(c["pos"]) - ctr) < 0.1 * diag):
+                ins = np.array(c["axis"]); c.update(type="axle", pos=[round(float(x), 4) for x in ctr], axis=[round(float(x), 4) for x in ax], radius=round(float(0.35 * R), 4),
+                    length=round(float(max(1.8 * rg["depth"], 1.4 * R)), 4), confidence=round(min(1.0, 0.5 + rg["score"] / 2), 2), source="ring", ring_island=i, ring_score=rg["score"], notes=[])
+                break
+    for j in corr.get("joints", []):          # manual joints from the corrector tool replace the automatic connector between the same two parts
+        a_, b_ = j["parent"], j["child"]
+        for c in conns:
+            if {c["parent"], c["child"]} == {a_, b_}:
+                c.update(type=j["type"], pos=j["pos"], axis=j["axis"], radius=j["radius"], length=round(2.6 * j["radius"], 4), confidence=1.0, source="manual", notes=[])
     for c in conns:
         pv[c["child"]]["connector"] = c["type"]; pv[c["child"]]["parent"] = c["parent"]
     modinfo = {m: dict(root=root[m], parts=ps, order=order_of.get(m, 1), connector=ctype_of.get(m, "root")) for m, ps in mods.items()}
     flags = [dict(island=d["id"], faces=d["faces"], reason="fused island, no reliable neck found - template cut or Region Painter") for d in an["islands"] if d["faces"] > tpl["fused_island_faces"] and "parent_island" not in d and str(d["id"]) not in cfg.get("resolved", [])]
     flags += [dict(island=i, faces=0, reason=f"auto-cut at {len(c)} necks (confidence {[x['confidence'] for x in c]}) - review in preview") for i, c in necks.items() if c]
     cfg_out = dict(template=tpl_name, forward=fr["forward"], source=an["source"], sha256=an["sha256"], target_parts=cfg.get("target_parts", tpl["target_parts"]),
-                   assign=over, merge={str(k): v for k, v in merge.items()}, resolved=cfg.get("resolved", []), regions=cfg.get("regions"), approved_connectors=cfg.get("approved_connectors", {}),
-                   necks={str(i): c for i, c in necks.items()}, island_info={str(i): dict(c=I[i]["c"], faces=I[i]["faces"]) for i in I}, modules=modinfo, parts={str(p): v for p, v in pv.items()}, connectors=conns, flags=flags,
+                   assign=cfg.get("assign", {}), merge={str(k): v for k, v in merge.items()}, resolved=cfg.get("resolved", []), regions=cfg.get("regions"), approved_connectors=cfg.get("approved_connectors", {}),
+                   necks={str(i): c for i, c in necks.items()}, island_info={str(i): dict(c=I[i]["c"], faces=I[i]["faces"]) for i in I}, corrections=corr, modules=modinfo, parts={str(p): v for p, v in pv.items()}, connectors=conns, flags=flags,
                    assembly_order=[m for m, _ in sorted(modinfo.items(), key=lambda kv: kv[1]["order"])],
                    paint_steps=[dict(name=m, parts=[pv[p]["name"] for p in modinfo[m]["parts"]]) for m in modinfo])
     json.dump(cfg_out, open(cfgp, "w"), indent=1)
@@ -371,9 +429,91 @@ def report(work):
     for w in warn: print("  !", w)
 
 
+# ------------------------------------------------------------------ shared: polygons of the ORIGINAL mesh -> parts (used by geometry stages)
+def polygon_parts(mesh, an, cfg):
+    """Map every polygon of the untouched imported mesh to a part id from kit.config.json. Islands are rebuilt by vertex position (no welding of the
+    real mesh), matched to analysis islands by centroid + face count; neck-cut islands are split by the same axis bins as the planner."""
+    import numpy as np
+    nv = len(mesh.vertices); co = np.empty(nv * 3); mesh.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    key = {}; vid = np.empty(nv, int)
+    for i, p in enumerate(np.round(co * 2e6).astype(np.int64)):
+        vid[i] = key.setdefault(tuple(p), len(key))
+    npoly = len(mesh.polygons); loops = np.empty(len(mesh.loops), int); mesh.loops.foreach_get("vertex_index", loops)
+    starts = np.empty(npoly, int); tot = np.empty(npoly, int); mesh.polygons.foreach_get("loop_start", starts); mesh.polygons.foreach_get("loop_total", tot)
+    parent = list(range(npoly))
+    def find(a):
+        while parent[a] != a: parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    edge_owner = {}                                   # islands = polygons connected through shared EDGES (touching at a single vertex does not join them)
+    for pi, (s_, t_) in enumerate(zip(starts, tot)):
+        vs = vid[loops[s_:s_ + t_]]
+        for k in range(t_):
+            e = (min(vs[k], vs[(k + 1) % t_]), max(vs[k], vs[(k + 1) % t_]))
+            if e in edge_owner: parent[find(pi)] = find(edge_owner[e])
+            else: edge_owner[e] = pi
+    lab = np.array([find(pi) for pi in range(npoly)]); uniq = {l: n for n, l in enumerate(sorted(set(lab)))}; lab = np.array([uniq[l] for l in lab])
+    pc = np.array([co[loops[s_:s_ + t_]].mean(0) for s_, t_ in zip(starts, tot)])
+    groups = {g: np.where(lab == g)[0] for g in range(len(uniq))}
+    gcen = {g: pc[ix].mean(0) for g, ix in groups.items()}
+    out = np.full(npoly, -1); isl_of = np.full(npoly, -1); iso = {d["id"]: d for d in an["islands"]}
+    used = set(); gl = {}
+    for d in an["islands"]:                           # match each analysis island to the unused polygon group with nearest centroid and similar size
+        cands = [(np.linalg.norm(gcen[g] - np.array(d["c"])) + 1e-4 * abs(len(groups[g]) - d["faces"]), g) for g in groups if g not in used and abs(len(groups[g]) - d["faces"]) <= max(4, 0.02 * d["faces"])]
+        if not cands: continue
+        g = min(cands)[1]; used.add(g); gl[d["id"]] = g; isl_of[groups[g]] = d["id"]
+    island_part = {i: int(p) for p, v in cfg["parts"].items() for i in v["islands"]}
+    necks = {int(k): v for k, v in cfg.get("necks", {}).items() if v}
+    for iid, g in gl.items():
+        ix = groups[g]
+        if iid in necks:
+            pr = iso[iid]["profile"]; ax = np.array(pr["axis"]); org = np.array(pr["origin"]); NB = len(pr["perim"]) - 1
+            edges = [0] + [c["bin"] for c in necks[iid]] + [NB]
+            t = (pc[ix] - org) @ ax; b = np.clip(((t - pr["t0"]) / (pr["t1"] - pr["t0"] + 1e-12) * NB).astype(int), 0, NB - 1)
+            seg = np.array([max(j for j in range(len(edges) - 1) if edges[j] <= bb) for bb in b])
+            for k in set(seg): out[ix[seg == k]] = island_part.get(1000 * (iid + 1) + int(k), island_part.get(iid, -1))
+        else: out[ix] = island_part.get(iid, -1)
+    return out, pc, lab, isl_of
+
+
+def apply_corrections(work, corr_json):
+    """Merge corrections.json from tools/kit_corrector into kit.config.json and re-run classify (a second run of the same file is a no-op)."""
+    cfgp = os.path.join(work, "kit.config.json"); cfg = json.load(open(cfgp)); new = json.load(open(corr_json))["corrections"]
+    cur = cfg.setdefault("corrections", {})
+    cur.setdefault("assign", {}).update(new.get("assign", {}))
+    for k in ("plane_cuts", "joints"):
+        have = {json.dumps(x, sort_keys=True) for x in cur.get(k, [])}
+        cur[k] = cur.get(k, []) + [x for x in new.get(k, []) if json.dumps(x, sort_keys=True) not in have]
+    json.dump(cfg, open(cfgp, "w"), indent=1); classify(work, None); report(work)
+
+
+def export_viewer(glb, work):
+    """viewer.json for tools/kit_corrector: per-polygon island + part ids, part/module tables, L/R island partners, current connectors."""
+    import numpy as np, bpy
+    an = json.load(open(os.path.join(work, "analysis.json"))); cfg = json.load(open(os.path.join(work, "kit.config.json")))
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=glb)
+    o = [x for x in bpy.data.objects if x.type == "MESH"][0]
+    part, pc, lab, isl = polygon_parts(o.data, an, cfg)
+    lat = 0 if (an["bbox"][1][0] - an["bbox"][0][0]) < (an["bbox"][1][1] - an["bbox"][0][1]) else 1
+    mid = (an["bbox"][1][lat] + an["bbox"][0][lat]) / 2; I = {d["id"]: d for d in an["islands"]}
+    partner = {}
+    for i, a in I.items():
+        m = np.array(a["c"]); m[lat] = 2 * mid - m[lat]
+        c = [(np.linalg.norm(np.array(b["c"]) - m), j) for j, b in I.items() if j != i and abs(b["faces"] - a["faces"]) < 0.25 * max(a["faces"], 20)]
+        if c and min(c)[0] < 0.05 * np.linalg.norm(np.array(an["bbox"][1]) - np.array(an["bbox"][0])): partner[i] = min(c)[1]
+    json.dump(dict(source=cfg["source"], face_island=isl.tolist(), face_part=part.tolist(), lat=lat, mid=mid, bbox=an["bbox"], partner=partner,
+                   parts={p: dict(name=v["name"], module=v["module"], islands=v["islands"]) for p, v in cfg["parts"].items()},
+                   modules=sorted({v["module"] for v in cfg["parts"].values()}), connectors=cfg["connectors"],
+                   islands={str(i): dict(c=d["c"], faces=d["faces"]) for i, d in I.items()}), open(os.path.join(work, "viewer.json"), "w"))
+    print("viewer.json written")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("cmd"); ap.add_argument("a"); ap.add_argument("b", nargs="?"); ap.add_argument("c", nargs="?"); ap.add_argument("--forward")
     args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
     if args.cmd == "analyze": analyze(args.a, args.b)
     elif args.cmd == "classify": classify(args.a, args.b, args.forward); report(args.a)
     elif args.cmd == "report": report(args.a)
+    elif args.cmd == "viewer": export_viewer(args.a, args.b)
+    elif args.cmd == "apply": apply_corrections(args.a, args.b)
+
+

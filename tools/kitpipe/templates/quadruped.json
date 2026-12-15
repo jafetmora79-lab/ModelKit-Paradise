@@ -68,5 +68,7 @@
  ],
  "armor_follow_faces": 1000,
  "max_necks": 14,
- "neck_min_conf": 0.25
+ "neck_min_conf": 0.25,
+ "ring_min_score": 0.68,
+ "armor_ring_reach": 0.11
 }

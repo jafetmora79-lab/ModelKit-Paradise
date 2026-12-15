@@ -74,6 +74,7 @@ signal part_cut(part_name: String)
 signal paint_changed()
 var sticker_scene: PackedScene
 var _time := 0.0
+var _num_labels := {}             # part -> Label3D (sprue number, hidden once clipped)
 var marker_data: Array = []       # [{a, b, p, r, d}] joints (Blender axes)
 var _markers: Array = []          # [{a, b, na, nb}]
 signal step_changed()      # String -> Tween (a part's snap animation)
@@ -780,25 +781,50 @@ func _build_sprue() -> void:
 	var sprue := Node3D.new()
 	sprue.name = "Sprue"
 	add_child(sprue)
+	var runner_of := {}
+	for rn in def.get("runners", {}):
+		for k in def["runners"][rn]["parts"]:
+			runner_of[k] = rn
+	var rbox := {}
+	for k in parts:
+		var bb := (tray_xf[k] as Transform3D) * (parts[k] as MeshInstance3D).get_aabb()
+		var rn: String = runner_of.get(k, k)
+		rbox[rn] = bb if not rbox.has(rn) else (rbox[rn] as AABB).merge(bb)
+	var t := 0.07
+	var pad := 0.25
+	for rn in rbox:
+		# one rectangular frame per runner (a single frame per part for kits without runner data)
+		var rb := (rbox[rn] as AABB).grow(pad)
+		var c := rb.get_center()
+		_bar(sprue, plastic, Vector3(c.x, rb.end.y, c.z), Vector3(rb.size.x + t, t, t))
+		_bar(sprue, plastic, Vector3(c.x, rb.position.y, c.z), Vector3(rb.size.x + t, t, t))
+		_bar(sprue, plastic, Vector3(rb.end.x, c.y, c.z), Vector3(t, rb.size.y, t))
+		_bar(sprue, plastic, Vector3(rb.position.x, c.y, c.z), Vector3(t, rb.size.y, t))
 	for k in parts:
 		var mi := parts[k] as MeshInstance3D
 		var bb := (tray_xf[k] as Transform3D) * mi.get_aabb()
 		var c := bb.get_center()
-		var pad := 0.25
-		var hx := bb.size.x / 2.0 + pad
-		var hy := bb.size.y / 2.0 + pad
-		var t := 0.07
-		# frame (stays on the tray as leftover sprue)
-		_bar(sprue, plastic, Vector3(c.x, c.y + hy, c.z), Vector3(hx * 2.0 + t, t, t))
-		_bar(sprue, plastic, Vector3(c.x, c.y - hy, c.z), Vector3(hx * 2.0 + t, t, t))
-		_bar(sprue, plastic, Vector3(c.x + hx, c.y, c.z), Vector3(t, hy * 2.0, t))
-		_bar(sprue, plastic, Vector3(c.x - hx, c.y, c.z), Vector3(t, hy * 2.0, t))
-		# gates: short plastic stalks joining the part to the frame
+		var rb := (rbox[runner_of.get(k, k)] as AABB).grow(pad)
+		# gates: short plastic stalks joining the part to the runner frame (up and down)
 		var gl: Array[MeshInstance3D] = []
-		gl.append(_bar(self, plastic, Vector3(c.x - hx / 2.0, c.y, c.z), Vector3(hx, t * 1.3, t * 1.3)))
-		gl.append(_bar(self, plastic, Vector3(c.x + hx / 2.0, c.y, c.z), Vector3(hx, t * 1.3, t * 1.3)))
+		var up := rb.end.y - bb.end.y
+		var dn := bb.position.y - rb.position.y
+		gl.append(_bar(self, plastic, Vector3(c.x, bb.end.y + up / 2.0, c.z), Vector3(t * 1.3, maxf(up, 0.05), t * 1.3)))
+		gl.append(_bar(self, plastic, Vector3(c.x, bb.position.y - dn / 2.0, c.z), Vector3(t * 1.3, maxf(dn, 0.05), t * 1.3)))
 		_gates[k] = gl
 		cut[k] = false
+		if def.get("numbers", {}).has(k):
+			var lb := Label3D.new()
+			lb.text = String(def["numbers"][k])
+			lb.pixel_size = 0.012
+			lb.font_size = 48
+			lb.modulate = Color(1.0, 0.95, 0.4)
+			lb.outline_size = 10
+			lb.no_depth_test = true
+			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			lb.position = Vector3(c.x, bb.position.y - 0.0, c.z + 0.3)
+			add_child(lb)
+			_num_labels[k] = lb
 	_snip_player = AudioStreamPlayer.new()
 	_snip_player.stream = _make_snip_sound()
 	_snip_player.volume_db = -4.0
@@ -844,6 +870,8 @@ func snip(n: Node3D) -> bool:
 	if cut.get(key, true):
 		return false
 	cut[key] = true
+	if _num_labels.has(key):
+		(_num_labels[key] as Label3D).visible = false
 	_free_gates(key, true)
 	_refresh_markers()
 	if _snip_player:
@@ -886,7 +914,7 @@ func _build_markers() -> void:
 		var db: Array = d["d"]
 		var world := Vector3(pb[0], pb[2], -pb[1])          # Blender Z-up -> Godot Y-up
 		var dir := Vector3(db[0], db[2], -db[1]).normalized()
-		var r := float(d["r"])
+		var r := maxf(float(d["r"]), 0.1)
 		var na := _marker_node(a, world + dir * 0.35, dir, r, true, peg_mat)
 		var nb := _marker_node(b, world, dir, r, false, hole_mat)
 		_markers.append({"a": a, "b": b, "na": na, "nb": nb})

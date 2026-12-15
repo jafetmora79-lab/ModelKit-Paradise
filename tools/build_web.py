@@ -19,7 +19,15 @@ for name in ("index.wasm", "index.pck"):
     if name.endswith(".wasm"):
         data = gzip.compress(data, 9)
         name = "index.wasm.gz"
-    open(os.path.join(out, name + ".b64.txt"), "w").write(base64.b64encode(data).decode())
+    enc = base64.b64encode(data).decode()
+    # the host limits one file to 32 MiB: store as chunks of at most 12 MiB of base64 (a multiple of 4 chars each)
+    CH = 12 * 1024 * 1024
+    for old in [f for f in os.listdir(out) if f.startswith(name + ".b64")]:
+        os.remove(os.path.join(out, old))
+    chunks = [enc[i:i + CH] for i in range(0, len(enc), CH)]
+    for i, c in enumerate(chunks):
+        open(os.path.join(out, "%s.b64.%d.txt" % (name, i)), "w").write(c)
+    open(os.path.join(out, name + ".b64.count.txt"), "w").write(str(len(chunks)))
 
 for name in ("index.js", "index.audio.worklet.js", "index.audio.position.worklet.js", "index.png", "index.icon.png", "index.apple-touch-icon.png"):
     shutil.copy(os.path.join(tmp, name), out)
@@ -30,10 +38,15 @@ shim = """<script>
 // files and decoded here before Godot's loader asks for them.
 (function () {
 	const realFetch = window.fetch.bind(window);
-	async function b64bytes(path) {
-		const r = await realFetch(path);
-		if (!r.ok) throw new Error('failed to load ' + path);
-		const bin = atob(await r.text());
+	async function b64bytes(base) {
+		const n = parseInt(await (await realFetch(base + '.count.txt')).text());
+		let txt = '';
+		for (let i = 0; i < n; i++) {
+			const r = await realFetch(base + '.' + i + '.txt');
+			if (!r.ok) throw new Error('failed to load ' + base + '.' + i);
+			txt += await r.text();
+		}
+		const bin = atob(txt);
 		const out = new Uint8Array(bin.length);
 		for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
 		return out;
@@ -42,12 +55,12 @@ shim = """<script>
 		const url = ((input instanceof Request) ? input.url : String(input)).split('?')[0];
 		try {
 			if (url.endsWith('index.wasm')) {
-				const gz = await b64bytes(url.replace(/index\\.wasm$/, 'index.wasm.gz.b64.txt'));
+				const gz = await b64bytes(url.replace(/index\\.wasm$/, 'index.wasm.gz.b64'));
 				const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
 				return new Response(stream, { status: 200, headers: { 'Content-Type': 'application/wasm' } });
 			}
 			if (url.endsWith('index.pck')) {
-				const bytes = await b64bytes(url.replace(/index\\.pck$/, 'index.pck.b64.txt'));
+				const bytes = await b64bytes(url.replace(/index\\.pck$/, 'index.pck.b64'));
 				return new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
 			}
 		} catch (e) { console.error(e); }

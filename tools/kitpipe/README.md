@@ -19,3 +19,8 @@ Source GLB is only read. `work/<kit>/kit.config.json` is the saved state (copy: 
 
 ## Not built yet
 Geometry output (Boolean cuts, real peg/hole meshes, sprue layout, game export), original-vs-assembled regression render, other templates (only `quadruped.json` exists), Region Painter changes (connected-island pick, joint axis placement).
+
+## Complete chain (V3)
+`run.sh model.glb work/NAME [corrections.json] [-x]` runs analyze, classify, apply, cut, preview, build, verify. Outputs: `work/NAME/build/{parts,connectors.glb,game/}` and verification images `br_*.png`.
+`kit_export_game.py work/NAME/build/game <godot project>` installs the kit into the Godot project (GLBs, albedo PNG, `scripts/<kit>_kitdata.gd` with modules, part numbers, runners, steps, markers).
+`kit_build.py` = connector refine/validation (assembly-order aware), connector solids, caps, sprue layout, game export. `kit_build_render.py` = reassembly check, assembled-vs-original diff, close-ups.

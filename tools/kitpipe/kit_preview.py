@@ -17,7 +17,8 @@ T0 = time.time(); TM = {}
 def lap(k): TM[k] = round(time.time() - T0 - sum(TM.values()), 1)
 glb, work, out = sys.argv[sys.argv.index("--") + 1:][:3]
 cfg = json.load(open(os.path.join(work, "kit.config.json"))); an = json.load(open(os.path.join(work, "analysis.json")))
-o, bm, comps = kitpipe.weld_islands(glb)
+bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=glb)
+o = [x for x in bpy.data.objects if x.type == "MESH"][0]
 lap("load+weld")
 diag = float(np.linalg.norm(np.array(an["bbox"][1]) - np.array(an["bbox"][0])))
 P_ = cfg["parts"]; island_part = {}
@@ -25,17 +26,12 @@ for p, d in P_.items():
     for i in d["islands"]: island_part[i] = int(p)
 isl = {d["id"]: d for d in an["islands"]}; info = {int(k): v for k, v in cfg["island_info"].items()}
 necks = {int(k): v for k, v in cfg.get("necks", {}).items() if v}
-face_part = {}
-for ii, fs in enumerate(comps):
-    if ii in necks:
-        pr = isl[ii]["profile"]; ax = np.array(pr["axis"]); org = np.array(pr["origin"]); NB = len(pr["perim"]) - 1
-        edges = [0] + [c["bin"] for c in necks[ii]] + [NB]
-        for f in fs:
-            t = float((np.array(f.calc_center_median()) - org) @ ax); b = int(np.clip((t - pr["t0"]) / (pr["t1"] - pr["t0"] + 1e-12) * NB, 0, NB - 1))
-            k = max(j for j in range(len(edges) - 1) if edges[j] <= b)
-            face_part[f.index] = island_part.get(1000 * (ii + 1) + k, island_part.get(ii, 0))
-    else:
-        for f in fs: face_part[f.index] = island_part[ii]
+poly_part, _pc, _lab, _il = kitpipe.polygon_parts(o.data, an, cfg)       # same polygon->part map every stage uses (includes executed plane cuts)
+bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table()
+face_part = {f.index: int(poly_part[f.index]) for f in bm.faces}
+bmesh.ops.split_edges(bm, edges=[e for e in bm.edges if len(e.link_faces) == 2 and face_part[e.link_faces[0].index] != face_part[e.link_faces[1].index]])   # parts get their own vertices (UVs untouched) so they can move apart
+bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table()
+face_part = {f.index: int(poly_part[f.index]) for f in bm.faces} if len(bm.faces) == len(poly_part) else face_part
 parts = sorted(P_, key=int); pidx = {int(p): n + 1 for n, p in enumerate(sorted(parts, key=lambda p: (P_[p]["module"], P_[p]["name"])))}   # stable numbers
 MODS = sorted({d["module"] for d in P_.values()})
 # ---- geometry copies: textured (original UVs/material kept) and per-part ID colours

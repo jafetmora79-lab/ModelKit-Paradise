@@ -41,6 +41,17 @@ var _stats_timer := 0.0
 
 func _ready() -> void:
 	economy.load_save()
+	if OS.has_feature("web"):
+		# dev/test hook: index.html?unlock=all grants every kit, index.html?kit=lion starts straight in a kit
+		var q = JavaScriptBridge.eval("location.search")
+		if q is String:
+			if "unlock=all" in q:
+				for id in KitDefs.IDS:
+					if not economy.owned.has(id):
+						economy.owned.append(id)
+			for id in KitDefs.IDS:
+				if ("kit=" + id) in q:
+					KitDefs.selected = id
 	_build_world()
 	if KitDefs.selected == "":
 		_show_menu()
@@ -470,9 +481,17 @@ func _refresh_manual() -> void:
 		t += "[b]Build the Body[/b]\n1. Clip these parts off the sprue with the nippers (click them on the tray)\n2. Plug them onto the wolf's frame in the centre\n\n"
 	else:
 		t += "[b]Build the %s[/b]\n1. Clip these parts off the sprue (click them on the tray)\n2. Plug them together on its pad\n3. Carry the finished %s to the wolf\n\n" % [m.name, m.name]
+	if def.has("steps"):
+		for st in def["steps"]:
+			if String(st["module"]).replace(" ", "_") == m.name.replace(" ", "_") or (m.in_place and st["module"] == "Chassis"):
+				t += "[b]Runner %s[/b]\n" % st["runner"]
+				for line in st["text"]:
+					t += "- %s\n" % line
+				t += "\n"
 	for k in m.part_names:
+		var num: String = String(def.get("numbers", {}).get(k, ""))
 		var mark := "[color=#2a8a3a]OK[/color]" if kit.placed[k] else ("[color=#c7791a]clipped[/color]" if kit.cut[k] else "[color=#777]on sprue[/color]")
-		t += "%s  %s\n" % [mark, _pretty(k)]
+		t += "%s  %s %s\n" % [mark, num, _pretty(k)]
 	if m.complete() and not m.attached:
 		t += "\n[b]Now carry it to the wolf.[/b]"
 	_manual_label.text = t

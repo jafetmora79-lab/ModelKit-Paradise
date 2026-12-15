@@ -2,11 +2,48 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino"]
+const IDS := ["wolf", "rhino", "lion"]
 static var selected := ""
 
 
+static var _lion_data := {}
+
+
+static func lion_data() -> Dictionary:
+	if _lion_data.is_empty():
+		_lion_data = JSON.parse_string(LionKitData.JSON_TEXT)
+	return _lion_data
+
+
+static func lion_module(n: String) -> String:
+	var m: String = lion_data()["modules"].get(n, "Chassis")
+	return "Body" if m == "Chassis" else m
+
+
 static func get_def(id: String) -> Dictionary:
+	if id == "lion":
+		var kd := lion_data()
+		var order: Array = ["Body"]
+		for m in kd["assembly_order"]:
+			if m != "Chassis":
+				order.append(m)
+		return {
+			"id": "lion", "price": 150, "need_followers": 5, "title": "Sabertooth Lion", "blurb": "%d parts - cannon-backed lion with a fused mane" % kd["numbers"].size(),
+			"assembled": "res://assets/kits/lion/lion_blockout.glb", "flat": "res://assets/kits/lion/lion_parts_flat.glb",
+			"markers": JSON.stringify(kd["markers"]), "stickers": "",
+			"module_fn": Callable(KitDefs, "lion_module"),
+			"albedo": "res://assets/kits/lion/lion_albedo.png",
+			"step_order": order, "pad_order": order.slice(1),
+			"paint_steps": [
+				{"name": "Body", "prefix": ["Chassis"]},
+				{"name": "Legs & paws", "prefix": ["Front_Leg", "Hind_Leg"]},
+				{"name": "Head & mane", "prefix": ["Head"]},
+				{"name": "Tail & cannon", "prefix": ["Tail", "Top_Mount"]},
+			],
+			"design": "Sabertooth Lion",
+			"numbers": kd["numbers"], "runners": kd["runners"], "steps": kd["steps"],
+			"stage_center": Vector3(0, 3.0, 0), "stage_dist": 17.0, "finish_dist": 11.5,
+		}
 	if id == "rhino":
 		return {
 			"id": "rhino", "price": 250, "need_followers": 20, "title": "Rhino Mech", "blurb": "29 parts - heavy, with twin cannons and radars",

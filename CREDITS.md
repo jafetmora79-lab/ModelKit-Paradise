@@ -17,3 +17,9 @@ Meshy "Mecha Rhino" GLB, cut with tools/blender/cut_rhino.py. Check Meshy's plan
 Stage 1 (GLB in Godot) and stage 2 (Blender import/export) are pixel-identical. The loss came from stage 3: voxel remesh + decimate 0.45 + per-vertex colour baking.
 The rhino is now cut with `tools/blender/cut_rhino.py`: original faces/UVs/material/normals are kept, only the body is bisected on planes (caps use a neutral texel), pegs/holes are booleans.
 Renders: docs/audit/. Lab: `tests/lab.gd`.
+
+## Lion kit (Meshy-derived)
+Meshy-generated "Sabertooth" lion GLB (`source/meshy/lion.glb`), cut by `tools/kitpipe`. Check Meshy's plan terms (commercial use) before release.
+
+## three.js TransformControls
+`tools/region_painter/addons/controls/TransformControls.js` copied from npm package three@0.187.0, MIT licence, (c) three.js authors. Used by `tools/kit_corrector`.

@@ -9,6 +9,7 @@ const TRAY_ANCHOR := Vector3(9.0, 0.2, 4.0)   # lower-left corner of the parts t
 var kit: Kit
 var def: Dictionary = {}
 var _menu: CanvasLayer
+var _menu_grid: GridContainer
 var _menu_box: VBoxContainer
 var _menu_stats: Label
 var rig: OrbitCamera
@@ -85,9 +86,9 @@ func _show_menu() -> void:
 	_menu.add_child(bg)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(420, 0)
-	box.position = Vector2(-210, -230)
-	box.add_theme_constant_override("separation", 14)
+	box.custom_minimum_size = Vector2(860, 0)
+	box.position = Vector2(-430, -300)
+	box.add_theme_constant_override("separation", 10)
 	_menu.add_child(box)
 	var t := Label.new()
 	t.text = "KIT BUILDER\nChoose a kit to build"
@@ -98,6 +99,11 @@ func _show_menu() -> void:
 	_menu_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu_stats.modulate = Color(1.0, 0.85, 0.4)
 	box.add_child(_menu_stats)
+	_menu_grid = GridContainer.new()      # the kit buttons, two columns so nine kits fit a 720p window
+	_menu_grid.columns = 2
+	_menu_grid.add_theme_constant_override("h_separation", 20)
+	_menu_grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(_menu_grid)
 	_menu_box = box
 	_fill_shop()
 
@@ -106,6 +112,8 @@ func _fill_shop() -> void:
 	for c in _menu_box.get_children():
 		if c is Button:
 			c.queue_free()
+	for c in _menu_grid.get_children():
+		c.queue_free()
 	_menu_stats.text = "Followers: %d     Money: $%d" % [economy.followers, economy.money]
 	for id in KitDefs.IDS:
 		var d := KitDefs.get_def(id)
@@ -134,8 +142,7 @@ func _fill_shop() -> void:
 			KitDefs.selected = id
 			_menu.queue_free()
 			_start(id))
-		_menu_box.add_child(b)
-		_menu_box.move_child(b, _menu_box.get_child_count() - 2)
+		_menu_grid.add_child(b)
 	# testing shortcut while the kits are being tuned
 	var tb := Button.new()
 	tb.text = "TEST: +50 followers, +$500"
@@ -145,7 +152,6 @@ func _fill_shop() -> void:
 		economy.money += 500
 		_fill_shop())
 	_menu_box.add_child(tb)
-	_menu_box.move_child(tb, _menu_box.get_child_count() - 2)
 
 
 func _start(id: String) -> void:

@@ -1634,6 +1634,8 @@ func input(event: InputEvent) -> bool:
 			rig.target += (-right * event.relative.x + fwd * event.relative.y) * k
 			rig.target.x = clampf(rig.target.x, -HALF_X, HALF_X)
 			rig.target.z = clampf(rig.target.z, -HALF_Z, HALF_Z)
+		elif _held == null and (_press.has("tear") or _press.has("slide")) and _bag_gesture_move(event.position):
+			pass
 		elif _held == null and not _press.is_empty() and event.position.distance_to(_press["at"]) > (12.0 if (_press["obj"] as PhysObj).kind == "bag" else 5.0):
 			_pick_up(_press["obj"])
 		elif _held == null and _press.is_empty() and mode != "cut":
@@ -1725,19 +1727,142 @@ func _left_down(event: InputEventMouseButton) -> void:
 	if o.kind == "box" and lid_on and body.has_meta("act") == false:
 		lid_grab = (hit["normal"] as Vector3).y > 0.6
 	_press = {"obj": o, "at": event.position, "lid": lid_grab}
+	if o.kind == "bag":
+		_press_bag(o, hit["position"], event.position)
 	if o.kind == "manual" and manual.visible:
 		_press["page"] = hit["position"]
 
 
-## A click (no drag) on a bag opens it and the runner comes out by itself.
-func _tap_bag(o: PhysObj) -> void:
-	var i := int(o.uid.trim_prefix("bag"))
-	if box.bag_state[i] == "table":
-		box.tear_bag(i, true)
-	elif box.bag_state[i] == "torn":
+## Bags: moving is a drag on the body; tearing is a drag from the sealed upper-left corner; runners slide out of a torn bag
+## toward its open mouth. Everything is in the bag's own frame, so turning the bag turns the gesture. A click does nothing.
+const BAG_CORNER_PX := 60.0
+const BAG_PULL_OUT := 2.0
+
+
+func _bag_idx(o: PhysObj) -> int:
+	return int(o.uid.trim_prefix("bag"))
+
+
+## Not completely clear of the box (or stowed in it): it can be carried, not opened.
+func _bag_in_box(o: PhysObj) -> bool:
+	if not _objs.has("box") or o.has_meta("binned"):
+		return false
+	var i := _bag_idx(o)
+	var reach := maxf(box.bag_width(i), box.bag_half(i) * 2.0) * 0.5
+	return o.has_meta("stowed") or _within(_objs["box"], o.global_position, reach)
+
+
+func _bag_plane_y(o: PhysObj) -> float:
+	var i := _bag_idx(o)
+	return box.bag_node(i).global_position.y + box.bag_top(i)
+
+
+func _press_bag(o: PhysObj, point: Vector3, at: Vector2) -> void:
+	var i := _bag_idx(o)
+	var node := box.bag_node(i)
+	if _bag_in_box(o):
+		_press["bagmsg"] = "Take the bag out of the box first, then open it on the bench"
+		return
+	var l := node.to_local(point)
+	match String(box.bag_state[i]):
+		"table":
+			var w := box.bag_width(i)
+			var corner := rig.camera.unproject_position(node.to_global(Vector3(-w / 2.0, 0.0, box.bag_half(i)))).distance_to(at) < BAG_CORNER_PX
+			if corner or (l.x < -w * 0.15 and l.z > box.bag_half(i) - 1.8):
+				_press["tear"] = i
+				_press["ts"] = node.to_local(_on_plane(at, _bag_plane_y(o)))
+				_press["tbase"] = box.pack(i).tear
+			else:
+				_press["bagmsg"] = "Hold the sealed upper-left edge of the bag and drag along the seam to tear it open"
+		"torn":
+			_press["slide"] = i
+			_press["ts"] = node.to_local(_on_plane(at, _bag_plane_y(o)))
+
+
+## Mouse motion of a tear or a runner slide; false when the drag should simply move the bag.
+func _bag_gesture_move(pos: Vector2) -> bool:
+	var at: Vector2 = _press["at"]
+	if pos.distance_to(at) < 4.0:
+		return true
+	if _press.has("tear"):
+		var i: int = _press["tear"]
+		if box.bag_state[i] != "table":
+			return true
+		var node := box.bag_node(i)
+		var pack := box.pack(i)
+		var l := node.to_local(_on_plane(pos, _bag_plane_y(_press["obj"])))
+		var start: Vector3 = _press["ts"]
+		if not _press.has("tearing"):
+			_press["tearing"] = true
+			pack.side = -1                     # always from the left corner of the sealed edge
+			pack.grab = 0.45
+			box.play_crinkle()
+		var across := (l.x - start.x) / box.bag_width(i)
+		var base: float = _press["tbase"]
+		var before := pack.segments_off()
+		pack.pull = l
+		if base <= 0.0:
+			pack.stretch = clampf(across / 0.16, 0.0, 1.0) * (1.0 - clampf((across - 0.16) * 4.0, 0.0, 0.75))
+			pack.tear = maxf(pack.tear, clampf((across - 0.16) / 0.8, 0.0, 1.0))
+		else:
+			pack.tear = maxf(pack.tear, clampf(base + across / 0.8, 0.0, 1.0))
+		pack.grab = 0.45 + 0.35 * clampf(across, 0.0, 1.0)
+		pack.refresh()
+		if pack.segments_off() > before:
+			box.play_rip()
+		if pack.tear >= 0.97:
+			_press.erase("tear")
+			_press["done"] = true
+			box.finish_tear(i)
+			say("Torn open. Drag a runner out through the open edge")
+		return true
+	if _press.has("slide"):
+		var i: int = _press["slide"]
+		var node := box.bag_node(i)
 		var j := box.runner_at(i, Vector3.ZERO)
-		if j >= 0:
-			box.take_runner(i, j, true)
+		if j < 0:
+			return false
+		if not _press.has("sliding"):
+			var mouth := rig.camera.unproject_position(node.to_global(Vector3(0, 0, 1))) - rig.camera.unproject_position(node.to_global(Vector3.ZERO))
+			if (pos - at).normalized().dot(mouth.normalized()) < 0.7:
+				_press.erase("slide")          # a drag in any other direction moves the bag
+				return false
+			_press["sliding"] = j
+			_press["origin"] = box.runner_proxy(i, j).position
+			box.play_crinkle()
+		var start: Vector3 = _press["ts"]
+		var l := node.to_local(_on_plane(pos, _bag_plane_y(_press["obj"])))
+		var z := clampf(l.z - start.z, 0.0, 7.0)
+		box.runner_proxy(i, _press["sliding"]).position = (_press["origin"] as Vector3) + Vector3(0, 0.25 * clampf(z, 0.0, 1.0), z)
+		return true
+	return false
+
+
+## Mouse released on a bag without having picked it up.
+func _bag_release(page: Dictionary) -> void:
+	var o: PhysObj = page["obj"]
+	var i := _bag_idx(o)
+	if page.has("tearing"):
+		if box.bag_state[i] == "table":
+			box.relax(i)
+			say("Not torn through - grab the upper-left edge again to keep tearing")
+		return
+	if page.has("sliding"):
+		var proxy := box.runner_proxy(i, page["sliding"])
+		if proxy.position.z - (page["origin"] as Vector3).z >= BAG_PULL_OUT:
+			box.take_runner(i, page["sliding"], true)
+		else:
+			create_tween().tween_property(proxy, "position", page["origin"], 0.25)
+		return
+	if page.has("done"):
+		return
+	if page.has("bagmsg"):
+		say(page["bagmsg"])
+	elif page.has("slide"):
+		say("Drag a runner toward the open edge to slide it out")
+	if _bag_in_box(o) and not o.held:       # a plain click leaves a boxed bag exactly where it was
+		o.set_held(true)
+		_store(o)
 
 
 func _pick_up(o: PhysObj) -> void:
@@ -1815,7 +1940,7 @@ func _left_up(event: InputEventMouseButton) -> void:
 		if page.has("page") and manual.visible:
 			_click_page(page["page"])
 		elif page.has("obj") and (page["obj"] as PhysObj).kind == "bag":
-			_tap_bag(page["obj"])
+			_bag_release(page)
 		elif page.has("obj") and (page["obj"] as PhysObj).kind == "part" and mode == "bench" and not done:
 			focus_build.tap(page["obj"])
 		return
@@ -2079,7 +2204,7 @@ func refresh_coach() -> void:
 	elif not manual_out:
 		say("The booklet and bags are loose - arrange them however you like")
 	elif box.bag_state.any(func(s): return s == "table") and not _objs.keys().any(func(k): return String(k).begins_with("r:")):
-		say("Click a bag to open it (drag to move it)")
+		say("Take a bag out of the box, then hold its sealed upper-left edge and drag to tear it open")
 	else:
 		say("Click two parts to join them, double-click to inspect. Dragging still works (Shift+wheel height)")
 

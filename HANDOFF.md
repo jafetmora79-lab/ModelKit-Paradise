@@ -309,3 +309,17 @@ next piece but a hidden/occluded loose piece must be fetched with N or zoom out.
   (legacy "build" mode still exists for tests). Joining = click two pieces -> focused assembly.
 - Tests: `tests/pair_input_test.gd` extended (white idle outline, ghost position after rotating the receiver, dropping a piece exactly onto its partner
   does not connect) PASS; smoke wolf/rhino PASS. Not run: other kits, workbench_test (its free-drag/build parts assume the old snap), visual check of outline/ghost look.
+
+### 2026-12-16 bags by drag + keyboard in focused assembly
+- Bags (`Workbench._press_bag/_bag_gesture_move/_bag_release`, reusing BagPack tear/strip, `box.relax/finish_tear/take_runner`, rip/crinkle sounds): a bag in or touching the
+  box can only be carried (click or corner drag does nothing; a clicked boxed bag is put back with `_store`). Outside the box: press the sealed upper-left corner of the
+  mouth (bag-local, so it follows rotation) and drag across the seam; tear follows the mouse, release early = springs back, the torn part stays torn, grab again to continue;
+  full tear finishes the strip. Then drag a runner toward the open mouth (bag-local +z) to slide it out (release past 2 units extracts; other drag directions move the bag).
+  Click never opens. `BoxScene.act()` no longer tears; `tear_bag/_auto_tear` remain for tests only.
+  DIFFERENCE from the brief: the existing strip lies along the mouth edge, so the tear runs left to right across the top seam from the upper-left corner, not down the left side; there is no separate
+  "pull the plastic left" step (the strip curls after the hand and the bag is open when the tear completes).
+- Pair mode keys (`FocusBuild._keys`, polled each physics tick, camera-relative, active piece only): arrows rotate (hold = smooth, tap = ~2 deg), Q/E roll, Shift+arrows move 3 units/s,
+  R = tween the active piece back to the pose focused assembly gave it (`_start_xf`), no align/join; S swap, wheel zoom, middle orbit, Esc. Small guide label at top centre in pair mode.
+  The keys act in inspect mode too. Outlines/magnet update because `_judge` runs every frame.
+- Test: `tests/bag_input_test.gd` (real events): boxed click does nothing, click/short drag/full drag on the seam, keys, R, guide, Esc. PASS; pair_input_test and smoke wolf/rhino PASS.
+  NOT tested: tearing a rotated bag, runner slide by mouse, sounds by ear, look of the tear, bags in other kits, the old workbench_test (it still drives bags through code).

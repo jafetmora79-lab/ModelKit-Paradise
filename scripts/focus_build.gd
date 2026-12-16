@@ -54,6 +54,8 @@ var _busy := false
 var _sel_id := 0
 var _noted: Dictionary = {}          # module names already announced
 var _flash := 0.0
+var _start_xf: Dictionary = {}       # PhysObj -> pose it had when focused assembly arranged it (R returns there)
+var _hint: Label
 var _mats: Dictionary = {}
 var _outlines: Dictionary = {}       # part mesh -> [outline node, style]
 
@@ -123,6 +125,7 @@ func saved_xf(o: PhysObj) -> Transform3D:
 func _move_to(o: PhysObj, at_center: Vector3) -> void:
 	var xf := o.global_transform
 	xf.origin += at_center - center(o)
+	_start_xf[o] = xf
 	create_tween().tween_property(o, "global_transform", xf, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
@@ -492,10 +495,7 @@ func handle(event: InputEvent) -> void:
 			KEY_S: swap()
 			KEY_N: next_piece()
 			KEY_H: wb._toggle_ghosts()
-			KEY_Q, KEY_E:
-				var o := subject if wb.mode == "inspect" else active()
-				if _usable(o):
-					spin(o, Basis(cam.global_basis.z.normalized(), 0.26 if (event as InputEventKey).keycode == KEY_Q else -0.26))
+			KEY_R: reset_active()
 
 
 ## The mouse on the camera-facing plane through the dragged piece.
@@ -508,9 +508,39 @@ func _mouse_on_plane(pos: Vector2) -> Vector3:
 
 # ------------------------------------------------------------------ per frame
 
+## R: the active piece goes back to the pose it had when focused assembly arranged it. Nothing is aligned or joined.
+func reset_active() -> void:
+	var o: PhysObj = subject if wb.mode == "inspect" else active()
+	if not _usable(o) or _busy or not _start_xf.has(o):
+		return
+	_drag = false
+	create_tween().tween_property(o, "global_transform", _start_xf[o], 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	wb.say("Piece reset to where it started")
+
+
+## Held keys act on the active piece only, relative to the camera: arrows turn it, Shift+arrows nudge it, Q/E roll it.
+func _keys(dt: float) -> void:
+	var o: PhysObj = subject if wb.mode == "inspect" else active()
+	if not _usable(o) or _busy:
+		return
+	var cam := wb.rig.camera.global_basis
+	var h := int(Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_LEFT))
+	var v := int(Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_UP))
+	var roll := int(Input.is_key_pressed(KEY_Q)) - int(Input.is_key_pressed(KEY_E))
+	if Input.is_key_pressed(KEY_SHIFT):
+		if h != 0 or v != 0:
+			o.global_position += (cam.x.normalized() * h - cam.y.normalized() * v) * 3.0 * dt
+		h = 0
+		v = 0
+	if h != 0 or v != 0 or roll != 0:
+		var r := Basis(cam.y.normalized(), h * 2.0 * dt) * Basis(cam.x.normalized(), v * 2.0 * dt) * Basis(cam.z.normalized(), roll * 2.0 * dt)
+		spin(o, r)
+
+
 func _physics_process(dt: float) -> void:
 	if wb == null or (wb.mode != "pair" and wb.mode != "inspect"):
 		return
+	_keys(dt)
 	if _spin_on != null and is_instance_valid(_spin_on):
 		if _spin_rel != Vector2.ZERO:
 			spin_drag(_spin_on, _spin_rel)
@@ -530,6 +560,24 @@ func _process(dt: float) -> void:
 	_judge(dt)
 	_flash = maxf(0.0, _flash - dt)
 	_sync_outlines()
+	_show_hint()
+
+
+func _show_hint() -> void:
+	if _hint == null and wb._hud != null:
+		_hint = Label.new()
+		_hint.text = "Arrows: Rotate | Q/E: Roll | Shift + Arrows: Move | R: Reset | S: Swap | Esc: Exit"
+		_hint.add_theme_font_size_override("font_size", 13)
+		_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+		_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		_hint.add_theme_constant_override("outline_size", 4)
+		_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_hint.position.y = 6
+		wb._hud.add_child(_hint)
+	if _hint != null:
+		_hint.visible = wb.mode == "pair"
 
 
 # ------------------------------------------------------------------ silhouette outlines

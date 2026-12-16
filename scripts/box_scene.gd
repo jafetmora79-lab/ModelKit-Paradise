@@ -347,7 +347,7 @@ func act(meta: Dictionary) -> void:
 				"box":
 					remove_bag(i, true)
 				"table":
-					tear_bag(i, true)
+					pass               # tearing is a drag (Workbench), never a click
 
 
 func open_lid(animate: bool) -> void:

@@ -31,7 +31,7 @@ var _hover: Node3D
 var _manual_label: RichTextLabel
 var _probe := false          # ?probe=1: publish a small state snapshot to window.kbs for the browser playtest bot
 var _probe_t := 0.0
-var wf: Workflow
+var wf: Workbench
 var _hud_root: Control
 var _hud_margin: Control
 var _hud_manual_panel: Control
@@ -123,7 +123,7 @@ func _fill_shop() -> void:
 		var owned := economy.has_kit(id)
 		var can := economy.followers >= need and economy.money >= price
 		if owned:
-			var resume := "   [resume build]" if d.get("workflow", false) and Workflow.save_exists(id) else ""
+			var resume := "   [resume build]" if d.get("workflow", false) and Workbench.save_exists(id) else ""
 			b.text = "%s%s\n%s" % [d["title"], resume, d["blurb"]]
 		else:
 			b.text = "%s   -   BUY $%d%s\n%s" % [d["title"], price, ("  (needs %d followers)" % need) if economy.followers < need else "", d["blurb"]]
@@ -177,6 +177,8 @@ func _start(id: String) -> void:
 
 
 func _change_kit() -> void:
+	if wf != null:
+		wf.save()
 	KitDefs.selected = ""
 	get_tree().reload_current_scene()
 
@@ -304,18 +306,16 @@ func _build_bench(_b: AABB) -> void:
 	var bench := Workshop.new()
 	add_child(bench)
 	bench_node = bench
-	bench.build(Rect2(-16.0, -14.0, _mat_rect.end.x + 4.0 + 16.0, _mat_rect.end.y + 1.0 + 14.0))
+	bench.build(Rect2(-30.0, -20.0, 60.0, 40.0), false)
 	rig.target = Vector3(0, 0, 0)
 	rig.distance = 30.0
 
 
 func _setup_workflow() -> void:
-	wf = Workflow.new()
-	wf.name = "Workflow"
+	wf = Workbench.new()
+	wf.name = "Workbench"
 	add_child(wf)
-	var rect := Rect2(-16.0, -14.0, _mat_rect.end.x + 4.0 + 16.0, _mat_rect.end.y + 1.0 + 14.0)
-	var tray_c := kit.prep_origin + Vector3(-4.8, 0.0, 1.4)
-	wf.setup(self, kit, rig, def, _hud_root, _mat_rect, tray_c, Vector3(rect.end.x + 5.0, 0.0, rect.position.y + 10.0))
+	wf.setup(self, kit, rig, def, _hud_root)
 	_hud_margin.visible = false
 	_hud_manual_panel.visible = false
 	_hud_help_bar.visible = false
@@ -329,7 +329,6 @@ func _setup_workflow() -> void:
 	_stats_label.add_theme_font_size_override("font_size", 14)
 	wf.add_tool_button("Photo", func(): if kit.is_complete() and not kit.finish_pending(): _on_photo() else: _set_status("Finish the build and the paint first"))
 	wf.add_tool_button("Style (C)", _on_style_cycle)
-	wf.add_tool_button("Hand (B)", _on_hand_toggle)
 	wf.add_tool_button("Menu", _change_kit)
 	wf.add_tool_button("Start over", func():
 		wf.clear_save()
@@ -341,14 +340,13 @@ func _setup_workflow() -> void:
 	_status_timer.timeout.connect(func(): wf.refresh_coach())
 	add_child(_status_timer)
 	if not wf.load_save():
-		wf.go_view("box", true)
 		wf.refresh_coach()
 	if wf.finish == "":
 		wf.ask_finish(_hud_root)
 
 
 func _rig_on() -> void:
-	rig.enabled = (wf == null) or wf.view == "inspect" or wf.view == "paint" or wf.view == "package"
+	rig.enabled = wf == null
 
 
 func _focus_stage() -> void:
@@ -405,7 +403,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if kit == null or (studio != null and studio.active) or (feed != null and feed.visible):
 		return
-	if wf != null and not kit.is_dragging() and wf.bag_input(rig.camera, event):
+	if wf != null and wf.input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -492,8 +490,6 @@ func _unhandled_input(event: InputEvent) -> void:
 					tip = wf.hover_text(rig.camera, event.position)
 				_show_tip(tip, event.position)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if wf != null and wf.key(event):
-			return
 		match event.keycode:
 			KEY_1: _focus_stage()
 			KEY_2: _focus_tray()
@@ -739,19 +735,8 @@ func _publish_probe() -> void:
 		d["held_at"] = _scr(kit.subject_center(h))
 	if wf != null:
 		var bx := wf.box
-		var bag_at: Array = []
-		for bg in bx._bags:
-			bag_at.append(_scr(bg.global_position))
-		var corners: Array = []
-		for bi in bx._bags.size():
-			corners.append([_scr(bx._bags[bi].to_global(Vector3(-bx.bag_width(bi) / 2.0, 0.0, bx.bag_half(bi)))),
-					_scr(bx._bags[bi].to_global(Vector3(bx.bag_width(bi) / 2.0, 0.0, bx.bag_half(bi))))])
-		d["wf"] = {"corners": corners, "tear": bx.export_state()["tear"], "out": bx.bag_out, "view": wf.view, "lid": bx.lid_open, "booklet": bx.booklet_taken, "bags": bx.bag_state, "step": wf.active_step, "manual": wf.manual.visible,
-			"docked": wf.manual.docked, "page": wf.manual.index, "coach": wf.coach.text, "lid_at": _scr(bx.global_position + Vector3(0, 6.0, 0)),
-			"booklet_at": _scr(bx.booklet_world_pos()), "bag_at": bag_at,
-			"next_btn": [int(wf.manual._next.get_global_rect().get_center().x), int(wf.manual._next.get_global_rect().get_center().y)],
-			"prev_btn": [int(wf.manual._prev.get_global_rect().get_center().x), int(wf.manual._prev.get_global_rect().get_center().y)]}
-	var m := wf.current_step_module() if wf != null else kit.current_module()
+		d["wf"] = {"lid": wf.lid_on, "manual_out": wf.manual_out, "bags": bx.bag_state, "out": bx.bag_out, "done": wf.done, "coach": wf.coach.text}
+	var m: Kit.Mod = null if wf != null else kit.current_module()
 	if m != null:
 		d["module"] = m.name
 		d["unit"] = {}
@@ -1015,6 +1000,8 @@ func _on_hint() -> void:
 
 
 func _on_photo() -> void:
+	if wf != null:
+		wf.show_loose(false)
 	studio.open(kit.paint_enabled)
 
 
@@ -1024,6 +1011,8 @@ func _on_feed() -> void:
 
 
 func _on_studio_closed() -> void:
+	if wf != null:
+		wf.show_loose(true)
 	_refresh_hud()
 
 

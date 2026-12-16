@@ -95,7 +95,7 @@ func _cyl(r: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
 
 
 ## `mat_rect` is the area (x, z) the cutting mat covers; the wall stands behind it.
-func build(mat_rect: Rect2) -> void:
+func build(mat_rect: Rect2, spare_nippers := true) -> void:
 	name = "Workshop"
 	var c := mat_rect.get_center()
 	# cutting mat (slightly raised, with a darker edge)
@@ -129,9 +129,11 @@ func build(mat_rect: Rect2) -> void:
 	var px := mat_rect.end.x + 5.0
 	var pz := mat_rect.position.y + 4.0
 	Props.spawn(self, "toolroll", Vector3(px + 0.5, 0.0, pz + 7.0), 6.0)
-	Props.spawn(self, "nippers", Vector3(px, 0.02, pz + 2.0), 12.0)
+	if spare_nippers:                  # the physical bench has its own working pair
+		Props.spawn(self, "nippers", Vector3(px, 0.02, pz + 2.0), 12.0)
 	blob_shadow(self, Vector3(px + 0.5, 0.01, pz + 7.0), Vector2(12, 5))
-	blob_shadow(self, Vector3(px - 1.0, 0.01, pz + 2.0), Vector2(7, 2.6))
+	if spare_nippers:
+		blob_shadow(self, Vector3(px - 1.0, 0.01, pz + 2.0), Vector2(7, 2.6))
 	blob_shadow(self, Vector3(px + 6.0, 0.02, pz + 1.0), Vector2(4.4, 4.4))
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
 	# desk lamp

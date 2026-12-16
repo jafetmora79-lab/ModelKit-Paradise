@@ -76,6 +76,7 @@ var _grab_offset := Vector3.ZERO
 var last_snap_fail := ""
 ## --- physical workflow (box, bags, runners on the mat, prepared-parts tray). Off = the classic flow.
 var workflow := false
+var physical := false                 # physical workbench: Workbench owns every object; nothing is step-locked
 var work_spot := Vector3.ZERO         # workflow: where every module (the body too) is assembled, on the same mat as the prepared parts
 var flat_layout := false
 var runner_nodes: Dictionary = {}     # runner key -> Node3D (frame, gates, labels)
@@ -883,6 +884,29 @@ func _attach_unit(m: Mod, animate: bool) -> void:
 	_attach_done(m)
 
 
+## Physical workbench: stand the completed model at its original transforms (display, paint, photo).
+func finish_assembly() -> void:
+	for k in parts:
+		var mi := parts[k] as MeshInstance3D
+		cut[k] = true
+		placed[k] = true
+		if mi.get_parent() == null:
+			add_child(mi)
+		else:
+			mi.reparent(self, false)
+		mi.global_transform = targets[k]
+		mi.visible = true
+		if not mi.has_node("PickBody"):
+			_add_pick_body(mi)
+	for rn in runner_nodes:
+		(runner_nodes[rn] as Node3D).visible = false
+	for m in modules:
+		m.placed_count = m.part_names.size()
+		m.attached = true
+	_paint_refresh()
+	kit_completed.emit()
+
+
 func _attach_done(m: Mod) -> void:
 	m.attached = true
 	_update_label(m)
@@ -1056,6 +1080,11 @@ func set_guided(on: bool) -> void:
 
 
 func _refresh_locks() -> void:
+	if physical:
+		for k in parts:
+			(parts[k] as MeshInstance3D).material_overlay = null
+		step_changed.emit()
+		return
 	var cm := gate_module()
 	for k in parts:
 		var mi := parts[k] as MeshInstance3D
@@ -1468,6 +1497,9 @@ func snip(n: Node3D) -> bool:
 		(_num_labels[key] as Label3D).visible = false
 	_free_gates(key, true)
 	_refresh_markers()
+	if physical:
+		part_cut.emit(key)          # the workbench drops it from where it is
+		return true
 	if _snip_player:
 		_snip_player.play()
 	# little pop so the clip feels physical
@@ -1573,7 +1605,7 @@ func clip_gate(key: String, idx: int) -> bool:
 	if idx < 0 or idx >= gl.size() or gl[idx]["cut"]:
 		return false
 	_cut_gate_visual(gl[idx])
-	if _snip_player:
+	if _snip_player and not physical:
 		_snip_player.play()
 	if gates_left(key) == 0:
 		snip(parts[key] as Node3D)

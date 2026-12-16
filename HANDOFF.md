@@ -9,7 +9,7 @@ Engine: Godot 4.5, GDScript. Ships as a **web build** (Compatibility renderer). 
 ## State (last updated at handoff)
 | Area | Status |
 |---|---|
-| Build loop (tray, sprue nippers, drag/snap, modules, pads, manual steps, hints, peg/hole markers) | Done, both kits |
+| Build loop | Physical Workbench V2 (see last section); older notes below describe the retired station flow |
 | Kits | Wolf (27 parts, free starter, stickers) and Rhino (29 parts, $250 + 20 followers, no stickers). Both are original-geometry cuts with the original Meshy texture |
 | Paint | Airbrush reveals the original texture per part group (shader). Wolf + rhino |
 | Photo studio | 5 backdrops (3 follower-gated), 6 angles, turntable, 6 filters, 3 frames, scored shot (0-100 -> 1-5 stars), caption, post |
@@ -189,3 +189,14 @@ Every bag of every kit is the same system. Interaction is approved by the owner;
 - Browser pass (web export, real mouse, Wolf bag 1): drag out, partial tear, full tear, reload, both runners, empty bag, discard; no console errors.
 - Not tested: grabbed/stretched poses in the browser (desktop Compatibility renders only), other kits' bags by eye or mouse, load time of the on-the-fly drape in the browser, sounds by ear, touch, weak devices.
 - Next: owner judges the look; then `godot --headless --path . -s tools/bake_bags.gd` for all kits and check each. `docs/media/bags/` still shows the old look.
+
+## Physical Workbench V2 (2026-12-16) - replaces the station/step workflow
+One bench, every object a RigidBody3D. New: `scripts/workbench.gd` (input, box/lid/manual/bags/runners/cutting/loose parts/save),
+`phys_obj.gd` (body, held/dropped, landing sounds), `assembly.gd` (connector graph from marker data + final transforms; a cluster
+has a frame F with part = F * targets[k], so merging is transform-independent), `nippers.gd`, `wb_sounds.gd`.
+`workflow.gd` and its two tests were removed (the step-gated flow no longer exists). `kit.physical` switches off locks and the prep tray.
+Save: `user://build_<kit>.json` v2; a v1 save keeps only the pre-painted/unpainted choice.
+Test: `godot --headless -s tests/workbench_test.gd -- <kit>` (unbox, cut, plug, save/reload, finish; code-driven, no mouse).
+**Not verified by anyone:** mouse feel, physics feel, visuals, sounds, web build of this version.
+Known limits: no taking apart once joined; no physical blocking check for insertion order; parts without connector data snap to
+their finished-model neighbours; connections are per part (no half-seated states).

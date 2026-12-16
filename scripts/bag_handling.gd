@@ -7,7 +7,7 @@ const GRAB_PIXELS := 60.0
 const PULL_OUT := 2.0          # how far a runner has to be slid to come out
 
 var box: BoxScene
-var wf: Node                   # Workflow
+var wf: Node                   # Workbench
 var mode := ""                 # "" | "carry" | "tear" | "slide" | "discard"
 var bag := -1
 var _runner := -1

@@ -1,0 +1,102 @@
+class_name PhysObj
+extends RigidBody3D
+## One loose object on the workbench (box, lid, manual, bag, runner, part/sub-assembly, nippers).
+## Simple box or convex shapes only. Kinematic while held, rigid when let go.
+
+signal landed(obj: PhysObj, speed: float)
+
+const LAYER_OBJ := 128      # physics layer 8: loose objects
+const LAYER_FLOOR := 256    # physics layer 9: the bench
+const MAX_SPEED := 14.0
+
+var uid := ""
+var kind := "part"
+var sound := "tick"
+var held := false
+var flat_only := false      # bags, lid, manual: may only turn about the vertical
+var _speed := 0.0
+var _quiet_until := 0.0
+
+
+static func create(uid_: String, kind_: String, mass_: float, bounce: float, friction_: float, sound_: String) -> PhysObj:
+	var o := PhysObj.new()
+	o.uid = uid_
+	o.kind = kind_
+	o.name = "Obj_" + uid_.replace(" ", "_").replace(":", "_")
+	o.sound = sound_
+	o.mass = clampf(mass_, 0.05, 8.0)
+	var m := PhysicsMaterial.new()
+	m.bounce = bounce
+	m.friction = friction_
+	o.physics_material_override = m
+	o.collision_layer = LAYER_OBJ
+	o.collision_mask = LAYER_OBJ | LAYER_FLOOR
+	o.gravity_scale = 3.0              # world units are roughly centimetres: plain gravity looks floaty
+	o.linear_damp = 0.4
+	o.angular_damp = 2.0
+	o.continuous_cd = true
+	o.contact_monitor = true
+	o.max_contacts_reported = 2
+	o.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	o.body_entered.connect(o._on_contact)
+	return o
+
+
+func add_box(center: Vector3, size: Vector3, basis_ := Basis.IDENTITY) -> CollisionShape3D:
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(maxf(size.x, 0.16), maxf(size.y, 0.16), maxf(size.z, 0.16))
+	cs.shape = b
+	cs.transform = Transform3D(basis_, center)
+	add_child(cs)
+	return cs
+
+
+## Simplified convex hull of a mesh; very thin pieces get a box instead so they cannot slip through the bench.
+func add_hull(mesh: Mesh, xf: Transform3D) -> CollisionShape3D:
+	var bb := mesh.get_aabb()
+	if minf(bb.size.x, minf(bb.size.y, bb.size.z)) < 0.16:
+		return add_box(xf * bb.get_center(), bb.size, xf.basis)
+	var cs := CollisionShape3D.new()
+	cs.shape = mesh.create_convex_shape(true, true)
+	cs.transform = xf
+	add_child(cs)
+	return cs
+
+
+func set_held(on: bool) -> void:
+	held = on
+	freeze = on
+	if not on:
+		if flat_only:
+			var y := global_rotation.y
+			global_rotation = Vector3(0, y, 0)
+			axis_lock_angular_x = true
+			axis_lock_angular_z = true
+		sleeping = false
+
+
+func rest() -> void:
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+
+
+## No landing sound for a moment (spawning, restoring a save).
+func hush(seconds := 0.6) -> void:
+	_quiet_until = Time.get_ticks_msec() / 1000.0 + seconds
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	var v := state.linear_velocity
+	if v.length() > MAX_SPEED:
+		state.linear_velocity = v.normalized() * MAX_SPEED
+	if state.angular_velocity.length() > 16.0:
+		state.angular_velocity = state.angular_velocity.normalized() * 16.0
+	_speed = v.length()
+
+
+func _on_contact(_other: Node) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if not held and _speed > 1.2 and now > _quiet_until:
+		_quiet_until = now + 0.15
+		landed.emit(self, _speed)

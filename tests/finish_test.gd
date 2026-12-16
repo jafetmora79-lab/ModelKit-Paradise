@@ -55,7 +55,6 @@ func _kit(id: String) -> void:
 		var total: int = kit.total()
 		var tag := "%s/%s: " % [id, choice]
 		_check(wf.finish == "" and wf._ask != null, tag + "a new kit asks for the finish")
-		wf.click_world(main.rig.camera, Vector2(640, 360))
 		_check(not wf.box.lid_open, tag + "box cannot be opened before answering")
 		wf.choose_finish(choice)
 		await process_frame

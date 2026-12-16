@@ -26,3 +26,6 @@ Meshy-generated "Sabertooth" lion GLB (`source/meshy/lion.glb`), cut by `tools/k
 
 ## Scorpion kit - Venomstrike (Meshy-derived)
 Meshy "Mecha Scorpion" GLB supplied by the project owner (source/meshy/scorpion.glb), cut with tools/kitpipe (arthropod template). Check Meshy's plan terms before release.
+
+## Cheetah, hyena, panther, bull, lobster kits (Meshy-derived)
+Meshy "Mecha Cheetah / Hyena / Panther / Bull / Lobster" 20k GLBs supplied by the project owner (`source/meshy/<name>.glb`), cut by `tools/kitpipe` (quadruped template; lobster: arthropod template). The lobster source had a half 4th walking leg on each side: islands 10 and 11 were deleted with `tools/blender/remove_islands.py` (untouched original kept as `source/meshy/lobster_original.glb`). Kit names are original. Check Meshy's plan terms (commercial use) before release.

@@ -2,7 +2,7 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion"]
+const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster"]
 static var selected := ""
 
 
@@ -11,7 +11,8 @@ static var _pdata := {}
 
 static func pipeline_data(id: String) -> Dictionary:
 	if not _pdata.has(id):
-		_pdata[id] = JSON.parse_string({"rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+		_pdata[id] = JSON.parse_string({"rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
+			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 	return _pdata[id]
 
 
@@ -27,13 +28,33 @@ static func scorpion_module(n: String) -> String:
 	return _pipeline_module("scorpion", n)
 
 
+static func cheetah_module(n: String) -> String:
+	return _pipeline_module("cheetah", n)
+
+
+static func hyena_module(n: String) -> String:
+	return _pipeline_module("hyena", n)
+
+
+static func panther_module(n: String) -> String:
+	return _pipeline_module("panther", n)
+
+
+static func bull_module(n: String) -> String:
+	return _pipeline_module("bull", n)
+
+
+static func lobster_module(n: String) -> String:
+	return _pipeline_module("lobster", n)
+
+
 static func _pipeline_module(id: String, n: String) -> String:
 	var m: String = pipeline_data(id)["modules"].get(n, "Chassis")
 	return "Body" if m == "Chassis" else m
 
 
 static func get_def(id: String) -> Dictionary:
-	if id == "lion" or id == "rhino" or id == "scorpion":
+	if id != "wolf":
 		var kd := pipeline_data(id)
 		var order: Array = ["Body"]
 		for m in kd["assembly_order"]:
@@ -43,6 +64,11 @@ static func get_def(id: String) -> Dictionary:
 			"lion": ["Sabertooth Lion", 150, 5, "cannon-backed lion with a fused mane", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.0],
 			"rhino": ["Rhino Mech", 250, 20, "heavy armoured rhino", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.2],
 			"scorpion": ["Venomstrike Scorpion", 350, 35, "six legs, twin pincers and a stinger tail", "Chassis", ["Leg_"], "Pincer", ["Tail"], 2.6],
+			"cheetah": ["Sunstreak Cheetah", 400, 45, "lean sprinter with yellow armour", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.0],
+			"hyena": ["Ashfang Hyena", 450, 55, "spiked-back hyena with a curved tail blade", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.0],
+			"panther": ["Nightprowl Panther", 500, 65, "stealth panther with a top mount", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.0],
+			"bull": ["Ironhorn Bull", 600, 80, "heavy charging bull", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.2],
+			"lobster": ["Tidebreaker Lobster", 700, 100, "six legs, crusher claws and a fan tail", "Chassis", ["Leg_"], "Pincer", ["Tail"], 2.6],
 		}[id]
 		return {
 			"id": id, "price": meta[1], "need_followers": meta[2],

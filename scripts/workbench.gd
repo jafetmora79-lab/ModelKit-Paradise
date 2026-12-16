@@ -10,6 +10,8 @@ const HALF_Z := 34.0
 const MAT := Rect2(-20.0, -15.0, 40.0, 28.0)
 const BOOK := Vector2(18.0, 9.8)        # the open booklet
 const BOOK_PX := Vector2i(1140, 620)
+const CUT_AT := Vector3(0.0, 2.2, -8.0)  # runner height leaves room for pieces to drop
+const BUILD_AT := Vector3(7.5, 2.6, 5.5)
 const TRAY := Vector3(14.0, 1.2, 10.0)  # organizer: width, wall height, depth
 const HOME_TARGET := Vector3(0, 0, 1)
 const HOME := [49.0, PI, 1.1]          # distance, yaw, pitch
@@ -61,6 +63,18 @@ var _lost_t := 0.0
 var _book_vp: SubViewport
 var _spread: MeshInstance3D
 var _view_before: Array = []             # camera before reading the booklet
+var mode := "bench"                      # "bench" | "cut" | "build": camera and interaction state on the same desk
+var _station: PhysObj                    # cut: the runner held level over the cutting area
+var _nip_home := Transform3D.IDENTITY
+var _gate: Dictionary = {}               # cut: the gate the jaws are on
+var _base: PhysObj                       # build: the receiving assembly, held still
+var _selected: PhysObj                   # last part or sub-assembly clicked
+var _held_from := Vector2.ZERO
+var _preview: Array[MeshInstance3D] = []
+var _rings: Array[MeshInstance3D] = []
+var _leave_btn: Button
+var _build_btn: Button
+var _move_btn: Button
 
 
 func save_path() -> String:
@@ -707,68 +721,248 @@ func _on_runner_taken(i: int, rn: String) -> void:
 	var centre: Vector3 = o.get_meta("centre")
 	var from := proxy.global_transform
 	var start := Transform3D(from.basis.orthonormalized(), from * centre)
-	var bag := box.bag_node(i)
-	var out := bag.global_basis.z.normalized()
-	var reach := box.bag_half(i) * 2.0 + 3.0 + 2.0 * (box.bag_out[i] as Array).size()      # clear of the box
-	var goal := Transform3D(start.basis, bag.global_position + out * reach + Vector3(0, 3.0, 0))
-	goal.origin.x = clampf(goal.origin.x, -HALF_X + 6, HALF_X - 6)
-	goal.origin.z = clampf(goal.origin.z, -HALF_Z + 6, HALF_Z - 6)
 	proxy.visible = false
-	o.set_held(true)
-	_ghost_through(o, true)
 	o.global_transform = start
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(o, "global_transform", goal, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_callback(func():
-		_ghost_through(o, false)
-		o.set_held(false))
+	enter_cut(o)
 	sounds.play("runner", -6.0, 0.9)
 	_changed()
 
 
 # ------------------------------------------------------------------ cutting
 
+
+## Close the jaws on one gate. In cutting mode the nippers stay in your hand; otherwise they reach in and go home.
 func _cut(gate: Dictionary) -> void:
 	var key: String = gate["part"]
 	var rn := kit.runner_of_part(key)
 	var rec: Dictionary = (kit._gates[key] as Array)[gate["idx"]]
 	var half = rec.get("part")
-	if rec["cut"] or half == null or not is_instance_valid(half):
+	if _cutting or rec["cut"] or half == null or not is_instance_valid(half):
 		return
 	_cutting = true
 	var runner := _objs["r:" + rn] as PhysObj
-	runner.set_held(true)               # steady it while the blades close
-	runner.collision_layer = PhysObj.LAYER_OBJ
-	var at: Vector3 = (half as Node3D).global_position
-	var axis: Vector3 = (half as Node3D).global_basis.y.normalized()
-	var cam_fwd := -rig.camera.global_basis.z
-	var z := Vector3(cam_fwd.x, 0, cam_fwd.z).normalized() * 0.6 + Vector3.DOWN * 0.8
-	z = (z - axis * z.dot(axis)).normalized()
-	var x := axis.cross(z).normalized()
-	var want := Basis(x, z.cross(x), z)
-	var goal := Transform3D(want, at - want * TIP)
+	var live := mode == "cut"
 	var nb := _objs["nippers"] as PhysObj
 	var home := nb.global_transform
-	nb.set_held(true)
-	_ghost_through(nb, true)
-	_nippers.opening = 1.0
+	if not live:
+		nb.set_held(true)
+		_ghost_through(nb, true)
 	var tw := create_tween()
-	tw.tween_property(nb, "global_transform", goal, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(nb, "global_transform", _jaws_at(half as Node3D), 0.08).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(sounds.play.bind("jaw", -8.0))
-	tw.tween_property(_nippers, "opening", 0.0, 0.09).set_ease(Tween.EASE_IN)
+	tw.tween_property(_nippers, "opening", 0.0, 0.08).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		sounds.play("snip", -3.0)
+		kit.hover_gate({})
+		_gate = {}
 		kit.clip_gate(key, gate["idx"])
-		runner.set_held(false)
-		runner.apply_central_impulse(Vector3(0, 0.6, 0) * runner.mass)
+		if runner != _station:
+			runner.sleeping = false
+		elif not (kit.runner_parts[rn] as Array).any(func(k): return not kit.cut[k]):
+			say("Every piece is off this runner. Esc to leave - then the empty runner can go back in the box")
 		_changed())
-	tw.tween_interval(0.07)
-	tw.tween_property(_nippers, "opening", 1.0, 0.08)
-	tw.tween_property(nb, "global_transform", home, 0.22).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_interval(0.05)
+	tw.tween_property(_nippers, "opening", 1.0, 0.07)
+	if not live:
+		tw.tween_property(nb, "global_transform", home, 0.22).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_callback(func():
+			_ghost_through(nb, false)
+			nb.set_held(false))
+	tw.tween_callback(func(): _cutting = false)
+
+
+## Where the nippers sit to take this gate: reaching down from the near side, jaws straddling the stalk.
+func _jaws_at(half: Node3D) -> Transform3D:
+	var at := half.global_position
+	var axis := half.global_basis.y.normalized()
+	var z := Vector3(0, -0.75, 0.65)
+	z = z - axis * z.dot(axis)
+	z = z.normalized() if z.length() > 0.2 else Vector3.DOWN
+	var x := axis.cross(z).normalized()
+	var want := Basis(x, z.cross(x), z).rotated(z, 0.7)       # rolled so the gap reads from above
+	return Transform3D(want, at - want * TIP)
+
+
+# ------------------------------------------------------------------ cutting mode
+
+func _bounds_of(o: PhysObj) -> AABB:
+	var all := AABB()
+	var first := true
+	for c in o.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape != null:
+			var b: AABB = (c as CollisionShape3D).transform * _shape_bounds((c as CollisionShape3D).shape)
+			all = b if first else all.merge(b)
+			first = false
+	return all
+
+
+func enter_cut(runner: PhysObj) -> void:
+	if runner == null or runner.has_meta("stowed") or (mode == "cut" and _station == runner):
+		return
+	leave_mode(false)
+	mode = "cut"
+	_station = runner
+	_view_before = []
+	runner.set_held(true)
+	_ghost_through(runner, true)            # it travels through the box wall rather than dragging the box along
+	var size := _bounds_of(runner).size
+	var turn := size.z > size.x
+	var goal := Transform3D(Basis(Vector3.UP, PI / 2.0 if turn else 0.0), CUT_AT)
+	var tw := create_tween()
+	tw.tween_property(runner, "global_transform", goal, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func():
+		if _station == runner:
+			runner.collision_layer = PhysObj.LAYER_OBJ)
+	var wide := maxf(size.x, size.z)
+	var deep := minf(size.x, size.z)
+	rig.go(CUT_AT, clampf(maxf(deep / 1.2, wide / 2.2) + 2.0, 8.0, 22.0), PI, 1.52)
+	var nb := _objs["nippers"] as PhysObj
+	_nip_home = nb.global_transform
+	nb.set_held(true)
+	_ghost_through(nb, true)
+	_nippers.scale = Vector3.ONE * 1.4
+	say("Cutting: bring the jaws to a gate (it lights up) and click. Esc to leave")
+
+
+## The nippers follow the mouse and settle on the nearest gate.
+func _follow_nippers(dt: float) -> void:
+	if not _view_before.is_empty() or _cutting or _held != null:
+		return
+	var mouse := get_viewport().get_mouse_position()
+	var best := {}
+	var best_d := 55.0
+	var rn: String = _station.get_meta("rn")
+	for key in kit.runner_parts[rn]:
+		if kit.cut[key]:
+			continue
+		var recs: Array = kit._gates.get(key, [])
+		for gi in recs.size():
+			var half = recs[gi].get("part")
+			if recs[gi]["cut"] or half == null or not is_instance_valid(half):
+				continue
+			var d := rig.camera.unproject_position((half as Node3D).global_position).distance_to(mouse)
+			if not _gate.is_empty() and _gate["part"] == key and _gate["idx"] == gi:
+				d -= 14.0                       # stay on the current one unless another is clearly nearer
+			if d < best_d:
+				best_d = d
+				best = {"part": key, "idx": gi, "node": half}
+	_gate = best
+	kit.hover_gate({} if best.is_empty() else {"part": best["part"], "idx": best["idx"]})
+	var goal: Transform3D
+	if best.is_empty():
+		var z := Vector3(0, -0.6, 0.8).normalized()
+		var x := Vector3.UP.cross(z).normalized()
+		var want := Basis(x, z.cross(x), z).rotated(z, 0.7)
+		goal = Transform3D(want, _on_plane(mouse, CUT_AT.y + 0.8) - want * TIP)
+	else:
+		goal = _jaws_at(best["node"])
+	var nb := _objs["nippers"] as PhysObj
+	nb.global_transform = nb.global_transform.interpolate_with(goal, 1.0 - exp(-18.0 * dt))
+
+
+# ------------------------------------------------------------------ assembly mode
+
+func enter_build(o: PhysObj) -> void:
+	if o == null or o.kind != "part" or o.has_meta("stowed") or (mode == "build" and _base == o):
+		return
+	leave_mode(false)
+	mode = "build"
+	_base = o
+	_view_before = []
+	o.set_held(true)
+	_ghost_through(o, true)
+	var at := BUILD_AT
+	at.y = maxf(BUILD_AT.y, _bounds_of(o).size.y * 0.5 + 1.2)
+	var tw := create_tween()
+	tw.tween_property(o, "global_transform", Transform3D(Basis.IDENTITY, at), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func():
+		if _base == o:
+			o.collision_layer = PhysObj.LAYER_OBJ)
+	var size := _bounds_of(o).size
+	rig.go(at, clampf(maxf(size.x, maxf(size.y, size.z)) * 2.2 + 4.0, 6.5, 24.0), PI + 0.55, 0.62)
+	say("Building: drag a fitting piece to the glowing socket and let go. Right-drag orbits, Esc to leave")
+
+
+## Back to the overview. Whatever was held still is set down where it can rest.
+func leave_mode(go_home := true) -> void:
+	var was := mode
+	mode = "bench"
+	if was == "cut" and is_instance_valid(_station):
+		var runner := _station
+		_station = null
+		_gate = {}
+		kit.hover_gate({})
+		var tw := create_tween()
+		tw.tween_property(runner, "global_transform", _parked(runner), 0.4).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_callback(func():
+			_ghost_through(runner, false)
+			runner.set_held(false))
+		var nb := _objs["nippers"] as PhysObj
+		_nippers.scale = Vector3.ONE * 2.0
+		_nippers.opening = 1.0
+		nb.global_transform = _nip_home
 		_ghost_through(nb, false)
 		nb.set_held(false)
-		_cutting = false)
+	elif was == "build" and is_instance_valid(_base):
+		var o := _base
+		_base = null
+		var down := o.global_transform
+		down.origin.y = FLOOR_Y + _depth_below(o) + 0.1
+		var tw := create_tween()
+		tw.tween_property(o, "global_transform", down, 0.3).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_callback(func():
+			_ghost_through(o, false)
+			o.set_held(false))
+	_station = null
+	_base = null
+	_hide_preview()
+	if go_home and was != "bench":
+		rig.go(HOME_TARGET, HOME[0], HOME[1], HOME[2])
+		refresh_coach()
+		_changed()
+
+
+## Where a runner waits after cutting: on the wood in front of the mat, clear of the pieces it dropped.
+func _parked(runner: PhysObj) -> Transform3D:
+	var n := 0
+	for o in _objs.values():
+		if o != runner and (o as PhysObj).kind == "runner" and (o as PhysObj).global_position.z < -17.0:
+			n += 1
+	return Transform3D(runner.global_basis, Vector3(14.0 - 14.0 * (n % 3), 0.8 + 1.2 * (n / 3), -23.0))
+
+
+# ------------------------------------------------------------------ deliberate transfers
+
+## Slide loose pieces together on the assembly area (in assembly mode: only those that fit, next to the work).
+func move_pieces() -> void:
+	var list: Array = _clusters().filter(func(o): return o != _base and not o.has_meta("stowed") and _container_under(o.global_position, null) == null)
+	if mode == "build" and is_instance_valid(_base):
+		var mine: Dictionary = _base.get_meta("members")
+		list = list.filter(func(o): return not asm.between(mine, o.get_meta("members")).is_empty())
+	else:
+		list = list.filter(func(o): return (o.get_meta("members") as Dictionary).size() == 1)
+		var near := list.filter(func(o): return absf(o.global_position.x) < 11.0 and o.global_position.z < -2.0)
+		if not near.is_empty():
+			list = near
+	var i := 0
+	for o in list:
+		var p := o as PhysObj
+		var goal := p.global_transform
+		if mode == "build":
+			goal.origin = Vector3(BUILD_AT.x + 7.0 - (i % 6) * 2.8, 1.2, BUILD_AT.z - 5.0 - (i / 6) * 2.6)
+		else:
+			goal.origin = Vector3(17.0 - (i % 8) * 2.8, 1.2, 10.0 - (i / 8) * 2.8)
+		p.set_held(true)
+		_ghost_through(p, true)
+		var tw := create_tween()
+		tw.tween_property(p, "global_position", goal.origin + Vector3(0, 2.0, 0), 0.3).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(p, "global_position", goal.origin, 0.2)
+		tw.tween_callback(func():
+			_ghost_through(p, false)
+			p.set_held(false))
+		i += 1
+	say("Moved %d pieces" % i if i > 0 else "No loose pieces to move")
+	_changed()
 
 
 ## The last gate is cut: the part leaves the runner exactly where it is, as a loose object.
@@ -788,8 +982,9 @@ func _on_part_cut(key: String) -> void:
 	_add_member(o, key)
 	if runner:
 		o.add_collision_exception_with(runner)
-	o.linear_velocity = Vector3(randf_range(-0.8, 0.8), randf_range(1.0, 1.8), randf_range(-0.8, 0.8))
-	o.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3))
+	o.linear_velocity = Vector3(randf_range(-0.12, 0.12), 0.0, randf_range(-0.12, 0.12))      # gravity does the rest
+	o.angular_velocity = Vector3(randf_range(-0.5, 0.5), randf_range(-0.3, 0.3), randf_range(-0.5, 0.5))
+	o.physics_material_override.bounce = 0.04
 	o.hush(0.1)
 
 
@@ -835,30 +1030,108 @@ func _clusters() -> Array:
 	return _objs.values().filter(func(o): return (o as PhysObj).kind == "part")
 
 
-func _find_candidate(held: PhysObj) -> Dictionary:
-	var best := {}
-	var fh := _frame(held)
+## Which joint is the player going for? Acquisition reads screen intent (depth and angle are solved for them);
+## Expert keeps the strict test. `free` is where the held piece would be without any assistance.
+func _find_candidate(held: PhysObj, free: Vector3) -> Dictionary:
+	var strict := kit.preset == "expert"
+	var cam := rig.camera
+	var mouse := get_viewport().get_mouse_position()
+	if not strict and mouse.distance_to(_held_from) < 30.0 and _cand.is_empty():
+		return {}
 	var mine: Dictionary = held.get_meta("members")
-	for o in _clusters():
-		if o == held:
+	var free_frame := Transform3D(held.global_basis, free) * Transform3D(Basis.IDENTITY, -(held.get_meta("c") as Vector3))
+	var reach := 150.0 if mode == "build" else 90.0
+	var targets: Array = [_base] if mode == "build" and is_instance_valid(_base) else _clusters()
+	var best := {}
+	var kept := {}
+	for o in targets:
+		if o == held or o.kind != "part" or o.has_meta("stowed"):
 			continue
 		var fo := _frame(o)
-		var links := asm.between(mine, o.get_meta("members"))
-		if links.is_empty():
-			continue
-		var ang := rad_to_deg((fh.basis.orthonormalized() * fo.basis.orthonormalized().inverse()).get_rotation_quaternion().get_angle())
-		for j in links:
-			var a: Vector3 = fh * (j["point"] as Vector3)
+		var ang := rad_to_deg((free_frame.basis.orthonormalized() * fo.basis.orthonormalized().inverse()).get_rotation_quaternion().get_angle())
+		for j in asm.between(mine, o.get_meta("members")):
 			var b: Vector3 = fo * (j["point"] as Vector3)
-			var d := a.distance_to(b)
-			var sd := 1e6
-			if not (rig.camera.is_position_behind(a) or rig.camera.is_position_behind(b)):
-				sd = rig.camera.unproject_position(a).distance_to(rig.camera.unproject_position(b))
-			if ang < 50.0 and (d < 1.8 or (sd < 60.0 and d < 7.0)):
-				var score := d + ang * 0.02 + minf(sd, 200.0) * 0.01
-				if best.is_empty() or score < best["score"]:
-					best = {"other": o, "joint": j, "score": score}
+			if cam.is_position_behind(b):
+				continue
+			var a: Vector3 = free_frame * (j["point"] as Vector3)
+			var score := 0.0
+			if strict:
+				if ang > 30.0 or a.distance_to(b) > 1.5:
+					continue
+				score = a.distance_to(b)
+			else:
+				var sb := cam.unproject_position(b)
+				score = minf(mouse.distance_to(sb), cam.unproject_position(a).distance_to(sb))
+				var same: bool = not _cand.is_empty() and _cand["other"] == o and _cand["joint"] == j
+				if score > (reach * 1.5 if same else reach):
+					continue
+				if same:
+					kept = {"other": o, "joint": j, "score": score}
+			if best.is_empty() or score < best["score"]:
+				best = {"other": o, "joint": j, "score": score}
+	if not kept.is_empty() and best["score"] > kept["score"] - 35.0:
+		return kept                             # no flicker between neighbouring sockets
 	return best
+
+
+## Where the held piece will end up, and (while building) every socket that would take it.
+func _show_preview() -> void:
+	var assist := kit.preset != "expert"
+	var used := 0
+	if assist and _held != null and not _cand.is_empty():
+		var f := _frame(_cand["other"])
+		for key in (_held.get_meta("members") as Dictionary):
+			if used >= _preview.size():
+				_preview.append(_overlay_node(Color(0.45, 0.85, 1.0, 0.28), false))
+			var g := _preview[used]
+			g.mesh = (kit.parts[key] as MeshInstance3D).mesh
+			g.global_transform = f * (kit.targets[key] as Transform3D)
+			g.visible = true
+			used += 1
+	for i in range(used, _preview.size()):
+		_preview[i].visible = false
+	var rings := 0
+	if assist and _held != null and _held.kind == "part":
+		var spots: Array = []
+		if mode == "build" and is_instance_valid(_base):
+			for j in asm.between(_held.get_meta("members"), _base.get_meta("members")):
+				spots.append(_frame(_base) * (j["point"] as Vector3))
+		elif not _cand.is_empty():
+			spots.append(_frame(_cand["other"]) * (_cand["joint"]["point"] as Vector3))
+		for p in spots:
+			if rings >= _rings.size():
+				var ring := _overlay_node(Color(1.0, 0.75, 0.25, 0.85), true)
+				var t := TorusMesh.new()
+				t.inner_radius = 0.2
+				t.outer_radius = 0.27
+				ring.mesh = t
+				_rings.append(ring)
+			var r := _rings[rings]
+			r.visible = true
+			var toward := (rig.camera.global_position - (p as Vector3)).normalized()
+			var side := toward.cross(Vector3.UP).normalized()
+			r.global_transform = Transform3D(Basis(side, toward, side.cross(toward)), p)      # ring faces the camera
+			rings += 1
+	for i in range(rings, _rings.size()):
+		_rings[i].visible = false
+
+
+func _overlay_node(c: Color, on_top: bool) -> MeshInstance3D:
+	var g := MeshInstance3D.new()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.no_depth_test = on_top
+	g.material_override = m
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	main.add_child(g)
+	return g
+
+
+func _hide_preview() -> void:
+	for g in _preview + _rings:
+		g.visible = false
 
 
 ## Outward insertion direction (assembly space) for the piece `mover` joining `base`.
@@ -867,23 +1140,26 @@ func _out_dir(mover: PhysObj, base: PhysObj, joint: Dictionary) -> Vector3:
 	return dir if ((mover.get_meta("c") as Vector3) - (base.get_meta("c") as Vector3)).dot(dir) >= 0.0 else -dir
 
 
-## Plug two clusters together: the smaller one travels along the insertion direction into the larger.
+
+
+## Plug `a` (the piece in your hand) into `b`: it travels along the insertion direction; `b` stays put.
 func merge(a: PhysObj, b: PhysObj, joint: Dictionary) -> void:
 	var mover := a
 	var base := b
-	if (a.get_meta("members") as Dictionary).size() > (b.get_meta("members") as Dictionary).size():
-		mover = b
-		base = a
+	if mover == _base:
+		_base = base
+		base.collision_mask = 0
 	mover.set_held(true)
+	_ghost_through(mover, true)
 	base.set_held(true)
 	base.kind = "busy"
 	mover.kind = "busy"
 	var f := _frame(base)
 	var pre := f
-	pre.origin += f.basis * _out_dir(mover, base, joint) * 0.6
+	pre.origin += f.basis * _out_dir(mover, base, joint) * 1.1
 	var tw := create_tween()
-	tw.tween_property(mover, "global_transform", _body_from_frame(mover, pre), 0.14).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(mover, "global_transform", _body_from_frame(mover, f), 0.12).set_ease(Tween.EASE_IN)
+	tw.tween_property(mover, "global_transform", _body_from_frame(mover, pre), 0.18).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mover, "global_transform", _body_from_frame(mover, f), 0.2).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		var kind: String = joint["kind"]
 		sounds.play(kind, -2.0)
@@ -892,7 +1168,9 @@ func merge(a: PhysObj, b: PhysObj, joint: Dictionary) -> void:
 		_drop_obj(mover)
 		base.kind = "part"
 		base.hush()
-		base.set_held(false)
+		if base != _base:
+			_lift_clear(base)
+			base.set_held(false)
 		_progress()
 		_changed())
 
@@ -929,6 +1207,7 @@ func _progress() -> void:
 
 ## Stand the finished model on the display spot, ready for paint, stickers and photos.
 func display_model() -> void:
+	leave_mode(false)
 	for o in _clusters():
 		if (o.get_meta("members") as Dictionary).size() == kit.parts.size():
 			done = true
@@ -996,6 +1275,7 @@ func toggle_manual() -> void:
 # ------------------------------------------------------------------ camera
 
 func _home(smooth := true) -> void:
+	leave_mode(false)
 	_view_before = []
 	if smooth:
 		rig.go(HOME_TARGET, HOME[0], HOME[1], HOME[2])
@@ -1021,7 +1301,12 @@ func _inspect(o: PhysObj) -> void:
 	if o.kind == "manual":
 		read_book()
 	else:
-		rig.go(o.global_position, reach, rig.yaw, 0.9)
+		if o.kind == "runner":
+			enter_cut(o)
+		elif o.kind == "part":
+			enter_build(o)
+		else:
+			rig.go(o.global_position, reach, rig.yaw, 0.9)
 
 
 # ------------------------------------------------------------------ input
@@ -1074,12 +1359,13 @@ func input(event: InputEvent) -> bool:
 				_pick_up(_press["obj"])
 			else:
 				handling.handle(cam, event)
-		elif _held == null and _press.is_empty():
+		elif _held == null and _press.is_empty() and mode != "cut":
 			kit.hover_gate(_gate_at(event.position))
 		return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE: _home()
+			KEY_ESCAPE: leave_mode()
 			KEY_M: toggle_manual()
 			KEY_X:
 				if manual.visible:
@@ -1120,11 +1406,15 @@ func _ray(pos: Vector2) -> Dictionary:
 
 func _left_down(event: InputEventMouseButton) -> void:
 	_press = {}
-	var gate := _gate_at(event.position)
-	if not gate.is_empty():
-		if not _cutting:
-			_cut(gate)
-		return
+	if mode == "cut" and _view_before.is_empty():
+		if not _gate.is_empty():
+			_cut(_gate)
+			return
+	else:
+		var gate := _gate_at(event.position)
+		if not gate.is_empty():                  # first click on a gate brings that runner to the cutting station
+			enter_cut(_objs["r:" + kit.runner_of_part(gate["part"])])
+			return
 	var hit := _ray(event.position)
 	if hit.is_empty():
 		return
@@ -1140,8 +1430,12 @@ func _left_down(event: InputEventMouseButton) -> void:
 				o = take_manual()
 			"bag":
 				o = take_bag(int(body.get_meta("bag")))
-	if o == null or o.kind == "busy" or (_cutting and (o.kind == "runner" or o.kind == "nippers")):
+	if o == null or o.kind == "busy" or (mode == "cut" and (o == _station or o.kind == "nippers")):
 		return
+	if o.kind == "part":
+		_selected = o
+	if mode == "build" and o == _base:
+		return                                   # the work stays still
 	if event.double_click:
 		_inspect(o)
 		return
@@ -1211,6 +1505,10 @@ func _pick_up(o: PhysObj) -> void:
 	var at := _on_plane(_press["at"], _hold_h)
 	_hold_offset = o.global_position - at
 	_hold_offset.y = 0.0
+	_held_from = _press["at"]
+	if mode == "build" and o.kind == "part" and is_instance_valid(_base):
+		_hold_h = _base.global_position.y            # a comfortable working height, centred on the cursor
+		_hold_offset = Vector3.ZERO
 	if o.kind == "bag":
 		box.play_crinkle()
 	else:
@@ -1263,6 +1561,7 @@ func _left_up(event: InputEventMouseButton) -> void:
 	_held = null
 	var cand := _cand
 	_cand = {}
+	_hide_preview()
 	if o.kind == "part" and not cand.is_empty() and is_instance_valid(cand["other"]) and (cand["other"] as PhysObj).kind == "part":
 		_ghost_through(o, false)
 		merge(o, cand["other"], cand["joint"])
@@ -1311,18 +1610,17 @@ func _physics_process(dt: float) -> void:
 			goal.y = maxf(goal.y, over.global_position.y + _inside_size(over).y + _depth_below(_held) + 0.3)
 		var before := _held.global_position
 		var next := before.lerp(goal, 1.0 - exp(-20.0 * dt))
-		_cand = _find_candidate(_held) if _held.kind == "part" else {}
-		if not _cand.is_empty():
-			# gentle help: turn to match and settle just short of the socket, along the insertion direction
+		_cand = _find_candidate(_held, goal) if _held.kind == "part" else {}
+		if not _cand.is_empty() and kit.preset != "expert":
+			# depth and fine rotation are done for them: hover just outside the socket, along the insertion direction
 			var other: PhysObj = _cand["other"]
 			var f := _frame(other)
 			var seat := f
-			seat.origin += f.basis * _out_dir(_held, other, _cand["joint"]) * 0.35
-			var want := _body_from_frame(_held, seat)
-			next = next.lerp(want.origin, 0.6)
+			seat.origin += f.basis * _out_dir(_held, other, _cand["joint"]) * 0.9
+			next = before.lerp(_body_from_frame(_held, seat).origin, 1.0 - exp(-14.0 * dt))
 			if not _turning:
 				var q := _held.global_basis.orthonormalized().get_rotation_quaternion()
-				_held.global_basis = Basis(q.slerp(f.basis.orthonormalized().get_rotation_quaternion(), 1.0 - exp(-7.0 * dt)))
+				_held.global_basis = Basis(q.slerp(f.basis.orthonormalized().get_rotation_quaternion(), 1.0 - exp(-10.0 * dt)))
 		_held.global_position = next
 		_hold_vel = (next - before) / maxf(dt, 0.001)
 	_lost_t += dt
@@ -1359,8 +1657,18 @@ func _toggle_ghosts() -> void:
 			g.visible = false
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	_update_shadows()
+	if mode == "cut" and is_instance_valid(_station):
+		_follow_nippers(dt)
+	if mode == "build" and not is_instance_valid(_base):
+		mode = "bench"
+	_show_preview()
+	_leave_btn.visible = mode != "bench"
+	_leave_btn.text = "Leave cutting (Esc)" if mode == "cut" else "Leave assembly (Esc)"
+	_build_btn.visible = mode != "build" and is_instance_valid(_selected) and _selected.kind == "part"
+	_move_btn.visible = not _clusters().is_empty() and not done
+	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Pieces to assembly area"
 	if not _ghosts:
 		return
 	var used := 0
@@ -1420,6 +1728,11 @@ func _build_hud(parent: Control) -> void:
 	add_tool_button("Bench view (Space)", func(): _home())
 	add_tool_button("Gather loose (G)", gather)
 	_ghost_btn = add_tool_button("Hints: OFF (H)", _toggle_ghosts)
+	_leave_btn = add_tool_button("Leave", func(): leave_mode())
+	_build_btn = add_tool_button("Build on selected", func(): enter_build(_selected))
+	_move_btn = add_tool_button("Pieces to assembly area", move_pieces)
+	for b in [_leave_btn, _build_btn, _move_btn]:
+		b.visible = false
 	_display_btn = add_tool_button("Display model", display_model)
 	_display_btn.visible = false
 	var sp := Control.new()
@@ -1444,6 +1757,10 @@ func say(text: String) -> void:
 func refresh_coach() -> void:
 	if manual != null and manual.visible and not _view_before.is_empty():
 		say("Page buttons or arrow keys turn pages. M sits back, X closes, drag the booklet to move it")
+	elif mode == "cut":
+		say("Cutting: bring the jaws to a gate (it lights up) and click. Esc to leave")
+	elif mode == "build":
+		say("Building: drag a fitting piece to the glowing socket and let go. Right-drag orbits, Esc to leave")
 	elif done:
 		say("The model is on display")
 	elif lid_on:
@@ -1523,9 +1840,9 @@ func export_state() -> Dictionary:
 				var c: Vector3 = o.get_meta("c")
 				d["clusters"].append({"m": (o.get_meta("members") as Dictionary).keys(), "c": [c.x, c.y, c.z], "xf": _xf(o), "boxed": o.has_meta("stowed")})
 		elif o.kind == "runner":
-			d["runners"][o.get_meta("rn")] = _xf(o)
+			d["runners"][o.get_meta("rn")] = Kit._xf_to(_parked(o)) if o == _station else _xf(o)
 		else:
-			d["objs"][uid] = _xf(o)
+			d["objs"][uid] = Kit._xf_to(_nip_home) if uid == "nippers" and mode == "cut" else _xf(o)
 	for k in kit.parts:
 		var g: Array = []
 		if kit.cut[k]:

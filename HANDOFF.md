@@ -234,3 +234,12 @@ their finished-model neighbours; connections are per part (no half-seated states
   a ray on its floor/inner wall picks what is inside (Shift takes the container), held items are lifted over the walls and
   bags/runners are levelled and turned to fit on release. Held objects collide with nothing.
 - The open booklet is a quad on the desk showing the 2D `Manual` rendered in a SubViewport; clicks are forwarded to it.
+
+### 2026-12-16 cutting and assembly modes
+`Workbench.mode` = bench | cut | build (camera + interaction states on the same desk; Esc/Space leaves).
+- cut: entered on runner extraction, gate click or runner double-click. Runner frozen level at `CUT_AT`; nippers follow the
+  mouse (`_follow_nippers`, `_jaws_at`); released parts drop with gravity only. Leaving parks the runner in front of the mat.
+- build: double-click a part / "Build on selected". Receiver frozen at `BUILD_AT`; held piece works at its height.
+- `_find_candidate`: screen-intent acquisition with hysteresis (Hobbyist); strict angle+distance in Expert (Style button).
+  `merge()` always moves the held piece. "Pieces to assembly area" / "Bring fitting pieces" is a deliberate tween.
+- Tuning knobs: gate reach 55 px, joint reach 90/150 px, nipper roll 0.7 rad in `_jaws_at`.

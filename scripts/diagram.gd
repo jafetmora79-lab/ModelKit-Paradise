@@ -57,8 +57,8 @@ func _ready() -> void:
 	_outline_shader = Shader.new()
 	_outline_shader.code = OUTLINE
 	_plastic = _mat(Color(0.86, 0.87, 0.9))
-	_hi = _mat(Color(0.15, 0.52, 0.88))
-	_pale = _mat(Color(0.86, 0.88, 0.9))
+	_hi = _mat(Color(0.98, 0.98, 0.97))         # new parts: clean white with a black outline
+	_pale = _mat(Color(0.70, 0.71, 0.73))       # parts built earlier: light grey
 
 
 func _mat(c: Color) -> StandardMaterial3D:
@@ -85,8 +85,13 @@ func get_picture(spec: Dictionary) -> Texture2D:
 	for c in _root.get_children():
 		c.queue_free()
 	await get_tree().process_frame
+	if _ui != null and is_instance_valid(_ui):
+		_ui.queue_free()
+		_ui = null
 	_vp.size = Vector2i(spec.get("w", 640), spec.get("h", 440))
+	_labels.clear()
 	_build(spec)
+	_place_labels()
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -107,18 +112,81 @@ func _part(k: String, xf: Transform3D, mat: Material) -> MeshInstance3D:
 	return mi
 
 
-func _label(text: String, pos: Vector3, size := 0.02) -> void:
-	var l := Label3D.new()
-	l.text = text
-	l.pixel_size = size
-	l.font_size = 64
-	l.outline_size = 14
-	l.modulate = Color(0.1, 0.1, 0.12)
-	l.outline_modulate = Color(1, 1, 1)
-	l.no_depth_test = true
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.position = pos
-	_root.add_child(l)
+var _labels: Array = []          # [{text, pos}] world-space anchors, laid out in 2D after the camera is set
+var _ui: Control
+
+
+func _label(text: String, pos: Vector3, _size := 0.02) -> void:
+	_labels.append({"text": text, "pos": pos})
+
+
+## 2D part-ID tags with collision-free placement: try several offsets around the anchor, keep inside the picture,
+## and draw a thin leader line back to the part when the tag had to move away.
+func _place_labels() -> void:
+	if _ui != null and is_instance_valid(_ui):
+		_ui.queue_free()
+	_ui = Control.new()
+	_ui.size = Vector2(_vp.size)
+	_vp.add_child(_ui)
+	var placed: Array[Rect2] = []
+	var vs := Vector2(_vp.size)
+	for l in _labels:
+		var p := _cam.unproject_position(l["pos"])
+		var txt: String = l["text"]
+		var sz := Vector2(12.0 + txt.length() * 12.5, 26)
+		var offs := [Vector2(-sz.x / 2, -sz.y - 6), Vector2(-sz.x / 2, 6), Vector2(8, -sz.y / 2), Vector2(-sz.x - 8, -sz.y / 2),
+				Vector2(8, -sz.y - 14), Vector2(-sz.x - 8, -sz.y - 14), Vector2(8, 14), Vector2(-sz.x - 8, 14),
+				Vector2(-sz.x / 2, -sz.y - 34), Vector2(-sz.x / 2, 30), Vector2(30, -sz.y / 2), Vector2(-sz.x - 30, -sz.y / 2)]
+		var best := Rect2(p + offs[0], sz)
+		var best_i := 0
+		for i in offs.size():
+			var r := Rect2(p + offs[i], sz)
+			r.position.x = clampf(r.position.x, 2.0, vs.x - sz.x - 2.0)
+			r.position.y = clampf(r.position.y, 2.0, vs.y - sz.y - 2.0)
+			var clash := false
+			for q in placed:
+				if q.grow(3.0).intersects(r):
+					clash = true
+					break
+			if not clash:
+				best = r
+				best_i = i
+				break
+			best = r
+		placed.append(best)
+		if best_i >= 8 or best.position.distance_to(p) > 28.0:
+			var ln := Line2D.new()
+			ln.width = 1.6
+			ln.default_color = Color(0.08, 0.09, 0.12)
+			ln.points = PackedVector2Array([p, best.get_center()])
+			_ui.add_child(ln)
+		var bg := Panel.new()
+		bg.position = best.position
+		bg.size = best.size
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.96)
+		sb.border_color = Color(0.08, 0.09, 0.12)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(5)
+		bg.add_theme_stylebox_override("panel", sb)
+		_ui.add_child(bg)
+		var lb := Label.new()
+		lb.text = txt
+		lb.position = best.position + Vector2(0, 1)
+		lb.size = best.size
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lb.add_theme_font_size_override("font_size", 18)
+		lb.add_theme_color_override("font_color", Color(0.06, 0.07, 0.1))
+		_ui.add_child(lb)
+		var dot := Panel.new()
+		dot.position = p - Vector2(3, 3)
+		dot.size = Vector2(6, 6)
+		var ds := StyleBoxFlat.new()
+		ds.bg_color = Color(0.08, 0.09, 0.12)
+		ds.set_corner_radius_all(3)
+		dot.add_theme_stylebox_override("panel", ds)
+		_ui.add_child(dot)
 
 
 func _arrow(from: Vector3, to: Vector3, col: Color, thick: float) -> void:
@@ -220,7 +288,15 @@ func _bounds(list: Array) -> AABB:
 func _fit(b: AABB, view: String) -> void:
 	var c := b.get_center()
 	var r := b.size.length() * 0.62
-	_look(c, maxf(r * 1.7, 1.5), view, float(_vp.size.x) / _vp.size.y)
+	var aspect := float(_vp.size.x) / _vp.size.y
+	_look(c, maxf(r * 1.7, 1.5), view, aspect)
+	# tight fit: measure the box corners in camera space and size the orthographic view to them
+	var inv := _cam.global_transform.affine_inverse()
+	var ext := 0.01
+	for i in 8:
+		var q := inv * b.get_endpoint(i)
+		ext = maxf(ext, maxf(absf(q.y), absf(q.x) / aspect))
+	_cam.size = maxf(ext * 2.0 * 1.14, 1.2)
 
 
 func _build(spec: Dictionary) -> void:

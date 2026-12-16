@@ -64,6 +64,8 @@ func setup(m: Node, k: Kit, r: OrbitCamera, d: Dictionary, hud_parent: Control, 
 	box.position = box_origin
 	(main as Node3D).add_child(box)
 	box.build(def["title"], def.get("bags", []))
+	box.set_art(kit, KitPlan.meta(def, kit.total()))
+	box.fill_bags(kit)
 	for i in box.bag_slots.size():
 		box.bag_slots[i] = Vector3(-37.0 + i * 6.4, 0.4, 3.0)
 	box.lid_opened.connect(_on_lid_opened)

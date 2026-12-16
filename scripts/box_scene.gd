@@ -24,6 +24,11 @@ var table_pos := Vector3(-16, 0.12, 3.0)      # where the booklet lies after it 
 var lid_final := Vector3(18, 0, 2)            # relative to the box
 var bag_slots: Array[Vector3] = []            # world positions on the bench
 var _lid: Node3D
+var _cover: MeshInstance3D
+var _side_front: MeshInstance3D
+var _bag_w: Array[float] = []
+var _bag_meshes: Array = []
+var _bag_proxies: Array = []      # per bag: Array of Node3D runner copies inside the bag
 var _booklet: Node3D
 var _bags: Array[Node3D] = []
 var _sfx: AudioStreamPlayer
@@ -37,37 +42,50 @@ func build(k_title: String, bags: Array) -> void:
 	for i in bags.size():
 		bag_state.append("box")
 		bag_slots.append(Vector3(-36 + i * 6.2, 0.4, 2.0) - position + position)
-	var card := _std(Color(0.74, 0.55, 0.33), 0.95)
-	var card_in := _std(Color(0.62, 0.45, 0.27), 0.95)
-	# box body: floor + four walls
-	_slab(self, card, Vector3(0, 0.15, 0), Vector3(BOX_W, 0.3, BOX_D))
-	_slab(self, card, Vector3(0, BOX_H / 2, BOX_D / 2 - 0.15), Vector3(BOX_W, BOX_H, 0.3))
-	_slab(self, card, Vector3(0, BOX_H / 2, -BOX_D / 2 + 0.15), Vector3(BOX_W, BOX_H, 0.3))
-	_slab(self, card, Vector3(BOX_W / 2 - 0.15, BOX_H / 2, 0), Vector3(0.3, BOX_H, BOX_D))
-	_slab(self, card, Vector3(-BOX_W / 2 + 0.15, BOX_H / 2, 0), Vector3(0.3, BOX_H, BOX_D))
-	_slab(self, card_in, Vector3(0, 0.32, 0), Vector3(BOX_W - 0.6, 0.05, BOX_D - 0.6))
-	# lid: printed top + skirts (a Node3D so it can be lifted off as one piece)
+	var card := RetailPackage.card_material(Color(0.72, 0.54, 0.34))
+	var card_in := RetailPackage.card_material(Color(0.60, 0.44, 0.27))
+	var wall := 0.22
+	# lower container: floor, four walls with a folded-over top rim, a darker liner and divider ribs
+	_slab(self, card, Vector3(0, wall / 2, 0), Vector3(BOX_W, wall, BOX_D))
+	_slab(self, card, Vector3(0, BOX_H / 2, BOX_D / 2 - wall / 2), Vector3(BOX_W, BOX_H, wall))
+	_slab(self, card, Vector3(0, BOX_H / 2, -BOX_D / 2 + wall / 2), Vector3(BOX_W, BOX_H, wall))
+	_slab(self, card, Vector3(BOX_W / 2 - wall / 2, BOX_H / 2, 0), Vector3(wall, BOX_H, BOX_D))
+	_slab(self, card, Vector3(-BOX_W / 2 + wall / 2, BOX_H / 2, 0), Vector3(wall, BOX_H, BOX_D))
+	_slab(self, card_in, Vector3(0, wall + 0.03, 0), Vector3(BOX_W - 2 * wall, 0.06, BOX_D - 2 * wall))
+	for i in range(1, bags.size()):
+		var rx := -BOX_W / 2 + 0.6 + (BOX_W - 1.2) * float(i) / bags.size()
+		_slab(self, card_in, Vector3(rx, 0.8, 0), Vector3(0.1, 1.2, BOX_D - 2 * wall))
+	for r in [[Vector3(0, BOX_H - 0.05, BOX_D / 2 - 0.5), Vector3(BOX_W, 0.1, 0.5)], [Vector3(0, BOX_H - 0.05, -BOX_D / 2 + 0.5), Vector3(BOX_W, 0.1, 0.5)]]:
+		_slab(self, card, r[0], r[1])           # inward folded rim
+	# lid: slightly larger than the container so it overlaps the walls; printed top (cover art) + four printed skirts
 	_lid = Node3D.new()
 	_lid.name = "Lid"
 	_lid.position = Vector3(0, BOX_H + 0.2, 0)
 	add_child(_lid)
-	var lid_mat := _std(Color(0.95, 0.94, 0.9), 0.7)
-	_slab(_lid, lid_mat, Vector3(0, 0.1, 0), Vector3(BOX_W + 0.7, 0.3, BOX_D + 0.7))
-	_slab(_lid, lid_mat, Vector3(0, -0.5, (BOX_D + 0.7) / 2 - 0.1), Vector3(BOX_W + 0.7, 1.2, 0.2))
-	_slab(_lid, lid_mat, Vector3(0, -0.5, -(BOX_D + 0.7) / 2 + 0.1), Vector3(BOX_W + 0.7, 1.2, 0.2))
-	_slab(_lid, lid_mat, Vector3((BOX_W + 0.7) / 2 - 0.1, -0.5, 0), Vector3(0.2, 1.2, BOX_D + 0.7))
-	_slab(_lid, lid_mat, Vector3(-(BOX_W + 0.7) / 2 + 0.1, -0.5, 0), Vector3(0.2, 1.2, BOX_D + 0.7))
-	_slab(_lid, _std(Color(0.93, 0.45, 0.12), 0.7), Vector3(0, 0.27, -BOX_D / 2 + 1.6), Vector3(BOX_W + 0.7, 0.04, 1.4))
-	var lt := _text("MODELKIT PARADISE", Vector3(0, 0.32, -BOX_D / 2 + 1.6), 0.016, Color.WHITE)
-	lt.rotation_degrees = Vector3(-90, 180, 0)
-	_lid.add_child(lt)
-	var lt2 := _text(k_title.to_upper(), Vector3(0, 0.32, 0.6), 0.034, Color(0.1, 0.11, 0.14))
-	lt2.rotation_degrees = Vector3(-90, 180, 0)
-	_lid.add_child(lt2)
-	var lt3 := _text("MECHANICAL ANIMAL PLASTIC MODEL KIT", Vector3(0, 0.32, 3.2), 0.013, Color(0.3, 0.3, 0.35))
-	lt3.rotation_degrees = Vector3(-90, 180, 0)
-	_lid.add_child(lt3)
-	_add_click(_lid, Vector3(0, 0, 0), Vector3(BOX_W + 0.7, 1.6, BOX_D + 0.7), {"act": "lid"})
+	var lid_mat := RetailPackage.card_material(Color(0.93, 0.92, 0.88))
+	var lw := BOX_W + 0.7
+	var ld := BOX_D + 0.7
+	_slab(_lid, lid_mat, Vector3(0, 0.1, 0), Vector3(lw, 0.2, ld))
+	for sk in [[Vector3(0, -0.55, ld / 2 - 0.1), Vector3(lw, 1.3, 0.2)], [Vector3(0, -0.55, -ld / 2 + 0.1), Vector3(lw, 1.3, 0.2)],
+			[Vector3(lw / 2 - 0.1, -0.55, 0), Vector3(0.2, 1.3, ld)], [Vector3(-lw / 2 + 0.1, -0.55, 0), Vector3(0.2, 1.3, ld)]]:
+		_slab(_lid, lid_mat, sk[0], sk[1])
+	_cover = MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(lw - 0.02, ld - 0.02)
+	_cover.mesh = pm
+	_cover.position = Vector3(0, 0.215, 0)
+	_cover.rotation_degrees = Vector3(0, 180, 0)
+	var cm := _std(Color(0.2, 0.22, 0.3), 0.45)
+	_cover.material_override = cm
+	_lid.add_child(_cover)
+	_side_front = MeshInstance3D.new()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(lw - 0.05, 1.2)
+	_side_front.mesh = sq
+	_side_front.position = Vector3(0, -0.55, ld / 2 + 0.005)
+	_side_front.material_override = _std(Color(0.06, 0.08, 0.14), 0.6)
+	_lid.add_child(_side_front)
+	_add_click(_lid, Vector3(0, 0, 0), Vector3(lw, 1.6, ld), {"act": "lid"})
 	# booklet lying on the bags
 	_booklet = Node3D.new()
 	_booklet.name = "Booklet"
@@ -79,12 +97,8 @@ func build(k_title: String, bags: Array) -> void:
 	bt.rotation_degrees = Vector3(-90, 180, 0)
 	_booklet.add_child(bt)
 	_add_click(_booklet, Vector3(0, 0, 0), Vector3(7.4, 0.6, 10.0), {"act": "booklet"})
-	# one sealed bag per bag of runners
-	var plastic := StandardMaterial3D.new()
-	plastic.albedo_color = Color(0.85, 0.93, 1.0, 0.34)
-	plastic.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	plastic.roughness = 0.1
-	plastic.metallic_specular = 0.9
+	# one sealed bag per bag of runners: pillow-shaped poly bag, three mesh states (sealed / opened / empty)
+	var plastic := RetailPackage.bag_material()
 	var n := bags.size()
 	for i in n:
 		var bag := Node3D.new()
@@ -94,28 +108,21 @@ func build(k_title: String, bags: Array) -> void:
 		add_child(bag)
 		_bags.append(bag)
 		var w := (BOX_W - 1.6) / n - 0.3
+		_bag_w.append(w)
+		var meshes := {}
+		for st in ["sealed", "opened", "empty"]:
+			meshes[st] = RetailPackage.bag_mesh(w, 9.4, st)
+		_bag_meshes.append(meshes)
 		var shell := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(w, 1.3, 9.0)
-		shell.mesh = bm
+		shell.mesh = meshes["sealed"]
 		shell.material_override = plastic
 		shell.name = "Shell"
 		bag.add_child(shell)
-		# the runners you can see through the plastic
-		var rn := _std(Color(0.55, 0.58, 0.63), 0.5)
-		for j in (bags[i]["runners"] as Array).size():
-			var z := -2.4 + j * 4.2
-			_slab(bag, rn, Vector3(0, -0.1, z), Vector3(w - 0.5, 0.12, 0.12))
-			_slab(bag, rn, Vector3(0, -0.1, z + 3.0), Vector3(w - 0.5, 0.12, 0.12))
-			_slab(bag, rn, Vector3(-(w - 0.5) / 2, -0.1, z + 1.5), Vector3(0.12, 0.12, 3.0))
-			_slab(bag, rn, Vector3((w - 0.5) / 2, -0.1, z + 1.5), Vector3(0.12, 0.12, 3.0))
-			for q in 3:
-				_slab(bag, rn, Vector3(-w * 0.25 + q * w * 0.25, -0.05, z + 1.5), Vector3(0.7, 0.22, 0.9))
-		var tag := _text("%s\nruners %s" % [bags[i]["name"], " ".join(bags[i]["runners"])], Vector3(0, 0.68, 3.1), 0.014, Color(0.05, 0.07, 0.12))
+		var tag := _text("%s\nrunners %s" % [bags[i]["name"], " ".join(bags[i]["runners"])], Vector3(0, 0.7, 3.95), 0.007, Color(0.05, 0.07, 0.12))
 		tag.rotation_degrees = Vector3(-90, 180, 0)
 		tag.name = "Tag"
 		bag.add_child(tag)
-		_add_click(bag, Vector3.ZERO, Vector3(w, 1.3, 9.0), {"act": "bag", "bag": i})
+		_add_click(bag, Vector3.ZERO, Vector3(w, 1.3, 9.4), {"act": "bag", "bag": i})
 	_hint = Label3D.new()
 	_hint.pixel_size = 0.02
 	_hint.font_size = 40
@@ -274,22 +281,114 @@ func tear_bag(i: int, animate: bool) -> void:
 	var tag := bag.get_node_or_null("Tag") as Label3D
 	if tag:
 		tag.text = "%s\n(open)" % bags_def[i]["name"]
-	# runners leave the bag: hide its see-through contents, keep the torn, flattened plastic
-	for c in bag.get_children():
-		if c is MeshInstance3D and c.name != "Shell":
-			c.visible = false
 	var shell := bag.get_node("Shell") as MeshInstance3D
+	var meshes: Dictionary = _bag_meshes[i]
+	var proxies: Array = _bag_proxies[i] if i < _bag_proxies.size() else []
 	if animate:
 		_play("tear")
 		var tw := create_tween()
 		for j in 6:
 			tw.tween_property(bag, "rotation:z", 0.12 * (1 if j % 2 == 0 else -1), 0.04)
 		tw.tween_property(bag, "rotation:z", 0.0, 0.04)
-		tw.tween_property(shell, "scale", Vector3(1.0, 0.1, 1.1), 0.3)
+		tw.tween_callback(func(): shell.mesh = meshes["opened"])          # seam split: the mouth gapes open
+		for pr in proxies:
+			tw.parallel().tween_property(pr, "position:z", (pr as Node3D).position.z + 3.2, 0.3).set_delay(0.04)
+		tw.tween_interval(0.12)
+		tw.tween_callback(func():
+			for pr in proxies:
+				(pr as Node3D).visible = false
+			shell.mesh = meshes["empty"])                                  # runners slid out: empty crumpled bag
 		tw.tween_callback(func(): bag_opened.emit(i))
 	else:
-		shell.scale = Vector3(1.0, 0.1, 1.1)
+		for pr in proxies:
+			(pr as Node3D).visible = false
+		shell.mesh = meshes["empty"]
 		bag_opened.emit(i)
+
+
+## Generated box artwork from the real model; `meta` from KitPlan.meta().
+func set_art(kit: Kit, meta: Dictionary) -> void:
+	var models: Array = []
+	for k in kit.parts:
+		if kit.targets.has(k):
+			models.append({"mesh": (kit.parts[k] as MeshInstance3D).mesh, "xf": kit.targets[k], "mat": kit.get("_albedo_mat")})
+	var art := RetailPackage.make_art(self, models, meta)
+	var cm := _cover.material_override as StandardMaterial3D
+	cm.albedo_texture = art["cover"]
+	cm.albedo_color = Color.WHITE
+	cm.emission_enabled = true
+	cm.emission_texture = art["cover"]
+	cm.emission_energy_multiplier = 0.5
+	var sm := _side_front.material_override as StandardMaterial3D
+	sm.albedo_texture = art["side"]
+	sm.albedo_color = Color.WHITE
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+
+## Puts scaled copies of the real moulded runners inside their bags (visible through the plastic).
+func fill_bags(kit: Kit) -> void:
+	_bag_proxies.clear()
+	for i in bags_def.size():
+		var list: Array = []
+		var letters: Array = bags_def[i]["runners"]
+		for ji in letters.size():
+			var rn := ""
+			for r in kit.runner_nodes:
+				if String(kit.def.get("runners", {}).get(r, {}).get("letter", r)) == String(letters[ji]):
+					rn = String(r)
+			if rn == "":
+				continue
+			var bb := AABB()
+			var first := true
+			for k in kit.runner_parts[rn]:
+				var b: AABB = (kit.tray_xf[k] as Transform3D) * (kit.parts[k] as MeshInstance3D).get_aabb()
+				bb = b if first else bb.merge(b)
+				first = false
+			bb = bb.grow(0.5)
+			var w := _bag_w[i]
+			var sc := minf((w - 0.9) / bb.size.x, 4.2 / bb.size.z)
+			var proxy := Node3D.new()
+			proxy.name = "Runner_" + rn
+			var z := (-2.3 + ji * 4.6) if letters.size() > 1 else 0.0
+			proxy.scale = Vector3.ONE * sc
+			var c := bb.get_center()
+			proxy.position = Vector3(0, 0.0, z) - Vector3(c.x, c.y, c.z) * sc
+			(_bags[i] as Node3D).add_child(proxy)
+			var g := (kit.runner_nodes[rn] as Node3D).duplicate() as Node3D
+			g.position = Vector3.ZERO
+			proxy.add_child(g)
+			for k in kit.runner_parts[rn]:
+				var src := kit.parts[k] as MeshInstance3D
+				var d := MeshInstance3D.new()
+				d.mesh = src.mesh
+				d.material_override = src.material_override
+				proxy.add_child(d)
+				d.transform = kit.tray_xf[k]
+				for ch in src.get_children():
+					if ch.has_meta("gate_half"):
+						var gd := ch.duplicate() as Node3D
+						d.add_child(gd)
+						gd.transform = _rel(ch as Node3D, src, d)
+			_strip(proxy)
+			list.append(proxy)
+		_bag_proxies.append(list)
+		if bag_state[i] == "open":
+			for pr in list:
+				(pr as Node3D).visible = false
+
+
+func _rel(ch: Node3D, src: Node3D, dst: Node3D) -> Transform3D:
+	return ch.transform          # local to the part, the copy sits in the same relation
+
+
+func _strip(n: Node) -> void:
+	for c in n.get_children():
+		if c is StaticBody3D or c is Area3D:
+			c.queue_free()
+		else:
+			_strip(c)
+	if n is Node3D:
+		(n as Node3D).visible = true
 
 
 func apply_state(d: Dictionary) -> void:

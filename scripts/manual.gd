@@ -25,6 +25,10 @@ var _prev: Button
 var _next: Button
 var _dim: ColorRect
 var _token := 0
+var _paper_rect: TextureRect
+var _fold: TextureRect
+var _flip: ColorRect
+var _cover_mode := false
 
 
 func setup(k: Kit, d: Diagram, workflow: Node) -> void:
@@ -105,6 +109,13 @@ func _build_frame() -> void:
 	sb.shadow_color = Color(0, 0, 0, 0.45)
 	_sheet.add_theme_stylebox_override("panel", sb)
 	add_child(_sheet)
+	var paper := TextureRect.new()
+	paper.texture = _paper_texture()
+	paper.stretch_mode = TextureRect.STRETCH_TILE
+	paper.modulate = Color(1, 1, 1, 0.9)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet.add_child(paper)
+	_paper_rect = paper
 	var outer := VBoxContainer.new()
 	_sheet.add_child(outer)
 	_content = VBoxContainer.new()
@@ -132,10 +143,31 @@ func _build_frame() -> void:
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(close_book)
 	nav.add_child(close)
+	_fold = TextureRect.new()
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	gr.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0.25, 0.2, 0.1, 0.5), Color(0, 0, 0, 0)])
+	gt.gradient = gr
+	gt.width = 64
+	gt.height = 4
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(1, 0)
+	_fold.texture = gt
+	_fold.stretch_mode = TextureRect.STRETCH_SCALE
+	_fold.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fold)
+	_flip = ColorRect.new()
+	_flip.color = Color(0.93, 0.9, 0.82)
+	_flip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flip.visible = false
+	add_child(_flip)
 	_layout()
 
 
 func _layout() -> void:
+	_cover_mode = pages.size() > 0 and index == 0 and not docked
 	if docked:
 		_dim.visible = false
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -147,6 +179,7 @@ func _layout() -> void:
 		_sheet.offset_right = -10
 		_sheet.offset_top = 10
 		_sheet.offset_bottom = 520
+		_fold.visible = false
 	else:
 		_dim.visible = true
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -154,10 +187,37 @@ func _layout() -> void:
 		_sheet.anchor_right = 0.5
 		_sheet.anchor_top = 0.5
 		_sheet.anchor_bottom = 0.5
-		_sheet.offset_left = -470
-		_sheet.offset_right = 470
+		# a closed booklet shows only its cover; opened it is a two-page spread with a fold in the middle
+		var hw := 300 if _cover_mode else 560
+		_sheet.offset_left = -hw
+		_sheet.offset_right = hw
 		_sheet.offset_top = -300
-		_sheet.offset_bottom = 232
+		_sheet.offset_bottom = 244
+		_fold.visible = not _cover_mode
+		_fold.anchor_left = 0.5
+		_fold.anchor_right = 0.5
+		_fold.anchor_top = 0.5
+		_fold.anchor_bottom = 0.5
+		_fold.offset_left = -26
+		_fold.offset_right = 26
+		_fold.offset_top = -296
+		_fold.offset_bottom = 240
+	_paper_rect.modulate = Color(1, 1, 1, 0.0 if _cover_mode else 0.9)
+	var sb := _sheet.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb:
+		sb.bg_color = Color(0.09, 0.12, 0.22) if _cover_mode else PAPER
+
+
+func _paper_texture() -> Texture2D:
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for y in 128:
+		for x in 128:
+			var n := rng.randf_range(0.0, 0.07)
+			var fib := 0.025 * sin(x * 0.55 + sin(y * 0.2) * 3.0)
+			img.set_pixel(x, y, Color(0.9 + fib, 0.87 + fib, 0.78 + fib, n + 0.22))
+	return ImageTexture.create_from_image(img)
 
 
 func open_book(at_page := -1, dock := false) -> void:
@@ -200,12 +260,30 @@ func refresh() -> void:
 func _show(i: int, animate: bool) -> void:
 	_token += 1
 	var tok := _token
-	if animate and _sheet.is_inside_tree():
-		_sheet.pivot_offset = _sheet.size * 0.5
+	var was_cover := _cover_mode
+	_layout()
+	if animate and _sheet.is_inside_tree() and not docked and not was_cover and not _cover_mode:
+		# page turn: the right page lifts about the fold, swings over, and the next spread settles
+		var r := _sheet.get_global_rect()
+		var half := Rect2(r.position.x + r.size.x * 0.5, r.position.y + 4, r.size.x * 0.5 - 4, r.size.y - 8)
+		_flip.visible = true
+		_flip.position = half.position
+		_flip.size = half.size
+		_flip.pivot_offset = Vector2(0, half.size.y * 0.5)
+		_flip.scale = Vector2(1, 1)
+		_flip.color = Color(0.93, 0.9, 0.82)
 		var tw := create_tween()
-		tw.tween_property(_sheet, "scale:x", 0.02, 0.1)
-		tw.tween_callback(_fill.bind(i, tok))
-		tw.tween_property(_sheet, "scale:x", 1.0, 0.12)
+		tw.tween_property(_flip, "scale:x", 0.02, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			_fill(i, tok)
+			_flip.position = Vector2(r.position.x + 4, half.position.y)
+			_flip.pivot_offset = Vector2(half.size.x, half.size.y * 0.5)
+			_flip.color = Color(0.84, 0.81, 0.72))
+		tw.tween_property(_flip, "scale:x", 1.0, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(_flip, "modulate:a", 0.0, 0.14)
+		tw.tween_callback(func():
+			_flip.visible = false
+			_flip.modulate.a = 1.0)
 	else:
 		_sheet.scale.x = 1.0
 		_fill(i, tok)
@@ -281,6 +359,26 @@ func _fill(i: int, tok: int) -> void:
 
 func _cover() -> void:
 	var def := kit.def
+	if _cover_mode:
+		var meta := KitPlan.meta(def, kit.total())
+		var v := VBoxContainer.new()
+		v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_content.add_child(v)
+		var br := _lbl(v, "MODELKIT PARADISE      %s" % meta["collection"], 14, Color(0.95, 0.6, 0.2))
+		br.autowrap_mode = TextServer.AUTOWRAP_OFF
+		var bar := ColorRect.new()
+		bar.color = ORANGE
+		bar.custom_minimum_size = Vector2(0, 5)
+		v.add_child(bar)
+		_pic(v, {"kind": "whole", "view": "q"}, Vector2(540, 230))
+		var t := _lbl(v, String(def["title"]).to_upper(), 40, Color.WHITE)
+		t.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_lbl(v, "%s   |   %s SCALE   |   %s PARTS" % [meta["designation"], meta["scale"], meta["parts"]], 15, Color(0.95, 0.75, 0.4))
+		_lbl(v, "STEP-BY-STEP ASSEMBLY MANUAL", 18, Color(0.85, 0.88, 0.95))
+		_lbl(v, "%s   |   Snap-fit, no glue" % meta["difficulty"], 13, Color(0.7, 0.74, 0.85))
+		var op := _lbl(v, "Open the booklet: press Next page.", 14, Color(0.95, 0.6, 0.2))
+		op.autowrap_mode = TextServer.AUTOWRAP_OFF
+		return
 	var h := HBoxContainer.new()
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content.add_child(h)
@@ -384,7 +482,7 @@ func _step(pg: Dictionary) -> void:
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(left)
-	var big := Vector2(470, 250) if not docked else Vector2(250, 150)
+	var big := Vector2(500, 300) if not docked else Vector2(250, 150)
 	var espec := {"kind": "explode", "module": m.name, "labels": true}
 	if subs > 1:
 		espec["sub"] = pg["parts"]
@@ -405,10 +503,13 @@ func _step(pg: Dictionary) -> void:
 		tl.add_child(chip)
 		_lbl(chip, "%s  %s" % [id, s], 13 if not docked else 10).autowrap_mode = TextServer.AUTOWRAP_OFF
 	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(340 if not docked else 170, 0)
+	right.custom_minimum_size = Vector2(170 if docked else 0, 0)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(right)
+	if not docked:
+		body.add_theme_constant_override("separation", 40)
 	if last_sub:
-		_pic(right, {"kind": "attach", "module": m.name}, Vector2(320, 160) if not docked else Vector2(170, 110))
+		_pic(right, {"kind": "attach", "module": m.name}, Vector2(430, 200) if not docked else Vector2(170, 110))
 	var sub := HBoxContainer.new()
 	right.add_child(sub)
 	_pic(sub, {"kind": "module", "module": m.name, "view": "side"}, Vector2(150, 100) if not docked else Vector2(80, 60))
@@ -456,7 +557,7 @@ func _step(pg: Dictionary) -> void:
 			text += "%d. Install on the model: the dashed lines show the position.\n" % n
 	else:
 		text += "%d. Turn the page for the next parts.\n" % n
-	_lbl(right, text, 12 if not docked else 10)
+	_lbl(right, text, 14 if not docked else 10)
 	if done and last_sub:
 		var stamp := _lbl(right, "STEP COMPLETE  -  turn the page", 16 if not docked else 12, Color(0.1, 0.55, 0.2))
 		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF

@@ -55,6 +55,7 @@ static func _tube(parent: Node, mat: Material, a: Vector3, b: Vector3, r: float)
 ## Same as _tube but the pivot really is at `a` (mesh offset by half its height).
 static func tube_pivot(parent: Node, mat: Material, a: Vector3, b: Vector3, r: float) -> MeshInstance3D:
 	var holder := MeshInstance3D.new()          # empty pivot node carrying the transform
+	holder.set_meta("gate_half", true)
 	parent.add_child(holder)
 	var up := (b - a).normalized()
 	var ref := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD

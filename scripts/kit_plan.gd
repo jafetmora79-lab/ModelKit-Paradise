@@ -177,3 +177,18 @@ static func bag_of_runner(def: Dictionary, letter: String) -> int:
 		if (bags[i]["runners"] as Array).has(letter):
 			return i
 	return 0
+
+
+## Product metadata for packaging and booklet (every field can be overridden in the kit def).
+static func meta(def: Dictionary, part_count: int) -> Dictionary:
+	var idx := KitDefs.IDS.find(String(def.get("id", "")))
+	var diff := "LEVEL 1 - BEGINNER" if part_count < 36 else ("LEVEL 2 - INTERMEDIATE" if part_count < 60 else "LEVEL 3 - ADVANCED")
+	return {
+		"title": String(def.get("title", "Kit")),
+		"designation": String(def.get("designation", "MK-%02d" % (idx + 1))),
+		"collection": String(def.get("collection", "BEAST FRAME SERIES")),
+		"scale": String(def.get("scale", "1/35")),
+		"difficulty": String(def.get("difficulty", diff)),
+		"parts": str(part_count),
+		"cover_yaw": float(def.get("cover_yaw", 38.0)),
+	}

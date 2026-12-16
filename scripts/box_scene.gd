@@ -15,12 +15,16 @@ const LAYER := 4
 const BOX_W := 16.0
 const BOX_D := 11.0
 const BOX_H := 5.0
-const BAG_HALF := 4.7
+const BAG_EDGE := 0.38          # loose film beside the runners
 const CARRY_Y := 7.0
 const LID_REST := Vector3(0, 0, 0)
 
 var title := "KIT"
 var bags_def: Array = []
+var kit_id := ""
+var _bag_half: Array[float] = []
+var _runner_z: Array = []        # per bag: resting length position of each runner
+var _drapes: BagDrape
 var lid_open := false
 var booklet_taken := false
 var bag_state: Array = []        # "box" | "table" | "torn" | "open" (emptied) | "gone" (thrown away)
@@ -88,11 +92,7 @@ func build(k_title: String, bags: Array) -> void:
 		bag.rotation.y = PI               # the mouth faces the player
 		var w := (BOX_W - 1.6) / n - 0.3
 		_bag_w.append(w)
-		var shell := BagPack.new()
-		shell.scale.x = w
-		shell.name = "Shell"
-		bag.add_child(shell)
-		var tag := _text("%s - %s" % [bags[i]["name"], " ".join(bags[i]["runners"])], Vector3(0, 0.7, -4.45), 0.009, Color(0.05, 0.07, 0.12))
+		var tag := _text("%s - %s" % [bags[i]["name"], " ".join(bags[i]["runners"])], Vector3(0, 0.7, -4.45), 0.006, Color(0.05, 0.07, 0.12))
 		tag.rotation_degrees = Vector3(-90, 0, 0)
 		tag.name = "Tag"
 		bag.add_child(tag)
@@ -182,6 +182,42 @@ func bag_width(i: int) -> float:
 	return _bag_w[i]
 
 
+func bag_half(i: int) -> float:
+	return _bag_half[i]
+
+
+## Collision drape of bag i over its runners (used offline by tools/bake_bags.gd, and as a fallback here).
+func drape_bag(i: int) -> Dictionary:
+	var meshes: Array = []
+	for proxy in _bag_proxies[i]:
+		_collect(proxy as Node3D, (proxy as Node3D).transform, meshes)
+	return BagDrape.compute(meshes, _bag_w[i], _bag_half[i], 11 + i * 5 + hash(kit_id) % 97)
+
+
+func _collect(n: Node3D, xf: Transform3D, out: Array) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		out.append([(n as MeshInstance3D).mesh, xf])
+	for c in n.get_children():
+		if c is Node3D:
+			_collect(c as Node3D, xf * (c as Node3D).transform, out)
+
+
+func _make_shell(i: int) -> void:
+	var d: Dictionary = {}
+	if _drapes != null and i < _drapes.bags.size():
+		d = _drapes.bags[i]
+	# a stale bake (runners changed since) is ignored rather than used
+	if d.is_empty() or not d.has("s") or absf(float(d["w"]) - _bag_w[i]) > 0.05 or absf(float(d["h"]) - _bag_half[i]) > 0.05:
+		d = drape_bag(i)
+	var shell := BagPack.new()
+	shell.name = "Shell"
+	shell.setup(d, 11 + i)
+	_bags[i].add_child(shell)
+	var tag := _bags[i].get_node_or_null("Tag") as Label3D
+	if tag:
+		tag.position = Vector3(0, 0.6, -_bag_half[i] + 0.22)
+
+
 func pack(i: int) -> BagPack:
 	return _bags[i].get_node("Shell") as BagPack
 
@@ -198,7 +234,7 @@ func runner_at(i: int, local: Vector3) -> int:
 	for j in list.size():
 		if (bag_out[i] as Array).has(j):
 			continue
-		var z := 0.0 if list.size() == 1 else -2.3 + j * 4.6
+		var z: float = _runner_z[i][j]
 		if absf(local.z - z) < best_d:
 			best_d = absf(local.z - z)
 			best = j
@@ -414,33 +450,59 @@ func set_art(kit: Kit, meta: Dictionary) -> void:
 func fill_bags(kit: Kit) -> void:
 	_bag_proxies.clear()
 	_proxy_parts.clear()
+	_bag_half.clear()
+	_runner_z.clear()
+	var baked := "res://assets/bags/%s.res" % kit_id
+	_drapes = load(baked) as BagDrape if ResourceLoader.exists(baked) else null
 	for i in bags_def.size():
 		var list: Array = []
+		var zs: Array = []
 		var letters: Array = bags_def[i]["runners"]
-		for ji in letters.size():
+		var found: Array = []        # [runner name, bounds, scale]
+		var comp := (BOX_W - 1.6) / bags_def.size() - 0.3      # box compartment the bag has to fit
+		for letter in letters:
 			var rn := ""
 			for r in kit.runner_nodes:
-				if String(kit.def.get("runners", {}).get(r, {}).get("letter", r)) == String(letters[ji]):
+				if String(kit.def.get("runners", {}).get(r, {}).get("letter", r)) == String(letter):
 					rn = String(r)
 			if rn == "":
 				continue
+			var meshes: Array = []       # everything that goes in: frame, letter plate, number tabs and parts
+			_collect(kit.runner_nodes[rn] as Node3D, Transform3D.IDENTITY, meshes)
+			for k in kit.runner_parts[rn]:
+				meshes.append([(kit.parts[k] as MeshInstance3D).mesh, kit.tray_xf[k]])
 			var bb := AABB()
 			var first := true
-			for k in kit.runner_parts[rn]:
-				var b: AABB = (kit.tray_xf[k] as Transform3D) * (kit.parts[k] as MeshInstance3D).get_aabb()
+			for m in meshes:
+				var b: AABB = (m[1] as Transform3D) * (m[0] as Mesh).get_aabb()
 				bb = b if first else bb.merge(b)
 				first = false
-			bb = bb.grow(0.5)
-			var w := _bag_w[i]
-			var sc := minf((w - 0.9) / bb.size.x, 4.2 / bb.size.z)
+			found.append([rn, bb, minf((comp - 0.9) / bb.size.x, 4.2 / bb.size.z)])
+		# the bag is cut to its contents: a margin at the sides, a seal at the far end and room for the tear strip
+		var wide := 1.0
+		var long := 0.0
+		for f in found:
+			wide = maxf(wide, (f[1] as AABB).size.x * float(f[2]))
+			long += (f[1] as AABB).size.z * float(f[2])
+		_bag_w[i] = minf(wide + 2.0 * BAG_EDGE, comp)
+		var half := (long + 0.15 * maxi(found.size() - 1, 0) + 0.45 + 0.95) / 2.0
+		_bag_half.append(half)
+		var z_at := -half + 0.45
+		for f in found:
+			var rn: String = f[0]
+			var bb: AABB = f[1]
+			var sc: float = f[2]
+			var depth := bb.size.z * sc
+			var z := z_at + depth / 2.0
+			z_at += depth + 0.15
+			zs.append(z)
 			var proxy := Node3D.new()
 			proxy.name = "Runner_" + rn
-			var z := (-2.3 + ji * 4.6) if letters.size() > 1 else 0.0
 			proxy.scale = Vector3.ONE * sc
 			var c := bb.get_center()
 			proxy.rotation.y = PI             # keep the runner's numbers the right way up inside the turned bag
-			c = Vector3(-c.x, c.y, -c.z)
-			proxy.position = Vector3(0, 0.0, z) - Vector3(c.x, c.y, c.z) * sc
+			# lying on the back sheet
+			proxy.position = Vector3(c.x * sc, BagDrape.FLOOR + 0.04 - bb.position.y * sc, z + c.z * sc)
 			(_bags[i] as Node3D).add_child(proxy)
 			var g := (kit.runner_nodes[rn] as Node3D).duplicate() as Node3D
 			g.position = Vector3.ZERO
@@ -461,6 +523,8 @@ func fill_bags(kit: Kit) -> void:
 			_strip(proxy)
 			list.append(proxy)
 		_bag_proxies.append(list)
+		_runner_z.append(zs)
+		_make_shell(i)
 		if bag_state[i] == "open" or bag_state[i] == "gone":
 			for pr in list:
 				(pr as Node3D).visible = false

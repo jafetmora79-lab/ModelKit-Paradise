@@ -181,12 +181,11 @@ manual page-turn animation is a 2D flip, not a 3D page; camera still lets the pl
 - Not tested: painting a whole kit by hand, photo studio with a pre-painted kit, real-mouse play of the other seven kits, `tools/build_web.py` chunked build, sleeve feel on a real device. Lobster runner A has one part that looks like it pokes outside its frame (not investigated).
 
 ## Interactive poly bags (2026-12-16)
-Every bag of every kit is now the same system (the old three-mesh bags are gone).
-- `tools/blender/bag_film.py` -> `assets/props/bag_film.glb`: two sheets with ribbed heat seals, a tear strip in 8 segments, shape keys `grab_l/r, stretch, partial_l/r, open, empty`. Width 1, scaled per kit in game.
-- `scripts/bag_pack.gd` draws one bag: cellophane shader (mostly clear; the folds are a texture generated once in code, after the owner's photo of real kit bags) and the strip peel (vertex shader).
-- `scripts/bag_handling.gd`: drag the bag out of the box, grab a top corner and drag across to tear (partial tears are kept), drag each runner out through the mouth, drag the empty bag away to throw it out. `package` camera view; right-drag orbits there.
-- `box_scene.gd` bag states: `box, table, torn, open (emptied), gone`; save keys `bags, tear, side, out`. `tear_bag()` still plays the whole thing automatically for tests.
-- Screenshots: `docs/media/bags/` (states at three-quarter and overhead).
-- Tests: finish_test, smoke x9, workflow_test (Wolf), workflow_kits_test (other eight) PASS. They open bags automatically, not by mouse. Real-mouse browser pass on Wolf bag 1: drag out, partial tear, reload, full tear, both runners, reload between them, discard; no console errors.
-- Not tested: mouse handling on bags of other kits, sounds by ear (generated clicks, never heard), touch input, performance on a weak device, tearing from the left corner with a real mouse.
-- Known limits: deformation is posed shapes, not cloth; the lifted corner and stretch are subtle from the default camera.
+Every bag of every kit is the same system. Interaction is approved by the owner; the LOOK is a Wolf Bag 1 prototype awaiting approval.
+- `scripts/bag_drape.gd` (BagDrape): per bag, a collision-aware relaxation of the front film over the real runner meshes (trapped air, long creases) plus a small fold-highlight map. `tools/bake_bags.gd` writes `assets/bags/<kit>.res`; only `wolf.res` is baked. A kit with no (or stale) bake computes it at load (about 0.3-0.5 s per bag on desktop, more in the browser).
+- `scripts/bag_pack.gd`: builds back sheet, front sheet (blend shapes `grab_l/r, stretch, partial_l/r, open, empty`) and a CPU-bent curling tear strip; clear-film shader (almost transparent, view-dependent fold highlights).
+- Bags are cut to their runners (`box_scene.fill_bags`); runner geometry is untouched. The Blender bag (`bag_film.py`, `bag_film.glb`) is gone.
+- `scripts/bag_handling.gd`: drag out, grab a top corner and drag across to tear, drag each runner out, drag the empty bag away. Runner pull distance is now 2.0. Save keys unchanged.
+- Browser pass (web export, real mouse, Wolf bag 1): drag out, partial tear, full tear, reload, both runners, empty bag, discard; no console errors.
+- Not tested: grabbed/stretched poses in the browser (desktop Compatibility renders only), other kits' bags by eye or mouse, load time of the on-the-fly drape in the browser, sounds by ear, touch, weak devices.
+- Next: owner judges the look; then `godot --headless --path . -s tools/bake_bags.gd` for all kits and check each. `docs/media/bags/` still shows the old look.

@@ -3,9 +3,8 @@ extends Node
 ## Mouse handling of the interactive bags: drag one out of the box, grab a mouth corner and drag across the seal to tear it,
 ## slide each runner out, then drag the empty bag away. BoxScene keeps the state; this only reads the mouse.
 
-const MOUTH := 4.4             # length position of the tear line, in bag units
 const GRAB_PIXELS := 60.0
-const PULL_OUT := 3.2          # how far a runner has to be slid to come out
+const PULL_OUT := 2.0          # how far a runner has to be slid to come out
 
 var box: BoxScene
 var wf: Node                   # Workflow
@@ -48,7 +47,7 @@ func _hit(cam: Camera3D, pos: Vector2, y: float) -> Vector3:
 
 func _inside(i: int, p: Vector3, margin := 0.3) -> bool:
 	var l := box.bag_node(i).to_local(p)
-	return absf(l.x) < box.bag_width(i) / 2.0 + margin and absf(l.z) < BoxScene.BAG_HALF + margin
+	return absf(l.x) < box.bag_width(i) / 2.0 + margin and absf(l.z) < box.bag_half(i) + margin
 
 
 ## The bag under the mouse, or -1.
@@ -65,7 +64,7 @@ func _bag_under(cam: Camera3D, pos: Vector2) -> int:
 
 
 func _corner(i: int, c: int) -> Vector3:
-	return box.bag_node(i).to_global(Vector3(c * box.bag_width(i) / 2.0, 0.15, BoxScene.BAG_HALF))
+	return box.bag_node(i).to_global(Vector3(c * box.bag_width(i) / 2.0, 0.0, box.bag_half(i)))
 
 
 func _press(cam: Camera3D, pos: Vector2) -> bool:
@@ -102,7 +101,7 @@ func _press(cam: Camera3D, pos: Vector2) -> bool:
 			for c in [-1, 1]:
 				if cam.unproject_position(_corner(i, c)).distance_to(pos) < GRAB_PIXELS:
 					near = c
-			if near == -1 and not (l.z > MOUTH - 1.4):
+			if near == -1 and not (l.z > box.bag_half(i) - 1.8):
 				wf.say("Grab the bag by a top corner, then drag across the seal to tear it")
 				return true
 			mode = "tear"
@@ -150,6 +149,7 @@ func _move(cam: Camera3D, pos: Vector2) -> void:
 			var pack := box.pack(bag)
 			var across: float = (node.to_local(_start).x - node.to_local(p).x) * pack.side / box.bag_width(bag)
 			var before := pack.segments_off()
+			pack.pull = node.to_local(p)
 			if _base_tear <= 0.0:
 				pack.stretch = clampf(across / 0.16, 0.0, 1.0) * (1.0 - clampf((across - 0.16) * 4.0, 0.0, 0.75))
 				pack.tear = maxf(pack.tear, clampf((across - 0.16) / 0.8, 0.0, 1.0))

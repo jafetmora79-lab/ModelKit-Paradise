@@ -123,6 +123,7 @@ func setup(m: Node, k: Kit, r: OrbitCamera, d: Dictionary, hud_parent: Control, 
 	box.name = "KitBox"
 	box.position = box_origin
 	(main as Node3D).add_child(box)
+	box.kit_id = KitDefs.selected
 	box.build(def["title"], def.get("bags", []))
 	box.set_art(kit, KitPlan.meta(def, kit.total()))
 	box.fill_bags(kit)
@@ -240,7 +241,9 @@ func view_params(v: String) -> Array:
 	match v:
 		"package":
 			var at := box.bag_slots[package_bag]
-			return [Vector3(at.x, 0.3, at.z - 1.0), 12.5, PI + 0.3, 1.0]
+			# the bag lies across the screen, mouth to the right, filling most of it
+			var reach := maxf(box.bag_half(package_bag) * 2.0 * 0.5, box.bag_width(package_bag) * 0.87) + 0.85
+			return [Vector3(at.x + 0.75, 0.0, at.z - 0.7), reach, PI * 0.5 + 0.2, 1.0]
 		"box":
 			return [box_origin + Vector3(8, 0, -4.5), 33.0, PI, 0.95]
 		"manual":
@@ -324,6 +327,7 @@ func bag_input(cam: Camera3D, event: InputEvent) -> bool:
 func look_at_bag(i: int) -> void:
 	package_bag = i
 	go_view("package", true)
+	refresh_coach()
 
 
 func say(text: String) -> void:
@@ -401,7 +405,8 @@ func refresh_coach() -> void:
 	if coach:
 		coach.text = a["text"]
 	if box and is_instance_valid(box):
-		if a.has("hint") and a["pos"] != Vector3.ZERO:
+		# in the close-up the coach line says what to do; a floating label would only cover the bag
+		if a.has("hint") and a["pos"] != Vector3.ZERO and view != "package":
 			box.show_hint(a["hint"], a["pos"])
 		else:
 			box.show_hint("", Vector3.ZERO)

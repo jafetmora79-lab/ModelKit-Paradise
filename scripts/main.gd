@@ -744,8 +744,8 @@ func _publish_probe() -> void:
 			bag_at.append(_scr(bg.global_position))
 		var corners: Array = []
 		for bi in bx._bags.size():
-			corners.append([_scr(bx._bags[bi].to_global(Vector3(-bx.bag_width(bi) / 2.0, 0.15, BoxScene.BAG_HALF))),
-					_scr(bx._bags[bi].to_global(Vector3(bx.bag_width(bi) / 2.0, 0.15, BoxScene.BAG_HALF)))])
+			corners.append([_scr(bx._bags[bi].to_global(Vector3(-bx.bag_width(bi) / 2.0, 0.0, bx.bag_half(bi)))),
+					_scr(bx._bags[bi].to_global(Vector3(bx.bag_width(bi) / 2.0, 0.0, bx.bag_half(bi))))])
 		d["wf"] = {"corners": corners, "tear": bx.export_state()["tear"], "out": bx.bag_out, "view": wf.view, "lid": bx.lid_open, "booklet": bx.booklet_taken, "bags": bx.bag_state, "step": wf.active_step, "manual": wf.manual.visible,
 			"docked": wf.manual.docked, "page": wf.manual.index, "coach": wf.coach.text, "lid_at": _scr(bx.global_position + Vector3(0, 6.0, 0)),
 			"booklet_at": _scr(bx.booklet_world_pos()), "bag_at": bag_at,

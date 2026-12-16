@@ -1146,7 +1146,7 @@ func _build_moulded_runners(sprue: Node3D, runner_of: Dictionary) -> void:
 			_gates[k] = res["gates"][k]
 			cut[k] = false
 			if plastic_mode:
-				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color)
+				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color, 0.28)
 
 
 func _build_wire_runners(sprue: Node3D, plastic: Material, runner_of: Dictionary, rbox: Dictionary) -> void:
@@ -1433,7 +1433,7 @@ func _plastic_override(k: String) -> Material:
 	if not plastic_mode:
 		return null
 	var rn := runner_of_part(k)
-	return RunnerBuilder.plastic_material(runner_color.get(rn, Color(0.7, 0.72, 0.75)))
+	return RunnerBuilder.plastic_material(runner_color.get(rn, Color(0.7, 0.72, 0.75)), 0.28)
 
 
 ## Gate pick: a ray against the gate stalks (physics layer 5) that is not blocked by a part in front of them.
@@ -1447,6 +1447,41 @@ func pick_gate(cam: Camera3D, screen_pos: Vector2) -> Dictionary:
 		return {}
 	var body := hit["collider"] as Node
 	return {"part": String(body.get_meta("gate_part")), "idx": int(body.get_meta("gate_idx"))}
+
+
+var _hov_gate: Dictionary = {}
+var _hov_mat: StandardMaterial3D
+
+
+## Highlights the gate under the mouse (orange glow); pass {} to clear.
+func hover_gate(g: Dictionary) -> void:
+	if g == _hov_gate:
+		return
+	for old in _hov_prev:
+		if is_instance_valid(old):
+			(old as MeshInstance3D).material_override = _hov_back.get(old, null)
+	_hov_prev.clear()
+	_hov_gate = g
+	if g.is_empty() or not _gates.has(g["part"]):
+		return
+	if _hov_mat == null:
+		_hov_mat = StandardMaterial3D.new()
+		_hov_mat.albedo_color = Color(1.0, 0.6, 0.15)
+		_hov_mat.emission_enabled = true
+		_hov_mat.emission = Color(1.0, 0.45, 0.05)
+		_hov_mat.emission_energy_multiplier = 1.2
+	var rec: Dictionary = (_gates[g["part"]] as Array)[g["idx"]]
+	for n in [rec.get("rail"), rec.get("part")]:
+		if n != null and is_instance_valid(n):
+			for c in n.get_children():
+				if c is MeshInstance3D:
+					_hov_back[c] = c.material_override
+					c.material_override = _hov_mat
+					_hov_prev.append(c)
+
+
+var _hov_prev: Array = []
+var _hov_back: Dictionary = {}
 
 
 ## Number of gates still joining a part to its runner.

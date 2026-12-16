@@ -183,6 +183,26 @@ func _change_kit() -> void:
 
 # ---------------------------------------------------------------- world
 
+var _tip: Label
+
+
+func _show_tip(text: String, at: Vector2) -> void:
+	if _tip == null:
+		_tip = Label.new()
+		_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tip.add_theme_font_size_override("font_size", 15)
+		_tip.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.06, 0.09, 0.9)
+		sb.set_content_margin_all(6)
+		sb.set_corner_radius_all(5)
+		_tip.add_theme_stylebox_override("normal", sb)
+		_hud.add_child(_tip)
+	_tip.visible = text != ""
+	_tip.text = text
+	_tip.position = at + Vector2(16, 18)
+
+
 func _build_world() -> void:
 	var env := Environment.new()
 	_env = env
@@ -458,6 +478,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			var h := kit.pick(rig.camera, event.position)
 			if h != null:
 				_hover = h
+			if wf != null:
+				var gh := kit.pick_gate(rig.camera, event.position) if kit.flat_layout else {}
+				kit.hover_gate(gh)
+				var tip := ""
+				if not gh.is_empty():
+					tip = "Click to clip this gate (%d left on %s)" % [kit.gates_left(gh["part"]), def["numbers"].get(gh["part"], "")] if kit.can_clip(kit.parts[gh["part"]]) else kit.why_not_clip(kit.parts[gh["part"]])
+				elif h == null:
+					tip = wf.hover_text(rig.camera, event.position)
+				_show_tip(tip, event.position)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if wf != null and wf.key(event):
 			return

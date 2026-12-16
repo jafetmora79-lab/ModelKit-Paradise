@@ -150,6 +150,7 @@ func _sign(text: String, pos: Vector3, px: float) -> void:
 	l.shaded = false
 	l.rotation_degrees = Vector3(-90, 180, 0)
 	l.position = pos
+	l.visible = false          # floating labels are gone: the name shows as a tooltip when hovering the area
 	(main as Node3D).add_child(l)
 
 
@@ -416,6 +417,37 @@ func toggle_manual() -> void:
 # ------------------------------------------------------------------ clicking on the bench
 
 ## Returns true if the click hit something of the bench (box, bag, booklet, area).
+const ZONE_TIPS := {"box": "Kit box", "runners": "Runner mat (clip the gates here)", "sub": "Prepared parts tray", "main": "Model stand", "tools": "Tools"}
+
+
+## Contextual tooltip text for whatever the mouse is over (box parts, bags, work areas); "" if nothing.
+func hover_text(cam: Camera3D, pos: Vector2) -> String:
+	if box == null:
+		return ""
+	var from := cam.project_ray_origin(pos)
+	var q := PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(pos) * 400.0)
+	q.collision_mask = BoxScene.LAYER | 2
+	var hit := cam.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return ""
+	var body := hit["collider"] as Node
+	if body.has_meta("act"):
+		match String(body.get_meta("act")):
+			"lid":
+				return "Click to lift the lid"
+			"booklet":
+				return "" if box.booklet_taken else "Click to take out the instruction booklet"
+			"bag":
+				var i := int(body.get_meta("bag"))
+				return "Click to take this bag out" if box.bag_state[i] == "box" else ("Click to tear it open" if box.bag_state[i] == "table" else "")
+	if body.has_meta("zone"):
+		var z := String(body.get_meta("zone"))
+		if z == "main" and kit.work_spot != Vector3.ZERO:
+			return "Model stand"
+		return String(ZONE_TIPS.get(z, ""))
+	return ""
+
+
 func click_world(cam: Camera3D, pos: Vector2) -> bool:
 	var from := cam.project_ray_origin(pos)
 	var to := from + cam.project_ray_normal(pos) * 400.0

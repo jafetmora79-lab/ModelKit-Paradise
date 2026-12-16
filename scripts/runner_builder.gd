@@ -23,9 +23,13 @@ static func plastic_color(def: Dictionary, rn: String, index: int) -> Color:
 	return PALETTE[index % PALETTE.size()]
 
 
-static func plastic_material(c: Color) -> StandardMaterial3D:
+static func plastic_material(c: Color, lift := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
+	if lift > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = lift      # keeps the dark Meshy normals readable on the mat
 	m.roughness = 0.42
 	m.metallic_specular = 0.55
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED       # Meshy parts may have flipped winding; never look open

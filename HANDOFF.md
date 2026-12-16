@@ -368,4 +368,4 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 ## Manufacturing pipeline V2 (blueprint first) - lobster, see docs/BLUEPRINT_V2.md
 - `tools/kitpipe/blueprint.py <glb> templates/arthropod_blueprint.json work/<n>` (numpy/trimesh/shapely, no bpy) -> parts GLB + blueprint.json; `blueprint_verify.py work/<n>` (acceptance audit); `blueprint_sheet.py` (+ `tools/blueprint_render.gd`, needs GODOT env var) -> review sheet.
 - Lobster result: 28 parts, 27 peg/socket connectors, all verify criteria PASS; sheet at docs/media/blueprint/lobster_v2_review.jpg. NOT exported to the game yet; playable kits untouched.
-- Next: user review of the lobster sheet, then scorpion (different topology: pincer shells, multi-shell legs, curled tail), then game export (kitdata, runners, numbers).
+- Scorpion done too (templates/arthropod_shells_blueprint.json, docs/media/blueprint/scorpion_v2_review.jpg): 32 parts, verify PASS. Next: user review of both sheets, then game export (kitdata, runners, numbers) and the other kits.

@@ -1,0 +1,57 @@
+{
+ "name": "scorpion_v2",
+ "mode": "shells",
+ "note": "Shell-chain anatomy template (scorpion): legs and tail are chains of source shells.",
+ "length_axis": "x",
+ "lateral_axis": "z",
+ "limb_min_faces": 700,
+ "own_part_min_faces": 600,
+ "mount_name": "Extra",
+ "touch_frac": 0.0045,
+ "peg": {
+  "frac": 0.55,
+  "min": 0.006,
+  "max": 0.02,
+  "length": 0.03,
+  "clear": 0.0012,
+  "wall": 0.004
+ },
+ "chassis_shell": {
+  "min_faces": 800,
+  "central_lat": 0.06
+ },
+ "pincer": {
+  "min_faces": 2000,
+  "cuts": [
+   0.34,
+   0.67
+  ],
+  "names": [
+   "Arm",
+   "Palm",
+   "Claw"
+  ],
+  "snap": 0.2
+ },
+ "tail": {
+  "lat_max": 0.07,
+  "min_u": 0.5,
+  "min_faces": 290
+ },
+ "leg": {
+  "lat_min": 0.08,
+  "min_u": 0.35,
+  "min_faces": 100,
+  "per_side": 3,
+  "cuts": [
+   0.34,
+   0.67
+  ],
+  "names": [
+   "Hip",
+   "Thigh",
+   "Foot"
+  ]
+ },
+ "root_by": "distance"
+}

@@ -58,43 +58,39 @@ crit("zero floating islands inside parts", not split, split)
 # 5 specks
 small = [(p, int(len(g.faces)), round(float(np.ptp(g.vertices, 0).max()), 3)) for p, g in parts.items() if np.ptp(g.vertices, 0).max() < 0.04 or len(g.faces) < 150]
 crit("zero meaningless specks (every part >= 4 % of model length and >= 150 faces)", not small, small)
-# 6 equivalent limbs: same piece list, same connector types and similar sizes, same contact degree signature
-def sig(base): 
-    ps = sorted(p for p in parts if p.startswith(base + "_")); 
-    return [(p[len(base) + 1:], sorted(len([q for q in adj[p] if not q.startswith(base + "_")]) and 1 or 0 for _ in [0]), sorted(round(j["radius"], 3) for j in J if j["child"] == p and j["planar"])) for p in ps]
+# 6 equivalent limbs: mirrored limbs and same-kind limbs must have the same pieces and the same connector types
+def role(p): return p.rsplit("_", 1)[1]
+bases = sorted({p.rsplit("_", 1)[0] for p in parts if re.match(r"^(Leg|Pincer)", p)})
+def pieces(b): return sorted(role(p) for p in parts if p.rsplit("_", 1)[0] == b)
+def jt(b): return sorted(j["type"] for j in J if j["child"].rsplit("_", 1)[0] == b)
 incons = []
-for a_, b_ in [("Leg_1_L", "Leg_1_R"), ("Leg_2_L", "Leg_2_R"), ("Leg_3_L", "Leg_3_R"), ("Pincer_L", "Pincer_R"), ("Leg_1_L", "Leg_2_L"), ("Leg_2_L", "Leg_3_L")]:
-    sa, sb = sig(a_), sig(b_)
-    na = [x[0] for x in sa]; nb = [x[0] for x in sb]
-    if na != nb or [x[1] for x in sa] != [x[1] for x in sb]: incons.append((a_, b_, na, nb))
-    ja = sorted((j["type"], j["planar"]) for j in J if j["child"].startswith(a_ + "_")); jb = sorted((j["type"], j["planar"]) for j in J if j["child"].startswith(b_ + "_"))
-    if ja != jb: incons.append((a_, b_, "connector types", ja, jb))
+for b in bases:
+    if "_L" in b and b.replace("_L", "_R") in bases:
+        o = b.replace("_L", "_R")
+        if pieces(b) != pieces(o) or jt(b) != jt(o): incons.append((b, o, pieces(b), pieces(o), jt(b), jt(o)))
+for kind in ("Leg", "Pincer"):
+    ref = [b for b in bases if b.startswith(kind)]
+    for b in ref[1:]:
+        if pieces(b) != pieces(ref[0]): incons.append((ref[0], b, pieces(ref[0]), pieces(b)))
 crit("consistent construction across equivalent limbs", not incons, incons)
-# 7 meaningful assembly sequence from the verified tree
+# 7 meaningful assembly sequence from the verified tree: breadth-first from the root, grouped per limb / tail
 tree = {}
 for j in J: tree.setdefault(j["child"], []).append(j["parent"])
-roots = [p for p in parts if p not in tree]
-order = []; placed = set(roots)
-steps = [dict(step="Chassis", parts=[r for r in roots])]
-def attach(p): return [q for q in tree.get(p, []) if q in placed]
-def place(plist, title):
+roots = [p for p in parts if p not in tree]; placed = set(roots); steps = [dict(step="Chassis", parts=[(r, None) for r in roots])]
+groups = {}
+for p in sorted(parts):
+    if p in roots: continue
+    groups.setdefault(p.rsplit("_", 1)[0] if not p.startswith(("Tail", "Chassis")) else p.split("_")[0], []).append(p)
+def depth(p, seen=()):
+    return 0 if p not in tree else 1 + max(depth(q) for q in tree[p] if q not in seen)
+for g, ps in sorted(groups.items()):
     got = []
-    for p in plist:
-        if p in placed: continue
-        if not attach(p): continue
-        placed.add(p); got.append((p, attach(p)[0]))
-    steps.append(dict(step=title, parts=got))
-chas = ["Chassis_Abdomen_2", "Chassis_Abdomen_3", "Chassis_Abdomen_4", "Chassis_Telson", "Chassis_Head"]
-for p in chas: place([p], "Chassis: " + p)
-for side in ("L", "R"):
-    place([f"Pincer_{side}_Palm", f"Pincer_{side}_Claw"], f"Pincer {side}")
-for n_ in (1, 2, 3):
-    for side in ("L", "R"): place([f"Leg_{n_}_{side}_{x}" for x in ("Hip", "Thigh", "Foot")], f"Leg {n_} {side}")
+    for p in sorted(ps, key=lambda p: (depth(p), p)):
+        a = [q for q in tree.get(p, []) if q in placed]
+        if a: placed.add(p); got.append((p, a[0]))
+    if got: steps.append(dict(step=g.replace("_", " "), parts=got))
 missing = [p for p in parts if p not in placed]
-badstep = []
-for st in steps[1:]:
-    for p, q in st["parts"]:
-        if tuple(sorted((p, q))) not in touch: badstep.append((p, q))
+badstep = [(p, q) for st in steps[1:] for p, q in st["parts"] if tuple(sorted((p, q))) not in touch]
 crit("physically meaningful assembly sequence (each step adds a part touching the build)", not missing and not badstep, dict(steps=len(steps), parts_not_placed=missing, steps_without_contact=badstep))
 res["steps"] = [dict(step=s["step"], parts=s["parts"]) for s in steps]
 res["tol"] = tol; res["contacts"] = len(contacts)

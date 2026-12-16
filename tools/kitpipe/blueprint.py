@@ -146,6 +146,7 @@ class Kit:
 
     def run(self):
         tpl = self.tpl; V = self.M["V"]; F = self.M["F"]
+        if tpl.get("mode") == "shells": return self.run_shells()
         cnt = np.bincount(self.shell); body_sh = int(cnt.argmax())
         ax = {"x": 0, "y": 1, "z": 2}[tpl["length_axis"]]; lat = {"x": 0, "y": 1, "z": 2}[tpl["lateral_axis"]]
         self.ax, self.lat = ax, lat
@@ -159,6 +160,78 @@ class Kit:
         # -- 3. detail shells
         self.detail(body_sh, struct)
         # -- 4. mounts of limbs / detail clusters
+        self.mounts()
+        return self.finish()
+
+
+    # ---------------------------------------------------------------- shell-chain anatomy (scorpion): legs / tail are made of several source shells
+    def run_shells(self):
+        tpl = self.tpl; V, F = self.M["V"], self.M["F"]; ax = {"x": 0, "y": 1, "z": 2}[tpl["length_axis"]]; lat = {"x": 0, "y": 1, "z": 2}[tpl["lateral_axis"]]
+        self.ax, self.lat = ax, lat; self.lo = float(V[:, ax].min()); self.L = float(V[:, ax].max() - self.lo)
+        cnt = np.bincount(self.shell); n = len(cnt); cen = np.array([V[F[self.shell == i]].reshape(-1, 3).mean(0) if cnt[i] else np.zeros(3) for i in range(n)])
+        cs = tpl["chassis_shell"]; cand = [i for i in range(n) if cnt[i] >= cs["min_faces"] and abs(cen[i][lat]) < cs["central_lat"] * self.L]
+        body = max(cand, key=lambda i: cnt[i]); self.body_label = body; self.names = ["Chassis_Body"]; self.stations = []
+        self.lab[self.shell == body] = "Chassis_Body"; used = {body}; self.limb_info = {}; self.mount_todo = []; self.pending = []
+        u = lambda i: (cen[i][ax] - self.lo) / self.L
+        # pincers: the big fused shells away from the axis -> same cut recipe as any limb
+        pn = tpl["pincer"]
+        for i in sorted([i for i in range(n) if cnt[i] >= pn["min_faces"] and i not in used], key=lambda i: cen[i][lat]):
+            sc = "L" if cen[i][lat] < 0 else "R"; self.cut_limb(i, pn, f"Pincer_{sc}"); used.add(i)
+        V, F = self.M["V"], self.M["F"]
+        # tail: shells near the axis behind the chassis, chained by contact from the chassis
+        tl = tpl["tail"]; zone = [i for i in range(n) if i not in used and cnt[i] and abs(cen[i][lat]) < tl["lat_max"] * self.L and u(i) >= tl["min_u"]]
+        tail = [i for i in zone if cnt[i] >= tl["min_faces"]]
+        samp = {i: np.vstack([trimesh.Trimesh(V, F[self.shell == i], process=False).sample(300), V[F[self.shell == i]].reshape(-1, 3)]) if cnt[i] > 4 else V[F[self.shell == i]].reshape(-1, 3) for i in zone + [body]}
+        trees = {i: cKDTree(samp[i]) for i in samp}; depth = {body: 0}; par = {}; front = [body]
+        while front:                                   # contact chain from the chassis; small shells bridge between the big segments
+            nxt = []
+            for a in front:
+                for b in zone:
+                    if b not in depth and trees[a].query(samp[b])[0].min() <= self.touch: depth[b] = depth[a] + 1; par[b] = a; nxt.append(b)
+            front = nxt
+        def big_parent(i):
+            q = par.get(i)
+            while q is not None and q != body and q not in tail: q = par.get(q)
+            return q if q is not None else body
+        order = sorted([i for i in tail if i in depth], key=lambda i: (depth[i], cen[i][ax]))
+        nm = {body: "Chassis_Body"}
+        for k, i in enumerate(order, 1): nm[i] = f"Tail_{k}"; self.lab[self.shell == i] = nm[i]; used.add(i)
+        for i in order: self.mount_todo.append((nm[i], nm[i], [nm[big_parent(i)]]))
+        lost = [i for i in tail if i not in depth]
+        if lost: self.rep["notes"].append(f"tail shells not reachable by contact: {lost}")
+        # legs: side shells grouped by position along the length axis (k-means), pieces by fraction along the leg axis
+        lg = tpl["leg"]; legshells = [i for i in range(n) if i not in used and cnt[i] >= lg["min_faces"] and abs(cen[i][lat]) >= lg["lat_min"] * self.L and u(i) >= lg["min_u"]]
+        for side in (-1, 1):
+            sc = "L" if side < 0 else "R"; S = [i for i in legshells if np.sign(cen[i][lat]) == side]
+            xs = np.array([cen[i][ax] for i in S]); k = lg["per_side"]; cen_k = np.quantile(xs, np.linspace(0.1, 0.9, k))
+            for _ in range(30):
+                g = np.argmin(np.abs(xs[:, None] - cen_k[None]), axis=1); cen_k = np.array([xs[g == j].mean() if (g == j).any() else cen_k[j] for j in range(k)])
+            for rank, j in enumerate(np.argsort(cen_k), 1):
+                G = [S[t] for t in range(len(S)) if g[t] == j]; mask = np.isin(self.shell, G)
+                a, c = self.limb_axis(mask); P = self.M["V"][self.M["F"][mask]].reshape(-1, 3); pr = (P - c) @ a; t0, t1 = pr.min(), pr.max()
+                names = [f"Leg_{rank}_{sc}_{x}" for x in lg["names"]]; prev = None
+                self.rep["notes"].append(f"{names[0][:-4]}: shells {[int(x) for x in G]} faces {int(sum(cnt[x] for x in G))}")
+                bins = [np.searchsorted(lg["cuts"], ((cen[i] - c) @ a - t0) / (t1 - t0)) for i in G]
+                for b_, i in zip(bins, G): self.lab[self.shell == i] = names[b_]; used.add(i)
+                capped = set()
+                for q in range(len(names)):                      # a piece with no source shell: cut the nearest populated piece's biggest shell at the template station
+                    if (self.lab == names[q]).any(): continue
+                    donors = [d_ for d_ in range(len(names)) if (self.lab == names[d_]).any()]
+                    dq = min(donors, key=lambda d_: (abs(d_ - q), -d_)); ci = min(q, dq) if q > dq else q          # boundary between q and its donor
+                    ci = min(max(q if q < dq else q - 1, 0), len(lg["cuts"]) - 1)
+                    dsh = max([i for i in np.unique(self.shell[self.lab == names[dq]])], key=lambda i: int((self.shell == i).sum()))
+                    # station: inside the donor shell's own extent, at the template fraction of that shell
+                    Pd = self.M["V"][self.M["F"][self.shell == dsh]].reshape(-1, 3); pd_ = Pd @ a; dd = float(pd_.min() + (0.5 if q > dq else 0.5) * (pd_.max() - pd_.min()))
+                    side_, segs_ = self.do_split(self.shell == dsh, a, dd); sel_ = self.shell == dsh; pj = self.fcen() @ a
+                    lo_l, hi_l = (names[dq], names[q]) if q > dq else (names[q], names[dq])
+                    self.lab[sel_ & (pj < dd)] = lo_l; self.lab[sel_ & (pj >= dd)] = hi_l
+                    self.cap_joint(lo_l, hi_l, a, dd, segs_, kind="peg", limb=True); capped.add(hi_l)
+                    self.rep["notes"].append(f"{names[0][:-4]}: no source shell for {names[q]}; shell {int(dsh)} cut at its middle")
+                have = [nme for nme in names if (self.lab == nme).any()]
+                for q, nme in enumerate(have):
+                    if nme not in capped: self.mount_todo.append((nme, nme, [have[q - 1]] if q else ["Chassis_Body"]))
+                self.limb_info[f"Leg_{rank}_{sc}"] = dict(axis=a, names=have, no_mount=True)
+        self.detail(body, sorted(used))
         self.mounts()
         return self.finish()
 
@@ -199,6 +272,11 @@ class Kit:
         cc = V[self.M["F"][self.shell == self.body_label]].reshape(-1, 3).mean(0)
         proj = (P - c) @ a
         # root = the end nearer the chassis axis (lateral axis for legs, length for claws)
+        if self.tpl.get("root_by") == "distance":              # root = the end whose points lie closest to the chassis shell
+            bs = V[self.M["F"][self.shell == self.body_label]].reshape(-1, 3); tb = cKDTree(bs[::max(1, len(bs) // 4000)])
+            lo_end = P[proj <= np.quantile(proj, 0.12)]; hi_end = P[proj >= np.quantile(proj, 0.88)]
+            if tb.query(hi_end[::max(1, len(hi_end) // 300)])[0].mean() < tb.query(lo_end[::max(1, len(lo_end) // 300)])[0].mean(): a = -a
+            return a / np.linalg.norm(a), c
         d_lo = abs((c + a * proj.min() - cc)[self.lat]); d_hi = abs((c + a * proj.max() - cc)[self.lat])
         if d_hi < d_lo: a = -a
         return a / np.linalg.norm(a), c
@@ -343,12 +421,14 @@ class Kit:
         tp = self.tpl["peg"]; tol = self.touch; psamp = self.piece_samples()
         body_pieces = list(self.names)
         todo = []
-        for base, info in self.limb_info.items(): todo.append((info["names"][0], base))
+        for base, info in self.limb_info.items():
+            if "names" in info and not info.get("no_mount"): todo.append((info["names"][0], base, body_pieces))
         for cl_ in self.clusters:
-            if "part" in cl_: todo.append((cl_["part"], cl_["part"]))
-        for child, base in todo:
+            if "part" in cl_: todo.append((cl_["part"], cl_["part"], body_pieces))
+        todo += getattr(self, "mount_todo", [])
+        for child, base, cands in todo:
             A = psamp[child]; best = None
-            for p in body_pieces:
+            for p in cands:
                 d, pa, pb = self.nearest_pair(A, psamp[p])
                 if best is None or d < best[0]: best = (d, pa, pb, p)
             gap, pa, pb, parent = best

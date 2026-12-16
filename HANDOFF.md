@@ -337,3 +337,8 @@ next piece but a hidden/occluded loose piece must be fetched with N or zoom out.
   carries the bag; Shift forces carry), a downward drag along the left seam also tears, and a bag in/over the box can only be carried.
 - Tests: `tests/mat_test.gd` (headless: runner centred, parts stay, floor/wall/lamp), pair/bag input tests, smoke wolf/rhino PASS. NOT run: workbench_test (box position check changed), other kits, camera-guard feel,
   lamp collider fit (boxes are estimated from the lamp's bounds), tearing a rotated bag.
+
+## Physics stability pass (quick shared fix)
+Root causes found (wolf, 27 parts, 30 s untouched): bodies never slept (0/27 asleep) and crept up to 0.15 units. Gravity_scale 3 plus depenetration re-woke contacts every step, and the earlier velocity-zeroing hid velocity but not position creep, so the engine never saw them as at rest. Release also copied mouse velocity into the body and cut parts got a random push. Collision gap/penetration was fine (worst gap 0.035, no sinking, no thin parts on edge), so no shape changes.
+Fixes (shared, PhysObj/Workbench): at-rest bodies for 0.5 s are put to sleep (wake on pick-up/disturb as before); damping 1.5/5.0 (was 0.6/3.0); release and cut clear velocities. Verified: `tests/settle_test.gd wolf 20` PASS (no drift, all asleep), wolf+rhino smoke PASS.
+Not done / not verified: bag-specific collision boxes, per-material profiles, collision debug view, other kits, real-input play, low-camera visual check. Thin-part boxes still have a 0.16 minimum thickness (possible slight float on very thin panels).

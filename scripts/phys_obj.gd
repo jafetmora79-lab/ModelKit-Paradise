@@ -33,8 +33,8 @@ static func create(uid_: String, kind_: String, mass_: float, bounce: float, fri
 	o.collision_layer = LAYER_OBJ
 	o.collision_mask = LAYER_OBJ | LAYER_FLOOR
 	o.gravity_scale = 3.0              # world units are roughly centimetres: plain gravity looks floaty
-	o.linear_damp = 0.6
-	o.angular_damp = 3.0
+	o.linear_damp = 1.5
+	o.angular_damp = 5.0
 	o.continuous_cd = true
 	o.contact_monitor = true
 	o.max_contacts_reported = 2
@@ -89,6 +89,9 @@ func hush(seconds := 0.6) -> void:
 	_quiet_until = Time.get_ticks_msec() / 1000.0 + seconds
 
 
+var _rest_t := 0.0
+
+
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var v := state.linear_velocity
 	if v.length() > MAX_SPEED:
@@ -102,6 +105,12 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		if _speed < 0.12 and state.angular_velocity.length() < 0.3:      # resting: stay put, no slow creeping like on ice
 			state.linear_velocity = Vector3.ZERO
 			state.angular_velocity = Vector3.ZERO
+			_rest_t += state.step
+			if _rest_t > 0.5 and not held and not anchored:
+				_rest_t = 0.0
+				set_deferred("sleeping", true)     # untouched objects must stop simulating (gravity+depenetration crept them)
+			return
+	_rest_t = 0.0
 
 
 func _on_contact(_other: Node) -> void:

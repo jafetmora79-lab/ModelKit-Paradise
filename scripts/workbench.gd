@@ -1334,7 +1334,7 @@ func _on_part_cut(key: String) -> void:
 	_add_member(o, key)
 	if runner:
 		o.add_collision_exception_with(runner)
-	o.linear_velocity = Vector3(randf_range(-0.12, 0.12), 0.0, randf_range(-0.12, 0.12))      # gravity does the rest
+	o.linear_velocity = Vector3.ZERO      # no automatic motion after a cut; gravity does the rest
 	o.angular_velocity = Vector3(randf_range(-0.5, 0.5), randf_range(-0.3, 0.3), randf_range(-0.5, 0.5))
 	o.physics_material_override.bounce = 0.04
 	o.hush(0.1)
@@ -2141,7 +2141,8 @@ func _left_up(event: InputEventMouseButton) -> void:
 	o.set_held(false)
 	if o.kind == "tray" or (o.kind == "box" and not lid_on):
 		_unstow_all.call_deferred()
-	o.linear_velocity = _hold_vel.limit_length(6.0)
+	o.linear_velocity = Vector3.ZERO     # no mouse velocity carried into the body
+	o.angular_velocity = Vector3.ZERO
 	_changed()
 
 

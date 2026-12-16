@@ -106,7 +106,7 @@ func _run() -> void:
 	var m0 := fb.center(fb.mover)
 	var s := cam.unproject_position(m0)
 	btn(MOUSE_BUTTON_LEFT, true, s)
-	await move(s + Vector2(60, 70), MOUSE_BUTTON_MASK_LEFT)
+	await move(s + Vector2(220, 160), MOUSE_BUTTON_MASK_LEFT)
 	btn(MOUSE_BUTTON_LEFT, false, pos)
 	await wait(0.2)
 	check(fb.center(fb.mover).distance_to(m0) > 0.3, "left-drag moves the active component (%.2f)" % fb.center(fb.mover).distance_to(m0))

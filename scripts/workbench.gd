@@ -12,7 +12,7 @@ const BOOK := Vector2(18.0, 9.8)        # the open booklet
 const BOOK_PX := Vector2i(1140, 620)
 ## Legacy drag-to-snap. Off: normal dragging never connects pieces (the code stays for a possible optional mode).
 const FREE_ASSEMBLY := false
-const CUT_AT := Vector3(0.0, 2.2, -8.0)  # runner height leaves room for pieces to drop
+const CUT_H := 2.2                          # runner height leaves room for pieces to drop
 const BUILD_AT := Vector3(7.5, 2.6, 5.5)
 const TRAY := Vector3(14.0, 1.2, 10.0)  # organizer: width, wall height, depth
 const HOME_TARGET := Vector3(0, 0, 1)
@@ -140,7 +140,7 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	box.set_art(kit, KitPlan.meta(def, kit.total()))
 	box.fill_bags(kit)
 	var body := _make("box", "box", 6.0, 0.02, 0.9, "cardboard")
-	body.global_position = Vector3(34, FLOOR_Y, 8)
+	body.global_position = Vector3(0, FLOOR_Y, HALF_Z - 3.0 - box.box_d / 2.0)         # the far (top) side of the desk, centred; left and right stay free
 	box.reparent(body, false)
 	box.transform = Transform3D.IDENTITY
 	body.flat_only = true
@@ -333,6 +333,137 @@ func _lid_mid() -> float:
 func _ghost_through(o: PhysObj, on: bool) -> void:
 	o.collision_mask = 0 if on else PhysObj.LAYER_OBJ | PhysObj.LAYER_FLOOR
 	o.collision_layer = 0 if on else PhysObj.LAYER_OBJ
+
+
+# ------------------------------------------------------------------ collision for manually controlled pieces
+# Held pieces are frozen kinematic bodies moved by script, so the physics engine will not stop them. Every proposed move or
+# turn is checked here against the bench, walls, lamp, shelf and the box/cover/organizer with the piece's own simple convex
+# shapes (sweep for moves, overlap test for turns). Other loose pieces are not obstacles, so a valid join is never blocked.
+
+const ENV_MASK := PhysObj.LAYER_FLOOR | BoxScene.LAYER | PhysObj.LAYER_OBJ
+var _ex_frame := -1
+var _ex: Array[RID] = []
+
+
+func _env_exclude(o: PhysObj) -> Array[RID]:
+	var f := Engine.get_physics_frames()
+	if f != _ex_frame:
+		_ex_frame = f
+		_ex = []
+		for k in _objs:
+			var x := _objs[k] as PhysObj
+			if x.kind != "box" and x.kind != "lid" and x.kind != "tray":
+				_ex.append(x.get_rid())
+	var out: Array[RID] = _ex.duplicate()
+	out.append(o.get_rid())
+	return out
+
+
+func _query(o: PhysObj, c: CollisionShape3D, xf: Transform3D, ex: Array[RID]) -> PhysicsShapeQueryParameters3D:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = c.shape
+	q.transform = xf * c.transform
+	q.collision_mask = ENV_MASK
+	q.exclude = ex
+	return q
+
+
+func _shapes_of(o: PhysObj) -> Array:
+	return o.get_children().filter(func(c): return c is CollisionShape3D and (c as CollisionShape3D).shape != null and not (c as CollisionShape3D).disabled)
+
+
+## True when the piece would not touch solid scenery at this transform.
+func _clear(o: PhysObj, xf: Transform3D) -> bool:
+	var space := main.get_world_3d().direct_space_state
+	var ex := _env_exclude(o)
+	for c in _shapes_of(o):
+		if not space.intersect_shape(_query(o, c, xf, ex), 1).is_empty():
+			return false
+	return true
+
+
+## Outward normal of the scenery under/next to this shape (zero when there is none).
+func _normal_of(space: PhysicsDirectSpaceState3D, o: PhysObj, c: CollisionShape3D, ex: Array[RID], shift := Vector3.ZERO) -> Vector3:
+	var q := _query(o, c, o.global_transform, ex)
+	q.transform.origin += shift
+	var info := space.get_rest_info(q)
+	if info.is_empty():
+		return Vector3.ZERO
+	var n := (info["normal"] as Vector3).normalized()
+	if n.dot(q.transform.origin - (info["point"] as Vector3)) < 0.0:
+		n = -n
+	return n
+
+
+## Move by `delta`: stop at the first obstruction, then slide along it with what is left. Never stuck: a piece that already
+## overlaps something may always move.
+func slide_move(o: PhysObj, delta: Vector3) -> void:
+	if delta.length() < 0.00001:
+		return
+	var space := main.get_world_3d().direct_space_state
+	var ex := _env_exclude(o)
+	var lifted := o.global_transform                    # resting on a surface is not "inside" it: test from just above
+	lifted.origin.y += 0.06
+	if not _clear(o, lifted):
+		# overlapping already or overlapping already: drop only the part of the move that would go deeper, so the piece rests on the
+		# surface, slides along it and can always move away
+		for c in _shapes_of(o):
+			var n := _normal_of(space, o, c, ex)
+			if n == Vector3.ZERO:
+				n = Vector3.UP
+			delta -= n * minf(delta.dot(n), 0.0)
+		o.global_position += delta
+		return
+	var rem := delta
+	for it in 2:
+		var xf := o.global_transform
+		xf.origin.y += 0.06
+		var best := 1.0
+		var hit_shape: CollisionShape3D = null
+		for c in _shapes_of(o):
+			var q := _query(o, c, xf, ex)
+			q.motion = rem
+			var r := space.cast_motion(q)
+			if r.size() >= 2 and r[0] < best:
+				best = r[0]
+				hit_shape = c
+		o.global_position += rem * best
+		if best >= 1.0 or hit_shape == null:
+			return
+		var n := _normal_of(space, o, hit_shape, ex, rem * 0.03)
+		if n == Vector3.ZERO or n.dot(rem) > 0.0:
+			n = -rem.normalized()
+		rem = rem * (1.0 - best)
+		rem -= n * minf(rem.dot(n), 0.0)
+		if rem.length() < 0.0001:
+			return
+
+
+## Apply a turn (and the shift that goes with it) if it does not push the piece into scenery; otherwise turn as far as is clear.
+func place_checked(o: PhysObj, to: Transform3D) -> void:
+	var from := o.global_transform
+	if _clear(o, to) or not _clear(o, from):
+		o.global_transform = to
+		return
+	for t in [0.5, 0.25, 0.1]:
+		var xf := from.interpolate_with(to, t)
+		if _clear(o, xf):
+			o.global_transform = xf
+			return
+
+
+## The camera never goes through the desk, the walls, the lamp or the shelf; it only slides in along its own line.
+func _camera_guard() -> void:
+	if mode != "pair" and mode != "inspect" and mode != "cut":
+		return
+	var from := rig.target
+	var to := rig.camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.collision_mask = PhysObj.LAYER_FLOOR
+	var hit := main.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		var d := ((hit["position"] as Vector3) - from).length() * 0.9
+		rig.distance = lerpf(rig.distance, minf(rig.distance, d), 0.3)
 
 
 # ------------------------------------------------------------------ box, cover, booklet, bags
@@ -988,8 +1119,8 @@ func enter_cut(runner: PhysObj) -> void:
 	_ghost_through(runner, true)            # it travels through the box wall rather than dragging the box along
 	var size := _bounds_of(runner).size
 	var turn := size.z > size.x
-	var at := CUT_AT
-	at.y = maxf(CUT_AT.y, size.y * 0.5 + 1.3)          # tall parts still hang clear of the mat
+	var at := _free_spot(Vector2(size.z, size.x) if turn else Vector2(size.x, size.z))
+	at.y = maxf(CUT_H, size.y * 0.5 + 1.3)          # tall parts still hang clear of the mat
 	var goal := Transform3D(Basis(Vector3.UP, PI / 2.0 if turn else 0.0), at)
 	var tw := create_tween()
 	tw.tween_property(runner, "global_transform", goal, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -1008,6 +1139,27 @@ func enter_cut(runner: PhysObj) -> void:
 	_ghost_through(nb, true)
 	_nippers.scale = Vector3.ONE * 1.4
 	say("Cutting: bring the jaws to a gate (it lights up) and click. Esc to leave")
+
+
+## The middle of the mat (its real rectangle), or the nearest free place around it that no loose piece is under.
+func _free_spot(footprint: Vector2) -> Vector3:
+	var mid := MAT.get_center()
+	var loose := _clusters().filter(func(o): return not o.has_meta("stowed") and o.global_position.y < 4.0)
+	for ring in 5:
+		for k in (1 if ring == 0 else 8 * ring):
+			var a := TAU * k / maxf(1.0, 8.0 * ring)
+			var p := mid + Vector2(cos(a), sin(a)) * (ring * (footprint.length() * 0.45 + 3.0))
+			p.x = clampf(p.x, MAT.position.x + footprint.x * 0.5, MAT.end.x - footprint.x * 0.5)
+			p.y = clampf(p.y, MAT.position.y + footprint.y * 0.5, MAT.end.y - footprint.y * 0.5)
+			var free := true
+			for o in loose:
+				var d: Vector3 = o.global_position - Vector3(p.x, 0, p.y)
+				if absf(d.x) < footprint.x * 0.5 + 1.5 and absf(d.z) < footprint.y * 0.5 + 1.5:
+					free = false
+					break
+			if free:
+				return Vector3(p.x, 0.0, p.y)
+	return Vector3(mid.x, 0.0, mid.y)
 
 
 ## The nippers follow the mouse and settle on the nearest gate.
@@ -1735,7 +1887,7 @@ func _left_down(event: InputEventMouseButton) -> void:
 
 ## Bags: moving is a drag on the body; tearing is a drag from the sealed upper-left corner; runners slide out of a torn bag
 ## toward its open mouth. Everything is in the bag's own frame, so turning the bag turns the gesture. A click does nothing.
-const BAG_CORNER_PX := 60.0
+const BAG_CORNER_PX := 90.0
 const BAG_PULL_OUT := 2.0
 
 
@@ -1768,12 +1920,14 @@ func _press_bag(o: PhysObj, point: Vector3, at: Vector2) -> void:
 		"table":
 			var w := box.bag_width(i)
 			var corner := rig.camera.unproject_position(node.to_global(Vector3(-w / 2.0, 0.0, box.bag_half(i)))).distance_to(at) < BAG_CORNER_PX
-			if corner or (l.x < -w * 0.15 and l.z > box.bag_half(i) - 1.8):
+			var band := l.z > box.bag_half(i) - 3.0 and l.x < w * 0.1           # the sealed edge, left of the middle
+			var seam := l.x < -w / 2.0 + 2.5 and l.z > 0.0                       # the left seam, upper half
+			if (corner or band or seam) and not Input.is_key_pressed(KEY_SHIFT):
 				_press["tear"] = i
 				_press["ts"] = node.to_local(_on_plane(at, _bag_plane_y(o)))
 				_press["tbase"] = box.pack(i).tear
 			else:
-				_press["bagmsg"] = "Hold the sealed upper-left edge of the bag and drag along the seam to tear it open"
+				_press["bagmsg"] = "Hold the sealed upper-left edge (or the left seam) and drag to tear it open. Drag the middle to move the bag"
 		"torn":
 			_press["slide"] = i
 			_press["ts"] = node.to_local(_on_plane(at, _bag_plane_y(o)))
@@ -1781,6 +1935,10 @@ func _press_bag(o: PhysObj, point: Vector3, at: Vector2) -> void:
 
 ## Mouse motion of a tear or a runner slide; false when the drag should simply move the bag.
 func _bag_gesture_move(pos: Vector2) -> bool:
+	if _bag_in_box(_press["obj"]):
+		_press.erase("tear")
+		_press.erase("slide")
+		return false                           # inside the box a drag can only carry the bag
 	var at: Vector2 = _press["at"]
 	if pos.distance_to(at) < 4.0:
 		return true
@@ -1797,7 +1955,7 @@ func _bag_gesture_move(pos: Vector2) -> bool:
 			pack.side = -1                     # always from the left corner of the sealed edge
 			pack.grab = 0.45
 			box.play_crinkle()
-		var across := (l.x - start.x) / box.bag_width(i)
+		var across := maxf((l.x - start.x) / box.bag_width(i), (start.z - l.z) / (box.bag_half(i) * 1.2))      # along the sealed edge, or down the left seam
 		var base: float = _press["tbase"]
 		var before := pack.segments_off()
 		pack.pull = l
@@ -2048,8 +2206,11 @@ func _physics_process(dt: float) -> void:
 			if not _turning:
 				var q := _held.global_basis.orthonormalized().get_rotation_quaternion()
 				_held.global_basis = Basis(q.slerp(f.basis.orthonormalized().get_rotation_quaternion(), 1.0 - exp(-10.0 * dt)))
-		_held.global_position = next
-		_hold_vel = (next - before) / maxf(dt, 0.001)
+		if _held.kind == "part":
+			slide_move(_held, next - before)
+		else:
+			_held.global_position = next
+		_hold_vel = (_held.global_position - before) / maxf(dt, 0.001)
 	_lost_t += dt
 	if _lost_t > 1.0:
 		_lost_t = 0.0
@@ -2086,6 +2247,7 @@ func _toggle_ghosts() -> void:
 
 func _process(dt: float) -> void:
 	_update_shadows()
+	_camera_guard()
 	if finish != "" and not done and not _celebrated:
 		_build_time += dt
 	if mode == "cut" and is_instance_valid(_station):

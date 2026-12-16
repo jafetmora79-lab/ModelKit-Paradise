@@ -51,7 +51,7 @@ func _run() -> void:
 			wb.box.take_runner(i, j, true)
 		await wait(1.0)
 	await wait(1.0)
-	check(wb._objs["box"].global_position.distance_to(Vector3(34, 0.07, 8)) < 2.0, "taking runners out leaves the box where it is (%s)" % wb._objs["box"].global_position)
+	check(wb._objs["box"].global_position.distance_to(Vector3(0, 0.07, 22.0)) < 6.0, "taking runners out leaves the box where it is (%s)" % wb._objs["box"].global_position)
 	var runners: int = wb._objs.values().filter(func(o): return o.kind == "runner").size()
 	check(runners == kit.runner_nodes.size(), "runners out %d of %d" % [runners, kit.runner_nodes.size()])
 

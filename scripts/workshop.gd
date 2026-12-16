@@ -139,7 +139,9 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
 	# desk lamp
 	var lamp_at := Vector3(around.end.x + 4.0, 0.0, c.y + 14.0)
-	Props.spawn(self, "lamp", lamp_at)
+	var lamp_node := Props.spawn(self, "lamp", lamp_at)
+	set_meta("lamp_at", lamp_at)
+	_solids(lamp_node, wall_z, c.x)
 	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(5.5, 5.5))
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(c.x - mat_rect.size.x / 2.0, 20.0, c.y - 8.0)
@@ -159,6 +161,36 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	spot.shadow_enabled = true
 	spot.shadow_blur = 2.0
 	add_child(spot)
+
+
+## Simple solid boxes for the lamp, tool roll, back wall and shelf, on the bench's collision layer (held pieces are checked against them).
+func _solids(lamp: Node3D, wall_z: float, cx: float) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Solids"
+	body.collision_layer = PhysObj.LAYER_FLOOR
+	body.collision_mask = 0
+	add_child(body)
+	var boxes: Array = [[Vector3(cx, 35, wall_z), Vector3(260, 70, 0.5)], [Vector3(cx, 17, wall_z - 0.5), Vector3(260, 1.0, 1.2)]]
+	var bb := AABB()
+	var first := true
+	for mi in lamp.find_children("*", "MeshInstance3D", true, false):
+		var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		bb = a if first else bb.merge(a)
+		first = false
+	if not first:
+		var h := bb.size.y
+		var cen := bb.get_center()
+		# base slab, upright post and the head: three boxes instead of one that would wall off the space under the arm
+		boxes.append([Vector3(cen.x, bb.position.y + h * 0.08, cen.z), Vector3(bb.size.x * 0.7, h * 0.16, bb.size.z * 0.7)])
+		boxes.append([Vector3(bb.position.x + bb.size.x * 0.5, bb.position.y + h * 0.5, cen.z), Vector3(maxf(bb.size.x * 0.2, 1.0), h, maxf(bb.size.z * 0.2, 1.0))])
+		boxes.append([Vector3(cen.x, bb.position.y + h * 0.88, cen.z), Vector3(bb.size.x, h * 0.24, bb.size.z * 0.8)])
+	for b in boxes:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = b[1]
+		cs.shape = sh
+		cs.position = b[0] - global_position
+		body.add_child(cs)
 
 
 ## Soft dark radial blob under an object: a cheap contact shadow that works in the Compatibility renderer.

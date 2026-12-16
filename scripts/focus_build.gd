@@ -5,7 +5,7 @@ extends Node
 ## Workbench.merge, so connector metadata and sub-assemblies are exactly the free-drag ones.
 
 const VIEW_YAW := PI + 0.55
-const VIEW_PITCH := 0.62
+const VIEW_PITCH := 1.0
 const OUTLINE_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled;
@@ -82,7 +82,7 @@ func spin(o: PhysObj, r: Basis, pivot = null) -> void:
 	var xf := o.global_transform
 	xf.origin = c + r * (xf.origin - c)
 	xf.basis = (r * xf.basis).orthonormalized()
-	o.global_transform = xf
+	wb.place_checked(o, xf)
 
 
 func spin_drag(o: PhysObj, rel: Vector2) -> void:
@@ -186,28 +186,27 @@ func enter_pair(a: PhysObj, b: PhysObj) -> void:
 		wb.say("Left-drag moves the active piece, right-drag turns it, middle-drag orbits, wheel zooms, S swaps, Esc exits")
 
 
-## The pair is worked on right where the base rests on the mat (lifted a little): the other piece comes up beside it.
-## The first entry sets the view; later offers keep whatever view the player has.
+## The pair is brought to the middle of the real cutting mat and lifted a little; every other piece stays where it lies.
+## The first entry sets an overhead view; later offers keep whatever view the player has (no zooming out and back in).
 func _layout(first := true) -> void:
 	var yaw := VIEW_YAW if first else wb.rig.yaw
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var ra := radius(base)
 	var rb := radius(mover) if _usable(mover) else 1.0
-	var at := center(base)
-	at.y = maxf(at.y, maxf(ra, rb) + 0.8)
-	var m := Workbench.MAT.grow(-4.0)
-	at.x = clampf(at.x, m.position.x, m.end.x)
-	at.z = clampf(at.z, m.position.y, m.end.y)
 	var gap := ra + rb + 0.6
-	_move_to(base, at)
-	if _usable(mover):
-		_move_to(mover, at + right * gap)
-	var mid := at + right * (gap * 0.5 if _usable(mover) else 0.0)
-	var dist := clampf((gap + ra + rb) * 1.3 + 2.0, 4.5, 28.0)
+	var at: Vector3
 	if first:
-		wb.rig.go(mid, dist, VIEW_YAW, VIEW_PITCH)
+		var mid := Workbench.MAT.get_center()
+		at = Vector3(mid.x, maxf(2.6, maxf(ra, rb) + 1.2), mid.y)
+		_move_to(base, at - right * gap * 0.5)
+		if _usable(mover):
+			_move_to(mover, at + right * gap * 0.5)
+		var dist := clampf((gap + ra + rb) * 1.6 + 9.0, 11.0, 34.0)
+		wb.rig.go(at, dist, VIEW_YAW, VIEW_PITCH)
 	else:
-		wb.rig.go(mid, dist, wb.rig.yaw, wb.rig.pitch)
+		at = center(base)
+		if _usable(mover):
+			_move_to(mover, at + right * gap)
 
 
 ## The two roles trade places where they are: nothing jumps, the camera stays.
@@ -308,7 +307,7 @@ func _judge(dt: float) -> void:
 			lateral = side * (1.0 - exp(-3.0 * dt))
 		_plane += depth
 		_grab += lateral
-		mover.global_position += depth + lateral
+		wb.slide_move(mover, depth + lateral)
 
 
 func _join() -> void:
@@ -325,7 +324,6 @@ func _join() -> void:
 			return
 		wb._base = base
 		var done := _new_modules()
-		wb.rig.go(center(base), clampf(radius(base) * 3.0 + 4.0, 9.0, 28.0), wb.rig.yaw, wb.rig.pitch)
 		_flash = 0.9
 		if done != "":
 			wb.say("%s complete! Esc sets it on the bench, or keep adding pieces" % done)
@@ -514,7 +512,12 @@ func reset_active() -> void:
 	if not _usable(o) or _busy or not _start_xf.has(o):
 		return
 	_drag = false
-	create_tween().tween_property(o, "global_transform", _start_xf[o], 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var from := o.global_transform
+	var to: Transform3D = _start_xf[o]
+	var tw := create_tween()
+	tw.tween_method(func(t: float):
+		if is_instance_valid(o):
+			wb.place_checked(o, from.interpolate_with(to, t)), 0.0, 1.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	wb.say("Piece reset to where it started")
 
 
@@ -529,7 +532,7 @@ func _keys(dt: float) -> void:
 	var roll := int(Input.is_key_pressed(KEY_Q)) - int(Input.is_key_pressed(KEY_E))
 	if Input.is_key_pressed(KEY_SHIFT):
 		if h != 0 or v != 0:
-			o.global_position += (cam.x.normalized() * h - cam.y.normalized() * v) * 3.0 * dt
+			wb.slide_move(o, (cam.x.normalized() * h - cam.y.normalized() * v) * 3.0 * dt)
 		h = 0
 		v = 0
 	if h != 0 or v != 0 or roll != 0:
@@ -548,7 +551,7 @@ func _physics_process(dt: float) -> void:
 	if _drag and _usable(mover) and not _busy:
 		var want := _mouse_on_plane(_mouse) + _grab
 		var now := center(mover)
-		mover.global_position += (want - now) * (1.0 - exp(-30.0 * dt))
+		wb.slide_move(mover, (want - now) * (1.0 - exp(-30.0 * dt)))
 
 
 func _process(dt: float) -> void:

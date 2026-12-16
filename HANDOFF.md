@@ -323,3 +323,17 @@ next piece but a hidden/occluded loose piece must be fetched with N or zoom out.
   The keys act in inspect mode too. Outlines/magnet update because `_judge` runs every frame.
 - Test: `tests/bag_input_test.gd` (real events): boxed click does nothing, click/short drag/full drag on the seam, keys, R, guide, Esc. PASS; pair_input_test and smoke wolf/rhino PASS.
   NOT tested: tearing a rotated bag, runner slide by mouse, sounds by ear, look of the tear, bags in other kits, the old workbench_test (it still drives bags through code).
+
+### 2026-12-16 collision for held pieces, one mat, box on the top side, bag tear zone
+- `Workbench.slide_move / place_checked / _clear / _camera_guard`: every scripted move or turn of a held part (free drag, pair drag, mouse and key rotation, Shift nudge, magnet pull,
+  R reset) is swept/overlap-tested with the piece's own convex hulls against the desk, walls, lamp, shelf/back wall (new `Workshop._solids`) and box/cover/organizer (other loose pieces
+  are excluded, so joins are never blocked). Stops, slides along the obstruction, turns only as far as is clear, and an overlapping piece can always move out. Camera ray is
+  kept off the desk/walls (`_camera_guard`, distance only; wheel never moves a piece). Root cause: held bodies are frozen/ghosted (mask 0), so physics never stopped them; nothing checked their transforms.
+- Cutting: runner goes to the middle of `Workbench.MAT` (`_free_spot`, clear of loose pieces; `CUT_AT` removed). No code moves detached parts after they fall (checked: drift only while falling);
+  I could not reproduce the "slides to the bottom" report headless, so if it still happens tell me what you did right before it.
+- Pair mode: both pieces go to the mat centre, overhead view (pitch 1.0); replacing the second piece (`_offer`) keeps camera and receiver, only the old piece returns home; a join keeps the
+  camera and the assembly where it is; only Esc leaves.
+- Box now sits centred on the top (far) side of the desk (`z = HALF_Z - 3 - box_d/2`); left/right free. Bags: tear zone is the whole upper-left sealed edge + left seam (a press there never
+  carries the bag; Shift forces carry), a downward drag along the left seam also tears, and a bag in/over the box can only be carried.
+- Tests: `tests/mat_test.gd` (headless: runner centred, parts stay, floor/wall/lamp), pair/bag input tests, smoke wolf/rhino PASS. NOT run: workbench_test (box position check changed), other kits, camera-guard feel,
+  lamp collider fit (boxes are estimated from the lamp's bounds), tearing a rotated bag.

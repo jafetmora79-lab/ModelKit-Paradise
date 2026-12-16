@@ -59,7 +59,7 @@ static func get_def(id: String) -> Dictionary:
 				{"name": "Head / claws", "prefix": [meta[6]]},
 				{"name": "Tail & extras", "prefix": meta[7]},
 			],
-			"design": meta[0],
+			"design": meta[0], "workflow": true,
 			"numbers": kd["numbers"], "runners": kd["runners"], "steps": kd["steps"],
 			"stage_center": Vector3(0, meta[8], 0), "stage_dist": 17.0, "finish_dist": 11.5,
 		}

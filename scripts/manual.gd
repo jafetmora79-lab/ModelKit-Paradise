@@ -36,21 +36,56 @@ func setup(k: Kit, d: Diagram, workflow: Node) -> void:
 	visible = false
 
 
+const SUB_MAX := 4   # parts per booklet page; bigger modules are split into sub-steps like a printed sheet
+
+
 func _build_pages() -> void:
 	pages = [{"t": "cover"}, {"t": "info"}, {"t": "runners"}]
 	var i := 0
 	for m in kit.steps():
-		pages.append({"t": "step", "i": i, "module": m.name})
+		var groups := sub_groups(m)
+		var before: Array = []
+		for j in groups.size():
+			pages.append({"t": "step", "i": i, "module": m.name, "sub": j, "subs": groups.size(), "parts": groups[j], "before": before.duplicate()})
+			before.append_array(groups[j])
 		i += 1
 	pages.append({"t": "paint"})
 
 
+## the module's parts in number order, cut into pages of at most SUB_MAX (evenly)
+func sub_groups(m: Kit.Mod) -> Array:
+	var names: Array = m.part_names.duplicate()
+	var nums: Dictionary = kit.def["numbers"]
+	names.sort_custom(func(a, b): return String(nums.get(a, a)) < String(nums.get(b, b)))
+	var n := int(ceil(float(names.size()) / SUB_MAX))
+	n = maxi(n, 1)
+	var size := int(ceil(float(names.size()) / n))
+	var out: Array = []
+	for a in range(0, names.size(), maxi(size, 1)):
+		out.append(names.slice(a, a + size))
+	return out
+
+
 func step_page_index(step: int) -> int:
-	return 3 + step
+	return page_for_step(step)
 
 
+## first page of the step, or the first sub-page with an unseated part; the last one when the step is finished
 func page_for_step(step: int) -> int:
-	return mini(3 + step, pages.size() - 1)
+	var first := -1
+	var last := -1
+	for pi in pages.size():
+		var pg: Dictionary = pages[pi]
+		if pg["t"] == "step" and pg["i"] == step:
+			if first < 0:
+				first = pi
+			last = pi
+			for k in pg["parts"]:
+				if not kit.placed[k]:
+					return pi
+	if first < 0:
+		return pages.size() - 1
+	return last
 
 
 func _build_frame() -> void:
@@ -144,7 +179,7 @@ func turn(delta: int) -> void:
 	if n == index:
 		return
 	# a finished step page: turning forward moves the build on to the next step
-	if delta > 0 and pages[index]["t"] == "step" and wf != null and wf.has_method("step_done") and wf.step_done(pages[index]["i"]):
+	if delta > 0 and pages[index]["t"] == "step" and pages[index]["sub"] == pages[index]["subs"] - 1 and wf != null and wf.has_method("step_done") and wf.step_done(pages[index]["i"]):
 		step_turned.emit(pages[index]["i"])
 	index = n
 	_show(index, true)
@@ -291,7 +326,7 @@ func _info() -> void:
 	_lbl(a, "\nTOOLS", 13, ORANGE)
 	_lbl(a, "- Side cutters / nippers (on the bench)\n- Hobby knife (optional, to tidy gate marks)\n- Paints and decals (optional)", 13)
 	_lbl(a, "\nHOW TO READ THE PAGES", 13, ORANGE)
-	_lbl(a, "Orange parts are the ones you build on this page. The black arrow shows where each piece is pushed in. The red arrow shows where the finished module is installed on the model. Part IDs (A01, B04...) are moulded next to every part on its runner.", 13)
+	_lbl(a, "Blue parts are the ones you handle on this page; grey parts are already built. Dashed lines with an arrowhead show where each piece is pushed in. The small picture top right shows where the finished module is installed on the model. Part IDs (A01, B04...) are moulded next to every part on its runner.", 13)
 	var b := VBoxContainer.new()
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(b)
@@ -301,6 +336,14 @@ func _info() -> void:
 		var opened: bool = wf != null and wf.bag_open(bi)
 		_lbl(b, "%s: runners %s   %s" % [bags[bi]["name"], ", ".join(bags[bi]["runners"]), "(open)" if opened else "(sealed)"], 14)
 	_lbl(b, "\nKEEP EVERYTHING: opened bags, spare runners and unused parts stay on the bench until the kit is finished.", 12, Color(0.35, 0.35, 0.4))
+
+
+func _side_title(n: String) -> String:
+	if n.ends_with(" L") or n.ends_with("_L"):
+		return n.substr(0, n.length() - 2).to_upper() + "  (LEFT)"
+	if n.ends_with(" R") or n.ends_with("_R"):
+		return n.substr(0, n.length() - 2).to_upper() + "  (RIGHT)"
+	return n.to_upper()
 
 
 func _runners() -> void:
@@ -328,10 +371,13 @@ func _runners() -> void:
 func _step(pg: Dictionary) -> void:
 	var si: int = pg["i"]
 	var m: Kit.Mod = kit.steps()[si]
+	var subi: int = pg["sub"]
+	var subs: int = pg["subs"]
+	var last_sub: bool = subi == subs - 1
 	var st: Dictionary = wf.step_state(si) if wf != null else {}
 	var done: bool = st.get("done", false)
 	var bag: String = st.get("bag", "")
-	_content.add_child(_band("STEP %d / %d    %s" % [si + 1, kit.steps().size(), String(m.name).to_upper()], "%s  -  runners %s" % [bag, st.get("runners", "")]))
+	_content.add_child(_band("STEP %d / %d    %s" % [si + 1, kit.steps().size(), _side_title(String(m.name))], "%s  -  runners %s%s" % [bag, st.get("runners", ""), "" if subs == 1 else "   (sheet %d of %d)" % [subi + 1, subs]]))
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content.add_child(body)
@@ -339,14 +385,15 @@ func _step(pg: Dictionary) -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(left)
 	var big := Vector2(470, 250) if not docked else Vector2(250, 150)
-	if m.in_place:
-		_pic(left, {"kind": "explode", "module": m.name, "labels": true}, big)
-	else:
-		_pic(left, {"kind": "explode", "module": m.name, "labels": true}, big)
-	var tl := HBoxContainer.new()
+	var espec := {"kind": "explode", "module": m.name, "labels": true}
+	if subs > 1:
+		espec["sub"] = pg["parts"]
+		espec["before"] = pg["before"]
+	_pic(left, espec, big)
+	var tl := HFlowContainer.new()
 	left.add_child(tl)
 	# required parts, with live state
-	for k in m.part_names:
+	for k in pg["parts"]:
 		var id: String = kit.def["numbers"].get(k, k)
 		var s := "ok" if kit.placed[k] else ("clipped" if kit.cut[k] else "on runner")
 		var chip := PanelContainer.new()
@@ -360,25 +407,55 @@ func _step(pg: Dictionary) -> void:
 	var right := VBoxContainer.new()
 	right.custom_minimum_size = Vector2(340 if not docked else 170, 0)
 	body.add_child(right)
-	_pic(right, {"kind": "attach", "module": m.name}, Vector2(320, 160) if not docked else Vector2(170, 110))
+	if last_sub:
+		_pic(right, {"kind": "attach", "module": m.name}, Vector2(320, 160) if not docked else Vector2(170, 110))
 	var sub := HBoxContainer.new()
 	right.add_child(sub)
 	_pic(sub, {"kind": "module", "module": m.name, "view": "side"}, Vector2(150, 100) if not docked else Vector2(80, 60))
 	var cap := _lbl(sub, "Finished %s\n(side view)" % m.name, 11 if not docked else 9)
 	cap.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var text := ""
-	for stp in kit.def.get("steps", []):
-		if String(stp["module"]).replace(" ", "_") == m.name.replace(" ", "_") or (m.in_place and stp["module"] == "Chassis"):
-			var n := 1
-			for line in stp["text"]:
-				text += "%d. %s\n" % [n, line]
-				n += 1
-	if m.in_place:
-		text += "%d. This is the main model: build it on the stand.\n" % (text.count("\n") + 1)
+	var ids: Array = []
+	for k in pg["parts"]:
+		ids.append(String(kit.def["numbers"].get(k, k)))
+	var runner_ids := {}
+	for k in pg["parts"]:
+		runner_ids[KitPlan.runner_letter_of(kit.def, k)] = true
+	var lines: Array = []
+	if subs == 1:
+		for stp in kit.def.get("steps", []):
+			if String(stp["module"]).replace(" ", "_") == m.name.replace(" ", "_") or (m.in_place and stp["module"] == "Chassis"):
+				lines.append_array(stp["text"])
 	else:
-		text += "%d. Install on the model: the red arrow shows the position.\n" % (text.count("\n") + 1)
+		lines.append("Clip %s from runner %s." % [", ".join(ids), "/".join(runner_ids.keys())])
+		for stp in kit.def.get("steps", []):
+			if String(stp["module"]).replace(" ", "_") == m.name.replace(" ", "_") or (m.in_place and stp["module"] == "Chassis"):
+				for line in stp["text"]:
+					if String(line).begins_with("Clip"):
+						continue
+					for id in ids:
+						if String(line).contains(id):
+							lines.append(line)
+							break
+		if lines.size() == 1 and ids.size() > 1:
+			lines.append("Plug %s together in number order." % " -> ".join(ids))
+		elif lines.size() == 1:
+			lines.append("Push %s into place on the part from the previous sheet." % ids[0])
+		if subi > 0:
+			lines.append("Grey parts are already built on the previous sheet.")
+	var n := 1
+	for line in lines:
+		text += "%d. %s\n" % [n, line]
+		n += 1
+	if last_sub:
+		if m.in_place:
+			text += "%d. This is the main model: build it on the stand.\n" % n
+		else:
+			text += "%d. Install on the model: the dashed lines show the position.\n" % n
+	else:
+		text += "%d. Turn the page for the next parts.\n" % n
 	_lbl(right, text, 12 if not docked else 10)
-	if done:
+	if done and last_sub:
 		var stamp := _lbl(right, "STEP COMPLETE  -  turn the page", 16 if not docked else 12, Color(0.1, 0.55, 0.2))
 		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_next.modulate = Color(0.6, 1.0, 0.6)

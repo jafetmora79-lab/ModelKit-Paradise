@@ -57,8 +57,8 @@ func _ready() -> void:
 	_outline_shader = Shader.new()
 	_outline_shader.code = OUTLINE
 	_plastic = _mat(Color(0.86, 0.87, 0.9))
-	_hi = _mat(Color(1.0, 0.62, 0.18))
-	_pale = _mat(Color(0.93, 0.94, 0.96))
+	_hi = _mat(Color(0.15, 0.52, 0.88))
+	_pale = _mat(Color(0.86, 0.88, 0.9))
 
 
 func _mat(c: Color) -> StandardMaterial3D:
@@ -152,6 +152,42 @@ func _arrow(from: Vector3, to: Vector3, col: Color, thick: float) -> void:
 	_root.add_child(head)
 
 
+## dashed insertion line with an arrowhead, like a printed instruction sheet
+func _dashed(from: Vector3, to: Vector3, thick := 0.035) -> void:
+	var d := to - from
+	var len := d.length()
+	if len < 0.3:
+		return
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.05, 0.05, 0.08)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var dir := d.normalized()
+	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+	var basis := Basis.looking_at(dir, up) * Basis(Vector3.RIGHT, -PI / 2.0)
+	var head_len := minf(len * 0.25, 0.9)
+	var n := int(maxf((len - head_len) / 0.5, 2.0))
+	var seg := (len - head_len) / float(n)
+	for i in n:
+		var c := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = thick
+		cm.bottom_radius = thick
+		cm.height = seg * 0.55
+		c.mesh = cm
+		c.material_override = m
+		c.transform = Transform3D(basis, from + dir * (seg * (i + 0.5)))
+		_root.add_child(c)
+	var h := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.0
+	hm.bottom_radius = thick * 4.0
+	hm.height = head_len
+	h.mesh = hm
+	h.material_override = m
+	h.transform = Transform3D(basis, to - dir * head_len * 0.5)
+	_root.add_child(h)
+
+
 func _look(center: Vector3, size: float, view: String, aspect: float) -> void:
 	var yaw := PI * 0.78
 	var pitch := 0.5
@@ -184,7 +220,7 @@ func _bounds(list: Array) -> AABB:
 func _fit(b: AABB, view: String) -> void:
 	var c := b.get_center()
 	var r := b.size.length() * 0.62
-	_look(c, maxf(r * 1.15, 1.5), view, float(_vp.size.x) / _vp.size.y)
+	_look(c, maxf(r * 1.7, 1.5), view, float(_vp.size.x) / _vp.size.y)
 
 
 func _build(spec: Dictionary) -> void:
@@ -241,36 +277,61 @@ func _build(spec: Dictionary) -> void:
 					_part(k, xf, _pale)
 					boxes.append(xf * (kit.parts[k] as MeshInstance3D).get_aabb())
 			var center := m.center
+			var names: Array = m.part_names
+			var ref := center
+			var dist := maxf(m.size.length() * 0.45, 1.2)
+			if kind == "explode" and spec.has("sub"):
+				# a sub-step of a big module: earlier sub-steps stand grey in place, the new parts hover next to them
+				names = spec["sub"]
+				var sbb := AABB()
+				var f1 := true
+				for k in names:
+					var bq: AABB = (kit.targets[k] as Transform3D) * (kit.parts[k] as MeshInstance3D).get_aabb()
+					sbb = bq if f1 else sbb.merge(bq)
+					f1 = false
+				dist = maxf(sbb.size.length() * 0.55, 1.2)
+				ref = sbb.get_center()
+				var bbb := AABB()
+				var f2 := true
+				for k in spec.get("before", []):
+					var xfb: Transform3D = kit.targets[k]
+					_part(k, xfb, _pale)
+					var bq2: AABB = xfb * (kit.parts[k] as MeshInstance3D).get_aabb()
+					boxes.append(bq2)
+					bbb = bq2 if f2 else bbb.merge(bq2)
+					f2 = false
+				if not f2:
+					ref = bbb.get_center()
 			var away := (center - _model_center()).normalized()
 			if away.length() < 0.1:
 				away = Vector3.UP
 			var lift := maxf(m.size.length() * 0.7, 2.0)
-			for k in m.part_names:
+			for k in names:
 				var xf: Transform3D = kit.targets[k]
 				var off := Vector3.ZERO
 				if kind == "attach":
 					off = away * lift
 				elif kind == "explode":
 					var pc := (xf * (kit.parts[k] as MeshInstance3D).get_aabb()).get_center()
-					var dir := (pc - center)
+					var dir := (pc - ref)
 					if dir.length() < 0.05:
 						dir = Vector3.UP * 0.1
-					off = dir.normalized() * maxf(m.size.length() * 0.45, 1.2)
+					off = dir.normalized() * dist
 				var xf2 := xf
 				xf2.origin += off
 				_part(k, xf2, _hi)
 				var bb := xf2 * (kit.parts[k] as MeshInstance3D).get_aabb()
 				boxes.append(bb)
+				if kind == "attach":
+					_dashed(bb.get_center() - off * 0.1, bb.get_center() - off * 0.92, 0.05)
 				if kind == "explode":
 					var pc2 := bb.get_center()
-					_arrow(pc2 - off * 0.15, pc2 - off * 0.85, Color(0.05, 0.05, 0.08), 0.045)
+					_dashed(pc2 - off * 0.12, pc2 - off * 0.95)
 					if labels:
 						_label(String(kit.def["numbers"].get(k, k)), pc2 + Vector3(0, 0.9, 0), 0.016)
 				elif labels and kind == "module":
 					_label(String(kit.def["numbers"].get(k, k)), bb.get_center() + Vector3(0, 0.9, 0), 0.016)
 			if kind == "attach":
-				var c0 := center + away * lift
-				_arrow(c0 - away * lift * 0.1, center + away * lift * 0.15, Color(0.85, 0.15, 0.1), 0.07)
 				boxes.append(AABB(center - m.size / 2.0, m.size))
 			_fit(_bounds(boxes), view)
 

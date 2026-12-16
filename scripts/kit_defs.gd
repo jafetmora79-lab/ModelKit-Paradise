@@ -70,6 +70,6 @@ static func get_def(id: String) -> Dictionary:
 		"module_fn": Callable(Kit, "module_name"),
 		"albedo": "res://assets/kits/wolf/wolf_albedo.png",
 		"step_order": Kit.STEP_ORDER, "pad_order": Kit.PAD_ORDER, "paint_steps": Kit.PAINT_STEPS,
-		"design": "Arctic Wolf",
+		"design": "Arctic Wolf", "workflow": true,
 		"stage_center": Vector3(0, 2.5, 0), "stage_dist": 16.0, "finish_dist": 10.5,
 	}

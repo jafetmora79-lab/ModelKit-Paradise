@@ -1,0 +1,285 @@
+class_name Diagram
+extends Node
+## Renders manual illustrations from the kit's own GLB parts: orthographic line-art views, exploded assemblies with insertion
+## arrows, runner layouts, "install here" views, paint zones. Nothing is drawn by hand and nothing is per-model.
+## One off-screen SubViewport (own world, transparent background) renders one picture at a time; results are cached.
+
+const OUTLINE := """
+shader_type spatial;
+render_mode cull_front, unshaded;
+uniform float width = 0.03;
+void vertex() { VERTEX += NORMAL * width; }
+void fragment() { ALBEDO = vec3(0.08, 0.09, 0.12); }
+"""
+
+var kit: Kit
+var _vp: SubViewport
+var _root: Node3D
+var _cam: Camera3D
+var _cache: Dictionary = {}
+var _busy := false
+var _outline_shader: Shader
+var _plastic: StandardMaterial3D
+var _hi: StandardMaterial3D
+var _pale: StandardMaterial3D
+
+
+func _init(k: Kit = null) -> void:
+	kit = k
+
+
+func _ready() -> void:
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(640, 440)
+	_vp.own_world_3d = true
+	_vp.transparent_bg = true
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_vp.msaa_3d = Viewport.MSAA_4X
+	add_child(_vp)
+	_root = Node3D.new()
+	_vp.add_child(_root)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.85, 0.85, 0.88)
+	env.ambient_light_energy = 0.8
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_vp.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	sun.light_energy = 0.7
+	_vp.add_child(sun)
+	_cam = Camera3D.new()
+	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_cam.far = 400.0
+	_vp.add_child(_cam)
+	_outline_shader = Shader.new()
+	_outline_shader.code = OUTLINE
+	_plastic = _mat(Color(0.86, 0.87, 0.9))
+	_hi = _mat(Color(1.0, 0.62, 0.18))
+	_pale = _mat(Color(0.93, 0.94, 0.96))
+
+
+func _mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.8
+	var o := ShaderMaterial.new()
+	o.shader = _outline_shader
+	m.next_pass = o
+	return m
+
+
+## spec: {"kind": "explode"|"module"|"attach"|"runner"|"paint"|"whole", "module": name, "view": "q"|"side"|"top", "labels": bool}
+## Returns an ImageTexture (await it).
+func get_picture(spec: Dictionary) -> Texture2D:
+	var key := JSON.stringify(spec)
+	if _cache.has(key):
+		return _cache[key]
+	while _busy:
+		await get_tree().process_frame
+	if _cache.has(key):
+		return _cache[key]
+	_busy = true
+	for c in _root.get_children():
+		c.queue_free()
+	await get_tree().process_frame
+	_vp.size = Vector2i(spec.get("w", 640), spec.get("h", 440))
+	_build(spec)
+	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := _vp.get_texture().get_image()
+	var tex := ImageTexture.create_from_image(img)
+	_cache[key] = tex
+	_busy = false
+	return tex
+
+
+func _part(k: String, xf: Transform3D, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = (kit.parts[k] as MeshInstance3D).mesh
+	mi.material_override = mat
+	mi.transform = xf
+	_root.add_child(mi)
+	return mi
+
+
+func _label(text: String, pos: Vector3, size := 0.02) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.pixel_size = size
+	l.font_size = 64
+	l.outline_size = 14
+	l.modulate = Color(0.1, 0.1, 0.12)
+	l.outline_modulate = Color(1, 1, 1)
+	l.no_depth_test = true
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.position = pos
+	_root.add_child(l)
+
+
+func _arrow(from: Vector3, to: Vector3, col: Color, thick: float) -> void:
+	var d := to - from
+	var len := d.length()
+	if len < 0.05:
+		return
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var shaft := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = thick
+	cm.bottom_radius = thick
+	cm.height = len * 0.78
+	shaft.mesh = cm
+	shaft.material_override = m
+	var head := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.0
+	hm.bottom_radius = thick * 3.0
+	hm.height = len * 0.22 + thick * 2.0
+	head.mesh = hm
+	head.material_override = m
+	var dir := d.normalized()
+	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+	var basis := Basis.looking_at(dir, up) * Basis(Vector3.RIGHT, -PI / 2.0)   # cylinder axis (Y) -> direction
+	shaft.transform = Transform3D(basis, from + dir * len * 0.39)
+	head.transform = Transform3D(basis, from + dir * (len * 0.78 + (len * 0.22 + thick * 2.0) * 0.5))
+	_root.add_child(shaft)
+	_root.add_child(head)
+
+
+func _look(center: Vector3, size: float, view: String, aspect: float) -> void:
+	var yaw := PI * 0.78
+	var pitch := 0.5
+	match view:
+		"side":
+			yaw = PI
+			pitch = 0.0
+		"top":
+			yaw = PI
+			pitch = 1.5
+		"front":
+			yaw = PI * 0.5
+			pitch = 0.0
+	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	_cam.size = size
+	_cam.global_position = center + dir * 60.0
+	_cam.look_at(center, Vector3.UP if view != "top" else Vector3(0, 0, 1))
+
+
+func _bounds(list: Array) -> AABB:
+	var b := AABB()
+	var first := true
+	for e in list:
+		var bb: AABB = e
+		b = bb if first else b.merge(bb)
+		first = false
+	return b
+
+
+func _fit(b: AABB, view: String) -> void:
+	var c := b.get_center()
+	var r := b.size.length() * 0.62
+	_look(c, maxf(r * 1.15, 1.5), view, float(_vp.size.x) / _vp.size.y)
+
+
+func _build(spec: Dictionary) -> void:
+	var kind: String = spec["kind"]
+	var view: String = spec.get("view", "q")
+	var labels: bool = spec.get("labels", false)
+	var boxes: Array = []
+	match kind:
+		"runner":
+			# the runners exactly as they lie on the mat, seen from above, with their part IDs
+			var names: Array = spec["parts"]
+			for k in names:
+				var xf: Transform3D = kit.tray_xf[k]
+				_part(k, xf, _plastic)
+				boxes.append(xf * (kit.parts[k] as MeshInstance3D).get_aabb())
+				if labels:
+					_label(String(kit.def["numbers"].get(k, k)), (xf * (kit.parts[k] as MeshInstance3D).get_aabb()).get_center() + Vector3(0, 1.5, 0.0), 0.012)
+			var b := _bounds(boxes).grow(0.5)
+			_cam.size = maxf(b.size.x / (float(_vp.size.x) / _vp.size.y), b.size.z) * 0.62 + 0.4
+			_cam.global_position = b.get_center() + Vector3(0, 40, 0)
+			_cam.look_at(b.get_center(), Vector3(0, 0, 1))
+			_cam.size = maxf(b.size.x / (float(_vp.size.x) / _vp.size.y), b.size.z) + 0.8
+		"whole", "paint":
+			var pal := [Color(0.95, 0.55, 0.25), Color(0.35, 0.65, 0.95), Color(0.5, 0.8, 0.45), Color(0.85, 0.45, 0.75), Color(0.95, 0.85, 0.3)]
+			for k in kit.parts:
+				var mat: Material = _plastic
+				if kind == "paint":
+					mat = _mat(pal[kit.paint_group(k) % pal.size()])
+				var xf: Transform3D = kit.targets[k]
+				_part(k, xf, mat)
+				boxes.append(xf * (kit.parts[k] as MeshInstance3D).get_aabb())
+			_fit(_bounds(boxes), view)
+			if kind == "paint" and spec.get("decals", false):
+				var i := 1
+				for e in kit._stk:
+					_label(str(i), kit.sticker_target(i - 1) + Vector3(0, 0.4, 0), 0.016)
+					i += 1
+		"module", "explode", "attach":
+			var m: Kit.Mod = null
+			for mm in kit.modules:
+				if mm.name == spec["module"]:
+					m = mm
+			var done_names := {}
+			if kind == "attach":
+				# the model so far (earlier steps) pale, this module orange and lifted off along its approach direction
+				var order := kit.steps()
+				for mm in order:
+					if mm == m:
+						break
+					for k in mm.part_names:
+						done_names[k] = true
+				for k in done_names:
+					var xf: Transform3D = kit.targets[k]
+					_part(k, xf, _pale)
+					boxes.append(xf * (kit.parts[k] as MeshInstance3D).get_aabb())
+			var center := m.center
+			var away := (center - _model_center()).normalized()
+			if away.length() < 0.1:
+				away = Vector3.UP
+			var lift := maxf(m.size.length() * 0.7, 2.0)
+			for k in m.part_names:
+				var xf: Transform3D = kit.targets[k]
+				var off := Vector3.ZERO
+				if kind == "attach":
+					off = away * lift
+				elif kind == "explode":
+					var pc := (xf * (kit.parts[k] as MeshInstance3D).get_aabb()).get_center()
+					var dir := (pc - center)
+					if dir.length() < 0.05:
+						dir = Vector3.UP * 0.1
+					off = dir.normalized() * maxf(m.size.length() * 0.45, 1.2)
+				var xf2 := xf
+				xf2.origin += off
+				_part(k, xf2, _hi)
+				var bb := xf2 * (kit.parts[k] as MeshInstance3D).get_aabb()
+				boxes.append(bb)
+				if kind == "explode":
+					var pc2 := bb.get_center()
+					_arrow(pc2 - off * 0.15, pc2 - off * 0.85, Color(0.05, 0.05, 0.08), 0.045)
+					if labels:
+						_label(String(kit.def["numbers"].get(k, k)), pc2 + Vector3(0, 0.9, 0), 0.016)
+				elif labels and kind == "module":
+					_label(String(kit.def["numbers"].get(k, k)), bb.get_center() + Vector3(0, 0.9, 0), 0.016)
+			if kind == "attach":
+				var c0 := center + away * lift
+				_arrow(c0 - away * lift * 0.1, center + away * lift * 0.15, Color(0.85, 0.15, 0.1), 0.07)
+				boxes.append(AABB(center - m.size / 2.0, m.size))
+			_fit(_bounds(boxes), view)
+
+
+func _model_center() -> Vector3:
+	var b := AABB()
+	var first := true
+	for k in kit.targets:
+		var o: Vector3 = (kit.targets[k] as Transform3D).origin
+		b = AABB(o, Vector3.ZERO) if first else b.expand(o)
+		first = false
+	return b.get_center()

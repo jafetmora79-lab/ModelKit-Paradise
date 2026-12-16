@@ -74,9 +74,20 @@ var _drag: Node3D
 var _cam: Camera3D
 var _grab_offset := Vector3.ZERO
 var last_snap_fail := ""
+## --- physical workflow (box, bags, runners on the mat, prepared-parts tray). Off = the classic flow.
+var workflow := false
+var flat_layout := false
+var runner_nodes: Dictionary = {}     # runner key -> Node3D (frame, gates, labels)
+var runner_parts: Dictionary = {}     # runner key -> Array[String]
+var runner_open: Dictionary = {}      # runner key -> bool (bag torn open, runner on the mat)
+var prep_origin := Vector3(12, 0.25, -1)
+var prep_slot: Dictionary = {}        # part -> slot index in the prepared-parts tray
+var step_gate: Mod = null             # workflow: the module of the manual page the player is on
+var prep_ahead := false               # experienced players may clip pieces of later steps
 var hand_mode := true              # true: pick up, turn it in your hand, push it on. false: old drag-and-drop snap
 var _hand_d := 20.0                # distance of the held piece from the camera (along the view axis)
 var _hand_user_d := 20.0
+var _present_tw: Tween
 var _want := Vector3.ZERO           # where the hand wants the held piece (before the magnet)
 var _hold_t := 0.0                 # seconds spent aligned and in place (casual auto-seat)
 var _last_turn := -10.0            # time of the last manual rotation (magnet backs off while you turn)
@@ -130,8 +141,10 @@ func setup(assembled_scene: PackedScene, flat_scene: PackedScene, tray_anchor: V
 	add_child(tray)
 	var flat := _meshes(tray)
 	var tb := _combined_aabb(flat)
-	tray.position += tray_anchor - tb.position
-	tray_bounds = AABB(tray_anchor, tb.size)
+	flat_layout = def.has("layout")
+	if not flat_layout:
+		tray.position += tray_anchor - tb.position
+		tray_bounds = AABB(tray_anchor, tb.size)
 
 	# 3. Parts: reparent under the kit (keeping pose), add pick boxes.
 	for mi in flat:
@@ -140,12 +153,22 @@ func setup(assembled_scene: PackedScene, flat_scene: PackedScene, tray_anchor: V
 			push_warning("Kit: part '%s' is on the tray but not in the assembly - skipped" % key)
 			continue
 		mi.reparent(self, true)
+		if flat_layout:
+			mi.global_transform = _flat_pose(mi, tray_anchor, def["layout"][key])
 		_apply_albedo(mi)
 		parts[key] = mi
 		placed[key] = false
 		tray_xf[key] = mi.global_transform
 		_add_pick_body(mi)
 	tray.queue_free()
+	if flat_layout:
+		var bb := AABB()
+		var first := true
+		for k in parts:
+			var b := (tray_xf[k] as Transform3D) * (parts[k] as MeshInstance3D).get_aabb()
+			bb = b if first else bb.merge(b)
+			first = false
+		tray_bounds = bb
 
 	_build_modules()
 	_build_sprue()
@@ -402,6 +425,7 @@ func pick(cam: Camera3D, screen_pos: Vector2) -> Node3D:
 	var from := cam.project_ray_origin(screen_pos)
 	var to := from + cam.project_ray_normal(screen_pos) * 500.0
 	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return null
@@ -413,6 +437,34 @@ func pick(cam: Camera3D, screen_pos: Vector2) -> Node3D:
 	if n.has_meta("module"):
 		return null if _mod_of_unit(n).attached else n
 	return null
+
+
+## Picking a flat piece up off the tray: it comes up turned roughly the right way round (tilted by the build style).
+func _present_in_hand(mi: MeshInstance3D) -> void:
+	var key := String(mi.name)
+	var tilt := float(PRESETS[preset]["tumble"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var ax := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+	var want := (Basis(ax, deg_to_rad(tilt)) * target_basis(mi)).orthonormalized()
+	var from := mi.global_transform.basis.orthonormalized().get_rotation_quaternion()
+	var to := want.get_rotation_quaternion()
+	var prev := [from]
+	if _present_tw != null and _present_tw.is_valid():
+		_present_tw.kill()
+	var tw := create_tween()
+	_present_tw = tw
+	tw.tween_method(func(t: float):
+		if not is_instance_valid(mi) or placed.get(key, false):
+			return
+		var q := from.slerp(to, t)
+		var r := Basis(q) * Basis(prev[0] as Quaternion).inverse()
+		prev[0] = q
+		var c := subject_center(mi)
+		var xf := mi.global_transform
+		xf.basis = (r * xf.basis).orthonormalized()
+		xf.origin = c + r * (xf.origin - c)
+		mi.global_transform = xf, 0.0, 1.0, 0.3)
 
 
 func tol_deg() -> float:
@@ -436,6 +488,8 @@ func begin_drag(n: Node3D, cam: Camera3D, screen_pos: Vector2) -> void:
 	_grab_offset = c - (hit if hit != null else c)
 	_hand_d = (c - cam.global_position).dot(-cam.global_transform.basis.z)
 	_hand_user_d = _hand_d
+	if flat_layout and hand_mode and n is MeshInstance3D and cut.get(String(n.name), false):
+		_present_in_hand(n as MeshInstance3D)
 
 
 func update_drag(cam: Camera3D, screen_pos: Vector2) -> void:
@@ -536,6 +590,8 @@ func rotate_held(cam: Camera3D, rel: Vector2) -> void:
 	if _drag == null:
 		return
 	_last_turn = _time
+	if _present_tw != null and _present_tw.is_valid():
+		_present_tw.kill()
 	var b := cam.global_transform.basis
 	var r := Basis(b.y, rel.x * 0.012) * Basis(b.x, rel.y * 0.012)
 	_rotate_about_center(r)
@@ -573,6 +629,8 @@ func align_angle_deg(n: Node3D) -> float:
 func auto_align_held() -> void:
 	if _drag == null:
 		return
+	if _present_tw != null and _present_tw.is_valid():
+		_present_tw.kill()
 	var n := _drag
 	var c := subject_center(n)
 	var from := n.global_transform.basis.orthonormalized().get_rotation_quaternion()
@@ -664,10 +722,16 @@ func tidy() -> int:
 		if placed[k]:
 			continue
 		var mi := parts[k] as MeshInstance3D
-		if (mi.global_transform.origin - (tray_xf[k] as Transform3D).origin).length() < 0.01:
+		if workflow and not cut[k]:
+			continue
+		var dest: Transform3D = tray_xf[k]
+		if workflow:
+			prep_slot.erase(k)
+			dest = prep_pose(k)
+		if (mi.global_transform.origin - dest.origin).length() < 0.01:
 			continue
 		var tw := create_tween()
-		tw.tween_property(mi, "global_transform", tray_xf[k], 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mi, "global_transform", dest, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		n += 1
 	return n
 
@@ -719,6 +783,7 @@ func _place(key: String, animate: bool) -> void:
 	var mi := parts[key] as MeshInstance3D
 	var m := mod_of[key] as Mod
 	placed[key] = true
+	prep_slot.erase(key)
 	_free_gates(key)
 	cut[key] = true
 	if _num_labels.has(key):
@@ -956,7 +1021,13 @@ func step_number() -> int:
 	return i
 
 
+func gate_module() -> Mod:
+	return step_gate if workflow else current_module()
+
+
 func is_unlocked(n: Node3D) -> bool:
+	if workflow:
+		return step_gate != null and module_name_of(n) == step_gate.name
 	if not guided:
 		return true
 	var cm := current_module()
@@ -973,15 +1044,27 @@ func set_guided(on: bool) -> void:
 
 
 func _refresh_locks() -> void:
-	var cm := current_module()
+	var cm := gate_module()
 	for k in parts:
 		var mi := parts[k] as MeshInstance3D
-		var locked: bool = guided and cm != null and (mod_of[k] as Mod) != cm and not placed[k]
+		var locked: bool = (guided or workflow) and (cm == null or (mod_of[k] as Mod) != cm) and not placed[k]
+		if workflow and prep_ahead and not cut[k]:
+			locked = false
 		mi.material_overlay = _lock_mat if locked else null
 	step_changed.emit()
 
 
 # ---------------------------------------------------------------- sprue + nippers
+
+## A part lies flat on the cutting mat: its sheet plane becomes the table plane, front face up.
+static func _flat_pose(mi: MeshInstance3D, anchor: Vector3, uv: Vector2) -> Transform3D:
+	# anchor = the mat corner with the largest x and z; runners fill toward -x (screen right) and -z (screen down) so the
+	# first runner sits top-left in the overhead view and the letters read left to right.
+	var bb := mi.get_aabb()
+	var r := Basis(Vector3.RIGHT, PI / 2.0)
+	var o := Vector3(anchor.x - uv.x - bb.size.x - bb.position.x, anchor.y + 0.1 + bb.position.z + bb.size.z, anchor.z - uv.y - bb.size.y - bb.position.y)
+	return Transform3D(r, o)
+
 
 func _build_sprue() -> void:
 	_lock_mat = StandardMaterial3D.new()
@@ -1002,27 +1085,50 @@ func _build_sprue() -> void:
 		var bb := (tray_xf[k] as Transform3D) * (parts[k] as MeshInstance3D).get_aabb()
 		var rn: String = runner_of.get(k, k)
 		rbox[rn] = bb if not rbox.has(rn) else (rbox[rn] as AABB).merge(bb)
+		if not runner_parts.has(rn):
+			runner_parts[rn] = []
+		(runner_parts[rn] as Array).append(k)
 	var t := 0.07
 	var pad := 0.25
 	for rn in rbox:
 		# one rectangular frame per runner (a single frame per part for kits without runner data)
 		var rb := (rbox[rn] as AABB).grow(pad)
 		var c := rb.get_center()
-		_bar(sprue, plastic, Vector3(c.x, rb.end.y, c.z), Vector3(rb.size.x + t, t, t))
-		_bar(sprue, plastic, Vector3(c.x, rb.position.y, c.z), Vector3(rb.size.x + t, t, t))
-		_bar(sprue, plastic, Vector3(rb.end.x, c.y, c.z), Vector3(t, rb.size.y, t))
-		_bar(sprue, plastic, Vector3(rb.position.x, c.y, c.z), Vector3(t, rb.size.y, t))
+		var group := Node3D.new()
+		group.name = "Runner_" + String(rn).replace(" ", "_")
+		sprue.add_child(group)
+		runner_nodes[rn] = group
+		if flat_layout:
+			var y := rb.position.y + rb.size.y * 0.5
+			_bar(group, plastic, Vector3(c.x, y, rb.end.z), Vector3(rb.size.x + t, t, t))
+			_bar(group, plastic, Vector3(c.x, y, rb.position.z), Vector3(rb.size.x + t, t, t))
+			_bar(group, plastic, Vector3(rb.end.x, y, c.z), Vector3(t, t, rb.size.z))
+			_bar(group, plastic, Vector3(rb.position.x, y, c.z), Vector3(t, t, rb.size.z))
+		else:
+			_bar(group, plastic, Vector3(c.x, rb.end.y, c.z), Vector3(rb.size.x + t, t, t))
+			_bar(group, plastic, Vector3(c.x, rb.position.y, c.z), Vector3(rb.size.x + t, t, t))
+			_bar(group, plastic, Vector3(rb.end.x, c.y, c.z), Vector3(t, rb.size.y, t))
+			_bar(group, plastic, Vector3(rb.position.x, c.y, c.z), Vector3(t, rb.size.y, t))
 	for k in parts:
 		var mi := parts[k] as MeshInstance3D
 		var bb := (tray_xf[k] as Transform3D) * mi.get_aabb()
 		var c := bb.get_center()
-		var rb := (rbox[runner_of.get(k, k)] as AABB).grow(pad)
-		# gates: short plastic stalks joining the part to the runner frame (up and down)
+		var rkey: String = runner_of.get(k, k)
+		var rb := (rbox[rkey] as AABB).grow(pad)
+		var group := runner_nodes[rkey] as Node3D
+		# gates: short plastic stalks joining the part to the runner frame
 		var gl: Array[MeshInstance3D] = []
-		var up := rb.end.y - bb.end.y
-		var dn := bb.position.y - rb.position.y
-		gl.append(_bar(self, plastic, Vector3(c.x, bb.end.y + up / 2.0, c.z), Vector3(t * 1.3, maxf(up, 0.05), t * 1.3)))
-		gl.append(_bar(self, plastic, Vector3(c.x, bb.position.y - dn / 2.0, c.z), Vector3(t * 1.3, maxf(dn, 0.05), t * 1.3)))
+		if flat_layout:
+			var up := rb.end.z - bb.end.z
+			var dn := bb.position.z - rb.position.z
+			var y := rb.position.y + rb.size.y * 0.5
+			gl.append(_bar(group, plastic, Vector3(c.x, y, bb.end.z + up / 2.0), Vector3(t * 1.3, t * 1.3, maxf(up, 0.05))))
+			gl.append(_bar(group, plastic, Vector3(c.x, y, bb.position.z - dn / 2.0), Vector3(t * 1.3, t * 1.3, maxf(dn, 0.05))))
+		else:
+			var up2 := rb.end.y - bb.end.y
+			var dn2 := bb.position.y - rb.position.y
+			gl.append(_bar(group, plastic, Vector3(c.x, bb.end.y + up2 / 2.0, c.z), Vector3(t * 1.3, maxf(up2, 0.05), t * 1.3)))
+			gl.append(_bar(group, plastic, Vector3(c.x, bb.position.y - dn2 / 2.0, c.z), Vector3(t * 1.3, maxf(dn2, 0.05), t * 1.3)))
 		_gates[k] = gl
 		cut[k] = false
 		if def.get("numbers", {}).has(k):
@@ -1034,14 +1140,83 @@ func _build_sprue() -> void:
 			lb.outline_size = 10
 			lb.no_depth_test = true
 			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			lb.position = Vector3(c.x, bb.position.y - 0.0, c.z + 0.3)
-			add_child(lb)
+			if flat_layout:
+				lb.position = Vector3(c.x, bb.end.y + 0.9, c.z)
+			else:
+				lb.position = Vector3(c.x, bb.position.y - 0.0, c.z + 0.3)
+			group.add_child(lb)
 			_num_labels[k] = lb
 	_snip_player = AudioStreamPlayer.new()
 	_snip_player.stream = _make_snip_sound()
 	_snip_player.volume_db = -4.0
 	add_child(_snip_player)
+	if workflow:
+		for rn in runner_nodes:
+			set_runner_visible(rn, false)
 	_refresh_locks()
+
+
+## Show or hide a whole runner (frame, gates, labels and its still-attached parts).
+func set_runner_visible(rn: String, on: bool) -> void:
+	if runner_nodes.has(rn):
+		(runner_nodes[rn] as Node3D).visible = on
+	for k in runner_parts.get(rn, []):
+		var mi := parts[k] as MeshInstance3D
+		if placed.get(k, false) or cut.get(k, false):
+			continue
+		mi.visible = on
+		_set_pick_enabled(mi, on)
+
+
+## Bag torn open: the runner drops onto the cutting mat.
+func open_runner(rn: String, animate := true) -> void:
+	if runner_open.get(rn, false):
+		return
+	runner_open[rn] = true
+	set_runner_visible(rn, true)
+	if animate:
+		var i := 0
+		var grp := runner_nodes[rn] as Node3D
+		grp.position.y = 5.0
+		create_tween().tween_property(grp, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		for k in runner_parts.get(rn, []):
+			var mi := parts[k] as MeshInstance3D
+			var final: Transform3D = tray_xf[k]
+			var from := final
+			from.origin.y += 5.0
+			mi.global_transform = from
+			var tw := create_tween()
+			tw.tween_interval(0.02 * i)
+			tw.tween_property(mi, "global_transform", final, 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			i += 1
+
+
+func runner_of_part(k: String) -> String:
+	for rn in runner_parts:
+		if (runner_parts[rn] as Array).has(k):
+			return rn
+	return ""
+
+
+## Can this piece still be clipped off its runner right now (workflow rules)?
+func can_clip(n: Node3D) -> bool:
+	if not (n is MeshInstance3D) or cut.get(String(n.name), true):
+		return false
+	if not workflow:
+		return is_unlocked(n)
+	if not runner_open.get(runner_of_part(String(n.name)), false):
+		return false
+	if prep_ahead:
+		return true
+	return step_gate != null and (mod_of[String(n.name)] as Mod) == step_gate
+
+
+func why_not_clip(n: Node3D) -> String:
+	var k := String(n.name)
+	var id: String = def.get("numbers", {}).get(k, k)
+	if not runner_open.get(runner_of_part(k), false):
+		return "Runner not out of its bag yet"
+	return "%s is not needed on this page (press P-ahead in the tools to prepare extra pieces)" % id
 
 
 func _bar(parent: Node, mat: Material, pos: Vector3, size: Vector3) -> MeshInstance3D:
@@ -1190,10 +1365,32 @@ func snip(n: Node3D) -> bool:
 	# little pop so the clip feels physical
 	var mi := n as MeshInstance3D
 	var tw := create_tween()
-	tw.tween_property(mi, "global_position", mi.global_position + Vector3(0, 0, -0.5), 0.08)
-	tw.tween_property(mi, "global_position", mi.global_position + Vector3(0, 0, -0.2), 0.1)
+	if workflow:
+		# the clipped piece goes straight onto the small prepared-parts tray
+		tw.tween_property(mi, "global_position", mi.global_position + Vector3(0, 1.2, 0), 0.08)
+		var xf := prep_pose(key)
+		tw.tween_property(mi, "global_transform", xf, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	else:
+		tw.tween_property(mi, "global_position", mi.global_position + Vector3(0, 0, -0.5), 0.08)
+		tw.tween_property(mi, "global_position", mi.global_position + Vector3(0, 0, -0.2), 0.1)
 	part_cut.emit(key)
 	return true
+
+
+## Next free slot of the prepared-parts tray; the part keeps its flat orientation.
+func prep_pose(key: String) -> Transform3D:
+	var used := prep_slot.values()
+	var i := 0
+	while used.has(i):
+		i += 1
+	prep_slot[key] = i
+	var cols := 4
+	var xf: Transform3D = tray_xf[key]
+	var bb := (parts[key] as MeshInstance3D).get_aabb()
+	var c := (xf * bb).get_center()
+	var slot := prep_origin + Vector3(-(i % cols) * 3.2, 0.0, (i / cols) * 2.8)
+	xf.origin += slot - Vector3(c.x, 0.0, c.z) + Vector3(0, 0.15, 0)
+	return xf
 
 
 func _free_gates(key: String, animate := false) -> void:
@@ -1605,3 +1802,88 @@ func debug_place_sticker() -> void:
 		(sticker_entry(sticker_done)["node"] as GeometryInstance3D).transparency = 0.0
 		sticker_done += 1
 		paint_changed.emit()
+
+
+# ---------------------------------------------------------------- save / resume the whole build
+
+static func _xf_to(x: Transform3D) -> Array:
+	var q := x.basis.orthonormalized().get_rotation_quaternion()
+	return [x.origin.x, x.origin.y, x.origin.z, q.x, q.y, q.z, q.w]
+
+
+static func _xf_from(a: Array) -> Transform3D:
+	return Transform3D(Basis(Quaternion(a[3], a[4], a[5], a[6])), Vector3(a[0], a[1], a[2]))
+
+
+func export_state() -> Dictionary:
+	var d := {"runner_open": runner_open.duplicate(), "prep_ahead": prep_ahead, "parts": {}, "units": {}, "attached": [],
+		"paint": {"enabled": paint_enabled, "step": paint_step, "prog": _paint_prog.duplicate()},
+		"stickers": {"enabled": stickers_enabled, "done": sticker_done}}
+	for k in parts:
+		var mi := parts[k] as MeshInstance3D
+		d["parts"][k] = {"cut": cut[k], "placed": placed[k], "xf": _xf_to(mi.global_transform) if (cut[k] and not placed[k]) else [], "slot": prep_slot.get(k, -1)}
+	for m in modules:
+		if m.attached:
+			d["attached"].append(m.name)
+		elif m.unit != null:
+			d["units"][m.name] = _xf_to(m.unit.global_transform)
+	return d
+
+
+func import_state(d: Dictionary) -> void:
+	_quiet = true
+	prep_ahead = bool(d.get("prep_ahead", false))
+	for rn in d.get("runner_open", {}):
+		if d["runner_open"][rn] and runner_nodes.has(rn):
+			runner_open[rn] = true
+			set_runner_visible(rn, true)
+	var loose: Array = []
+	for k in d.get("parts", {}):
+		if not parts.has(k):
+			continue
+		var e: Dictionary = d["parts"][k]
+		if e.get("cut", false):
+			cut[k] = true
+			_free_gates(k)
+			if _num_labels.has(k):
+				(_num_labels[k] as Label3D).visible = false
+		if e.get("placed", false):
+			var mi := parts[k] as MeshInstance3D
+			mi.visible = true
+			_place(k, false)
+		elif e.get("cut", false) and (e.get("xf", []) as Array).size() == 7:
+			loose.append(k)
+			var mi2 := parts[k] as MeshInstance3D
+			mi2.visible = true
+			_set_pick_enabled(mi2, true)
+			mi2.global_transform = _xf_from(e["xf"])
+			var sl := int(e.get("slot", -1))
+			if sl >= 0:
+				prep_slot[k] = sl
+	for mn in d.get("units", {}):
+		for m in modules:
+			if m.name == mn and m.unit != null:
+				m.unit.global_transform = _xf_from(d["units"][mn])
+	for mn in d.get("attached", []):
+		for m in modules:
+			if m.name == mn and not m.attached and m.unit != null:
+				_attach_unit(m, false)
+	var pd: Dictionary = d.get("paint", {})
+	if pd.get("enabled", false):
+		set_paint_enabled(true)
+		for k in pd.get("prog", {}):
+			if _paint_mats.has(k):
+				_paint_prog[k] = float(pd["prog"][k])
+				(_paint_mats[k] as ShaderMaterial).set_shader_parameter("prog", float(pd["prog"][k]))
+		paint_step = int(pd.get("step", 0))
+		_paint_refresh()
+	var sd: Dictionary = d.get("stickers", {})
+	if sd.get("enabled", false):
+		set_stickers_enabled(true)
+		sticker_done = int(sd.get("done", 0))
+		for i in mini(sticker_done, _stk.size()):
+			(_stk[i]["node"] as GeometryInstance3D).visible = true
+		paint_changed.emit()
+	_quiet = false
+	_refresh_locks()
+	_refresh_markers()

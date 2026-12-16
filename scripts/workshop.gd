@@ -113,11 +113,11 @@ func build(mat_rect: Rect2) -> void:
 	_box(Vector3(2.6, 0.45, 0.8), Vector3(px + 2.5, 0.85, pz + 6.4), std(Color(0.9, 0.35, 0.1), 0.6), Vector3(0, 12, 0))
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.9, 0.9, 0.2), 0.5))                            # glue tin
 	# desk lamp
-	_cyl(2.0, 0.5, Vector3(c.x - mat_rect.size.x / 2.0 - 6.0, 0.25, c.y + 3.0), std(Color(0.12, 0.12, 0.14), 0.4, 0.6))
-	_box(Vector3(0.5, 16, 0.5), Vector3(c.x - mat_rect.size.x / 2.0 - 6.0, 8.0, c.y + 3.0), std(Color(0.12, 0.12, 0.14), 0.4, 0.6))
-	_box(Vector3(5, 1.2, 3), Vector3(c.x - mat_rect.size.x / 2.0 - 5.0, 16.3, c.y + 3.0), std(Color(0.9, 0.5, 0.1), 0.4, 0.3), Vector3(0, 0, -10))
+	_cyl(2.0, 0.5, Vector3(c.x + mat_rect.size.x / 2.0 + 12.0, 0.25, c.y + 3.0), std(Color(0.12, 0.12, 0.14), 0.4, 0.6))
+	_box(Vector3(0.5, 16, 0.5), Vector3(c.x + mat_rect.size.x / 2.0 + 12.0, 8.0, c.y + 3.0), std(Color(0.12, 0.12, 0.14), 0.4, 0.6))
+	_box(Vector3(5, 1.2, 3), Vector3(c.x + mat_rect.size.x / 2.0 + 13.0, 16.3, c.y + 3.0), std(Color(0.9, 0.5, 0.1), 0.4, 0.3), Vector3(0, 0, -10))
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(c.x - mat_rect.size.x / 2.0 - 3.0, 22.0, c.y - 2.0)
+	lamp.position = Vector3(c.x + mat_rect.size.x / 2.0 + 9.0, 22.0, c.y - 2.0)
 	lamp.light_color = Color(1.0, 0.92, 0.78)
 	lamp.light_energy = 1.1
 	lamp.omni_range = 120.0

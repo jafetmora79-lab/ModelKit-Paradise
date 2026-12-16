@@ -1,0 +1,410 @@
+class_name Manual
+extends Control
+## The instruction booklet. Pages are generated from the kit: cover, kit info, runner inventory, one page per assembly step
+## (exploded diagram with insertion arrows, subassembly view, "install here" view, required part IDs) and a paint/decal guide.
+## Same code for every kit. Full size ("manual view") or docked as a compact reading stand while building.
+
+signal closed
+signal page_changed(index: int)
+signal step_turned(step_index: int)       # player turned past a finished step page
+
+const PAPER := Color(0.97, 0.95, 0.89)
+const INK := Color(0.1, 0.11, 0.14)
+const ORANGE := Color(0.93, 0.45, 0.12)
+
+var kit: Kit
+var diagram: Diagram
+var wf: Node                      # Workflow (step_state / active_step)
+var pages: Array = []
+var index := 0
+var docked := false
+var _sheet: PanelContainer
+var _content: VBoxContainer
+var _nav_label: Label
+var _prev: Button
+var _next: Button
+var _dim: ColorRect
+var _token := 0
+
+
+func setup(k: Kit, d: Diagram, workflow: Node) -> void:
+	kit = k
+	diagram = d
+	wf = workflow
+	_build_pages()
+	_build_frame()
+	visible = false
+
+
+func _build_pages() -> void:
+	pages = [{"t": "cover"}, {"t": "info"}, {"t": "runners"}]
+	var i := 0
+	for m in kit.steps():
+		pages.append({"t": "step", "i": i, "module": m.name})
+		i += 1
+	pages.append({"t": "paint"})
+
+
+func step_page_index(step: int) -> int:
+	return 3 + step
+
+
+func page_for_step(step: int) -> int:
+	return mini(3 + step, pages.size() - 1)
+
+
+func _build_frame() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dim = ColorRect.new()
+	_dim.color = Color(0, 0, 0, 0.55)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_dim)
+	_sheet = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PAPER
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(18)
+	sb.border_color = Color(0.7, 0.66, 0.55)
+	sb.set_border_width_all(2)
+	sb.shadow_size = 14
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	_sheet.add_theme_stylebox_override("panel", sb)
+	add_child(_sheet)
+	var outer := VBoxContainer.new()
+	_sheet.add_child(outer)
+	_content = VBoxContainer.new()
+	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(_content)
+	var nav := HBoxContainer.new()
+	outer.add_child(nav)
+	_prev = Button.new()
+	_prev.text = "<  Previous page"
+	_prev.focus_mode = Control.FOCUS_NONE
+	_prev.pressed.connect(func(): turn(-1))
+	nav.add_child(_prev)
+	_nav_label = Label.new()
+	_nav_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_nav_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nav_label.add_theme_color_override("font_color", INK)
+	nav.add_child(_nav_label)
+	_next = Button.new()
+	_next.text = "Next page  >"
+	_next.focus_mode = Control.FOCUS_NONE
+	_next.pressed.connect(func(): turn(1))
+	nav.add_child(_next)
+	var close := Button.new()
+	close.text = "Close (M)"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(close_book)
+	nav.add_child(close)
+	_layout()
+
+
+func _layout() -> void:
+	if docked:
+		_dim.visible = false
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sheet.anchor_left = 1.0
+		_sheet.anchor_right = 1.0
+		_sheet.anchor_top = 0.0
+		_sheet.anchor_bottom = 0.0
+		_sheet.offset_left = -456
+		_sheet.offset_right = -10
+		_sheet.offset_top = 10
+		_sheet.offset_bottom = 520
+	else:
+		_dim.visible = true
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		_sheet.anchor_left = 0.5
+		_sheet.anchor_right = 0.5
+		_sheet.anchor_top = 0.5
+		_sheet.anchor_bottom = 0.5
+		_sheet.offset_left = -470
+		_sheet.offset_right = 470
+		_sheet.offset_top = -300
+		_sheet.offset_bottom = 232
+
+
+func open_book(at_page := -1, dock := false) -> void:
+	docked = dock
+	_layout()
+	if at_page >= 0:
+		index = clampi(at_page, 0, pages.size() - 1)
+	visible = true
+	_show(index, false)
+
+
+func close_book() -> void:
+	visible = false
+	closed.emit()
+
+
+func turn(delta: int) -> void:
+	var n := clampi(index + delta, 0, pages.size() - 1)
+	if n == index:
+		return
+	# a finished step page: turning forward moves the build on to the next step
+	if delta > 0 and pages[index]["t"] == "step" and wf != null and wf.has_method("step_done") and wf.step_done(pages[index]["i"]):
+		step_turned.emit(pages[index]["i"])
+	index = n
+	_show(index, true)
+	page_changed.emit(index)
+
+
+func goto_page(n: int) -> void:
+	index = clampi(n, 0, pages.size() - 1)
+	_show(index, true)
+	page_changed.emit(index)
+
+
+func refresh() -> void:
+	if visible:
+		_show(index, false)
+
+
+func _show(i: int, animate: bool) -> void:
+	_token += 1
+	var tok := _token
+	if animate and _sheet.is_inside_tree():
+		_sheet.pivot_offset = _sheet.size * 0.5
+		var tw := create_tween()
+		tw.tween_property(_sheet, "scale:x", 0.02, 0.1)
+		tw.tween_callback(_fill.bind(i, tok))
+		tw.tween_property(_sheet, "scale:x", 1.0, 0.12)
+	else:
+		_sheet.scale.x = 1.0
+		_fill(i, tok)
+
+
+func _lbl(parent: Control, text: String, size := 14, col := INK, bold := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(l)
+	return l
+
+
+func _band(text: String, sub := "") -> Control:
+	var pc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = INK
+	sb.set_content_margin_all(8)
+	pc.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	pc.add_child(h)
+	var a := _lbl(h, text, 22 if not docked else 16, Color.WHITE)
+	a.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var stripe := ColorRect.new()
+	stripe.color = ORANGE
+	stripe.custom_minimum_size = Vector2(26, 0)
+	h.add_child(stripe)
+	var b := _lbl(h, sub, 13, Color(0.8, 0.82, 0.88))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return pc
+
+
+func _pic(parent: Control, spec: Dictionary, min_size: Vector2) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = min_size
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	parent.add_child(tr)
+	var tok := _token
+	spec["w"] = int(min_size.x * 1.3)
+	spec["h"] = int(min_size.y * 1.3)
+	var tex = await diagram.get_picture(spec)
+	if is_instance_valid(tr) and tok == _token:
+		tr.texture = tex
+	return tr
+
+
+func _fill(i: int, tok: int) -> void:
+	if tok != _token:
+		return
+	for c in _content.get_children():
+		c.queue_free()
+	var pg: Dictionary = pages[i]
+	_nav_label.text = "page %d / %d" % [i + 1, pages.size()]
+	_prev.disabled = i == 0
+	_next.disabled = i == pages.size() - 1
+	_next.modulate = Color(1, 1, 1)
+	match pg["t"]:
+		"cover":
+			_cover()
+		"info":
+			_info()
+		"runners":
+			_runners()
+		"step":
+			_step(pg)
+		"paint":
+			_paint()
+
+
+func _cover() -> void:
+	var def := kit.def
+	var h := HBoxContainer.new()
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.add_child(h)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(left)
+	_pic(left, {"kind": "whole", "view": "q"}, Vector2(430, 420) if not docked else Vector2(200, 200))
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(330 if not docked else 190, 0)
+	h.add_child(right)
+	var brand := _lbl(right, "MODELKIT PARADISE", 13, ORANGE)
+	brand.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_lbl(right, "MECHANICAL ANIMAL SERIES", 12, Color(0.4, 0.4, 0.45))
+	_lbl(right, String(def["title"]).to_upper(), 34 if not docked else 20, INK)
+	var bar := ColorRect.new()
+	bar.color = ORANGE
+	bar.custom_minimum_size = Vector2(0, 6)
+	right.add_child(bar)
+	_lbl(right, "Assembly manual", 16)
+	_lbl(right, "%d parts   %d runners   %d bags" % [kit.total(), kit.runner_nodes.size(), (def.get("bags", []) as Array).size()], 14)
+	_lbl(right, "Difficulty: %s" % difficulty(), 14)
+	_lbl(right, "Snap-fit, no glue. Hobby nippers recommended. Painting and decals optional.", 12, Color(0.35, 0.35, 0.4))
+	_lbl(right, "Turn the page to begin.", 14, ORANGE)
+
+
+func difficulty() -> String:
+	var n := kit.total()
+	var stars := 1 if n <= 30 else (2 if n <= 40 else 3)
+	return "%s  (%s)" % ["*".repeat(stars) + "-".repeat(3 - stars), ["beginner", "intermediate", "advanced"][stars - 1]]
+
+
+func _info() -> void:
+	_content.add_child(_band("BEFORE YOU START", "kit information"))
+	var h := HBoxContainer.new()
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.add_child(h)
+	var a := VBoxContainer.new()
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(a)
+	_lbl(a, "Kit: %s" % kit.def["title"], 16)
+	_lbl(a, "Difficulty: %s" % difficulty(), 14)
+	_lbl(a, "Parts: %d    Assembly steps: %d" % [kit.total(), kit.steps().size()], 14)
+	_lbl(a, "\nTOOLS", 13, ORANGE)
+	_lbl(a, "- Side cutters / nippers (on the bench)\n- Hobby knife (optional, to tidy gate marks)\n- Paints and decals (optional)", 13)
+	_lbl(a, "\nHOW TO READ THE PAGES", 13, ORANGE)
+	_lbl(a, "Orange parts are the ones you build on this page. The black arrow shows where each piece is pushed in. The red arrow shows where the finished module is installed on the model. Part IDs (A01, B04...) are moulded next to every part on its runner.", 13)
+	var b := VBoxContainer.new()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(b)
+	_lbl(b, "BAGS AND RUNNERS", 13, ORANGE)
+	var bags: Array = kit.def.get("bags", [])
+	for bi in bags.size():
+		var opened: bool = wf != null and wf.bag_open(bi)
+		_lbl(b, "%s: runners %s   %s" % [bags[bi]["name"], ", ".join(bags[bi]["runners"]), "(open)" if opened else "(sealed)"], 14)
+	_lbl(b, "\nKEEP EVERYTHING: opened bags, spare runners and unused parts stay on the bench until the kit is finished.", 12, Color(0.35, 0.35, 0.4))
+
+
+func _runners() -> void:
+	_content.add_child(_band("RUNNER INVENTORY", "check the parts before you start"))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.add_child(grid)
+	var bags: Array = kit.def.get("bags", [])
+	var rkeys: Array = kit.runner_parts.keys()
+	rkeys.sort_custom(func(a, b): return KitPlan.runner_letter_of(kit.def, (kit.runner_parts[a] as Array)[0]) < KitPlan.runner_letter_of(kit.def, (kit.runner_parts[b] as Array)[0]))
+	for rn in rkeys:
+		var letter: String = KitPlan.runner_letter_of(kit.def, (kit.runner_parts[rn] as Array)[0])
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(v)
+		var ids: Array = []
+		for k in kit.runner_parts[rn]:
+			ids.append(String(kit.def["numbers"][k]))
+		ids.sort()
+		_pic(v, {"kind": "runner", "parts": (kit.runner_parts[rn] as Array).duplicate(), "labels": true}, Vector2(270, 120) if not docked else Vector2(130, 70))
+		_lbl(v, "RUNNER %s   (%s)   %d parts\n%s" % [letter, bags[KitPlan.bag_of_runner(kit.def, letter)]["name"] if bags.size() > 0 else "", ids.size(), " ".join(ids)], 11 if not docked else 9)
+
+
+func _step(pg: Dictionary) -> void:
+	var si: int = pg["i"]
+	var m: Kit.Mod = kit.steps()[si]
+	var st: Dictionary = wf.step_state(si) if wf != null else {}
+	var done: bool = st.get("done", false)
+	var bag: String = st.get("bag", "")
+	_content.add_child(_band("STEP %d / %d    %s" % [si + 1, kit.steps().size(), String(m.name).to_upper()], "%s  -  runners %s" % [bag, st.get("runners", "")]))
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.add_child(body)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(left)
+	var big := Vector2(470, 250) if not docked else Vector2(250, 150)
+	if m.in_place:
+		_pic(left, {"kind": "explode", "module": m.name, "labels": true}, big)
+	else:
+		_pic(left, {"kind": "explode", "module": m.name, "labels": true}, big)
+	var tl := HBoxContainer.new()
+	left.add_child(tl)
+	# required parts, with live state
+	for k in m.part_names:
+		var id: String = kit.def["numbers"].get(k, k)
+		var s := "ok" if kit.placed[k] else ("clipped" if kit.cut[k] else "on runner")
+		var chip := PanelContainer.new()
+		var csb := StyleBoxFlat.new()
+		csb.bg_color = Color(0.82, 0.93, 0.82) if kit.placed[k] else (Color(1.0, 0.9, 0.7) if kit.cut[k] else Color(0.9, 0.9, 0.92))
+		csb.set_content_margin_all(5)
+		csb.set_corner_radius_all(4)
+		chip.add_theme_stylebox_override("panel", csb)
+		tl.add_child(chip)
+		_lbl(chip, "%s  %s" % [id, s], 13 if not docked else 10).autowrap_mode = TextServer.AUTOWRAP_OFF
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(340 if not docked else 170, 0)
+	body.add_child(right)
+	_pic(right, {"kind": "attach", "module": m.name}, Vector2(320, 160) if not docked else Vector2(170, 110))
+	var sub := HBoxContainer.new()
+	right.add_child(sub)
+	_pic(sub, {"kind": "module", "module": m.name, "view": "side"}, Vector2(150, 100) if not docked else Vector2(80, 60))
+	var cap := _lbl(sub, "Finished %s\n(side view)" % m.name, 11 if not docked else 9)
+	cap.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var text := ""
+	for stp in kit.def.get("steps", []):
+		if String(stp["module"]).replace(" ", "_") == m.name.replace(" ", "_") or (m.in_place and stp["module"] == "Chassis"):
+			var n := 1
+			for line in stp["text"]:
+				text += "%d. %s\n" % [n, line]
+				n += 1
+	if m.in_place:
+		text += "%d. This is the main model: build it on the stand.\n" % (text.count("\n") + 1)
+	else:
+		text += "%d. Install on the model: the red arrow shows the position.\n" % (text.count("\n") + 1)
+	_lbl(right, text, 12 if not docked else 10)
+	if done:
+		var stamp := _lbl(right, "STEP COMPLETE  -  turn the page", 16 if not docked else 12, Color(0.1, 0.55, 0.2))
+		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_next.modulate = Color(0.6, 1.0, 0.6)
+
+
+func _paint() -> void:
+	_content.add_child(_band("PAINT AND DECALS", "optional finishing"))
+	var h := HBoxContainer.new()
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.add_child(h)
+	var l := VBoxContainer.new()
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	_pic(l, {"kind": "paint", "view": "q", "decals": kit.sticker_total() > 0}, Vector2(470, 330) if not docked else Vector2(230, 160))
+	var r := VBoxContainer.new()
+	r.custom_minimum_size = Vector2(340 if not docked else 190, 0)
+	h.add_child(r)
+	_lbl(r, "PAINT ZONES (colours match the diagram)", 13, ORANGE)
+	var pal := ["F58C40", "59A6F2", "80CC73", "D973BF", "F2D94D"]
+	var gi := 0
+	for stp in kit.paint_steps():
+		_lbl(r, "%d. %s" % [gi + 1, stp["name"]], 14)
+		gi += 1
+	_lbl(r, "\nIn the paint booth: sweep the airbrush over the glowing parts until they take their real colours.", 12)
+	if kit.sticker_total() > 0:
+		_lbl(r, "\nDECALS (numbered on the diagram)", 13, ORANGE)
+		for i in kit.sticker_total():
+			_lbl(r, "%d. %s" % [i + 1, kit.sticker_label(i)], 12)
+	_lbl(r, "\nThe kit is finished when the last coat is dry. Take a photo!", 12, ORANGE)

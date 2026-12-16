@@ -30,6 +30,13 @@ var _hover: Node3D
 var _manual_label: RichTextLabel
 var _probe := false          # ?probe=1: publish a small state snapshot to window.kbs for the browser playtest bot
 var _probe_t := 0.0
+var wf: Workflow
+var _hud_root: Control
+var _hud_margin: Control
+var _hud_manual_panel: Control
+var _hud_help_bar: Control
+var _mat_rect := Rect2()
+var _status_timer: Timer
 var bench_node: Node3D
 var _align_label: Label
 var _hand_button: Button
@@ -108,7 +115,8 @@ func _fill_shop() -> void:
 		var owned := economy.has_kit(id)
 		var can := economy.followers >= need and economy.money >= price
 		if owned:
-			b.text = "%s\n%s" % [d["title"], d["blurb"]]
+			var resume := "   [resume build]" if d.get("workflow", false) and Workflow.save_exists(id) else ""
+			b.text = "%s%s\n%s" % [d["title"], resume, d["blurb"]]
 		else:
 			b.text = "%s   -   BUY $%d%s\n%s" % [d["title"], price, ("  (needs %d followers)" % need) if economy.followers < need else "", d["blurb"]]
 			b.modulate = Color(1, 1, 1) if can else Color(1, 1, 1, 0.55)
@@ -142,6 +150,8 @@ func _fill_shop() -> void:
 
 func _start(id: String) -> void:
 	def = KitDefs.get_def(id)
+	if def.get("workflow", false):
+		KitPlan.make(def)
 	_build_kit()
 	_build_hud()
 	studio = Studio.new()
@@ -155,6 +165,8 @@ func _start(id: String) -> void:
 	add_child(feed)
 	feed.setup(economy)
 	feed.closed.connect(func(): _hud.visible = true)
+	if def.get("workflow", false):
+		_setup_workflow()
 	_refresh_hud()
 
 
@@ -211,7 +223,16 @@ func _build_kit() -> void:
 	if def["stickers"] != "":
 		kit.sticker_scene = load(def["stickers"])
 	kit.marker_data = JSON.parse_string(def["markers"])
-	kit.setup(load(def["assembled"]), load(def["flat"]), TRAY_ANCHOR)
+	var anchor := TRAY_ANCHOR
+	if def.get("workflow", false):
+		kit.workflow = true
+		var ms: Vector2 = def["mat_size"]
+		var x0 := 14.0
+		var z0 := 1.0
+		anchor = Vector3(x0 + ms.x, 0.2, z0 + ms.y)
+		_mat_rect = Rect2(x0 - 1.0, z0 - 1.0, ms.x + 2.0, ms.y + 2.0)
+		kit.prep_origin = Vector3(_mat_rect.get_center().x + 4.8, 0.25, -7.5)
+	kit.setup(load(def["assembled"]), load(def["flat"]), anchor)
 	kit.part_placed.connect(_on_part_placed)
 	kit.module_completed.connect(_on_module_completed)
 	kit.module_attached.connect(_on_module_attached)
@@ -223,6 +244,11 @@ func _build_kit() -> void:
 	# Backing board behind the tray so the parts read clearly.
 	var b := kit.tray_bounds
 	_tray_board = MeshInstance3D.new()
+	if kit.flat_layout:
+		_tray_board.mesh = BoxMesh.new()
+		_tray_board.visible = false
+		_build_bench(b)
+		return
 	var box := BoxMesh.new()
 	box.size = Vector3(b.size.x + 1.5, b.size.y + 1.5, 0.1)
 	_tray_board.mesh = box
@@ -245,6 +271,56 @@ func _build_kit() -> void:
 	var ov := _overview()
 	rig.target = ov[0]
 	rig.distance = ov[1]
+
+
+func _build_bench(_b: AABB) -> void:
+	var bench := Workshop.new()
+	add_child(bench)
+	bench_node = bench
+	bench.build(Rect2(-16.0, -14.0, _mat_rect.end.x + 4.0 + 16.0, _mat_rect.end.y + 1.0 + 14.0))
+	rig.target = Vector3(0, 0, 0)
+	rig.distance = 30.0
+
+
+func _setup_workflow() -> void:
+	wf = Workflow.new()
+	wf.name = "Workflow"
+	add_child(wf)
+	var rect := Rect2(-16.0, -14.0, _mat_rect.end.x + 4.0 + 16.0, _mat_rect.end.y + 1.0 + 14.0)
+	var tray_c := kit.prep_origin + Vector3(-4.8, 0.0, 1.4)
+	wf.setup(self, kit, rig, def, _hud_root, _mat_rect, tray_c, Vector3(rect.end.x + 5.0, 0.0, rect.position.y + 10.0))
+	_hud_margin.visible = false
+	_hud_manual_panel.visible = false
+	_hud_help_bar.visible = false
+	# followers / money as a small pill, everything else lives in the manual, the runners and the model
+	var pill := PanelContainer.new()
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.position = Vector2(12, 10)
+	pill.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.07, 0.09, 0.8), 8, 8))
+	_hud_root.add_child(pill)
+	_stats_label.reparent(pill)
+	_stats_label.add_theme_font_size_override("font_size", 14)
+	wf.add_tool_button("Photo", func(): if kit.is_complete() and not kit.finish_pending(): _on_photo() else: _set_status("Finish the build and the paint first"))
+	wf.add_tool_button("Paint (P)", _on_paint_toggle)
+	wf.add_tool_button("Style (C)", _on_style_cycle)
+	wf.add_tool_button("Hand (B)", _on_hand_toggle)
+	wf.add_tool_button("Menu", _change_kit)
+	wf.add_tool_button("Start over", func():
+		wf.clear_save()
+		KitDefs.selected = def["id"]
+		get_tree().reload_current_scene())
+	_status_timer = Timer.new()
+	_status_timer.one_shot = true
+	_status_timer.wait_time = 5.0
+	_status_timer.timeout.connect(func(): wf.refresh_coach())
+	add_child(_status_timer)
+	if not wf.load_save():
+		wf.go_view("box", true)
+		wf.refresh_coach()
+
+
+func _rig_on() -> void:
+	rig.enabled = (wf == null) or wf.view == "inspect" or wf.view == "paint"
 
 
 func _focus_stage() -> void:
@@ -310,9 +386,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.pressed:
 			var n := kit.pick(rig.camera, event.position)
+			if wf != null:
+				if wf.manual.visible and not wf.manual.docked:
+					return
+				if n == null:
+					if wf.click_world(rig.camera, event.position) or wf.click_booklet_on_table(rig.camera, event.position):
+						return
+				elif n is MeshInstance3D and not kit.cut[String(n.name)]:
+					if kit.can_clip(n):
+						kit.snip(n)
+						_hover = n
+						_set_status("SNIP! Clipped %s - it goes to the prepared-parts tray" % def["numbers"].get(String(n.name), ""))
+					else:
+						_set_status(kit.why_not_clip(n))
+					return
 			if n != null and not kit.is_unlocked(n):
 				_hover = n
-				_set_status("Not in this step - follow the manual (or switch Guided off with G)")
+				_set_status("Not in this step - follow the manual" if wf != null else "Not in this step - follow the manual (or switch Guided off with G)")
 			elif n != null and n is MeshInstance3D and not kit.is_cut(n):
 				kit.snip(n)
 				_hover = n
@@ -326,7 +416,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					else ("Carrying the %s: turn it the right way round (right-drag, Q/E, R assists) and push it onto the model" % kit.module_name_of(n)))
 		elif kit.is_dragging():
 			var held := kit.dragged()
-			rig.enabled = true
+			_rig_on()
 			if kit.end_drag():
 				_set_status("Snapped!")
 			elif kit.last_snap_fail != "":
@@ -348,6 +438,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if h != null:
 				_hover = h
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if wf != null and wf.key(event):
+			return
 		match event.keycode:
 			KEY_1: _focus_stage()
 			KEY_2: _focus_tray()
@@ -376,17 +468,19 @@ func _build_hud() -> void:
 	add_child(canvas)
 	_hud = canvas
 	var root_ui := Control.new()
-	root_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_ui.theme = _make_theme()
 	canvas.add_child(root_ui)
 	var hud_parent: Control = root_ui
+	_hud_root = root_ui
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 12)
 	margin.add_theme_constant_override("margin_top", 12)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_parent.add_child(margin)
+	_hud_margin = margin
 	var top_panel := PanelContainer.new()
 	top_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.09, 0.11, 0.82), 10, 12))
@@ -488,6 +582,7 @@ func _build_hud() -> void:
 	_manual_label.add_theme_color_override("default_color", Color(0.1, 0.1, 0.12))
 	panel.add_child(_manual_label)
 	hud_parent.add_child(panel)
+	_hud_manual_panel = panel
 	kit.step_changed.connect(_refresh_manual)
 	kit.part_cut.connect(func(_k): _refresh_manual())
 	kit.part_placed.connect(func(_k, _a, _b): _refresh_manual())
@@ -503,6 +598,7 @@ func _build_hud() -> void:
 	bar.offset_top = -34
 	bar.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.07, 0.09, 0.85), 0, 8))
 	hud_parent.add_child(bar)
+	_hud_help_bar = bar
 	var bh := HBoxContainer.new()
 	bh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(bh)
@@ -587,7 +683,17 @@ func _publish_probe() -> void:
 		var h := kit.dragged()
 		d["held_angle"] = kit.align_angle_deg(h)
 		d["held_at"] = _scr(kit.subject_center(h))
-	var m := kit.current_module()
+	if wf != null:
+		var bx := wf.box
+		var bag_at: Array = []
+		for bg in bx._bags:
+			bag_at.append(_scr(bg.global_position))
+		d["wf"] = {"view": wf.view, "lid": bx.lid_open, "booklet": bx.booklet_taken, "bags": bx.bag_state, "step": wf.active_step, "manual": wf.manual.visible,
+			"docked": wf.manual.docked, "page": wf.manual.index, "coach": wf.coach.text, "lid_at": _scr(bx.global_position + Vector3(0, 6.0, 0)),
+			"booklet_at": _scr(bx.booklet_world_pos()), "bag_at": bag_at,
+			"next_btn": [int(wf.manual._next.get_global_rect().get_center().x), int(wf.manual._next.get_global_rect().get_center().y)],
+			"prev_btn": [int(wf.manual._prev.get_global_rect().get_center().x), int(wf.manual._prev.get_global_rect().get_center().y)]}
+	var m := wf.current_step_module() if wf != null else kit.current_module()
 	if m != null:
 		d["module"] = m.name
 		d["unit"] = {}
@@ -609,7 +715,7 @@ func _publish_probe() -> void:
 
 
 func _on_auto_seated(n: Node3D) -> void:
-	rig.enabled = true
+	_rig_on()
 	_hover = n
 
 
@@ -778,6 +884,9 @@ func _refresh_hud() -> void:
 
 func _set_status(text: String) -> void:
 	_status_label.text = text
+	if wf != null and wf.coach != null:
+		wf.coach.text = text
+		_status_timer.start()
 
 
 # ---------------------------------------------------------------- events
@@ -800,6 +909,11 @@ func _on_module_attached(module_name: String, _count: int, _total: int) -> void:
 func _on_kit_completed() -> void:
 	_set_status("Kit complete! Now paint it: sweep the mouse over the glowing parts (hold left button)" if kit.finish_pending() else "Kit complete! Take a photo to post it.")
 	_refresh_hud()
+	if wf != null:
+		wf.go_view("paint" if kit.finish_pending() else "main", true)
+		wf.manual.close_book()
+		_rig_on()
+		return
 	_focus_finish() if kit.finish_pending() else _focus_stage()
 
 

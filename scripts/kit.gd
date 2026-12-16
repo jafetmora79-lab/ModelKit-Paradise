@@ -101,11 +101,16 @@ var _ghost: MeshInstance3D
 var _highlighted: Mod
 var _tweens: Dictionary = {}
 var cut: Dictionary = {}          # String -> bool (clipped off the sprue)
+var runner_color: Dictionary = {}  # runner key -> Color (moulded plastic colour)
+var plastic_mode: bool:
+	get:
+		return workflow and flat_layout   # unpainted parts show their runner's plastic colour until painted
 var _gates: Dictionary = {}       # String -> Array[MeshInstance3D]
 var guided := true                # manual mode: only the current step's parts can be used
 var _lock_mat: StandardMaterial3D
 var _snip_player: AudioStreamPlayer
 const STEP_ORDER := ["Body", "Head", "Front Leg L", "Front Leg R", "Hind Leg L", "Hind Leg R", "Tail", "Pod L", "Pod R"]
+signal gate_clipped(key: String)
 signal part_cut(part_name: String)
 signal paint_changed()
 var sticker_scene: PackedScene
@@ -1093,27 +1098,71 @@ func _build_sprue() -> void:
 		if not runner_parts.has(rn):
 			runner_parts[rn] = []
 		(runner_parts[rn] as Array).append(k)
+	if flat_layout:
+		_build_moulded_runners(sprue, runner_of)
+	else:
+		_build_wire_runners(sprue, plastic, runner_of, rbox)
+	_snip_player = AudioStreamPlayer.new()
+	_snip_player.stream = _make_snip_sound()
+	_snip_player.volume_db = -4.0
+	add_child(_snip_player)
+	if workflow:
+		for rn in runner_nodes:
+			set_runner_visible(rn, false)
+	_refresh_locks()
+
+
+## Injection-moulded runners (flat layout on the cutting mat): see RunnerBuilder.
+func _build_moulded_runners(sprue: Node3D, runner_of: Dictionary) -> void:
+	var by_runner := {}
+	for k in parts:
+		var rn: String = runner_of.get(k, k)
+		if not by_runner.has(rn):
+			by_runner[rn] = []
+		(by_runner[rn] as Array).append(k)
+	var marks := {}
+	for d in marker_data:
+		var pb: Array = d["p"]
+		var world := Vector3(pb[0], pb[2], -pb[1])
+		for side in ["a", "b"]:
+			var k := String(d[side])
+			if parts.has(k) and targets.has(k):
+				var local: Vector3 = (targets[k] as Transform3D).affine_inverse() * world
+				if not marks.has(k):
+					marks[k] = []
+				(marks[k] as Array).append((tray_xf[k] as Transform3D) * local)
+	var bbs := {}
+	for k in parts:
+		bbs[k] = (tray_xf[k] as Transform3D) * (parts[k] as MeshInstance3D).get_aabb()
+	var idx := 0
+	for rn in by_runner:
+		var letter: String = String(def.get("runners", {}).get(rn, {}).get("letter", rn))
+		var color := RunnerBuilder.plastic_color(def, String(rn), idx)
+		idx += 1
+		var res := RunnerBuilder.build(sprue, String(rn), letter, by_runner[rn], bbs, parts, tray_xf, marks, def.get("numbers", {}), color)
+		runner_nodes[rn] = res["group"]
+		runner_color[rn] = color
+		for k in by_runner[rn]:
+			_gates[k] = res["gates"][k]
+			cut[k] = false
+			if plastic_mode:
+				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color)
+
+
+func _build_wire_runners(sprue: Node3D, plastic: Material, runner_of: Dictionary, rbox: Dictionary) -> void:
 	var t := 0.07
 	var pad := 0.25
 	for rn in rbox:
-		# one rectangular frame per runner (a single frame per part for kits without runner data)
 		var rb := (rbox[rn] as AABB).grow(pad)
 		var c := rb.get_center()
 		var group := Node3D.new()
 		group.name = "Runner_" + String(rn).replace(" ", "_")
 		sprue.add_child(group)
 		runner_nodes[rn] = group
-		if flat_layout:
-			var y := rb.position.y + rb.size.y * 0.5
-			_bar(group, plastic, Vector3(c.x, y, rb.end.z), Vector3(rb.size.x + t, t, t))
-			_bar(group, plastic, Vector3(c.x, y, rb.position.z), Vector3(rb.size.x + t, t, t))
-			_bar(group, plastic, Vector3(rb.end.x, y, c.z), Vector3(t, t, rb.size.z))
-			_bar(group, plastic, Vector3(rb.position.x, y, c.z), Vector3(t, t, rb.size.z))
-		else:
-			_bar(group, plastic, Vector3(c.x, rb.end.y, c.z), Vector3(rb.size.x + t, t, t))
-			_bar(group, plastic, Vector3(c.x, rb.position.y, c.z), Vector3(rb.size.x + t, t, t))
-			_bar(group, plastic, Vector3(rb.end.x, c.y, c.z), Vector3(t, rb.size.y, t))
-			_bar(group, plastic, Vector3(rb.position.x, c.y, c.z), Vector3(t, rb.size.y, t))
+		_bar(group, plastic, Vector3(c.x, rb.end.y, c.z), Vector3(rb.size.x + t, t, t))
+		_bar(group, plastic, Vector3(c.x, rb.position.y, c.z), Vector3(rb.size.x + t, t, t))
+		_bar(group, plastic, Vector3(rb.end.x, c.y, c.z), Vector3(t, rb.size.y, t))
+		_bar(group, plastic, Vector3(rb.position.x, c.y, c.z), Vector3(t, rb.size.y, t))
 	for k in parts:
 		var mi := parts[k] as MeshInstance3D
 		var bb := (tray_xf[k] as Transform3D) * mi.get_aabb()
@@ -1121,19 +1170,12 @@ func _build_sprue() -> void:
 		var rkey: String = runner_of.get(k, k)
 		var rb := (rbox[rkey] as AABB).grow(pad)
 		var group := runner_nodes[rkey] as Node3D
-		# gates: short plastic stalks joining the part to the runner frame
-		var gl: Array[MeshInstance3D] = []
-		if flat_layout:
-			var up := rb.end.z - bb.end.z
-			var dn := bb.position.z - rb.position.z
-			var y := rb.position.y + rb.size.y * 0.5
-			gl.append(_bar(group, plastic, Vector3(c.x, y, bb.end.z + up / 2.0), Vector3(t * 1.3, t * 1.3, maxf(up, 0.05))))
-			gl.append(_bar(group, plastic, Vector3(c.x, y, bb.position.z - dn / 2.0), Vector3(t * 1.3, t * 1.3, maxf(dn, 0.05))))
-		else:
-			var up2 := rb.end.y - bb.end.y
-			var dn2 := bb.position.y - rb.position.y
-			gl.append(_bar(group, plastic, Vector3(c.x, bb.end.y + up2 / 2.0, c.z), Vector3(t * 1.3, maxf(up2, 0.05), t * 1.3)))
-			gl.append(_bar(group, plastic, Vector3(c.x, bb.position.y - dn2 / 2.0, c.z), Vector3(t * 1.3, maxf(dn2, 0.05), t * 1.3)))
+		var gl: Array = []
+		var up2 := rb.end.y - bb.end.y
+		var dn2 := bb.position.y - rb.position.y
+		for pair in [[bb.end.y + up2 / 2.0, up2], [bb.position.y - dn2 / 2.0, dn2]]:
+			var g := _bar(group, plastic, Vector3(c.x, pair[0], c.z), Vector3(t * 1.3, maxf(pair[1], 0.05), t * 1.3))
+			gl.append({"rail": g, "part": null, "cut": false})
 		_gates[k] = gl
 		cut[k] = false
 		if def.get("numbers", {}).has(k):
@@ -1145,20 +1187,9 @@ func _build_sprue() -> void:
 			lb.outline_size = 10
 			lb.no_depth_test = true
 			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			if flat_layout:
-				lb.position = Vector3(c.x, bb.end.y + 0.9, c.z)
-			else:
-				lb.position = Vector3(c.x, bb.position.y - 0.0, c.z + 0.3)
+			lb.position = Vector3(c.x, bb.position.y, c.z + 0.3)
 			group.add_child(lb)
 			_num_labels[k] = lb
-	_snip_player = AudioStreamPlayer.new()
-	_snip_player.stream = _make_snip_sound()
-	_snip_player.volume_db = -4.0
-	add_child(_snip_player)
-	if workflow:
-		for rn in runner_nodes:
-			set_runner_visible(rn, false)
-	_refresh_locks()
 
 
 ## Show or hide a whole runner (frame, gates, labels and its still-attached parts).
@@ -1398,18 +1429,78 @@ func prep_pose(key: String) -> Transform3D:
 	return xf
 
 
+func _plastic_override(k: String) -> Material:
+	if not plastic_mode:
+		return null
+	var rn := runner_of_part(k)
+	return RunnerBuilder.plastic_material(runner_color.get(rn, Color(0.7, 0.72, 0.75)))
+
+
+## Gate pick: a ray against the gate stalks (physics layer 5) that is not blocked by a part in front of them.
+func pick_gate(cam: Camera3D, screen_pos: Vector2) -> Dictionary:
+	var from := cam.project_ray_origin(screen_pos)
+	var to := from + cam.project_ray_normal(screen_pos) * 500.0
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 16
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or not (hit["collider"] as Node).has_meta("gate_part"):
+		return {}
+	var body := hit["collider"] as Node
+	return {"part": String(body.get_meta("gate_part")), "idx": int(body.get_meta("gate_idx"))}
+
+
+## Number of gates still joining a part to its runner.
+func gates_left(key: String) -> int:
+	var n := 0
+	for g in _gates.get(key, []):
+		if not g["cut"]:
+			n += 1
+	return n
+
+
+## Nippers on one gate. The part is only free once every gate is cut. Returns true if a gate was cut.
+func clip_gate(key: String, idx: int) -> bool:
+	if cut.get(key, true) or not _gates.has(key):
+		return false
+	var gl: Array = _gates[key]
+	if idx < 0 or idx >= gl.size() or gl[idx]["cut"]:
+		return false
+	_cut_gate_visual(gl[idx])
+	if _snip_player:
+		_snip_player.play()
+	if gates_left(key) == 0:
+		snip(parts[key] as Node3D)
+	else:
+		gate_clipped.emit(key)
+	return true
+
+
+func _cut_gate_visual(g: Dictionary) -> void:
+	g["cut"] = true
+	var rail = g.get("rail")
+	var ph = g.get("part")
+	for n in [rail, ph]:
+		if n != null and is_instance_valid(n):
+			for c in n.get_children():
+				if c is StaticBody3D:
+					c.queue_free()
+	if rail != null and is_instance_valid(rail):
+		if ph == null:                 # old wire runners: the whole bar disappears
+			var tw := create_tween()
+			tw.tween_property(rail, "scale", Vector3(0.01, 0.01, 0.01), 0.12)
+			tw.tween_callback(rail.queue_free)
+		else:
+			create_tween().tween_property(rail, "scale:y", 0.4, 0.1)
+	if ph != null and is_instance_valid(ph):
+		create_tween().tween_property(ph, "scale:y", 0.18, 0.1)    # the nub left on the part
+
+
 func _free_gates(key: String, animate := false) -> void:
 	if not _gates.has(key):
 		return
 	for g in _gates[key]:
-		if not is_instance_valid(g):
-			continue
-		if animate:
-			var tw := create_tween()
-			tw.tween_property(g, "scale", Vector3(0.01, 0.01, 0.01), 0.12)
-			tw.tween_callback(g.queue_free)
-		else:
-			g.queue_free()
+		if not g["cut"]:
+			_cut_gate_visual(g)
 	_gates.erase(key)
 
 
@@ -1588,7 +1679,7 @@ func set_paint_enabled(on: bool) -> void:
 			_paint_prog[k] = 0.0
 			(_paint_mats[k] as ShaderMaterial).set_shader_parameter("prog", 0.0)
 	for k in parts:
-		(parts[k] as MeshInstance3D).material_override = _paint_mats[k] if on else null
+		(parts[k] as MeshInstance3D).material_override = _paint_mats[k] if on else _plastic_override(k)
 	_paint_refresh()
 
 

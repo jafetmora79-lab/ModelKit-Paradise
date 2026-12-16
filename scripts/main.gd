@@ -392,6 +392,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				_set_status("Click the blinking sticker spot on the model")
 			return
 		if event.pressed:
+			if wf != null and kit.flat_layout and not (wf.manual.visible and not wf.manual.docked):
+				var gh := kit.pick_gate(rig.camera, event.position)
+				if not gh.is_empty():
+					var gp: Node3D = kit.parts[gh["part"]]
+					if kit.can_clip(gp):
+						kit.clip_gate(gh["part"], gh["idx"])
+						var left: int = kit.gates_left(gh["part"]) if not kit.cut[gh["part"]] else 0
+						var nid: String = def["numbers"].get(gh["part"], "")
+						_set_status(("SNIP! Clipped %s - it goes to the prepared-parts tray" % nid) if left == 0 else ("Clipped one gate of %s - %d more to go" % [nid, left]))
+					else:
+						_set_status(kit.why_not_clip(gp))
+					return
 			var n := kit.pick(rig.camera, event.position)
 			if wf != null:
 				if wf.manual.visible and not wf.manual.docked:
@@ -400,7 +412,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					if wf.click_world(rig.camera, event.position) or wf.click_booklet_on_table(rig.camera, event.position):
 						return
 				elif n is MeshInstance3D and not kit.cut[String(n.name)]:
-					if kit.can_clip(n):
+					if kit.can_clip(n) and kit.flat_layout:
+						_set_status("Clip the gates (the thin plastic stalks) with the nippers: %d left on this piece" % kit.gates_left(String(n.name)))
+					elif kit.can_clip(n):
 						kit.snip(n)
 						_hover = n
 						_set_status("SNIP! Clipped %s - it goes to the prepared-parts tray" % def["numbers"].get(String(n.name), ""))

@@ -7,7 +7,7 @@ extends RefCounted
 
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const RUNNER_W := 9.0          # packing width of one runner, world units
-const GAP := 0.7
+const GAP := 1.7
 
 
 ## Adds def["numbers"], ["runners"], ["steps"], ["bags"], ["layout"] (key -> Vector2 on the mat) and ["mat_size"].

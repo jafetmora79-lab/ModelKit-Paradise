@@ -263,16 +263,17 @@ func _box_shapes(o: PhysObj, closed: bool) -> void:
 	for c in o.get_children():
 		if c is CollisionShape3D:
 			c.free()
-	var w := BoxScene.BOX_W
-	var d := BoxScene.BOX_D
+	var w := box.box_w
+	var d := box.box_d
 	if closed:
-		o.add_box(Vector3(0, 2.7, 0), Vector3(w + 0.3, 5.4, d + 0.6))
+		o.add_box(Vector3(0, box.box_h / 2.0 + 0.2, 0), Vector3(w + 0.3, box.box_h + 0.4, d + 0.6))
 		o.mass = 6.0
 		return
 	o.add_box(Vector3(0, 0.15, 0), Vector3(w, 0.3, d))
+	var wall := 1.9 * box.box_h / BoxScene.BOX_H
 	for s in [-1.0, 1.0]:
-		o.add_box(Vector3(0, 1.0, s * (d / 2.0 - 0.15)), Vector3(w, 1.9, 0.3))
-		o.add_box(Vector3(s * (w / 2.0 - 0.15), 1.0, 0), Vector3(0.3, 1.9, d))
+		o.add_box(Vector3(0, wall / 2.0, s * (d / 2.0 - 0.15)), Vector3(w, wall, 0.3))
+		o.add_box(Vector3(s * (w / 2.0 - 0.15), wall / 2.0, 0), Vector3(0.3, wall, d))
 	o.mass = 3.0
 
 
@@ -293,7 +294,7 @@ func _stow_contents(hide: bool) -> void:
 		if p == bx or p.kind == "lid" or p == _held:
 			continue
 		var l := inv * p.global_position
-		if absf(l.x) < BoxScene.BOX_W / 2.0 and absf(l.z) < BoxScene.BOX_D / 2.0 and l.y > -0.5 and l.y < 5.0:
+		if absf(l.x) < box.box_w / 2.0 and absf(l.z) < box.box_d / 2.0 and l.y > -0.5 and l.y < box.box_h + 0.5:
 			_stow(p, inv * p.global_transform)
 			p.visible = not hide
 
@@ -323,16 +324,16 @@ func take_lid() -> PhysObj:
 	var bx := _objs["box"] as PhysObj
 	var lid := _make("lid", "lid", 1.2, 0.02, 0.8, "cardboard")
 	lid.flat_only = true
-	lid.global_transform = bx.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 6.0, 0))     # clear of the tray walls
+	lid.global_transform = bx.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, box.box_h + 1.0, 0))     # clear of the tray walls
 	box._lid.reparent(lid, false)
-	box._lid.transform = Transform3D(Basis.IDENTITY, Vector3(0, -2.7, 0))
+	box._lid.transform = Transform3D(Basis.IDENTITY, Vector3(0, -box.box_h / 2.0 - 0.2, 0))
 	box._set_clickable(box._lid, false)
-	var w := BoxScene.BOX_W + 0.3
-	var d := BoxScene.BOX_D + 0.6
-	lid.add_box(Vector3(0, 2.55, 0), Vector3(w, 0.3, d))
+	var w := box.box_w + 0.3
+	var d := box.box_d + 0.6
+	lid.add_box(Vector3(0, box.box_h / 2.0 + 0.05, 0), Vector3(w, 0.3, d))
 	for s in [-1.0, 1.0]:
-		lid.add_box(Vector3(0, 0, s * (d / 2.0 - 0.1)), Vector3(w, 5.0, 0.2))
-		lid.add_box(Vector3(s * (w / 2.0 - 0.1), 0, 0), Vector3(0.2, 5.0, d - 0.6))
+		lid.add_box(Vector3(0, 0, s * (d / 2.0 - 0.1)), Vector3(w, box.box_h, 0.2))
+		lid.add_box(Vector3(s * (w / 2.0 - 0.1), 0, 0), Vector3(0.2, box.box_h, d - 0.6))
 	lid_on = false
 	box.lid_open = true
 	_box_shapes(bx, false)
@@ -381,7 +382,7 @@ func take_bag(i: int) -> PhysObj:
 	o.global_transform = Transform3D(node.global_basis.orthonormalized(), node.global_position)
 	node.reparent(o, true)
 	box._set_clickable(node, false)
-	o.add_box(Vector3(0, 0.05, 0), Vector3(box.bag_width(i), 0.66, box.bag_half(i) * 2.0))
+	o.add_box(Vector3(0, BagDrape.FLOOR + box.bag_thickness(i) / 2.0, 0), Vector3(box.bag_width(i), box.bag_thickness(i), box.bag_half(i) * 2.0))
 	if box.bag_state[i] == "box":
 		box.bag_state[i] = "table"
 	box.play_crinkle()
@@ -451,7 +452,7 @@ func _on_runner_taken(i: int, rn: String) -> void:
 	var start := Transform3D(from.basis.orthonormalized(), from * centre)
 	var bag := box.bag_node(i)
 	var out := bag.global_basis.z.normalized()
-	var reach := box.bag_half(i) + 3.0 + 3.0 * (box.bag_out[i] as Array).size()
+	var reach := box.bag_half(i) * 2.0 + 3.0 + 2.0 * (box.bag_out[i] as Array).size()      # clear of the box
 	var goal := Transform3D(start.basis, bag.global_position + out * reach + Vector3(0, 3.0, 0))
 	goal.origin.x = clampf(goal.origin.x, -HALF_X + 6, HALF_X - 6)
 	goal.origin.z = clampf(goal.origin.z, -HALF_Z + 6, HALF_Z - 6)
@@ -459,11 +460,8 @@ func _on_runner_taken(i: int, rn: String) -> void:
 	o.set_held(true)
 	_ghost_through(o, true)
 	o.global_transform = start
-	var holder := o.get_node("Holder") as Node3D
-	holder.scale = Vector3.ONE * from.basis.get_scale().x
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(o, "global_transform", goal, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(holder, "scale", Vector3.ONE, 0.45)
 	tw.chain().tween_callback(func():
 		_ghost_through(o, false)
 		o.set_held(false))
@@ -768,7 +766,7 @@ func go_view(v: String, _force := false) -> void:
 
 
 func _inspect(o: PhysObj) -> void:
-	var reach: float = {"box": 26.0, "lid": 26.0, "bag": 14.0, "runner": 17.0, "manual": 15.0, "nippers": 8.0}.get(o.kind, 8.0)
+	var reach: float = {"box": 26.0, "lid": 26.0, "bag": 24.0, "runner": 17.0, "manual": 15.0, "nippers": 8.0}.get(o.kind, 8.0)
 	rig.go(o.global_position, reach, rig.yaw, 0.9)
 	if o.kind == "manual":
 		toggle_manual()
@@ -820,7 +818,10 @@ func input(event: InputEvent) -> bool:
 			rig.target.x = clampf(rig.target.x, -HALF_X, HALF_X)
 			rig.target.z = clampf(rig.target.z, -HALF_Z, HALF_Z)
 		elif _held == null and not _press.is_empty() and event.position.distance_to(_press["at"]) > 5.0:
-			_pick_up(_press["obj"])
+			if _press.get("gesture", "") == "" or not _bag_drag(event.position):
+				_pick_up(_press["obj"])
+			else:
+				handling.handle(cam, event)
 		elif _held == null and _press.is_empty():
 			kit.hover_gate(_gate_at(event.position))
 		return true
@@ -891,30 +892,47 @@ func _left_down(event: InputEventMouseButton) -> void:
 		return
 	if o.kind == "box" and lid_on and body.has_meta("act") == false:
 		lid_grab = (hit["normal"] as Vector3).y > 0.6
-	if o.kind == "bag" and _bag_action(o, hit["position"], event):
-		return
-	_press = {"obj": o, "at": event.position, "point": hit["position"], "lid": lid_grab}
+	var gesture := _bag_gesture(o, hit["position"], event.shift_pressed) if o.kind == "bag" else ""
+	_press = {"obj": o, "at": event.position, "lid": lid_grab, "gesture": gesture}
 
 
-## Tearing the seal or sliding a runner out; anywhere else on a bag just moves it.
-func _bag_action(o: PhysObj, point: Vector3, event: InputEventMouseButton) -> bool:
+## A press that could tear the seal or slide a runner out. Which it is (or a plain move) is decided by the drag.
+func _bag_gesture(o: PhysObj, point: Vector3, shift: bool) -> String:
 	var i := int(o.uid.trim_prefix("bag"))
 	var l := box.bag_node(i).to_local(point)
 	var half := box.bag_half(i)
-	var state: String = box.bag_state[i]
-	var tear: bool = state == "table" and l.z > half - 1.8
-	var slide: bool = state == "torn" and absf(l.x) < box.bag_width(i) / 2.0 - 0.5 and l.z > -half + 0.6
-	if not (tear or slide):
+	if shift:
+		return ""
+	if box.bag_state[i] == "table" and l.z > half - 1.5:
+		return "tear"
+	if box.bag_state[i] == "torn" and absf(l.x) < box.bag_width(i) / 2.0 - 0.8 and l.z > -half + 0.8:
+		return "slide"
+	return ""
+
+
+## True when the drag turned out to be a tear or a slide and BagHandling has taken it.
+func _bag_drag(to: Vector2) -> bool:
+	var o := _press["obj"] as PhysObj
+	var gesture: String = _press["gesture"]
+	var i := int(o.uid.trim_prefix("bag"))
+	var node := box.bag_node(i)
+	var y := node.global_position.y + box.bag_top(i)
+	var d := node.global_basis.orthonormalized().inverse() * (_on_plane(to, y) - _on_plane(_press["at"], y))
+	var means_it := absf(d.x) > absf(d.z) if gesture == "tear" else d.z > absf(d.x)
+	if not means_it:
 		return false
 	o.set_held(true)
-	o.collision_layer = PhysObj.LAYER_OBJ
-	handling.handle(rig.camera, event)
+	handling.only = i
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = _press["at"]
+	handling.handle(rig.camera, press)
+	handling.only = -1
 	_bag_mode = handling.mode != ""
 	if not _bag_mode:
 		o.set_held(false)
-		return false
-	_press = {"obj": o, "at": event.position}
-	return true
+	return _bag_mode
 
 
 func _pick_up(o: PhysObj) -> void:
@@ -929,7 +947,7 @@ func _pick_up(o: PhysObj) -> void:
 	o.axis_lock_angular_x = false
 	o.axis_lock_angular_z = false
 	o.set_held(true)
-	_hold_h = clampf(o.global_position.y + 1.4, 1.4, 12.0)
+	_hold_h = clampf(o.global_position.y + 3.0, 3.0, 14.0)
 	var at := _on_plane(_press["at"], _hold_h)
 	_hold_offset = o.global_position - at
 	_hold_offset.y = 0.0

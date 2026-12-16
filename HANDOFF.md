@@ -221,3 +221,9 @@ Test: `godot --headless -s tests/workbench_test.gd -- <kit>` (unbox, cut, plug, 
 **Not verified by anyone:** mouse feel, physics feel, visuals, sounds, web build of this version.
 Known limits: no taking apart once joined; no physical blocking check for insertion order; parts without connector data snap to
 their finished-model neighbours; connections are per part (no half-seated states).
+
+### 2026-12-16 playtest fixes
+- Runners are full size inside and outside the bags; runners stack in a bag, bags pile in the box, and the box is scaled per kit
+  (`BoxScene._layout_box`). Re-bake the films (`tools/bake_bags.gd`) after changing this.
+- A bag moves on any drag (Shift forces it); it tears only on a sideways drag at the sealed end, and a runner slides only on a
+  drag toward the open mouth (`Workbench._bag_gesture` / `_bag_drag`).

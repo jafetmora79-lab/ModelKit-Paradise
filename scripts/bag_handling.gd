@@ -8,6 +8,7 @@ const PULL_OUT := 2.0          # how far a runner has to be slid to come out
 
 var box: BoxScene
 var wf: Node                   # Workbench
+var only := -1                  # the bag the player actually clicked (they can lie on top of each other)
 var mode := ""                 # "" | "carry" | "tear" | "slide" | "discard"
 var bag := -1
 var _runner := -1
@@ -52,6 +53,8 @@ func _inside(i: int, p: Vector3, margin := 0.3) -> bool:
 
 ## The bag under the mouse, or -1.
 func _bag_under(cam: Camera3D, pos: Vector2) -> int:
+	if only >= 0:
+		return only
 	for i in box.bag_state.size():
 		if box.bag_state[i] == "gone":
 			continue
@@ -84,7 +87,7 @@ func _press(cam: Camera3D, pos: Vector2) -> bool:
 		return true
 	bag = i
 	var node := box.bag_node(i)
-	var p := _hit(cam, pos, node.global_position.y + 0.4)
+	var p := _hit(cam, pos, node.global_position.y + box.bag_top(i))
 	_start = p
 	_last = p
 	_crinkle = 0.0

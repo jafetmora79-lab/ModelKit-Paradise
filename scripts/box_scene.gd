@@ -17,6 +17,14 @@ const BOX_D := 11.0
 const BOX_H := 5.0
 const BAG_EDGE := 0.38          # loose film beside the runners
 const CARRY_Y := 7.0
+const STACK_STEP := 1.6          # bags squash into each other a little where they lie on top of one another
+
+var box_w := BOX_W                # this kit's box: big enough for its runners at full size
+var box_h := BOX_H
+var box_d := BOX_D
+var _bag_t: Array[float] = []     # per bag: thickness of the runner stack inside
+var _base_model: Node3D
+var _sleeve_model: Node3D
 const LID_REST := Vector3(0, 0, 0)
 
 var title := "KIT"
@@ -54,16 +62,14 @@ func build(k_title: String, bags: Array) -> void:
 	var card_in := RetailPackage.card_material(Color(0.60, 0.44, 0.27))
 	var wall := 0.22
 	# lower container (Blender prop) plus one divider rib between neighbouring bags
-	Props.spawn(self, "box_base")
-	for i in range(1, bags.size()):
-		var rx := -BOX_W / 2 + 0.6 + (BOX_W - 1.2) * float(i) / bags.size()
-		_slab(self, card_in, Vector3(rx, 0.8, 0), Vector3(0.1, 1.2, BOX_D - 2 * wall))
+	_base_model = Props.spawn(self, "box_base")
 	# outer art box: a printed sleeve around the inner box (the two together are the closed kit). "lid" is its
 	# name in clicks and save data.
 	_lid = Node3D.new()
 	_lid.name = "Sleeve"
 	add_child(_lid)
 	var model := Props.spawn(_lid, "box_sleeve")
+	_sleeve_model = model
 	for face in ["top", "front", "back", "left"]:
 		var mi := model.find_child("print_" + face, true, false) as MeshInstance3D
 		mi.material_override = _std(Color(0.07, 0.09, 0.16), 0.6)
@@ -228,17 +234,10 @@ func runner_proxy(i: int, j: int) -> Node3D:
 
 ## The runner of a torn bag under a bag-local point (the nearest one still inside), or -1.
 func runner_at(i: int, local: Vector3) -> int:
-	var best := -1
-	var best_d := 1e9
-	var list: Array = _bag_proxies[i]
-	for j in list.size():
-		if (bag_out[i] as Array).has(j):
-			continue
-		var z: float = _runner_z[i][j]
-		if absf(local.z - z) < best_d:
-			best_d = absf(local.z - z)
-			best = j
-	return best
+	for j in range((_bag_proxies[i] as Array).size() - 1, -1, -1):
+		if not (bag_out[i] as Array).has(j):
+			return j
+	return -1
 
 
 ## The strip is off: the bag is open, its runners still inside.
@@ -451,6 +450,7 @@ func fill_bags(kit: Kit) -> void:
 	_bag_proxies.clear()
 	_proxy_parts.clear()
 	_bag_half.clear()
+	_bag_t.clear()
 	_runner_z.clear()
 	var baked := "res://assets/bags/%s.res" % kit_id
 	_drapes = load(baked) as BagDrape if ResourceLoader.exists(baked) else null
@@ -459,7 +459,6 @@ func fill_bags(kit: Kit) -> void:
 		var zs: Array = []
 		var letters: Array = bags_def[i]["runners"]
 		var found: Array = []        # [runner name, bounds, scale]
-		var comp := (BOX_W - 1.6) / bags_def.size() - 0.3      # box compartment the bag has to fit
 		for letter in letters:
 			var rn := ""
 			for r in kit.runner_nodes:
@@ -477,24 +476,23 @@ func fill_bags(kit: Kit) -> void:
 				var b: AABB = (m[1] as Transform3D) * (m[0] as Mesh).get_aabb()
 				bb = b if first else bb.merge(b)
 				first = false
-			found.append([rn, bb, minf((comp - 0.9) / bb.size.x, 4.2 / bb.size.z)])
+			found.append([rn, bb, 1.0])             # full size: the same runner in the bag and on the bench
 		# the bag is cut to its contents: a margin at the sides, a seal at the far end and room for the tear strip
 		var wide := 1.0
 		var long := 0.0
 		for f in found:
 			wide = maxf(wide, (f[1] as AABB).size.x * float(f[2]))
-			long += (f[1] as AABB).size.z * float(f[2])
-		_bag_w[i] = minf(wide + 2.0 * BAG_EDGE, comp)
-		var half := (long + 0.15 * maxi(found.size() - 1, 0) + 0.45 + 0.95) / 2.0
+			long = maxf(long, (f[1] as AABB).size.z)        # runners lie on top of one another
+		_bag_w[i] = wide + 2.0 * BAG_EDGE
+		var half := (long + 0.45 + 0.95) / 2.0
 		_bag_half.append(half)
-		var z_at := -half + 0.45
+		var y_at := BagDrape.FLOOR + 0.04
 		for f in found:
 			var rn: String = f[0]
 			var bb: AABB = f[1]
 			var sc: float = f[2]
 			var depth := bb.size.z * sc
-			var z := z_at + depth / 2.0
-			z_at += depth + 0.15
+			var z := -half + 0.45 + depth / 2.0
 			zs.append(z)
 			var proxy := Node3D.new()
 			proxy.name = "Runner_" + rn
@@ -502,7 +500,7 @@ func fill_bags(kit: Kit) -> void:
 			var c := bb.get_center()
 			proxy.rotation.y = PI             # keep the runner's numbers the right way up inside the turned bag
 			# lying on the back sheet
-			proxy.position = Vector3(c.x * sc, BagDrape.FLOOR + 0.04 - bb.position.y * sc, z + c.z * sc)
+			proxy.position = Vector3(c.x * sc, y_at - bb.position.y, z + c.z * sc)
 			(_bags[i] as Node3D).add_child(proxy)
 			var g := (kit.runner_nodes[rn] as Node3D).duplicate() as Node3D
 			g.position = Vector3.ZERO
@@ -522,12 +520,59 @@ func fill_bags(kit: Kit) -> void:
 						gd.transform = _rel(ch as Node3D, src, d)
 			_strip(proxy)
 			list.append(proxy)
+			y_at += bb.size.y + 0.02
+		_bag_t.append(maxf(y_at - BagDrape.FLOOR, 0.6))
 		_bag_proxies.append(list)
 		_runner_z.append(zs)
 		_make_shell(i)
 		if bag_state[i] == "open" or bag_state[i] == "gone":
 			for pr in list:
 				(pr as Node3D).visible = false
+	_layout_box()
+
+
+## Box sized to the biggest bag (same proportions on top, so the art is not squashed), bags piled inside.
+func _layout_box() -> void:
+	var need_len := 0.0
+	var need_wide := 0.0
+	var pile := 0.0
+	for i in bags_def.size():
+		need_len = maxf(need_len, _bag_half[i] * 2.0)
+		need_wide = maxf(need_wide, _bag_w[i])
+		pile += minf(_bag_t[i], STACK_STEP)
+	var k := maxf(1.0, maxf((need_len + 1.0) / BOX_W, (need_wide + 1.0) / BOX_D))
+	box_w = BOX_W * k
+	box_d = BOX_D * k
+	box_h = maxf(BOX_H, pile + 2.0)
+	var s := Vector3(k, box_h / BOX_H, k)
+	_base_model.scale = s
+	_sleeve_model.scale = s
+	_set_click(_lid, Vector3(0, box_h / 2 + 0.1, 0), Vector3(box_w + 0.3, box_h + 0.6, box_d + 0.6))
+	var y := 0.6
+	for i in range(bags_def.size() - 1, -1, -1):          # bag 1 ends up on top
+		var bag := _bags[i]
+		bag.position = Vector3(0, y - BagDrape.FLOOR, 0)
+		bag.rotation.y = -PI / 2.0                        # long side along the box, mouth toward mid-bench
+		y += minf(_bag_t[i], STACK_STEP)
+		_set_click(bag, Vector3(0, BagDrape.FLOOR + _bag_t[i] / 2.0, 0), Vector3(_bag_w[i], _bag_t[i], _bag_half[i] * 2.0))
+	_booklet.position = Vector3(0, y + minf(_bag_t[0], 3.0) - STACK_STEP + 0.4, 0)
+
+
+func _set_click(parent: Node3D, center: Vector3, size: Vector3) -> void:
+	for c in parent.get_children():
+		if c is StaticBody3D:
+			var cs := c.get_child(0) as CollisionShape3D
+			(cs.shape as BoxShape3D).size = size
+			cs.position = center
+
+
+func bag_thickness(i: int) -> float:
+	return _bag_t[i]
+
+
+## Height of the top of the film above the bag's origin.
+func bag_top(i: int) -> float:
+	return BagDrape.FLOOR + _bag_t[i]
 
 
 func refresh_proxy_materials(kit: Kit) -> void:

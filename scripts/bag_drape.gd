@@ -8,7 +8,7 @@ const NX := 44                 # columns across the bag (multiple of BagPack.SEG
 const CELL := 0.11             # target spacing along the bag
 const FLOOR := -0.28           # back sheet
 const SEAM := -0.23            # where the two sheets are welded
-const PPU := 40.0              # streak map pixels per unit
+const PPU := 24.0              # streak map pixels per unit
 
 @export var bags: Array = []   # per bag: {"w", "h" half length, "nz" rows, "y" film height, "n" height used for reflections}
 

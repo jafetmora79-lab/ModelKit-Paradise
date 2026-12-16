@@ -21,7 +21,18 @@ const SNAP_DISTANCE := 0.9       # world units: release this close to snap
 const SNAP_SCREEN_PX := 70.0     # ...or this close on screen (depth is forgiven)...
 const SNAP_FAR := 14.0           # ...as long as the real distance is under this
 const SNAP_FAR_UNIT := 26.0      # carried modules sit on a pad far in front of the wolf, so forgive much more depth
-const ALIGN_TOL_DEG := 30.0       # hand mode: a piece only seats when it is turned this close to its real orientation
+## Build styles. tol: degrees of orientation error that still seats the piece. pull_px: screen radius where the magnet starts.
+## rot_rate/pos_rate: how strongly the magnet turns/pulls the held piece. auto_seat: seats by itself once aligned.
+## tumble: how far a finished sub-assembly is left turned on the bench (0 = never).
+const PRESETS := {
+	"casual": {"label": "Casual", "tol": 50.0, "pull_px": 320.0, "rot_rate": 9.0, "pos_rate": 7.0, "auto_seat": true, "tumble": 0.0},
+	"hobbyist": {"label": "Hobbyist", "tol": 30.0, "pull_px": 200.0, "rot_rate": 4.0, "pos_rate": 3.0, "auto_seat": false, "tumble": 30.0},
+	"expert": {"label": "Expert", "tol": 14.0, "pull_px": 90.0, "rot_rate": 0.8, "pos_rate": 0.0, "auto_seat": false, "tumble": 60.0},
+}
+const PRESET_ORDER := ["casual", "hobbyist", "expert"]
+var preset := "hobbyist"
+signal auto_seated(n: Node3D)
+signal connected(kind: String, what: String)
 const GHOST_DISTANCE := 2.5      # preview the target when this close
 const MIN_PICK_SIZE := 0.25      # thin plates still get a grabbable box
 const PAD_Z := -9.0              # build pads sit in a row in front of the stage
@@ -66,6 +77,11 @@ var last_snap_fail := ""
 var hand_mode := true              # true: pick up, turn it in your hand, push it on. false: old drag-and-drop snap
 var _hand_d := 20.0                # distance of the held piece from the camera (along the view axis)
 var _hand_user_d := 20.0
+var _want := Vector3.ZERO           # where the hand wants the held piece (before the magnet)
+var _hold_t := 0.0                 # seconds spent aligned and in place (casual auto-seat)
+var _last_turn := -10.0            # time of the last manual rotation (magnet backs off while you turn)
+var _sfx: Dictionary = {}
+var _sfx_player: AudioStreamPlayer
 var _quiet := false                # auto-build: do not tumble finished units
 var _ghost_ok_mat: StandardMaterial3D
 signal align_changed(deg: float, ready: bool)
@@ -399,7 +415,17 @@ func pick(cam: Camera3D, screen_pos: Vector2) -> Node3D:
 	return null
 
 
+func tol_deg() -> float:
+	return float(PRESETS[preset]["tol"])
+
+
+func set_preset(id: String) -> void:
+	if PRESETS.has(id):
+		preset = id
+
+
 func begin_drag(n: Node3D, cam: Camera3D, screen_pos: Vector2) -> void:
+	_hold_t = 0.0
 	_drag = n
 	_cam = cam
 	hide_hint()
@@ -432,9 +458,61 @@ func update_drag(cam: Camera3D, screen_pos: Vector2) -> void:
 	if hit == null:
 		return
 	var want: Vector3 = (hit as Vector3) + _grab_offset * (0.0 if hand_mode and _hand_d != _hand_user_d else 1.0)
-	want = want.clamp(bounds.position, bounds.end)   # never let a piece fly off into space
-	_drag.global_position += want - c
+	_want = want.clamp(bounds.position, bounds.end)   # never let a piece fly off into space
+	_apply_hold(0.016)
+
+
+## 0..1: how strongly the magnet grips the held piece (0 far away = completely free).
+func _magnet(n: Node3D) -> float:
+	if not hand_mode or _cam == null:
+		return 0.0
+	var tc := subject_target_center(n)
+	var sd := _screen_distance(_cam, _want, tc)
+	var px := float(PRESETS[preset]["pull_px"])
+	if sd == INF or subject_target_center(n).distance_to(_want) > _far(n):
+		return 0.0
+	return smoothstep(px, px * 0.25, sd)
+
+
+func _apply_hold(dt: float) -> void:
+	if _drag == null:
+		return
+	var n := _drag
+	var c := subject_center(n)
+	var m := _magnet(n)
+	var goal := _want
+	if m > 0.0:
+		var pr := float(PRESETS[preset]["pos_rate"])
+		goal = _want.lerp(subject_target_center(n), clampf(m * pr / 8.0, 0.0, 0.9))
+		# the magnet turns the piece only once you are near; it backs off while you are actively turning it
+		var rr := float(PRESETS[preset]["rot_rate"]) * m * (0.25 if _time - _last_turn < 0.25 else 1.0)
+		if rr > 0.0 and align_angle_deg(n) < 120.0:
+			var q := n.global_transform.basis.orthonormalized().get_rotation_quaternion()
+			var to := target_basis(n).get_rotation_quaternion()
+			var q2 := q.slerp(to, 1.0 - exp(-rr * dt))
+			var r := Basis(q2) * Basis(q).inverse()
+			var xf := n.global_transform
+			xf.basis = Basis(q2)
+			xf.origin = c + r * (xf.origin - c)
+			n.global_transform = xf
+	var step := 1.0 if m <= 0.0 else 1.0 - exp(-22.0 * maxf(dt, 0.001))
+	n.global_position += (goal - c) * step
 	_after_move()
+	if hand_mode and bool(PRESETS[preset]["auto_seat"]):
+		if align_angle_deg(n) <= tol_deg() * 0.5 and subject_distance(n) <= SNAP_DISTANCE * 0.7:
+			_hold_t += dt
+			if _hold_t > 0.35:
+				_drag = null
+				hide_hint()
+				_refresh_markers()
+				align_changed.emit(-1.0, false)
+				_ghost.material_override = _hi_mat
+				if try_snap(n, _cam):
+					auto_seated.emit(n)
+				else:
+					_drag = n
+		else:
+			_hold_t = 0.0
 
 
 func _after_move() -> void:
@@ -444,7 +522,7 @@ func _after_move() -> void:
 		_preview(_drag)
 		if hand_mode:
 			var a := align_angle_deg(_drag)
-			var ok := a <= ALIGN_TOL_DEG
+			var ok := a <= tol_deg()
 			if _ghost != null:
 				_ghost.material_override = _ghost_ok_mat if ok else _hi_mat
 			align_changed.emit(a, ok)
@@ -457,6 +535,7 @@ func _after_move() -> void:
 func rotate_held(cam: Camera3D, rel: Vector2) -> void:
 	if _drag == null:
 		return
+	_last_turn = _time
 	var b := cam.global_transform.basis
 	var r := Basis(b.y, rel.x * 0.012) * Basis(b.x, rel.y * 0.012)
 	_rotate_about_center(r)
@@ -464,6 +543,7 @@ func rotate_held(cam: Camera3D, rel: Vector2) -> void:
 
 func roll_held(cam: Camera3D, angle: float) -> void:
 	if _drag != null:
+		_last_turn = _time
 		_rotate_about_center(Basis(-cam.global_transform.basis.z, angle))
 
 
@@ -522,7 +602,7 @@ func end_drag() -> bool:
 	if _ghost != null:
 		_ghost.material_override = _hi_mat
 	align_changed.emit(-1.0, false)
-	if hand_mode and _can_snap(n, _cam) and align_angle_deg(n) > ALIGN_TOL_DEG:
+	if hand_mode and _can_snap(n, _cam) and align_angle_deg(n) > tol_deg():
 		last_snap_fail = "Close, but turn it to match the blueprint (%d deg off) - right-drag to rotate, Q/E to roll, R to assist" % int(align_angle_deg(n))
 		return false
 	last_snap_fail = ""
@@ -650,7 +730,12 @@ func _place(key: String, animate: bool) -> void:
 	var target := piece_target(key)
 	if animate:
 		var tw := create_tween()
-		tw.tween_property(mi, "global_transform", target, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var out := _out_dir(target.origin, m.pad_pos)
+		var pre := target
+		pre.origin += out * 0.7
+		tw.tween_property(mi, "global_transform", pre, 0.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mi, "global_transform", target, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(_connect_feedback.bind(connector_kind(key, false), target.origin, key))
 		_tweens[key] = tw
 	else:
 		mi.global_transform = target
@@ -690,12 +775,13 @@ func _module_done(m: Mod) -> void:
 	body.add_child(shape)
 	unit.add_child(body)
 	m.unit = unit
-	if hand_mode and not _quiet:
-		# a finished sub-assembly is picked up off the bench in whatever way it landed: it has to be turned the right way round
+	var tumble := float(PRESETS[preset]["tumble"])
+	if hand_mode and not _quiet and tumble > 0.0:
+		# a finished sub-assembly is left slightly turned on the bench (never upside down on the easier styles)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(m.name)
 		var ax := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
-		unit.basis = Basis(ax, deg_to_rad(rng.randf_range(70.0, 150.0)))
+		unit.basis = Basis(ax, deg_to_rad(tumble * rng.randf_range(0.6, 1.0)))
 	_update_label(m)
 	module_completed.emit(m.name)
 
@@ -706,9 +792,12 @@ func _attach_unit(m: Mod, animate: bool) -> void:
 	if body:
 		body.queue_free()
 	if animate:
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(unit, "global_position", m.center, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(unit, "quaternion", Quaternion.IDENTITY, 0.2)
+		var out := _out_dir(m.center, _reference_center())
+		var tw := create_tween()
+		tw.tween_property(unit, "global_position", m.center + out * 1.2, 0.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(unit, "quaternion", Quaternion.IDENTITY, 0.1)
+		tw.tween_property(unit, "global_position", m.center, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(_connect_feedback.bind(connector_kind(m.name, true), m.center, m.name))
 	else:
 		unit.global_position = m.center
 		unit.basis = Basis.IDENTITY
@@ -965,6 +1054,105 @@ func _bar(parent: Node, mat: Material, pos: Vector3, size: Vector3) -> MeshInsta
 	parent.add_child(m)
 	m.global_position = pos
 	return m
+
+
+func _out_dir(p: Vector3, from: Vector3) -> Vector3:
+	var d := p - from
+	return d.normalized() if d.length() > 0.05 else Vector3.UP
+
+
+func _reference_center() -> Vector3:
+	var b := AABB()
+	var first := true
+	for k in targets:
+		var t: Transform3D = targets[k]
+		if first:
+			b = AABB(t.origin, Vector3.ZERO)
+			first = false
+		else:
+			b = b.expand(t.origin)
+	return b.get_center()
+
+
+## What kind of connection is this? structural peg (solid), mechanical axle (articulated limb, head, tail) or armor tab (plates, pods).
+## Name based so it works for every kit the pipeline makes.
+static func connector_kind(name: String, is_module: bool) -> String:
+	var n := name.to_lower()
+	if is_module:
+		for w in ["pod", "armor", "armour", "shield", "wing"]:
+			if n.contains(w):
+				return "tab"
+		for w in ["leg", "pincer", "tail", "head", "arm", "claw", "neck", "hand"]:
+			if n.contains(w):
+				return "axle"
+		return "peg"
+	for w in ["plate", "armor", "armour", "panel", "shield", "fin"]:
+		if n.contains(w):
+			return "tab"
+	return "peg"
+
+
+func _connect_feedback(kind: String, pos: Vector3, what: String) -> void:
+	_play_sfx(kind)
+	var col := {"peg": Color(1.0, 0.85, 0.2), "axle": Color(0.3, 0.9, 1.0), "tab": Color(1.0, 0.55, 0.2)}[kind] as Color
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.9
+	tm.outer_radius = 1.0
+	ring.mesh = tm
+	var mat := _unshaded(col)
+	ring.material_override = mat
+	add_child(ring)
+	ring.global_position = pos
+	if _cam != null:
+		var cb := _cam.global_transform.basis
+		ring.global_transform.basis = Basis(cb.x, cb.z, -cb.y)
+	ring.scale = Vector3.ONE * 0.6
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3.ONE * 2.6, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tw.chain().tween_callback(ring.queue_free)
+	connected.emit(kind, what)
+
+
+func _play_sfx(kind: String) -> void:
+	if _sfx.is_empty():
+		_sfx = {"peg": _make_connect_sound("peg"), "axle": _make_connect_sound("axle"), "tab": _make_connect_sound("tab")}
+		_sfx_player = AudioStreamPlayer.new()
+		_sfx_player.volume_db = -2.0
+		add_child(_sfx_player)
+	_sfx_player.stream = _sfx[kind]
+	_sfx_player.play()
+
+
+## Procedural plastic sounds. peg: deep solid "thock"; axle: two-stage ratchet click that slides; tab: light high "tick".
+func _make_connect_sound(kind: String) -> AudioStreamWAV:
+	var rate := 22050
+	var dur := {"peg": 0.16, "axle": 0.22, "tab": 0.07}[kind] as float
+	var n := int(rate * dur)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in n:
+		var t := float(i) / rate
+		var v := 0.0
+		match kind:
+			"peg":
+				v = sin(TAU * 170.0 * t) * exp(-t / 0.035) * 0.8 + sin(TAU * 420.0 * t) * exp(-t / 0.02) * 0.3 + rng.randf_range(-1, 1) * exp(-t / 0.004) * 0.5
+			"axle":
+				var f := 520.0 + 700.0 * minf(t / 0.06, 1.0)
+				v = sin(TAU * f * t) * exp(-t / 0.03) * 0.4 + rng.randf_range(-1, 1) * exp(-t / 0.003) * 0.4
+				if t > 0.09:
+					v += (sin(TAU * 900.0 * (t - 0.09)) * 0.5 + rng.randf_range(-1, 1) * 0.3) * exp(-(t - 0.09) / 0.015)
+			"tab":
+				v = sin(TAU * 1900.0 * t) * exp(-t / 0.012) * 0.6 + rng.randf_range(-1, 1) * exp(-t / 0.002) * 0.4
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
 
 
 func _make_snip_sound() -> AudioStreamWAV:
@@ -1392,6 +1580,8 @@ func try_place_sticker(cam: Camera3D, screen_pos: Vector2) -> bool:
 
 func _process(dt: float) -> void:
 	_time += dt
+	if _drag != null and hand_mode:
+		_apply_hold(dt)
 	if is_complete() and not paint_pending() and sticker_pending():
 		var n := sticker_entry(sticker_done)["node"] as GeometryInstance3D
 		n.visible = true

@@ -28,9 +28,12 @@ var feed: FeedUI
 var _tray_board: MeshInstance3D
 var _hover: Node3D
 var _manual_label: RichTextLabel
+var _probe := false          # ?probe=1: publish a small state snapshot to window.kbs for the browser playtest bot
+var _probe_t := 0.0
 var bench_node: Node3D
 var _align_label: Label
 var _hand_button: Button
+var _style_button: Button
 var _guided_button: Button
 var _paint_button: Button
 var _card: PanelContainer
@@ -52,6 +55,7 @@ func _ready() -> void:
 				for id in KitDefs.IDS:
 					if not economy.owned.has(id):
 						economy.owned.append(id)
+			_probe = "probe=1" in q
 			if "boost=1" in q:
 				economy.followers = maxi(economy.followers, 50)
 				economy.money = maxi(economy.money, 500)
@@ -212,6 +216,9 @@ func _build_kit() -> void:
 	kit.module_completed.connect(_on_module_completed)
 	kit.module_attached.connect(_on_module_attached)
 	kit.kit_completed.connect(_on_kit_completed)
+	kit.auto_seated.connect(_on_auto_seated)
+	kit.connected.connect(_on_connected)
+	kit.set_preset(_load_pref())
 
 	# Backing board behind the tray so the parts read clearly.
 	var b := kit.tray_bounds
@@ -276,6 +283,11 @@ func _process(delta: float) -> void:
 	if _stats_timer > 0.5 and _stats_label != null:
 		_stats_timer = 0.0
 		_stats_label.text = _stats_text()
+	if _probe and kit != null:
+		_probe_t += delta
+		if _probe_t > 0.25:
+			_probe_t = 0.0
+			_publish_probe()
 	if kit != null and kit.is_dragging() and kit.hand_mode:
 		var roll := float(Input.is_key_pressed(KEY_E)) - float(Input.is_key_pressed(KEY_Q))
 		if roll != 0.0:
@@ -344,6 +356,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_H: _on_hint()
 			KEY_R: kit.auto_align_held()
 			KEY_B: _on_hand_toggle()
+			KEY_C: _on_style_cycle()
+			KEY_F9:
+				if _probe:
+					kit.auto_place_all()
 			KEY_T: _on_tidy()
 			KEY_M: kit.set_debug_markers(not kit.debug_markers)
 			KEY_G: _on_guided()
@@ -422,6 +438,8 @@ func _build_hud() -> void:
 	_sticker_button = _button(row3, "Stickers: NO (S)", _on_sticker_toggle)
 	_sticker_button.visible = def["stickers"] != ""
 	_hand_button = _button(row3, "Hand assembly: ON (B)", _on_hand_toggle)
+	_style_button = _button(row3, "Build style", _on_style_cycle)
+	_refresh_style_button()
 	_button(row3, "Auto-build (debug)", func(): kit.auto_place_all())
 	_card = PanelContainer.new()
 	_card.anchor_top = 1.0
@@ -489,7 +507,7 @@ func _build_hud() -> void:
 	bh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(bh)
 	var help := _label(bh)
-	help.text = "Click: clip a part   Hold + move: pick it up   Right-drag (holding): turn it   Wheel (holding): nearer/further   Q/E: roll   R: auto-turn   H: where does it go   Right-drag (empty): orbit   Wheel: zoom"
+	help.text = "Click: clip a part   Hold + move: pick it up   Right-drag (holding): turn it   Wheel (holding): nearer/further   Q/E: roll   R: auto-turn   C: build style   H: where does it go   Right-drag (empty): orbit   Wheel: zoom"
 	help.add_theme_font_size_override("font_size", 12)
 	help.modulate = Color(1, 1, 1, 0.75)
 	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -548,6 +566,85 @@ func _make_theme() -> Theme:
 	t.set_stylebox("background", "ProgressBar", _panel_style(Color(0.14, 0.15, 0.18), 5, 0))
 	t.set_stylebox("fill", "ProgressBar", _panel_style(Color(0.95, 0.65, 0.15), 5, 0))
 	return t
+
+
+func _scr(p: Vector3) -> Array:
+	var c := rig.camera
+	if c.is_position_behind(p):
+		return [-1, -1]
+	var v := c.unproject_position(p)
+	return [int(v.x), int(v.y)]
+
+
+## Test hook only (?probe=1): what a player can see, so a bot can drive the real mouse and keyboard.
+func _publish_probe() -> void:
+	var d := {"w": get_viewport().get_visible_rect().size.x, "h": get_viewport().get_visible_rect().size.y,
+		"placed": kit.placed_count(), "total": kit.total(), "attached": kit.attached_count(), "mods": kit.module_total(),
+		"complete": kit.is_complete(), "held": kit.is_dragging(), "status": _status_label.text if _status_label else "",
+		"align": _align_label.text if _align_label else "", "preset": kit.preset, "hand": kit.hand_mode,
+		"paint_pending": kit.paint_pending(), "finish_pending": kit.finish_pending(), "money": economy.money, "followers": economy.followers, "posts": economy.posts.size()}
+	if kit.is_dragging():
+		var h := kit.dragged()
+		d["held_angle"] = kit.align_angle_deg(h)
+		d["held_at"] = _scr(kit.subject_center(h))
+	var m := kit.current_module()
+	if m != null:
+		d["module"] = m.name
+		d["unit"] = {}
+		var items: Array = []
+		for k in m.part_names:
+			if kit.placed[k]:
+				continue
+			var mi := kit.parts[k] as MeshInstance3D
+			items.append({"k": k, "cut": kit.cut[k], "at": _scr(kit.part_center(mi)), "to": _scr(kit.subject_target_center(mi))})
+		d["items"] = items
+		if m.unit != null and not m.attached:
+			d["unit"] = {"at": _scr(kit.subject_center(m.unit)), "to": _scr(kit.subject_target_center(m.unit)), "angle": kit.align_angle_deg(m.unit)}
+	if kit.paint_pending():
+		var pl: Array = []
+		for k in kit.paint_required():
+			pl.append({"k": k, "at": _scr(kit.part_center(kit.parts[k] as MeshInstance3D)), "p": kit._paint_prog.get(k, 0.0)})
+		d["paint"] = pl
+	JavaScriptBridge.eval("window.kbs=" + JSON.stringify(d))
+
+
+func _on_auto_seated(n: Node3D) -> void:
+	rig.enabled = true
+	_hover = n
+
+
+func _on_connected(kind: String, what: String) -> void:
+	var t := {"peg": "Peg seated - solid click", "axle": "Axle joint seated - smooth click", "tab": "Armor tab clicked in"}[kind] as String
+	_set_status("%s: %s" % [what.replace("_", " "), t])
+
+
+func _load_pref() -> String:
+	var cf := ConfigFile.new()
+	if cf.load("user://prefs.cfg") == OK:
+		return String(cf.get_value("build", "style", "hobbyist"))
+	return "hobbyist"
+
+
+func _on_style_cycle() -> void:
+	var i := (Kit.PRESET_ORDER.find(kit.preset) + 1) % Kit.PRESET_ORDER.size()
+	kit.set_preset(Kit.PRESET_ORDER[i])
+	var cf := ConfigFile.new()
+	cf.set_value("build", "style", kit.preset)
+	cf.save("user://prefs.cfg")
+	_refresh_style_button()
+	_set_status("Build style: %s" % _style_help())
+
+
+func _style_help() -> String:
+	match kit.preset:
+		"casual": return "Casual - strong magnet, pieces seat by themselves when lined up"
+		"hobbyist": return "Hobbyist - gentle magnet, you press the piece in by letting go"
+		_: return "Expert - tight fit, almost no help (R still turns it for you)"
+
+
+func _refresh_style_button() -> void:
+	if _style_button:
+		_style_button.text = "Build style: %s (C)" % String(Kit.PRESETS[kit.preset]["label"])
 
 
 func _on_hand_toggle() -> void:

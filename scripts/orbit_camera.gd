@@ -8,7 +8,11 @@ extends Node3D
 @export var pitch := 0.25
 
 var camera: Camera3D
-var enabled := true
+var enabled := true:
+	set(v):
+		enabled = v
+		_orbiting = false      # never leave a stale orbit/pan latched when the hand takes over the mouse
+		_panning = false
 var _orbiting := false
 var _panning := false
 

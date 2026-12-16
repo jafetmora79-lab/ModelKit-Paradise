@@ -6,11 +6,35 @@ extends Node
 
 const VIEW_YAW := PI + 0.55
 const VIEW_PITCH := 0.62
+const OUTLINE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled;
+uniform vec4 col : source_color = vec4(0.3, 1.0, 0.4, 1.0);
+uniform float width = 2.4;
+uniform float pulse = 0.0;
+void vertex() {
+	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+	vec3 n = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
+	vec2 d = (PROJECTION_MATRIX * vec4(n, 0.0)).xy;
+	float w = width * (1.0 + 0.3 * pulse * sin(TIME * 6.0));
+	if (length(d) > 0.00001) {
+		clip.xy += normalize(d) * w * 2.0 / VIEWPORT_SIZE * clip.w;
+	}
+	POSITION = clip;
+}
+void fragment() {
+	ALBEDO = mix(col.rgb, vec3(1.0), pulse * 0.3 * (0.5 + 0.5 * sin(TIME * 6.0)));
+}
+"""
+const OUTLINE_COLORS := {
+	"sel": Color(0.3, 0.95, 0.4), "red": Color(1.0, 0.25, 0.2),
+	"yellow": Color(1.0, 0.82, 0.2), "ready": Color(0.3, 1.0, 0.45),
+}
 
 var wb: Workbench
 var sel: Array = []                  # [component 1, component 2] picked on the bench
 var base: PhysObj                    # pair: held still, receives
-var mover: PhysObj                   # pair: moved and rotated by the player
+var mover: PhysObj                   # pair: the active piece, moved and rotated by the player
 var subject: PhysObj                 # inspect
 var state := ""                      # "" | "red" | "yellow" | "green"
 var joint: Dictionary = {}
@@ -18,33 +42,25 @@ var _home_xf: Dictionary = {}        # PhysObj -> where it was taken from
 var _view: Array = []
 var _drag := false
 var _spin_on: PhysObj
+var _spin_rel := Vector2.ZERO        # right-drag motion waiting for the next physics tick
+var _mouse := Vector2.ZERO
 var _orbit := false
 var _pan := false
 var _plane := Vector3.ZERO
 var _grab := Vector3.ZERO
 var _press_at := Vector2.ZERO
 var _press_obj: PhysObj
-var _labels: Array[Label3D] = []
-var _marks: Array[MeshInstance3D] = []
 var _busy := false
 var _sel_id := 0
 var _noted: Dictionary = {}          # module names already announced
+var _flash := 0.0
+var _mats: Dictionary = {}
+var _outlines: Dictionary = {}       # part mesh -> [outline node, style]
 
 
 func setup(w: Workbench) -> void:
 	wb = w
-	for i in 2:
-		var l := Label3D.new()
-		l.text = str(i + 1)
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.font_size = 72
-		l.pixel_size = 0.009
-		l.outline_size = 18
-		l.modulate = Color(1.0, 0.82, 0.3)
-		l.visible = false
-		wb.main.add_child(l)
-		_labels.append(l)
+	process_physics_priority = 10        # after the bench's own tick
 
 
 # ------------------------------------------------------------------ shared helpers
@@ -156,35 +172,70 @@ func enter_pair(a: PhysObj, b: PhysObj) -> void:
 			_noted[m.name] = true
 	base = a
 	mover = b
+	_flash = 0.0
 	wb._base = a
 	_take(a)
 	_take(b)
-	_layout()
-	wb.say("Drag piece 2 to piece 1. Right-drag turns a piece. Green = let go to join. Esc cancels")
+	_layout(true)
+	if wb.asm.between(a.get_meta("members"), b.get_meta("members")).is_empty():
+		wb.say("These two do not connect - click another piece to swap it in, Esc to cancel")
+	else:
+		wb.say("Left-drag moves the active piece, right-drag turns it, middle-drag orbits, wheel zooms, S swaps, Esc exits")
 
 
-## Base in the middle-left, mover to the right of it, camera framed on both.
-func _layout() -> void:
-	var right := Vector3(cos(VIEW_YAW), 0, -sin(VIEW_YAW))
+## The pair is worked on right where the base rests on the mat (lifted a little): the other piece comes up beside it.
+## The first entry sets the view; later offers keep whatever view the player has.
+func _layout(first := true) -> void:
+	var yaw := VIEW_YAW if first else wb.rig.yaw
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var ra := radius(base)
 	var rb := radius(mover) if _usable(mover) else 1.0
-	var at := Workbench.BUILD_AT
-	at.y = maxf(at.y, maxf(ra, rb) + 0.6)
+	var at := center(base)
+	at.y = maxf(at.y, maxf(ra, rb) + 0.8)
+	var m := Workbench.MAT.grow(-4.0)
+	at.x = clampf(at.x, m.position.x, m.end.x)
+	at.z = clampf(at.z, m.position.y, m.end.y)
 	var gap := ra + rb + 0.6
-	_move_to(base, at - right * gap * 0.4)
+	_move_to(base, at)
 	if _usable(mover):
-		_move_to(mover, at + right * gap * 0.6)
-	wb.rig.go(at, clampf((gap + ra + rb) * 1.3 + 2.0, 4.5, 28.0), VIEW_YAW, VIEW_PITCH)
+		_move_to(mover, at + right * gap)
+	var mid := at + right * (gap * 0.5 if _usable(mover) else 0.0)
+	var dist := clampf((gap + ra + rb) * 1.3 + 2.0, 4.5, 28.0)
+	if first:
+		wb.rig.go(mid, dist, VIEW_YAW, VIEW_PITCH)
+	else:
+		wb.rig.go(mid, dist, wb.rig.yaw, wb.rig.pitch)
 
 
+## The two roles trade places where they are: nothing jumps, the camera stays.
 func swap() -> void:
-	if wb.mode != "pair" or _busy or not _usable(mover):
+	if wb.mode != "pair" or _busy or not _usable(mover) or not _usable(base):
 		return
+	_swap_roles()
+	_drag = false
+	_spin_on = null
+	wb.say("Piece %s is active now: left-drag moves it, right-drag turns it" % _label(mover))
+
+
+func _swap_roles() -> void:
 	var t := base
 	base = mover
 	mover = t
 	wb._base = base
-	_layout()
+
+
+func _label(o: PhysObj) -> String:
+	var n: Array = []
+	for k in (o.get_meta("members") as Dictionary).keys():
+		n.append(str((wb.def.get("numbers", {}) as Dictionary).get(k, k)).replace("_", " "))
+		if n.size() >= 2:
+			break
+	return ", ".join(n)
+
+
+## The piece being worked: the active one, or the receiver when nothing else is chosen.
+func active() -> PhysObj:
+	return mover if _usable(mover) else (base if _usable(base) else null)
 
 
 func _offer(o: PhysObj) -> void:
@@ -194,7 +245,11 @@ func _offer(o: PhysObj) -> void:
 		_give_back(mover)
 	mover = o
 	_take(o)
-	_layout()
+	_layout(false)
+	if wb.asm.between(o.get_meta("members"), base.get_meta("members")).is_empty():
+		wb.say("That piece does not connect to this one. Pick another, or Esc to finish")
+	else:
+		wb.say("Drag it to the assembly. Right-drag turns it, middle-drag orbits, wheel zooms")
 
 
 func _frame_error() -> float:
@@ -235,17 +290,22 @@ func _judge(dt: float) -> void:
 	var apart := pa.distance_to(pb)
 	if best_d > 130.0 and apart > 2.5:
 		return
-	state = "green" if ang <= (12.0 if strict else 28.0) and best_d < (25.0 if strict else 50.0) and apart < (0.6 if strict else 1.5) else "yellow"
+	state = "green" if ang <= (12.0 if strict else 32.0) and best_d < (25.0 if strict else 55.0) and apart < (0.6 if strict else 1.8) else "yellow"
 	# gentle help only once it is already nearly right: turn about the connector, never from far off
 	if not strict and _spin_on == null and ang < 45.0 and ang > 0.5 and best_d < 110.0:
 		var q := (fb.basis.orthonormalized() * fa.basis.orthonormalized().inverse()).get_rotation_quaternion()
 		spin(mover, Basis(Quaternion.IDENTITY.slerp(q, 1.0 - exp(-4.0 * dt))), pa)
-	# depth is solved for the player while dragging: screen aim is enough
+	# depth and a gentle sideways pull are solved for the player while dragging: screen aim is enough
 	if _drag and best_d < 90.0:
 		var fwd := -cam.global_basis.z
-		var fix := fwd * (pb - pa).dot(fwd) * (1.0 - exp(-8.0 * dt))
-		_plane += fix
-		mover.global_position += fix
+		var depth := fwd * (pb - pa).dot(fwd) * (1.0 - exp(-8.0 * dt))
+		var side := (pb - pa) - fwd * (pb - pa).dot(fwd)
+		var lateral := Vector3.ZERO
+		if not strict and ang < 40.0 and best_d < 80.0:
+			lateral = side * (1.0 - exp(-3.0 * dt))
+		_plane += depth
+		_grab += lateral
+		mover.global_position += depth + lateral
 
 
 func _join() -> void:
@@ -262,7 +322,8 @@ func _join() -> void:
 			return
 		wb._base = base
 		var done := _new_modules()
-		wb.rig.go(center(base), clampf(radius(base) * 3.0 + 2.5, 4.5, 28.0), wb.rig.yaw, wb.rig.pitch)
+		wb.rig.go(center(base), clampf(radius(base) * 3.0 + 4.0, 9.0, 28.0), wb.rig.yaw, wb.rig.pitch)
+		_flash = 0.9
 		if done != "":
 			wb.say("%s complete! Esc sets it on the bench, or keep adding pieces" % done)
 			wb.sounds.play("tab", -2.0, 1.4)
@@ -284,8 +345,8 @@ func _new_modules() -> String:
 	return ", ".join(names)
 
 
-## The booklet's next recommendation for this receiver. Any compatible piece is still allowed.
-func suggestion() -> String:
+## The booklet's next recommended loose piece for this receiver (any compatible piece is still allowed).
+func _next_candidate() -> PhysObj:
 	var members: Dictionary = base.get_meta("members")
 	for m in wb.kit.steps():
 		for key in m.part_names:
@@ -293,8 +354,33 @@ func suggestion() -> String:
 				continue
 			for o in wb._clusters():
 				if o != base and _usable(o) and (o.get_meta("members") as Dictionary).has(key) and not wb.asm.between(members, o.get_meta("members")).is_empty():
-					return "Booklet suggests %s next - click it" % str((wb.def.get("numbers", {}) as Dictionary).get(key, key)).replace("_", " ")
-	return "Click the next loose piece"
+					return o
+	var best: PhysObj = null
+	for o in wb._clusters():
+		if o != base and _usable(o) and not wb.asm.between(members, o.get_meta("members")).is_empty():
+			if best == null or center(o).distance_to(center(base)) < center(best).distance_to(center(base)):
+				best = o
+	return best
+
+
+func suggestion() -> String:
+	var o := _next_candidate()
+	if o == null:
+		return "Nothing else fits yet"
+	if (o.get_meta("members") as Dictionary).size() == 1 and not (wb.def.get("numbers", {}) as Dictionary).is_empty():
+		return "Booklet suggests %s next - click it, or press N to fetch it" % _label(o)
+	return "Click the next loose piece, or press N to fetch the next fitting one"
+
+
+## N / the button: bring the next fitting loose piece up beside the growing assembly.
+func next_piece() -> void:
+	if wb.mode != "pair" or _busy or not _usable(base):
+		return
+	var o := _next_candidate()
+	if o == null:
+		wb.say("No loose piece fits this assembly right now")
+		return
+	_offer(o)
 
 
 # ------------------------------------------------------------------ inspection
@@ -342,6 +428,9 @@ func leave(go_home := true, instant := false) -> void:
 
 
 # ------------------------------------------------------------------ input (only while focused)
+# Controls: left-click picks the active piece, left-drag moves it, right-drag turns it (never the camera),
+# middle-drag orbits the camera (Shift pans), wheel zooms, S swaps, Esc leaves. Writes to the frozen bodies
+# happen in the physics tick (a transform set from an input callback is overwritten by the physics step).
 
 func _hit(pos: Vector2) -> PhysObj:
 	var h := wb._ray(pos)
@@ -351,6 +440,8 @@ func _hit(pos: Vector2) -> PhysObj:
 func handle(event: InputEvent) -> void:
 	var rig := wb.rig
 	var cam := rig.camera
+	if event is InputEventMouse:
+		_mouse = (event as InputEventMouse).position
 	if event is InputEventMouseButton:
 		var e := event as InputEventMouseButton
 		match e.button_index:
@@ -360,7 +451,9 @@ func handle(event: InputEvent) -> void:
 					_press_obj = _hit(e.position)
 					if wb.mode == "inspect":
 						_spin_on = subject
-					elif _press_obj == mover and _usable(mover) and not _busy:
+					elif not _busy and (_press_obj == mover or _press_obj == base) and _usable(_press_obj):
+						if _press_obj == base and _usable(mover):
+							_swap_roles()                  # clicking the other piece makes it the active one
 						_drag = true
 						_plane = center(mover)
 						_grab = _plane - _mouse_on_plane(e.position)
@@ -374,33 +467,20 @@ func handle(event: InputEvent) -> void:
 					elif _press_obj != null and e.position.distance_to(_press_at) < 8.0 and _press_obj == _hit(e.position):
 						_offer(_press_obj)
 			MOUSE_BUTTON_RIGHT:
-				if e.pressed:
-					var o := subject if wb.mode == "inspect" else _hit(e.position)
-					if o != null and (o == subject or o == mover or o == base):
-						_spin_on = o
-					else:
-						_orbit = true
-				else:
-					_spin_on = null
-					_orbit = false
+				# always the active piece, wherever the cursor is: right-drag never orbits the camera
+				_spin_on = (subject if wb.mode == "inspect" else active()) if e.pressed else null
+				_spin_rel = Vector2.ZERO
 			MOUSE_BUTTON_MIDDLE:
-				_pan = e.pressed
+				_orbit = e.pressed and not e.shift_pressed
+				_pan = e.pressed and e.shift_pressed
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if e.pressed:
-					var up := e.button_index == MOUSE_BUTTON_WHEEL_UP
-					if _drag:
-						var push := -cam.global_basis.z * (0.35 if up else -0.35)
-						_plane += push
-						mover.global_position += push
-					else:
-						rig.distance = clampf(rig.distance * (0.88 if up else 1.14), 1.5, 60.0)
+					rig.distance = clampf(rig.distance * (0.88 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.14), 1.5, 60.0)
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
 		if _spin_on != null and is_instance_valid(_spin_on):
-			spin_drag(_spin_on, m.relative)
-		elif _drag and _usable(mover):
-			mover.global_position += _mouse_on_plane(m.position) + _grab - center(mover)
-		elif _orbit:
+			_spin_rel += m.relative
+		if _orbit:
 			rig.yaw -= m.relative.x * 0.006
 			rig.pitch = clampf(rig.pitch + m.relative.y * 0.006, 0.05, 1.5)
 		elif _pan:
@@ -410,8 +490,9 @@ func handle(event: InputEvent) -> void:
 		match (event as InputEventKey).keycode:
 			KEY_ESCAPE, KEY_SPACE: wb.leave_mode()
 			KEY_S: swap()
+			KEY_N: next_piece()
 			KEY_Q, KEY_E:
-				var o := subject if wb.mode == "inspect" else mover
+				var o := subject if wb.mode == "inspect" else active()
 				if _usable(o):
 					spin(o, Basis(cam.global_basis.z.normalized(), 0.26 if (event as InputEventKey).keycode == KEY_Q else -0.26))
 
@@ -426,6 +507,19 @@ func _mouse_on_plane(pos: Vector2) -> Vector3:
 
 # ------------------------------------------------------------------ per frame
 
+func _physics_process(dt: float) -> void:
+	if wb == null or (wb.mode != "pair" and wb.mode != "inspect"):
+		return
+	if _spin_on != null and is_instance_valid(_spin_on):
+		if _spin_rel != Vector2.ZERO:
+			spin_drag(_spin_on, _spin_rel)
+			_spin_rel = Vector2.ZERO
+	if _drag and _usable(mover) and not _busy:
+		var want := _mouse_on_plane(_mouse) + _grab
+		var now := center(mover)
+		mover.global_position += (want - now) * (1.0 - exp(-30.0 * dt))
+
+
 func _process(dt: float) -> void:
 	if wb == null:
 		return
@@ -433,36 +527,69 @@ func _process(dt: float) -> void:
 		leave()
 	sel = sel.filter(func(o): return _usable(o))
 	_judge(dt)
-	var shown: Array = sel if wb.mode == "bench" else ([base, mover] if wb.mode == "pair" else [])
-	for i in 2:
-		var o = shown[i] if i < shown.size() else null
-		_labels[i].visible = _usable(o) and not wb.done
-		if _labels[i].visible:
-			_labels[i].global_position = center(o) + Vector3.UP * (radius(o) * 0.7 + 0.5)
-	_show_marks()
+	_flash = maxf(0.0, _flash - dt)
+	_sync_outlines()
 
 
-## Only the connector (or contact) being approached is lit.
-func _show_marks() -> void:
-	var spots: Array = []
-	if state != "" and _usable(mover) and _usable(base):
-		if joint.is_empty():
-			spots = [center(mover), center(base)]
-		else:
-			spots = [wb._frame(mover) * (joint["point"] as Vector3), wb._frame(base) * (joint["point"] as Vector3)]
-	var col: Color = {"red": Color(1.0, 0.25, 0.2), "yellow": Color(1.0, 0.8, 0.2), "green": Color(0.3, 1.0, 0.4)}.get(state, Color.WHITE)
-	for i in 2:
-		if i >= _marks.size():
-			var m := wb._overlay_node(col, true)
-			var t := TorusMesh.new()
-			t.inner_radius = 0.16
-			t.outer_radius = 0.23
-			m.mesh = t
-			_marks.append(m)
-		var r := _marks[i]
-		r.visible = i < spots.size()
-		if r.visible:
-			(r.material_override as StandardMaterial3D).albedo_color = col
-			var toward := (wb.rig.camera.global_position - (spots[i] as Vector3)).normalized()
-			var side := toward.cross(Vector3.UP).normalized()
-			r.global_transform = Transform3D(Basis(side, toward, side.cross(toward)), spots[i])
+# ------------------------------------------------------------------ silhouette outlines
+
+func _outline_mat(style: String) -> ShaderMaterial:
+	if not _mats.has(style):
+		var sh := Shader.new()
+		sh.code = OUTLINE_SHADER
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("col", OUTLINE_COLORS["ready" if style == "ready" else style])
+		m.set_shader_parameter("pulse", 1.0 if style == "ready" else 0.0)
+		_mats[style] = m
+	return _mats[style]
+
+
+## What should be outlined right now: selection green; the connection test overrides it while a piece is near.
+func _wanted() -> Dictionary:
+	var want := {}
+	if wb.done:
+		return want
+	if wb.mode == "bench":
+		for o in sel:
+			want[o] = "sel"
+	elif wb.mode == "pair":
+		for o in [base, mover]:
+			if _usable(o):
+				want[o] = "sel"
+		if state != "" and _usable(mover) and _usable(base):
+			var style: String = {"red": "red", "yellow": "yellow", "green": "ready"}[state]
+			want[mover] = style
+			want[base] = style
+		elif _flash > 0.0 and _usable(base):
+			want[base] = "ready"
+	return want
+
+
+## Each member mesh gets a child hull with the same mesh, pushed out along its normals in screen space.
+func _sync_outlines() -> void:
+	var want := _wanted()
+	var keep := {}
+	for o in want:
+		for key in (o.get_meta("members") as Dictionary).keys():
+			var mi: MeshInstance3D = wb.kit.parts.get(key)
+			if mi == null or not is_instance_valid(mi):
+				continue
+			keep[mi] = true
+			var rec = _outlines.get(mi)
+			if rec == null or not is_instance_valid(rec[0]):
+				var ol := MeshInstance3D.new()
+				ol.mesh = mi.mesh
+				ol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.add_child(ol)
+				rec = [ol, ""]
+				_outlines[mi] = rec
+			if rec[1] != want[o]:
+				rec[0].material_override = _outline_mat(want[o])
+				rec[1] = want[o]
+	for mi in _outlines.keys():
+		if not keep.has(mi):
+			var rec: Array = _outlines[mi]
+			if is_instance_valid(rec[0]):
+				rec[0].queue_free()
+			_outlines.erase(mi)

@@ -51,6 +51,8 @@ var _build_time := 0.0
 var _celebrated := false
 var _zoom_back: Array = []                # camera before zooming onto a held part
 var _swap_btn: Button
+var _next_btn: Button
+var _turn_rel := Vector2.ZERO
 var _cutting := false
 var _cut_tw: Tween
 var _nip_tw: Tween
@@ -158,7 +160,6 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	nb.rotation.y = 0.5
 
 	_make_tray()
-	_print_mat()
 
 	box.runner_taken.connect(_on_runner_taken)
 	box.bag_changed.connect(func(): _changed())
@@ -713,36 +714,6 @@ func _make_tray() -> void:
 	o.global_position = Vector3(-33, FLOOR_Y, 8)
 
 
-## Faint printed areas on the cutting mat. Suggestions only: nothing reads them back.
-func _print_mat() -> void:
-	var ink := StandardMaterial3D.new()
-	ink.albedo_color = Color(0.92, 0.95, 0.85, 0.6)
-	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	# screen left is +x
-	for area in [["PREPARED PARTS", Rect2(-19, -1, 13, 13)], ["CUTTING", Rect2(-9, -14, 18, 11)], ["ASSEMBLY", Rect2(-4, -1, 23, 13)]]:
-		var r: Rect2 = area[1]
-		var c := r.get_center()
-		for line in [[Vector2(c.x, r.position.y), Vector2(r.size.x, 0.12)], [Vector2(c.x, r.end.y), Vector2(r.size.x, 0.12)],
-				[Vector2(r.position.x, c.y), Vector2(0.12, r.size.y)], [Vector2(r.end.x, c.y), Vector2(0.12, r.size.y)]]:
-			var mi := MeshInstance3D.new()
-			var q := PlaneMesh.new()
-			q.size = line[1]
-			mi.mesh = q
-			mi.material_override = ink
-			mi.position = Vector3((line[0] as Vector2).x, 0.056, (line[0] as Vector2).y)
-			main.add_child(mi)
-		var t := Label3D.new()
-		t.text = area[0]
-		t.font_size = 48
-		t.pixel_size = 0.016
-		t.outline_size = 0
-		t.modulate = ink.albedo_color
-		t.shaded = false
-		t.position = Vector3(c.x, 0.06, r.position.y + 0.7)
-		t.rotation_degrees = Vector3(-90, 180, 0)
-		main.add_child(t)
-
 
 # ------------------------------------------------------------------ containers (the open box and the tray)
 
@@ -1159,7 +1130,7 @@ func _parked(runner: PhysObj) -> Transform3D:
 
 # ------------------------------------------------------------------ deliberate transfers
 
-## Slide loose pieces together on the assembly area (in assembly mode: only those that fit, next to the work).
+## Optional tidy-up: slide loose pieces into a row on the mat (in assembly mode: only those that fit, next to the work).
 func move_pieces() -> void:
 	var list: Array = _clusters().filter(func(o): return o != _base and not o.has_meta("stowed") and _container_under(o.global_position, null) == null)
 	if (mode == "build" or mode == "pair") and is_instance_valid(_base):
@@ -1175,7 +1146,8 @@ func move_pieces() -> void:
 		var p := o as PhysObj
 		var goal := p.global_transform
 		if (mode == "build" or mode == "pair"):
-			goal.origin = Vector3(BUILD_AT.x + 7.0 - (i % 6) * 2.8, 1.2, BUILD_AT.z - 5.0 - (i / 6) * 2.6)
+			var at := _base.global_position
+			goal.origin = Vector3(clampf(at.x + 7.0 - (i % 6) * 2.8, MAT.position.x + 1.5, MAT.end.x - 1.5), 1.2, clampf(at.z - 5.0 - (i / 6) * 2.6, MAT.position.y + 1.5, MAT.end.y - 1.5))
 		else:
 			goal.origin = Vector3(17.0 - (i % 8) * 2.8, 1.2, 10.0 - (i / 8) * 2.8)
 		p.set_held(true)
@@ -1695,6 +1667,12 @@ func _gate_at(pos: Vector2) -> Dictionary:
 	return g
 
 
+## True when `o` is what a click at `pos` would hit.
+func _hit_check(o: PhysObj, pos: Vector2) -> bool:
+	var h := _ray(pos)
+	return not h.is_empty() and h["collider"] == o
+
+
 func _ray(pos: Vector2) -> Dictionary:
 	var from := rig.camera.project_ray_origin(pos)
 	var q := PhysicsRayQueryParameters3D.create(from, from + rig.camera.project_ray_normal(pos) * 500.0)
@@ -1802,6 +1780,10 @@ func _on_plane(pos: Vector2, y: float) -> Vector3:
 
 
 func _turn(rel: Vector2) -> void:
+	_turn_rel += rel           # applied in the physics tick: a frozen body's transform set from input is overwritten
+
+
+func _apply_turn(rel: Vector2) -> void:
 	if _held.kind == "part":
 		focus_build.spin_drag(_held, rel)
 		return
@@ -1911,6 +1893,10 @@ func _physics_process(dt: float) -> void:
 		if st.has_meta("stowed") and _objs.has(st.get_meta("holder")):
 			st.global_transform = (_objs[st.get_meta("holder")] as PhysObj).global_transform * (st.get_meta("stowed") as Transform3D)
 	if _held != null:
+		if _turn_rel != Vector2.ZERO:
+			var r := _turn_rel
+			_turn_rel = Vector2.ZERO
+			_apply_turn(r)
 		var mouse := get_viewport().get_mouse_position()
 		var goal := _on_plane(mouse, _hold_h) + _hold_offset
 		goal.x = clampf(goal.x, -HALF_X + 1, HALF_X - 1)
@@ -1981,9 +1967,10 @@ func _process(dt: float) -> void:
 	_leave_btn.visible = mode != "bench"
 	_leave_btn.text = "Finish Cutting (Esc)" if mode == "cut" else ("Put it back (Esc)" if mode == "inspect" else ("Cancel / set down (Esc)" if mode == "pair" else "Leave assembly (Esc)"))
 	_swap_btn.visible = mode == "pair" and is_instance_valid(focus_build.mover)
+	_next_btn.visible = mode == "pair"
 	_build_btn.visible = mode == "bench" and is_instance_valid(_selected) and _selected.kind == "part"
 	_move_btn.visible = not _clusters().is_empty() and not done and mode != "inspect"
-	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Pieces to assembly area"
+	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Tidy loose pieces"
 	if not _ghosts:
 		return
 	var used := 0
@@ -2047,8 +2034,10 @@ func _build_hud(parent: Control) -> void:
 	_leave_btn = add_tool_button("Leave", func(): leave_mode())
 	_swap_btn = add_tool_button("Swap pieces (S)", func(): focus_build.swap())
 	_swap_btn.visible = false
+	_next_btn = add_tool_button("Next piece (N)", func(): focus_build.next_piece())
+	_next_btn.visible = false
 	_build_btn = add_tool_button("Build on selected", func(): enter_build(_selected))
-	_move_btn = add_tool_button("Pieces to assembly area", move_pieces)
+	_move_btn = add_tool_button("Tidy loose pieces", move_pieces)
 	for b in [_leave_btn, _build_btn, _move_btn]:
 		b.visible = false
 	_display_btn = add_tool_button("Display model", display_model)

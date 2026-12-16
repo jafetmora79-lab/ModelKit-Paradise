@@ -7,7 +7,7 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 allowance is tight (small changes, headless checks, few or no renders, no mouse automation); they do the gameplay,
 visual and physics-feel testing themselves; zero further Meshy credits; no new branches.
 
-**Where things stand:** the latest update (commit c327dfb: two-part focused assembly and inspection, stable box storage,
+**Where things stand:** see "2026-12-16 focused-assembly input fix" at the end (newest). Before that: the update (commit c327dfb: two-part focused assembly and inspection, stable box storage,
 waste bin, completion panel) is pushed and in the online build, **awaiting the owner's playtest**. Wait for their notes.
 
 **Not verified by hand or on screen:** all mouse interaction; how readily the connector ring turns green (piece 2 keeps
@@ -276,3 +276,26 @@ their finished-model neighbours; connections are per part (no half-seated states
   `anchored`; the cover refuses to close while something sticks out. Bin takes empty runners and empty bags only.
 - Completion panel once per build (`_celebrate`), with build time; ratings slot left empty.
 - Not verified by hand or in renders: all mouse interaction, the look of the pair view, bin placement, panel layout.
+
+### 2026-12-16 focused-assembly input fix, outlines, one mat (awaiting the owner's playtest)
+**Root cause of the dead pair mode:** `focus_build.gd` wrote the frozen bodies' transforms from the input callback; the physics
+step overwrote them next tick, so drags and rotations did nothing. Now input only queues (`_mouse`, `_spin_rel`) and
+`_physics_process` applies it. The same fix is in `Workbench._turn` (free-drag right-drag turn, `_turn_rel`).
+**Controls (pair):** left-click/drag either piece = it becomes active and moves; right-drag = turn the active piece (never the
+camera); middle-drag = orbit (Shift+middle pans); wheel = zoom; S = swap roles in place; N / "Next piece" = fetch the next fitting
+piece; Q/E roll; Esc = exit. Inspect shares the same handler. Release while the outline is green joins (`Workbench.merge`).
+**Outlines** (no numbers, no rings): inverted-hull shader child on each member mesh (`OUTLINE_SHADER`, screen-space width,
+Compatibility-safe). Green = selected (also on the bench after the first click), red = incompatible, yellow = compatible but
+misaligned, green pulse = ready; a short pulse also marks a completed join. Selection outline returns when you move away.
+**Magnet:** green tolerance 32 deg / 55 px / 1.8 units (Expert unchanged); gentle sideways + depth pull while dragging near.
+**One mat:** printed CUTTING/ASSEMBLY/PREPARED zones removed; pair mode works where the base rests on the mat (lifted, returns on Esc);
+"Pieces to assembly area" is now "Tidy loose pieces". After a join the sub-assembly stays as receiver, the camera stays wide enough to see
+the next piece. Files: `scripts/focus_build.gd`, `scripts/workbench.gd`, new `tests/pair_input_test.gd`.
+**Verified (Godot 4.5 on Xvfb, software GL, synthetic events through `Input.parse_input_event`):**
+`xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path . -s tests/pair_input_test.gd -- wolf`
+-> PASS: select two, left-drag, right-drag rotation (centre fixed, camera untouched), middle orbit, swap, outline states
+red/yellow/green/pulse, real-drag join, continuous next piece, Esc, free-drag lift and right-turn. Smoke wolf + rhino PASS.
+**NOT run:** `workbench_test`, `finish_test`, other kits, web build/export, publishing the artifact; outline look was not viewed
+(no screenshots); real hardware mouse feel; cutting-to-assembly flow by hand; the "Tidy" button; Expert mode.
+**Known limits:** outline width/colour untuned; hard-edged meshes may show small gaps in the hull outline; N fetches the booklet's
+next piece but a hidden/occluded loose piece must be fetched with N or zoom out.

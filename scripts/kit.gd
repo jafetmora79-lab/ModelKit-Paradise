@@ -1599,7 +1599,9 @@ func _cut_gate_visual(g: Dictionary) -> void:
 		else:
 			create_tween().tween_property(rail, "scale:y", 0.4, 0.1)
 	if ph != null and is_instance_valid(ph):
-		create_tween().tween_property(ph, "scale:y", 0.18, 0.1)    # the nub left on the part
+		var tp := create_tween()                                  # the part comes away clean: no stub left behind
+		tp.tween_property(ph, "scale", Vector3(0.01, 0.01, 0.01), 0.1)
+		tp.tween_callback(ph.queue_free)
 
 
 func _free_gates(key: String, animate := false) -> void:

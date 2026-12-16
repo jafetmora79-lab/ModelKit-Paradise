@@ -314,6 +314,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_4: _focus_pads()
 			KEY_H: _on_hint()
 			KEY_T: _on_tidy()
+			KEY_M: kit.set_debug_markers(not kit.debug_markers)
 			KEY_G: _on_guided()
 			KEY_P: _on_paint_toggle()
 			KEY_K: kit.debug_finish_coat()
@@ -420,7 +421,7 @@ func _build_hud() -> void:
 	_refresh_manual()
 
 	var help := _label(box)
-	help.text = "Click a part: clip it   Yellow peg -> cyan hole   Left-drag: move   Right-drag: orbit   Middle-drag: pan   Wheel: zoom   H: where does it go?"
+	help.text = "Click a part: clip it   Hold a part: yellow peg -> cyan hole   Left-drag: move   Right-drag: orbit   Middle-drag: pan   Wheel: zoom   H: where does it go?   M: show all joints"
 	help.add_theme_font_size_override("font_size", 12)
 	help.modulate = Color(1, 1, 1, 0.6)
 

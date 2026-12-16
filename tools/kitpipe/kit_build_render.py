@@ -29,12 +29,14 @@ before = set(bpy.data.objects)
 if os.path.exists(os.path.join(pdir, "connectors.glb")): bpy.ops.import_scene.gltf(filepath=os.path.join(pdir, "connectors.glb"))
 conn = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
 # ---- 1. reassembly == original: every ORIGINAL polygon is present exactly once in some part, same position, same UV (connector polygons are extra)
-cc, cuv = [], []
+cc, cuv, owner = [], [], []
 for o in body:
-    c, u, _ = poly_data(o); cc.append(c); cuv.append(u)
+    c, u, _ = poly_data(o); cc.append(c); cuv.append(u); owner += [o.name] * len(c)
 cc = np.vstack(cc); cuv = np.vstack(cuv)
 d, ix = cKDTree(cc).query(oc); uvd = np.abs(cuv[ix] - ouv).max()
 res = dict(original_polygons=len(oc), polygons_in_parts_incl_caps_and_connectors=len(cc), max_position_error=float(d.max()), max_uv_error=float(uvd), uv_mismatch_polygons=int((np.abs(cuv[ix] - ouv).max(1) > 1e-4).sum()), unmatched=int((d > 1e-5).sum()))
+bad_ = np.where((np.abs(cuv[ix] - ouv).max(1) > 1e-4) | (d > 1e-5))[0]
+res["changed_polygons_by_part"] = {k_: int(v_) for k_, v_ in sorted(__import__("collections").Counter(owner[ix[i]] for i in bad_).items(), key=lambda kv: -kv[1])}
 print("REASSEMBLY", res)
 # ---- render helpers
 mat = bpy.data.materials.new("tex"); mat.use_nodes = True; nt = mat.node_tree; nt.nodes.clear(); tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = tex; em = nt.nodes.new("ShaderNodeEmission"); oo = nt.nodes.new("ShaderNodeOutputMaterial")

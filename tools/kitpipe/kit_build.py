@@ -40,38 +40,65 @@ def enclosed(p, bvh=None):
     return n
 def frame_of(ax):
     side = np.cross(ax, [0, 0, 1]); side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-6 else np.array([1, 0, 0]); return side, np.cross(ax, side)
-def host_ok(c, p, ax, r, L):
-    """The male pin must lie inside the CHILD part and the socket inside the PARENT part (own polygons only).
-    Returns (wall clearance / need, child-hosted fraction, parent-hosted fraction)."""
-    side, up = frame_of(ax); t = c["type"]; need = (1.7 if t == "axle" else 1.5) * r
-    cs, ps = (-0.25, 0.25) if t == "axle" else (-0.3, 0.4)
-    walls = []; frac = {}
-    for tag, svals, part, rr in (("child", (cs, cs * 0.5), c["child"], 1.0), ("parent", (ps, ps + 0.2), c["parent"], 1.5)):
-        enc = []
-        for s_ in svals:
-            q = p + ax * s_ * L; walls.append(clear(q) / need)
-            pts = [q] + [q + (side * np.cos(a) + up * np.sin(a)) * rr * r for a in np.linspace(0, 2 * np.pi, 4, endpoint=False)]
-            enc += [enclosed(x, PB[part]) >= 3 for x in pts]
-        frac[tag] = float(np.mean(enc))
-    return float(min(walls)), frac["child"], frac["parent"]
+RH = {"peg": 1.6, "axle": 1.6, "keyed": 2.4, "tabs": 2.7}          # flange / hosting radius in units of the pin radius
+def ray_hits(bvh, o, d, D, n=10):
+    """distances (from o) of successive crossings of the surface along a ray"""
+    o = Vector(o); d = Vector(d); out = []; t0 = 0.0
+    for _ in range(n):
+        h = bvh.ray_cast(o + d * t0, d, D - t0)
+        if h[0] is None: break
+        t0 += h[3] + 1e-5; out.append(t0 - 1e-5)
+    return out
+WHY = {}
+def why(k): WHY[k] = WHY.get(k, 0) + 1
+def fit(c, p, ax, r):
+    """Anchored through-wall connector along `ax` through point p.
+    A = wall of the CHILD facing the parent (the pin base/flange is moulded onto it from inside the child),
+    B = wall of the PARENT facing the child (a hole is cut through it, a socket cup is moulded onto it from inside the parent).
+    Everything is measured along the axis; t=0 is p. Returns None, or dict(ta, tb, depth, ...)."""
+    ch, pa = c["child"], c["parent"]; rh = RH[c["type"]] * r; D = 16 * r; o = p - ax * D
+    hc = ray_hits(PB[ch], o, ax, 2 * D); hp = ray_hits(PB[pa], o, ax, 2 * D)
+    if not hc or not hp: why("no_wall_hit"); return None
+    side, up = frame_of(ax); angs = np.linspace(0, 2 * np.pi, 6, endpoint=False)
+    ring = lambda t_, rr: [p + ax * t_ + (side * np.cos(a) + up * np.sin(a)) * rr for a in angs]
+    best = None
+    for ta in hc:
+        ta -= D
+        for tb in hp:
+            tb -= D; g = tb - ta
+            if g < -0.6 * r or g > 14 * r: why("gap"); continue
+            if g > 3.5 * r and min(enclosed(p + ax * x_) for x_ in (ta + 0.25 * g, ta + 0.5 * g, ta + 0.75 * g)) < 5: why("gap_visible"); continue      # a longer pin may only cross space hidden inside the model
+            far = min([x - D for x in hp if x - D > tb + 0.3 * r] or [1e9]); depth = min(2.4 * r, far - tb - 0.55 * r)
+            if depth < 1.3 * r: why("depth"); continue
+            fc = float(np.mean([enclosed(x, PB[ch]) >= 3 for x in ring(ta - 0.6 * r, rh) + [p + ax * (ta - 0.6 * r)]]))
+            if fc < 0.8: why("child_host"); continue
+            fp = float(np.mean([enclosed(x, PB[pa]) >= 3 for t_ in (tb + 0.6 * r, tb + depth) for x in ring(t_, rh) + [p + ax * t_]]))
+            if fp < 0.8: why("parent_host"); continue
+            rc = rh + 0.58 * (abs(g) + 0.6 * r)                                                        # the child must also hide the opening from a 30 degree view through the gap
+            cov = float(np.mean([PB[ch].ray_cast(Vector(x), Vector(-ax), 4 * r + abs(g))[0] is not None for rr_ in (rh, 0.5 * (rh + rc), rc) for x in [p + ax * (tb - 0.2 * r) + (side * np.cos(a) + up * np.sin(a)) * rr_ for a in np.linspace(0, 2 * np.pi, 8, endpoint=False)]]))
+            if cov < 0.9: why("uncovered"); continue
+            sc = (cov + fc + fp, -abs(g))
+            if best is None or sc > best[0]: best = (sc, dict(ta=float(ta), tb=float(tb), depth=float(depth), gap=float(g), child_hosted=fc, parent_hosted=fp, covered=cov))
+    return best[1] if best else None
 def refine(c, grid=9):
-    """Slide the connector into the real interior where child and parent both host it: largest radius that keeps whole-connector wall clearance."""
-    pos = np.array(c["pos"]); ax = np.array(c["axis"]); best_ = None
-    ext = lambda p: float(np.ptp(pc[poly_part == p], axis=0).max()); R0 = min(0.04 * diag, 0.5 * min(ext(c["child"]), ext(c["parent"]))); g = np.linspace(-R0, R0, grid)   # small parts get a finer, smaller search box
+    """Search a small disc (perpendicular to the axis) around the contact point for the largest pin that fits anchored on both parts."""
+    pos = np.array(c["pos"]); ax = np.array(c["axis"]); ax = ax / np.linalg.norm(ax); side, up = frame_of(ax); best_ = None
+    ext = lambda q: float(np.ptp(pc[poly_part == q], axis=0).max()); R0 = min(0.04 * diag, 0.5 * min(ext(c["child"]), ext(c["parent"])))
+    if c["type"] == "axle": R0, grid = 0.3 * c["radius"], 5                                      # an axle stays on the joint's circular centre (original radius = 0.35 R of the ring)
+    g = np.linspace(-R0, R0, grid)
     for dx in g:
         for dy in g:
-            for dz in g:
-                p = pos + np.array([dx, dy, dz]); d = clear(p)
-                if d < 0.002 * diag: continue
-                for rf in (1.0, 0.75, 0.55):
-                    r = min(c["radius"], 0.4 * max(d, 0)) * rf; L = 2.6 * r
-                    if r < 0.0012 * diag: continue
-                    wall, hc, hp = host_ok(c, p, ax, r, L); ok = wall >= 0.9 and hc >= 0.5 and hp >= 0.5
-                    sc = (ok, round(r / diag, 4) - 0.002 * np.linalg.norm(p - pos) / diag, wall + hc + hp)
-                    if best_ is None or sc > best_[0]: best_ = (sc, p, r)
-                    if ok: break
-    if best_ is None: return pos, c["radius"], False
-    return best_[1], best_[2], best_[0][0]
+            p = pos + side * dx + up * dy
+            for rf in (1.0, 0.75, 0.55, 0.4):
+                r = c["radius"] * rf
+                if r < 0.0012 * diag: continue
+                f = fit(c, p, ax, r)
+                if f is None: continue
+                sc = (round(r / diag, 4) - 0.002 * np.linalg.norm(p - pos) / diag, f["covered"] + f["child_hosted"] + f["parent_hosted"])
+                if best_ is None or sc > best_[0]: best_ = (sc, p, r, f)
+                break
+    if best_ is None: return pos, c["radius"], None
+    return best_[1], best_[2], best_[3]
 # ------------------------------------------------------------------ assembly model (order-aware obstacles)
 conns = [dict(c) for c in cfg["connectors"] if c["type"] != "root"]
 order = {m: v["order"] for m, v in cfg["modules"].items()}
@@ -142,23 +169,121 @@ def finish(ob, name):
     for p in m.polygons: p.use_smooth = False
     return ob
 def build_connector(c):
-    pos = np.array(c["pos"]); ax = np.array(c["axis"]); r = c["radius"]; L = c["length"]; side, up = frame_of(ax); t = c["type"]
-    if t == "axle":
-        male = [solid("cyl", pos, ax, r, L)]; outer = [solid("cyl", pos, ax, r * 1.7, 0.55 * L)]; inner = [solid("cyl", pos, ax, r * 1.1, 0.6 * L)]
-    elif t == "tabs":                                                                             # two small pins side by side
-        male = [solid("cyl", pos - ax * 0.05 * L + s * side * 1.8 * r, ax, 0.6 * r, 0.9 * L) for s in (-1, 1)]
-        outer = [solid("cyl", pos + ax * 0.32 * L + s * side * 1.8 * r, ax, 0.95 * r, 0.7 * L) for s in (-1, 1)]; inner = [solid("cyl", pos + ax * 0.31 * L + s * side * 1.8 * r, ax, 0.68 * r, 0.64 * L) for s in (-1, 1)]
-    else:
-        male = [solid("cyl", pos - ax * 0.05 * L, ax, r, L * 0.9), solid("cyl", pos - ax * 0.5 * L, ax, r * 1.7, 0.2 * r)]
-        outer = [solid("cyl", pos + ax * 0.32 * L, ax, r * 1.5, 0.7 * L)]; inner = [solid("cyl", pos + ax * 0.31 * L, ax, r * 1.1, 0.64 * L)]
-        if t == "keyed":
-            male.append(solid("box", pos - ax * 0.05 * L + side * r * 1.0, ax, 0, 0, size=(r * 0.7, r * 0.5, L * 0.9)))
-            outer.append(solid("box", pos + ax * 0.32 * L + side * r * 1.2, ax, 0, 0, size=(r * 1.4, r * 1.1, 0.7 * L)))
-            inner.append(solid("box", pos + ax * 0.31 * L + side * r * 1.0, ax, 0, 0, size=(r * 0.9, r * 0.7, 0.64 * L)))
-    m_ob = union(male); f_out = union(outer); f_in = union(inner); boolean(f_out, f_in, "DIFFERENCE")
-    return finish(m_ob, "male"), finish(f_out, "female")
+    """Pin moulded onto the child's wall (flange inside the child), socket cup moulded onto the parent's wall (inside the parent) with a hole cut through the parent's wall.
+    Returns (male, female, cutter). t is the distance along the axis from c['pos']; ta/tb = child/parent wall."""
+    pos = np.array(c["pos"]); ax = np.array(c["axis"]); r = c["radius"]; f = c["fit"]; ta, tb, dp = f["ta"], f["tb"], f["depth"]; side, up = frame_of(ax); t = c["type"]
+    at = lambda t_, lat=0.0: pos + ax * t_ + side * lat
+    cyl = lambda t0, t1, rad, lat=0.0: solid("cyl", at((t0 + t1) / 2, lat), ax, rad, t1 - t0)
+    pin0, pin1 = ta - 0.4 * r, tb + dp
+    if t == "tabs": lats, pr, br, orr, fr = (-1.8 * r, 1.8 * r), 0.6 * r, 0.68 * r, 0.95 * r, 2.7 * r
+    else: lats, pr, br, orr, fr = (0.0,), r, 1.12 * r, 1.5 * r, RH[t] * r if t != "keyed" else 1.6 * r
+    male = [cyl(ta - 0.5 * r, ta + 0.1 * r, fr)] + [cyl(pin0, pin1, pr, l) for l in lats]
+    outer = [cyl(tb - 0.2 * r, tb + dp + 0.35 * r, orr, l) for l in lats]; bore = [cyl(tb - 0.4 * r, tb + dp + 0.05 * r, br, l) for l in lats]; cut = [cyl(tb - 0.7 * r, tb + 0.3 * r, br, l) for l in lats]
+    if t == "keyed":                                                                              # key rib on the pin, matching slot in the socket
+        male.append(cyl(pin0, pin1, 0.45 * r, 1.0 * r)); outer.append(cyl(tb - 0.2 * r, tb + dp + 0.35 * r, 1.0 * r, 1.15 * r))
+        bore.append(cyl(tb - 0.4 * r, tb + dp + 0.05 * r, 0.6 * r, 1.0 * r)); cut.append(cyl(tb - 0.7 * r, tb + 0.3 * r, 0.6 * r, 1.0 * r))
+    m_ob = union(male); f_out = union(outer); f_in = union(bore); boolean(f_out, f_in, "DIFFERENCE"); cutter = union(cut)
+    return finish(m_ob, "male"), finish(f_out, "female"), finish(cutter, "cutter")
+# ------------------------------------------------------------------ parts (original polygons + hidden cut caps) - built first so socket holes can be cut and checked per connector
+nv = len(me.vertices); loops_v = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", loops_v)
+ls = np.empty(len(me.polygons), int); lt = np.empty(len(me.polygons), int); me.polygons.foreach_get("loop_start", ls); me.polygons.foreach_get("loop_total", lt)
+key = lambda i: tuple(np.round(verts[i] * 1e5).astype(np.int64))
+cut_edges = set(); emap = {}
+for pi in range(len(me.polygons)):
+    vs = loops_v[ls[pi]:ls[pi] + lt[pi]]
+    for k in range(lt[pi]):
+        e = frozenset((key(vs[k]), key(vs[(k + 1) % lt[pi]]))); emap.setdefault(e, []).append(pi)
+for e, ps in emap.items():
+    if len(ps) == 2 and poly_part[ps[0]] != poly_part[ps[1]]: cut_edges.add(e)                       # edge shared by two different parts = a cut
+CAP_REJECTED = []
+def part_object(p):
+    ob = O.copy(); ob.data = O.data.copy(); ob.name = name_of[p]; bpy.context.scene.collection.objects.link(ob)
+    bpy.ops.object.select_all(action="DESELECT"); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT"); b_ = bmesh.from_edit_mesh(ob.data); b_.faces.ensure_lookup_table()
+    keep = poly_part == p; bmesh.ops.delete(b_, geom=[f for f in b_.faces if not keep[f.index]], context="FACES")
+    b_.edges.ensure_lookup_table(); ce = [e for e in b_.edges if e.is_boundary and frozenset((tuple(np.round(np.array(e.verts[0].co) * 1e5).astype(np.int64)), tuple(np.round(np.array(e.verts[1].co) * 1e5).astype(np.int64)))) in cut_edges]
+    ncap = 0
+    if ce:                                                                                       # glTF splits vertices at UV/normal seams: weld ONLY the cut-boundary vertices so the cut loop is closed
+        bmesh.ops.remove_doubles(b_, verts=list({v for e in ce for v in e.verts}), dist=1e-6); b_.edges.ensure_lookup_table()
+        ce = [e for e in b_.edges if e.is_boundary and frozenset((tuple(np.round(np.array(e.verts[0].co) * 1e5).astype(np.int64)), tuple(np.round(np.array(e.verts[1].co) * 1e5).astype(np.int64)))) in cut_edges]
+    if ce:
+        try:
+            res = bmesh.ops.triangle_fill(b_, edges=ce, use_beauty=True); newf = res["geom"]; newf = [f for f in newf if isinstance(f, bmesh.types.BMFace)]
+        except Exception:
+            res = bmesh.ops.holes_fill(b_, edges=ce, sides=64); newf = res.get("faces", [])
+        uvl = b_.loops.layers.uv.active
+        hidden_caps = all(enclosed(Vector(f.calc_center_median())) >= 5 for f in newf)               # a cap is only kept if it lies INSIDE the model (never changes the outside)
+        if not hidden_caps: bmesh.ops.delete(b_, geom=newf, context="FACES"); CAP_REJECTED.append(name_of[p]); newf = []
+        for f in newf:
+            for l in f.loops: l[uvl].uv = GREY
+        ncap = len(newf)
+    bmesh.update_edit_mesh(ob.data); bpy.ops.object.mode_set(mode="OBJECT"); ob["cap_faces"] = ncap
+    return ob
+part_ob = {}
+for p in sorted(P_): part_ob[p] = part_object(p)
+def bvh_of_obj(ob):
+    m_ = ob.data; m_.calc_loop_triangles(); vv = [tuple(v.co) for v in m_.vertices]; return BVHTree.FromPolygons(vv, [tuple(t.vertices) for t in m_.loop_triangles], epsilon=0.0)
+for p in sorted(P_): PB[p] = bvh_of_obj(part_ob[p])                                           # parts as they will exist: original polygons + hidden cut caps
+print("CAP_REJECTED (visible, not capped):", CAP_REJECTED, "CAPS", {name_of[q]: (int(o_.get("cap_faces", 0))) for q, o_ in part_ob.items() if o_.get("cap_faces", 0)}, "cut_edges", len(cut_edges))
+lap("parts+caps")
+HOLES = {}; NTAB = {}
+def norm_table(me0):
+    cn = [tuple(n.vector) for n in me0.corner_normals]; t = {}
+    for poly in me0.polygons:
+        cen = tuple(np.round(np.array(poly.center) * 1e5).astype(np.int64))
+        for li in poly.loop_indices: t[(cen, tuple(np.round(np.array(me0.vertices[me0.loops[li].vertex_index].co) * 1e5).astype(np.int64)))] = cn[li]
+    return t
+def repair_new_faces(ob, snap, p, before):
+    """Polygons that the exact boolean re-triangulated around a hole get their UVs and custom normals re-derived BY BARYCENTRIC INTERPOLATION from the original surface
+    (the boolean's own attribute interpolation is not reliable on open Meshy shells)."""
+    from mathutils.interpolate import poly_3d_calc
+    snap.calc_loop_triangles(); tris0 = list(snap.loop_triangles); bv = BVHTree.FromPolygons([tuple(v.co) for v in snap.vertices], [tuple(t.vertices) for t in tris0], epsilon=0.0)
+    uv0 = snap.uv_layers.active.data; tab = NTAB[p]; key_ = lambda q: tuple(np.round(np.array(q.center) * 1e5).astype(np.int64)); vk = lambda co: tuple(np.round(np.array(co[:]) * 1e5).astype(np.int64))
+    me1 = ob.data; uv1 = me1.uv_layers.active.data; new_n = {}; fixed = 0
+    for q in me1.polygons:
+        ck = key_(q)
+        if ck in before: continue
+        for li in q.loop_indices:
+            co = me1.vertices[me1.loops[li].vertex_index].co; loc, nrm, idx, dist = bv.find_nearest(co)
+            if loc is None or dist > 2e-4 * diag: continue
+            t = tris0[idx]; w = poly_3d_calc([snap.vertices[i].co for i in t.vertices], loc); uv1[li].uv = sum((Vector(uv0[l].uv) * wi for l, wi in zip(t.loops, w)), Vector((0, 0)))
+            pk = key_(snap.polygons[t.polygon_index]); n = sum((Vector(tab.get((pk, vk(snap.vertices[vi].co)), tuple(snap.polygons[t.polygon_index].normal))) * wi for vi, wi in zip(t.vertices, w)), Vector((0, 0, 0)))
+            new_n[(ck, vk(co))] = tuple(n.normalized()) if n.length > 1e-9 else tuple(q.normal); fixed += 1
+    tab.update(new_n); return fixed
+def hole_cut(p, cutter, c, male, female):
+    """Cut one socket hole through the parent's wall with an exact boolean. Guarded: every polygon that disappears must touch the cutter's bounding box and the removed
+    surface area may not exceed ~3x the hole's cross-section; otherwise the part is restored untouched and False is returned (the connector then gets no geometry)."""
+    ob = part_ob[p]
+    if p not in NTAB: NTAB[p] = norm_table(ob.data)
+    snap = ob.data.copy(); me0 = ob.data; key_ = lambda q: tuple(np.round(np.array(q.center) * 1e5).astype(np.int64))
+    before = {key_(q) for q in me0.polygons}; area0 = sum(q.area for q in me0.polygons); n0 = len(me0.polygons)
+    lookup = {key_(q): np.array([me0.vertices[i].co[:] for i in q.vertices]) for q in me0.polygons}
+    co = np.array([v.co[:] for v in cutter.data.vertices]); lo_b, hi_b = co.min(0) - 1e-4, co.max(0) + 1e-4
+    bm_ = bmesh.new(); bm_.from_mesh(cutter.data); cross = abs(bm_.calc_volume()) / (1.0 * r); bm_.free()
+    bpy.ops.object.select_all(action="DESELECT"); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
+    md = ob.modifiers.new("hole", "BOOLEAN"); md.operation = "DIFFERENCE"; md.solver = "EXACT"; md.object = cutter; bpy.ops.object.modifier_apply(modifier=md.name)
+    # the exact boolean on an OPEN shell may keep the cutter's own faces (bore wall, end discs): remove them, the socket cup provides the bore
+    rr = c["radius"]; cb = bvh_of_obj(cutter); bm1 = bmesh.new(); bm1.from_mesh(ob.data); kill = []
+    for fc in bm1.faces:                                                                           # born from the cutter = new polygon whose every vertex lies ON the cutter surface
+        if tuple(np.round(np.array(fc.calc_center_median()) * 1e5).astype(np.int64)) in before: continue
+        if all(cb.find_nearest(v.co)[3] <= 1e-3 * rr for v in fc.verts): kill.append(fc)
+    if kill: bmesh.ops.delete(bm1, geom=kill, context="FACES")
+    bm1.to_mesh(ob.data); bm1.free(); ob.data.update(); me1 = ob.data; after = {key_(q) for q in me1.polygons}; gone = before - after
+    bad = sum(1 for g_ in gone if not ((lookup[g_].min(0) <= hi_b).all() and (lookup[g_].max(0) >= lo_b).all())); area1 = sum(q.area for q in me1.polygons)
+    ok = bad == 0 and (area0 - area1) <= 3.0 * cross and len(gone) <= 10                           # a hole that re-cuts many polygons sits on large visible triangles: refuse
+    if ok:                                                                                          # the hole must really be open along the pin axis and the pin must clear the socket (same checks as kit_audit.py)
+        pos_ = np.array(c["pos"]); ax_ = np.array(c["axis"]); f_ = c["fit"]; side_, up_ = frame_of(ax_); lat_ = side_ * 1.8 * rr if c["type"] == "tabs" else 0 * side_
+        pb_ = bvh_of_obj(ob); st_ = Vector(pos_ + lat_ + ax_ * (f_["tb"] - 1.0 * rr)); hit_ = pb_.ray_cast(st_, Vector(ax_), f_["depth"] + 1.2 * rr)
+        fb_ = bvh_of_obj(female); mco_ = np.array([v.co[:] for v in male.data.vertices]); mtr_ = np.array([tp.vertices[:] for tp in (male.data.calc_loop_triangles() or male.data.loop_triangles)])
+        samp_ = np.vstack([mco_] + [mco_[mtr_[:, i]] * (1 - w) + mco_[mtr_[:, (i + 1) % 3]] * w for i in range(3) for w in np.linspace(0, 1, 12)]); sl_ = (samp_ - pos_) @ ax_; inn_ = samp_[(sl_ > f_["tb"] + 0.1 * rr) & (sl_ < f_["tb"] + f_["depth"] - 0.02 * rr)]
+        dd_ = [fb_.find_nearest(Vector(q_))[3] for q_ in inn_]
+        ok = hit_[0] is None and len(dd_) > 0 and min(dd_) >= 0.03 * rr and max(dd_) <= 0.4 * rr
+    if not ok:
+        ob.data = snap; bpy.data.meshes.remove(me1); return False
+    repair_new_faces(ob, snap, p, before); bpy.data.meshes.remove(snap); h = HOLES.setdefault(name_of[p], dict(holes=0, original_polygons_cut_or_removed=0, removed_area=0.0)); h["holes"] += 1; h["original_polygons_cut_or_removed"] += len(gone); h["removed_area"] = round(h["removed_area"] + (area0 - area1), 5)
+    return True
 # ------------------------------------------------------------------ refine + validate every connection
-report = []; extra = {}
+report = []; extra = {}; cutters = {}
 lat = 0 if (an["bbox"][1][0] - an["bbox"][0][0]) < (an["bbox"][1][1] - an["bbox"][0][1]) else 1; mid = (an["bbox"][1][lat] + an["bbox"][0][lat]) / 2
 pcen = {p: pc[poly_part == p].mean(0) for p in P_}
 for c in sorted(conns, key=lambda c: (order.get(mod_of[c["child"]], 9), c["child"])):
@@ -175,72 +300,53 @@ for c in sorted(conns, key=lambda c: (order.get(mod_of[c["child"]], 9), c["child
         scored = [(round(path_check(c, q, 2.6 * c["radius"])[0], 2), -float(q @ a0), i) for i, q in enumerate(cands) if not (c["type"] == "axle" and abs(q[lat]) < 0.7)]
         if scored and c["type"] != "axle":
             best_i = min(scored)[2]; c["axis"] = [float(x) for x in cands[best_i]]; c["axis_choice"] = "contact axis" if best_i == 0 else "alternative insertion direction (path was blocked)" if best_i == 1 else "nearest body axis"
-    pos2, r2, found = refine(c)
-    c["pos"] = [float(x) for x in pos2]; c["radius"] = float(r2); c["length"] = float(2.6 * r2)
-    pos = np.array(c["pos"]); ax = np.array(c["axis"]); ax = ax / np.linalg.norm(ax); r = c["radius"]; L = c["length"]
+    WHY.clear(); pos2, r2, fitd = refine(c)
+    c["pos"] = [float(x) for x in pos2]; c["radius"] = float(r2); c["fit"] = fitd; c["length"] = float(2.6 * r2)
+    pos = np.array(c["pos"]); ax = np.array(c["axis"]); ax = ax / np.linalg.norm(ax); r = c["radius"]
+    L = (fitd["tb"] - fitd["ta"] + fitd["depth"] + 1.0 * r) if fitd else 2.6 * r; c["length"] = float(L)
     v = dict(parent=name_of[c["parent"]], child=name_of[c["child"]], kind=c.get("kind"), type=c["type"], source=c.get("source", "contact"), moved_from_contact=round(float(np.linalg.norm(pos - np.array(c0["pos"]))) / diag, 3), radius_pct_diag=round(100 * r / diag, 2))
-    wall, hc, hp = host_ok(c, pos, ax, r, L); v["wall_clearance_min_over_need"] = round(wall, 2); v["pin_in_child"] = round(hc, 2); v["socket_in_parent"] = round(hp, 2)
-    v["internal_volume_ok"] = bool(wall >= 0.9)
-    v["socket_in_parent_ok"] = bool(hp >= 0.5 and hc >= 0.5)                                    # the receiving socket really sits inside the parent part's own solid
+    if not fitd and os.environ.get("KB_DEBUG"):
+        D_ = 40 * r; o_ = pos - ax * D_; print("DEBUG", name_of[c["child"]], "->", name_of[c["parent"]], "r", round(r, 4), "child hits/r", [round((x - D_) / r, 1) for x in ray_hits(PB[c["child"]], o_, ax, 2 * D_)], "parent hits/r", [round((x - D_) / r, 1) for x in ray_hits(PB[c["parent"]], o_, ax, 2 * D_)])
+    v["fail_reasons"] = dict(WHY) if not fitd else {}; v["anchored"] = bool(fitd); v["wall_gap_over_r"] = round(fitd["gap"] / r, 2) if fitd else None; v["pin_in_child"] = round(fitd["child_hosted"], 2) if fitd else 0.0; v["socket_in_parent"] = round(fitd["parent_hosted"], 2) if fitd else 0.0
+    v["hole_covered_by_child"] = round(fitd["covered"], 2) if fitd else 0.0; v["insertion_depth_over_r"] = round(fitd["depth"] / r, 2) if fitd else 0.0
+    v["internal_volume_ok"] = bool(fitd); v["socket_in_parent_ok"] = bool(fitd); v["exterior_safe"] = bool(fitd and fitd["covered"] >= 0.9)
     def local_c(p): m = (poly_part == p) & (np.linalg.norm(pc - pos, axis=1) < 0.12 * diag); return pc[m].mean(0) if m.any() else pcen[p]
     link = local_c(c["parent"]) - local_c(c["child"]); link = link / (np.linalg.norm(link) + 1e-12); cosang = abs(float(ax @ link))
     v["joint_kind"] = ("hinge" if cosang < 0.55 else "swivel") if c["type"] == "axle" else "fixed"; v["axis_believable"] = bool(cosang < 0.55 or cosang > 0.85) if c["type"] == "axle" else bool(cosang > 0.25); v["axis_vs_link_cos"] = round(cosang, 2)
-    side, up = frame_of(ax)                                                         # hidden: whole connector rim must be enclosed by the model
-    pts = [pos + ax * s * L + (side * np.cos(a) + up * np.sin(a)) * 1.7 * r for s in (-0.5, 0.65) for a in np.linspace(0, 2 * np.pi, 6, endpoint=False)]
-    enc = [enclosed(p) for p in pts]; v["exterior_safe"] = bool(min(enc) >= 5); v["hidden_fraction"] = round(float(np.mean([e >= 5 for e in enc])), 2)
     bf, bl, _ = path_check(c, ax, L); v["path_blocked_fraction"] = round(bf, 2); v["path_blockers"] = bl; v["path_free"] = bool(bf <= 0.05)
-    v["valid"] = bool(v["internal_volume_ok"] and v["socket_in_parent_ok"] and v["exterior_safe"] and v["path_free"] and v["axis_believable"])
-    v["geometry"] = bool(v["internal_volume_ok"] and v["socket_in_parent_ok"] and v["exterior_safe"])          # only fully hidden connectors get real geometry
+    v["geometry"] = bool(fitd and v["exterior_safe"])                                             # a real physical connector exists only if it is anchored on both walls and its hole is covered
+    v["valid"] = bool(v["geometry"] and v["path_free"] and v["axis_believable"])
     c["axis"] = [float(x) for x in ax]; c["validation"] = v; report.append(v)
     if v["geometry"]:
-        male, female = build_connector(c); male.name = f"male|{name_of[c['child']]}|{name_of[c['parent']]}"; female.name = f"female|{name_of[c['child']]}|{name_of[c['parent']]}"
+        male, female, cutter = build_connector(c)
+        if not hole_cut(c["parent"], cutter, c, male, female):
+            for o_ in (male, female): bpy.data.objects.remove(o_)
+            v["geometry"] = v["valid"] = False; v["fail_reasons"] = {"hole_cut_guard": 1}
+        bpy.data.objects.remove(cutter)
+    if v["geometry"]:
+        male.name = f"male|{name_of[c['child']]}|{name_of[c['parent']]}"; female.name = f"female|{name_of[c['child']]}|{name_of[c['parent']]}"
         extra.setdefault(c["child"], []).append(male); extra.setdefault(c["parent"], []).append(female)
+        f_ = c["fit"]; c["pin_tip"] = [float(x) for x in pos + ax * (f_["tb"] + f_["depth"])]; c["pin_base"] = [float(x) for x in pos + ax * f_["ta"]]; c["hole"] = [float(x) for x in pos + ax * f_["tb"]]
 lap("validate+connectors")
 def export(path, objs, **kw):
     for o_ in bpy.data.objects: o_.select_set(False)
     for o_ in objs: o_.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB", export_image_format="NONE", export_apply=False, export_yup=True, export_vertex_color="NONE", **kw)
 # ------------------------------------------------------------------ parts: original polygons + hidden cut caps + connectors
-nv = len(me.vertices); loops_v = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", loops_v)
-ls = np.empty(len(me.polygons), int); lt = np.empty(len(me.polygons), int); me.polygons.foreach_get("loop_start", ls); me.polygons.foreach_get("loop_total", lt)
-key = lambda i: tuple(np.round(verts[i] * 1e5).astype(np.int64))
-cut_edges = set(); emap = {}
-for pi in range(len(me.polygons)):
-    vs = loops_v[ls[pi]:ls[pi] + lt[pi]]
-    for k in range(lt[pi]):
-        e = frozenset((key(vs[k]), key(vs[(k + 1) % lt[pi]]))); emap.setdefault(e, []).append(pi)
-for e, ps in emap.items():
-    if len(ps) == 2 and poly_part[ps[0]] != poly_part[ps[1]]: cut_edges.add(e)                       # edge shared by two different parts = a cut
-def part_object(p):
-    ob = O.copy(); ob.data = O.data.copy(); ob.name = name_of[p]; bpy.context.scene.collection.objects.link(ob)
-    bpy.ops.object.select_all(action="DESELECT"); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
-    bpy.ops.object.mode_set(mode="EDIT"); b_ = bmesh.from_edit_mesh(ob.data); b_.faces.ensure_lookup_table()
-    keep = poly_part == p; bmesh.ops.delete(b_, geom=[f for f in b_.faces if not keep[f.index]], context="FACES")
-    b_.edges.ensure_lookup_table(); ce = [e for e in b_.edges if e.is_boundary and frozenset((tuple(np.round(np.array(e.verts[0].co) * 1e5).astype(np.int64)), tuple(np.round(np.array(e.verts[1].co) * 1e5).astype(np.int64)))) in cut_edges]
-    ncap = 0
-    if ce:
-        try:
-            res = bmesh.ops.triangle_fill(b_, edges=ce, use_beauty=True); newf = res["geom"]; newf = [f for f in newf if isinstance(f, bmesh.types.BMFace)]
-        except Exception:
-            res = bmesh.ops.holes_fill(b_, edges=ce, sides=64); newf = res.get("faces", [])
-        uvl = b_.loops.layers.uv.active
-        for f in newf:
-            for l in f.loops: l[uvl].uv = GREY
-        ncap = len(newf)
-    bmesh.update_edit_mesh(ob.data); bpy.ops.object.mode_set(mode="OBJECT"); ob["cap_faces"] = ncap
-    return ob
-part_ob = {}
-for p in sorted(P_): part_ob[p] = part_object(p)
-lap("parts+caps")
+
 allconn = [e for es in extra.values() for e in es]
 if allconn: export(os.path.join(outd, "connectors.glb"), allconn)           # separate copy of every connector solid (for close-up renders)
 # join connectors into each part's single mesh (game needs one mesh per part); keep original custom normals explicitly
 def join_part(p):
-    ob = part_ob[p]; me0 = ob.data; nrm0 = [tuple(n.vector) for n in me0.corner_normals]
-    if p not in extra: return ob
+    ob = part_ob[p]; me1 = ob.data; key_ = lambda q: tuple(np.round(np.array(q.center) * 1e5).astype(np.int64)); tab = NTAB.get(p); nrm0 = []
+    if tab is None: nrm0 = [tuple(n.vector) for n in me1.corner_normals]
+    else:
+        for q in me1.polygons:
+            cen = key_(q)
+            for li in q.loop_indices: nrm0.append(tab.get((cen, tuple(np.round(np.array(me1.vertices[me1.loops[li].vertex_index].co) * 1e5).astype(np.int64))), tuple(q.normal)))
+    if p not in extra: ob.data.normals_split_custom_set([Vector(n) for n in nrm0]); ob.data.update(); return ob
     for e in extra[p]: e.data.materials.clear(); e.data.materials.append(O.data.materials[0])
-    # connector loops: use polygon normals (flat)
-    extra_n = []
+    extra_n = []                                                                                    # connector loops use flat polygon normals
     for e in extra[p]:
         for poly in e.data.polygons: extra_n += [tuple(poly.normal)] * poly.loop_total
     bpy.ops.object.select_all(action="DESELECT")
@@ -257,7 +363,7 @@ got = 0
 for p, ob in part_ob.items():
     m = ob.data; n_keep = int((poly_part == p).sum()); got += n_keep
 v_ok = got == len(me.polygons)
-asm = dict(original_polygons=len(me.polygons), polygons_in_parts=got, all_polygons_present=bool(v_ok), caps=int(sum(ob.get("cap_faces", 0) for ob in part_ob.values())))
+asm = dict(original_polygons=len(me.polygons), polygons_in_parts=got, all_polygons_present=bool(v_ok), socket_holes=HOLES, polygons_cut_by_holes=int(sum(h["original_polygons_cut_or_removed"] for h in HOLES.values())), caps_note="hole polygons are all covered by the child part when assembled", caps=int(sum(ob.get("cap_faces", 0) for ob in part_ob.values())))
 # ------------------------------------------------------------------ export: per-part GLBs (original coordinates), then game space
 for p, ob in part_ob.items(): export(os.path.join(outd, "parts", name_of[p] + ".glb"), [ob])
 lap("export parts")
@@ -306,14 +412,17 @@ lap("export game")
 # ------------------------------------------------------------------ kit data: modules, numbers, runners, steps, markers (game space, Blender axes)
 markers = []
 for c in conns:
-    v = c["validation"]
-    markers.append(dict(a=name_of[c["child"]], b=name_of[c["parent"]], p=[round(float(x), 4) for x in to_game(c["pos"])], r=round(float(c["radius"] * s * 1.5), 3), d=[round(float(x), 4) for x in dir_game(c["axis"])], type=c["type"], valid=v["valid"]))
+    v = c["validation"]; g_ = v["geometry"]
+    mk = dict(a=name_of[c["child"]], b=name_of[c["parent"]], type=c["type"], valid=v["valid"], geometry=g_, d=[round(float(x), 4) for x in dir_game(c["axis"])], r=round(float(c["radius"] * s), 3))
+    if g_: mk.update(p=[round(float(x), 4) for x in to_game(c["hole"])], tip=[round(float(x), 4) for x in to_game(c["pin_tip"])], base=[round(float(x), 4) for x in to_game(c["pin_base"])])
+    else: mk.update(p=[round(float(x), 4) for x in to_game(c["pos"])])
+    markers.append(mk)
 steps = []
 for m in cfg["assembly_order"]:
     ps = cfg["modules"][m]["parts"]; mc = [c for c in conns if c.get("kind") == "module" and mod_of[c["child"]] == m]; inner = [c for c in conns if c.get("kind") != "module" and mod_of[c["child"]] == m]
     lines = [f"Clip {', '.join(numbers[p] for p in sorted(ps, key=lambda p: numbers[p]))} from runner {runners[m]}."]
     for c in sorted(inner, key=lambda c: build_idx[c["child"]]):
-        lines.append(f"Plug {numbers[c['child']]} into {numbers[c['parent']]} ({ {'peg': 'round peg', 'axle': 'axle pin', 'keyed': 'keyed pin - line up the key', 'tabs': 'two tabs'}.get(c['type'], c['type']) }).")
+        lines.append(f"Plug {numbers[c['child']]} into {numbers[c['parent']]} ({ {'peg': 'round peg', 'axle': 'axle pin', 'keyed': 'keyed pin - line up the key', 'tabs': 'two tabs'}.get(c['type'], c['type']) })." if c["validation"]["geometry"] else f"Seat {numbers[c['child']]} flush on {numbers[c['parent']]} (surface fit, no pin).")
     for c in mc: lines.append(f"Fit the finished {m} onto {numbers[c['parent']]} using {numbers[c['child']]}'s {c['type']} connector." if m != "Chassis" else "")
     steps.append(dict(module=m, runner=runners[m], parts=[name_of[p] for p in ps], text=[x for x in lines if x]))
 kitdata = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={name_of[p]: mod_of[p] for p in P_}, numbers={name_of[p]: numbers[p] for p in P_}, runners={m: dict(r, parts=[name_of[p] for p in P_ if mod_of[p] == m]) for m, r in runner_rects.items()},
@@ -322,7 +431,7 @@ json.dump(kitdata, open(os.path.join(outd, "game", f"{kit_id}.kitdata.json"), "w
 cfg["build"] = dict(connections=report, assembly=asm, timings_s=TM, counts=dict(parts=len(P_), connectors=len(conns), valid=sum(r["valid"] for r in report), with_geometry=sum(r["geometry"] for r in report), path_blocked=sum(not r["path_free"] for r in report)))
 for c in conns: pass
 json.dump(cfg, open(os.path.join(work, "kit.config.json"), "w"), indent=1)
-json.dump(dict(connectors=[dict(parent=name_of[c["parent"]], child=name_of[c["child"]], type=c["type"], pos=c["pos"], axis=c["axis"], radius=c["radius"], length=c["length"], geometry=c["validation"]["geometry"]) for c in conns], parts=[name_of[p] for p in sorted(P_)]), open(os.path.join(outd, "build.json"), "w"), indent=1)
+json.dump(dict(connectors=[dict(parent=name_of[c["parent"]], child=name_of[c["child"]], type=c["type"], pos=c["pos"], axis=c["axis"], radius=c["radius"], length=c["length"], geometry=c["validation"]["geometry"], fit=c.get("fit"), pin_tip=c.get("pin_tip"), pin_base=c.get("pin_base"), hole=c.get("hole")) for c in conns], parts=[name_of[p] for p in sorted(P_)]), open(os.path.join(outd, "build.json"), "w"), indent=1)
 lap("kitdata")
 print(json.dumps(cfg["build"]["counts"]), json.dumps(asm)); print("timings", TM)
-for r in report: print(f"{'OK ' if r['valid'] else 'BAD'} {r['child']:28s}->{r['parent']:28s} {r['type']:5s} wall={r['wall_clearance_min_over_need']:<5} pin={r['pin_in_child']:<5} sock={r['socket_in_parent']:<5} hid={r['hidden_fraction']:<4} path_blocked={r['path_blocked_fraction']:<5} axis_cos={r['axis_vs_link_cos']} geom={r['geometry']}")
+for r in report: print(f"{'OK ' if r['valid'] else 'BAD'} {r['child']:28s}->{r['parent']:28s} {r['type']:5s} gap={r['wall_gap_over_r']} pin={r['pin_in_child']:<5} sock={r['socket_in_parent']:<5} cover={r['hole_covered_by_child']:<4} path_blocked={r['path_blocked_fraction']:<5} axis_cos={r['axis_vs_link_cos']} geom={r['geometry']} {r['fail_reasons'] or ''}")

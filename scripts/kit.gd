@@ -392,6 +392,7 @@ func begin_drag(n: Node3D, cam: Camera3D, screen_pos: Vector2) -> void:
 	_drag = n
 	_cam = cam
 	hide_hint()
+	_refresh_markers()
 	var c := subject_center(n)
 	var plane := Plane(-cam.global_transform.basis.z, c)
 	var hit = plane.intersects_ray(cam.project_ray_origin(screen_pos), cam.project_ray_normal(screen_pos))
@@ -423,6 +424,7 @@ func end_drag() -> bool:
 	var n := _drag
 	_drag = null
 	hide_hint()
+	_refresh_markers()
 	return try_snap(n, _cam)
 
 
@@ -492,6 +494,8 @@ func tidy() -> int:
 ## Show where this part/unit goes. Returns the world position of its target.
 func hint_for(n: Node3D) -> Vector3:
 	_preview(n)
+	_hint_focus = n
+	_refresh_markers()
 	return subject_target_center(n)
 
 
@@ -499,6 +503,9 @@ func hide_hint() -> void:
 	if _ghost:
 		_ghost.visible = false
 	_set_highlight(null)
+	if _hint_focus != null:
+		_hint_focus = null
+		_refresh_markers()
 
 
 func _preview(n: Node3D) -> void:
@@ -818,7 +825,7 @@ func _build_sprue() -> void:
 			lb.text = String(def["numbers"][k])
 			lb.pixel_size = 0.012
 			lb.font_size = 48
-			lb.modulate = Color(1.0, 0.95, 0.4)
+			lb.modulate = Color(1, 1, 1)
 			lb.outline_size = 10
 			lb.no_depth_test = true
 			lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -910,12 +917,22 @@ func _build_markers() -> void:
 		var b := String(d["b"])
 		if not (parts.has(a) and parts.has(b)):
 			continue
+		if d.has("geometry") and not bool(d["geometry"]):
+			continue                    # no physical connector on this joint: nothing to point at
 		var pb: Array = d["p"]
 		var db: Array = d["d"]
 		var world := Vector3(pb[0], pb[2], -pb[1])          # Blender Z-up -> Godot Y-up
 		var dir := Vector3(db[0], db[2], -db[1]).normalized()
-		var r := maxf(float(d["r"]), 0.1)
-		var na := _marker_node(a, world + dir * 0.35, dir, r, true, peg_mat)
+		var r := float(d["r"])
+		var peg_world := world + dir * 0.35
+		if d.has("tip"):
+			# real connector (kit pipeline V3): the guide sits exactly on the pin tip and the hole opening, at the real size
+			var tp: Array = d["tip"]
+			peg_world = Vector3(tp[0], tp[2], -tp[1])
+			r = maxf(r, 0.03)
+		else:
+			r = maxf(r, 0.1)
+		var na := _marker_node(a, peg_world, dir, r, true, peg_mat)
 		var nb := _marker_node(b, world, dir, r, false, hole_mat)
 		_markers.append({"a": a, "b": b, "na": na, "nb": nb})
 	_refresh_markers()
@@ -953,7 +970,26 @@ func _marker_node(part: String, world: Vector3, dir: Vector3, r: float, is_peg: 
 	return mi
 
 
-## A joint is shown while it still needs plugging together, on parts you have clipped.
+## Guide markers are NOT part of the model: they are drawn only in debug mode (M key) or temporarily, for the part/module you are holding
+## or asking a hint about (and only while that joint still needs plugging together).
+var debug_markers := false
+var _hint_focus: Node3D = null
+
+
+func set_debug_markers(on: bool) -> void:
+	debug_markers = on
+	_refresh_markers()
+
+
+func _focus_matches(n: Node3D, a: String, b: String) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	if n is MeshInstance3D:
+		return String(n.name) == a or String(n.name) == b
+	var m := _mod_of_unit(n)
+	return m != null and (mod_of[a] == m or mod_of[b] == m)
+
+
 func _refresh_markers() -> void:
 	for mk in _markers:
 		var a := String(mk["a"])
@@ -964,12 +1000,16 @@ func _refresh_markers() -> void:
 		var show_b := false
 		if ma == mb:
 			var open: bool = not (placed[a] and placed[b])
-			show_a = open and cut[a]
-			show_b = open and cut[b]
+			show_a = open and (cut[a] or debug_markers)
+			show_b = open and (cut[b] or debug_markers)
 		else:
 			var open: bool = ma.complete() and mb.complete() and not (ma.attached and mb.attached)
 			show_a = open
 			show_b = open
+		if not debug_markers:
+			var focus := _focus_matches(_drag, a, b) or _focus_matches(_hint_focus, a, b)
+			show_a = show_a and focus
+			show_b = show_b and focus
 		(mk["na"] as Node3D).visible = show_a
 		(mk["nb"] as Node3D).visible = show_b
 

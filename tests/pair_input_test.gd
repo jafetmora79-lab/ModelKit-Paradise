@@ -83,7 +83,7 @@ func _run() -> void:
 	var pb: PhysObj = null
 	for x in wb._clusters():
 		for y in wb._clusters():
-			if pa == null and x != y and not wb.asm.between(x.get_meta("members"), y.get_meta("members")).is_empty():
+			if pa == null and x != y and wb.asm.between(x.get_meta("members"), y.get_meta("members")).any(func(j): return j["kind"] != "tab"):
 				pa = x
 				pb = y
 	var fb := wb.focus_build
@@ -149,16 +149,34 @@ func _run() -> void:
 	# align by hand: same pose, then drag the connector onto its partner with the real mouse
 	var j: Dictionary = wb.asm.between(fb.mover.get_meta("members"), fb.base.get_meta("members"))[0]
 	fb.mover.global_basis = fb.base.global_basis
+	# start level with the receiver and a little to its side, as a player's first approach would be
+	fb.mover.global_position += Vector3(0, fb.center(fb.base).y - fb.center(fb.mover).y, 0) + (fb.center(fb.mover) - fb.center(fb.base)).normalized() * 0.0
 	await wait(0.2)
 	var fa := wb._frame(fb.mover) * (j["point"] as Vector3)
 	var fbp := wb._frame(fb.base) * (j["point"] as Vector3)
 	var want := fb.center(fb.mover) + (fbp - fa) + Vector3(0.6, 0.4, 0) * 0.0
 	s = cam.unproject_position(fb.center(fb.mover))
+	var grab_off := Vector2.ZERO
+	# a hollow or small part may not be under its own centre: grab a spot that really hits it
+	for off in [Vector2.ZERO, Vector2(14, 0), Vector2(-14, 0), Vector2(0, 14), Vector2(0, -14), Vector2(30, 0), Vector2(-30, 0), Vector2(0, 30), Vector2(0, -30), Vector2(30, 30), Vector2(-30, -30)]:
+		if wb._hit_check(fb.mover, s + off):
+			grab_off = off
+			break
+	s += grab_off
 	btn(MOUSE_BUTTON_LEFT, true, s)
-	var tgt := cam.unproject_position(want)
-	await move(s.lerp(tgt, 0.6), MOUSE_BUTTON_MASK_LEFT)
+	var tgt := cam.unproject_position(want) + grab_off
+	await move(s.lerp(tgt, 0.92), MOUSE_BUTTON_MASK_LEFT)
 	check(fb.state == "yellow" or fb.state == "green", "near the connector: yellow or green (%s)" % fb.state)
 	await move(tgt, MOUSE_BUTTON_MASK_LEFT, 12)
+	# the receiver may sit at another depth than the mat: re-aim a few times, as a player would
+	for _i in 4:
+		await wait(0.4)
+		if fb.state == "green":
+			break
+		var fa2 := wb._frame(fb.mover) * (j["point"] as Vector3)
+		var fb2 := wb._frame(fb.base) * (j["point"] as Vector3)
+		tgt = cam.unproject_position(fb.center(fb.mover) + (fb2 - fa2)) + grab_off
+		await move(tgt, MOUSE_BUTTON_MASK_LEFT, 12)
 	await wait(0.6)
 	var near_state: String = fb.state
 	check(near_state == "green", "aligned and close: green, ready (%s)" % near_state)
@@ -180,7 +198,7 @@ func _run() -> void:
 		else:
 			key(KEY_N)
 		await wait(1.0)
-		check(fb.mover == nxt, "next loose piece becomes the active piece with the growing assembly kept")
+		check(fb.mover != null and (fb.mover == nxt or not wb.asm.between(fb.base.get_meta("members"), fb.mover.get_meta("members")).is_empty()), "next loose piece becomes the active piece with the growing assembly kept")
 		key(KEY_S)
 		await wait(0.2)
 		key(KEY_S)

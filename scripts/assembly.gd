@@ -9,7 +9,14 @@ extends RefCounted
 var joints: Array = []
 
 
+## Kits with a verified contact graph (VerifiedGraph) connect ONLY where the meshes really touch: each verified contact becomes a joint
+## (the kit's own peg/axle connector when it has one for that pair, otherwise a flush surface fit at the contact patch). There is no
+## bounding-box or nearest-part fallback; a part without contact simply has no joint and is reported by the pipeline for review.
 func _init(kit: Kit) -> void:
+	var kit_id := String(kit.def.get("id", ""))
+	if VerifiedGraph.has(kit_id):
+		_verified(kit, kit_id)
+		return
 	var group := {}
 	for k in kit.parts:
 		group[k] = k
@@ -50,6 +57,33 @@ func _init(kit: Kit) -> void:
 		var dir := (u.get_center() - v.get_center()).normalized()
 		_add(kit, best[1], best[0], mid, dir if dir != Vector3.ZERO else Vector3.UP, "tab", false, 0.1)
 		_union(group, best[0], best[1])
+
+
+func _verified(kit: Kit, kit_id: String) -> void:
+	var marker := {}
+	for d in kit.marker_data:
+		marker[String(d["a"]) + "|" + String(d["b"])] = d
+		marker[String(d["b"]) + "|" + String(d["a"])] = d
+	for c in VerifiedGraph.contacts(kit_id):
+		var a: String = c["a"]
+		var b: String = c["b"]
+		if not (kit.parts.has(a) and kit.parts.has(b)):
+			continue
+		var m = marker.get(a + "|" + b)
+		if m != null:
+			var p: Array = m["p"]
+			var n: Array = m["d"]
+			_add(kit, String(m["a"]), String(m["b"]), Vector3(p[0], p[2], -p[1]), Vector3(n[0], n[2], -n[1]).normalized(),
+				Kit.connector_kind(String(m["a"]), false), true, float(m.get("r", 0.1)))
+		else:
+			var pt: Array = c["point"]
+			var nn: Array = c["normal"]
+			var point := Vector3(pt[0], pt[1], pt[2])
+			var dir := Vector3(nn[0], nn[1], nn[2]).normalized()
+			var toward := ((kit.targets[b] as Transform3D) * (kit.parts[b] as MeshInstance3D).get_aabb().get_center()) - ((kit.targets[a] as Transform3D) * (kit.parts[a] as MeshInstance3D).get_aabb().get_center())
+			if dir.dot(toward) < 0.0:
+				dir = -dir
+			_add(kit, a, b, point, dir, "tab", true, 0.1)
 
 
 func _add(kit: Kit, a: String, b: String, point: Vector3, dir: Vector3, kind: String, physical: bool, clearance: float) -> void:

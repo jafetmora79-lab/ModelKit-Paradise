@@ -358,3 +358,9 @@ Cause: when a tear reached 100%, `_bag_gesture_move` erased `tear` and set `done
 
 ## Pipeline audit (scorpion, lobster) - see docs/PIPELINE_AUDIT.md
 Root causes written up; a draft top-down construction stage is in kitpipe.py (off unless KITPIPE_CONSTRUCT=1, not converged). `pip install bpy` (5.3) works and runs the existing chain on scorpion in ~45 s. `tools/glb_shot.gd` renders a GLB with its texture. Settle fix for cheetah (wider resting band; plates standing "on edge" are convex-hull stable curved shells, not frozen). `work/` is gitignored.
+
+## Verified physical-contact graph (scorpion, lobster) - see docs/CONTACT_AUDIT.md
+- Rule: connections only where parts really touch. `tools/kitpipe/kit_contacts.py <kit> --write` generates `scripts/verified_graph_data.gd`; `VerifiedGraph` (scripts/verified_graph.gd) filters markers, absorbs untouched parts (REVIEW flagged), rewrites manual steps; `Assembly._verified` builds joints from contacts only (no AABB fallback for these kits).
+- Tests: `tests/verified_graph_test.gd -- scorpion|lobster` PASS; smoke wolf/rhino/scorpion/lobster/cheetah PASS; `pair_input_test` scorpion/lobster/wolf PASS (test now levels the mover with the receiver and re-aims).
+- Not done: other 7 kits on legacy graph; equivalent-limb graphs differ (pipeline template issue); lobster 4 absorbed pincer parts need boundary redesign; not run in a real browser.
+- Next: user review of scorpion/lobster, then generate contacts for other kits.

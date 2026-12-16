@@ -31,8 +31,28 @@ const MAP := {
 }
 
 
+static var _cache := {}
+
+
+## Small-part merges plus parts that touch nothing and were fused into a neighbour by the contact analysis (tools/kitpipe/kit_contacts.py),
+## each resolved to its final owner.
 static func map_for(id: String) -> Dictionary:
-	return {} if disabled else MAP.get(id, {})
+	if disabled:
+		return {}
+	if not _cache.has(id):
+		var m: Dictionary = (MAP.get(id, {}) as Dictionary).duplicate()
+		for k in VerifiedGraph.absorb(id):
+			m[k] = VerifiedGraph.absorb(id)[k]
+		var out := {}
+		for k in m:
+			var r: String = m[k]
+			var guard := 0
+			while m.has(r) and guard < 8:
+				r = m[r]
+				guard += 1
+			out[k] = r
+		_cache[id] = out
+	return _cache[id]
 
 
 ## Old save / data key -> the key that exists now.

@@ -10,6 +10,8 @@ const HALF_Z := 34.0
 const MAT := Rect2(-20.0, -15.0, 40.0, 28.0)
 const BOOK := Vector2(18.0, 9.8)        # the open booklet
 const BOOK_PX := Vector2i(1140, 620)
+## Legacy drag-to-snap. Off: normal dragging never connects pieces (the code stays for a possible optional mode).
+const FREE_ASSEMBLY := false
 const CUT_AT := Vector3(0.0, 2.2, -8.0)  # runner height leaves room for pieces to drop
 const BUILD_AT := Vector3(7.5, 2.6, 5.5)
 const TRAY := Vector3(14.0, 1.2, 10.0)  # organizer: width, wall height, depth
@@ -1231,6 +1233,8 @@ func _clusters() -> Array:
 ## Which joint is the player going for? Acquisition reads screen intent (depth and angle are solved for them);
 ## Expert keeps the strict test. `free` is where the held piece would be without any assistance.
 func _find_candidate(held: PhysObj, free: Vector3) -> Dictionary:
+	if not FREE_ASSEMBLY:
+		return {}              # joining happens only in focused two-part assembly
 	var strict := kit.preset == "expert"
 	var cam := rig.camera
 	var mouse := get_viewport().get_mouse_position()
@@ -1968,37 +1972,33 @@ func _process(dt: float) -> void:
 	_leave_btn.text = "Finish Cutting (Esc)" if mode == "cut" else ("Put it back (Esc)" if mode == "inspect" else ("Cancel / set down (Esc)" if mode == "pair" else "Leave assembly (Esc)"))
 	_swap_btn.visible = mode == "pair" and is_instance_valid(focus_build.mover)
 	_next_btn.visible = mode == "pair"
-	_build_btn.visible = mode == "bench" and is_instance_valid(_selected) and _selected.kind == "part"
+	_build_btn.visible = false
 	_move_btn.visible = not _clusters().is_empty() and not done and mode != "inspect"
 	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Tidy loose pieces"
 	if not _ghosts:
+		for g in _ghost_nodes:
+			g.visible = false
 		return
 	var used := 0
-	if _held != null and _held.kind == "part":
-		var mine: Dictionary = _held.get_meta("members")
-		for o in _clusters():
-			if o == _held or used >= 4:
-				continue
-			if asm.between(mine, o.get_meta("members")).is_empty():
-				continue
-			var f := _frame(o)
-			for key in mine:
-				if used >= 24:
-					break
-				if used >= _ghost_nodes.size():
-					var g := MeshInstance3D.new()
-					var m := StandardMaterial3D.new()
-					m.albedo_color = Color(0.45, 0.8, 1.0, 0.22)
-					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					g.material_override = m
-					main.add_child(g)
-					_ghost_nodes.append(g)
-				var gn := _ghost_nodes[used]
-				gn.mesh = (kit.parts[key] as MeshInstance3D).mesh
-				gn.global_transform = f * (kit.targets[key] as Transform3D)
-				gn.visible = true
-				used += 1
+	var fb := focus_build
+	# only the attempted connection: the active piece where it would sit against the receiver's CURRENT transform
+	if mode == "pair" and is_instance_valid(fb.base) and is_instance_valid(fb.mover) and fb.mover.kind == "part" and not fb.joint.is_empty():
+		var f := _frame(fb.base)
+		for key in fb.mover.get_meta("members"):
+			if used >= _ghost_nodes.size():
+				var g := MeshInstance3D.new()
+				var m := StandardMaterial3D.new()
+				m.albedo_color = Color(0.45, 0.8, 1.0, 0.22)
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				g.material_override = m
+				main.add_child(g)
+				_ghost_nodes.append(g)
+			var gn := _ghost_nodes[used]
+			gn.mesh = (kit.parts[key] as MeshInstance3D).mesh
+			gn.global_transform = f * (kit.targets[key] as Transform3D)
+			gn.visible = true
+			used += 1
 	for i in range(used, _ghost_nodes.size()):
 		_ghost_nodes[i].visible = false
 

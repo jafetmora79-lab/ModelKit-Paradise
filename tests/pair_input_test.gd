@@ -134,7 +134,7 @@ func _run() -> void:
 	for k in mv.get_meta("members"):
 		mats += kit.parts[k].get_child_count()
 	check(mats > 0 and fb._outlines.size() >= 2, "silhouette outlines drawn on both components (%d)" % fb._outlines.size())
-	check(fb._wanted().get(mv, "") == "sel" or fb._wanted().get(mv, "") != "", "selection outline style: %s" % fb._wanted().get(mv, ""))
+	check(fb._wanted().get(mv, "") == "sel" and FocusBuild.OUTLINE_COLORS["sel"].r > 0.9 and FocusBuild.OUTLINE_COLORS["sel"].g > 0.9, "idle selection outline is white (%s)" % fb._wanted().get(mv, ""))
 	check(absf(wb.rig.yaw - yaw0) < 0.001 and wb.rig.target.distance_to(tgt0) < 0.01, "right-drag leaves the camera alone")
 	# right-drag from empty space still rotates the active piece (never the camera)
 	btn(MOUSE_BUTTON_RIGHT, true, Vector2(60, 60))
@@ -200,6 +200,23 @@ func _run() -> void:
 		fb.mover.global_position = fb.base.global_position + Vector3(14.0, 0.0, 0.0)
 		await wait(0.3)
 		check(fb.state == "" and fb._wanted().get(fb.mover, "") == "sel", "moving away restores the selection outline")
+	# hints (H): the ghost follows the receiver's current transform, also after it is rotated
+	var okp: PhysObj = fb._next_candidate()
+	if okp != null and fb.base != null:
+		fb._offer(okp)
+		await wait(1.0)
+		wb._ghosts = true
+		fb.mover.global_position = fb.base.global_position + Vector3(9, 0, 0)
+		for rot in [Basis(Vector3.UP, 1.1), Basis(Vector3.RIGHT, 0.8)]:
+			fb.spin(fb.base, rot)
+			await wait(0.3)
+			var k0: String = (fb.mover.get_meta("members") as Dictionary).keys()[0]
+			var exp: Transform3D = wb._frame(fb.base) * (kit.targets[k0] as Transform3D)
+			var shown := wb._ghost_nodes.filter(func(g): return g.visible)
+			check(not shown.is_empty() and (shown[0] as Node3D).global_position.distance_to(exp.origin) < 0.05, "hint ghost sits at the receiver's real assembled spot after rotating it")
+		wb._ghosts = false
+		await wait(0.2)
+		check(wb._ghost_nodes.all(func(g): return not g.visible), "hints off clears ghosts")
 	# swap
 	var was := fb.mover
 	key(KEY_S)
@@ -231,5 +248,27 @@ func _run() -> void:
 	check((fb0.inverse() * fp.global_basis).get_euler().length() > 0.3, "free-drag right-drag still turns the held piece")
 	btn(MOUSE_BUTTON_LEFT, false, pos)
 	await wait(0.5)
+	# normal dragging must never connect pieces, even dropped exactly in place
+	var qa: PhysObj = null
+	var qb: PhysObj = null
+	for x in wb._clusters():
+		for y in wb._clusters():
+			if qa == null and x != y and not wb.asm.between(x.get_meta("members"), y.get_meta("members")).is_empty():
+				qa = x
+				qb = y
+	if qa != null:
+		var n0: int = wb._clusters().size()
+		qa.global_position = Vector3(0, 1.5, 2)
+		await wait(0.8)
+		qb.global_transform = Transform3D(Basis.IDENTITY, Vector3.ZERO) * wb._body_from_frame(qb, wb._frame(qa))
+		qb.global_position += Vector3(0, 3, 0)
+		await wait(0.6)
+		s = cam.unproject_position(fb.center(qb))
+		btn(MOUSE_BUTTON_LEFT, true, s)
+		await move(s + Vector2(0, 40), MOUSE_BUTTON_MASK_LEFT)
+		await move(cam.unproject_position(fb.center(qa)), MOUSE_BUTTON_MASK_LEFT)
+		btn(MOUSE_BUTTON_LEFT, false, pos)
+		await wait(1.5)
+		check(wb._clusters().size() == n0 and wb._cand.is_empty(), "dragging a piece onto its partner does not connect it")
 	print("PASS" if ok else "FAILED")
 	quit(0 if ok else 1)

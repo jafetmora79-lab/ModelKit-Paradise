@@ -299,3 +299,13 @@ red/yellow/green/pulse, real-drag join, continuous next piece, Esc, free-drag li
 (no screenshots); real hardware mouse feel; cutting-to-assembly flow by hand; the "Tidy" button; Expert mode.
 **Known limits:** outline width/colour untuned; hard-edged meshes may show small gaps in the hull outline; N fetches the booklet's
 next piece but a hidden/occluded loose piece must be fetched with N or zoom out.
+
+### 2026-12-16 outline colours, hint fix, two-part selection is the only way to join
+- Outlines: white = selected/idle, red = incompatible, yellow = compatible but misaligned, green (pulse) = ready to snap. Green means nothing else.
+- H hints (`Workbench._process` ghost block): old code drew a ghost for the held piece at EVERY compatible loose piece's frame (legacy free-drag
+  workflow), so ghosts appeared far from the work. Now only in pair mode: the active piece's members at `_frame(receiver) * targets[key]` using
+  the receiver's current transform, every frame (follows rotation); nothing otherwise. H works inside pair mode (focus_build) and clears on toggle.
+- `Workbench.FREE_ASSEMBLY := false`: `_find_candidate` returns nothing, so normal dragging never snaps or connects (code kept). "Build on selected" button hidden
+  (legacy "build" mode still exists for tests). Joining = click two pieces -> focused assembly.
+- Tests: `tests/pair_input_test.gd` extended (white idle outline, ghost position after rotating the receiver, dropping a piece exactly onto its partner
+  does not connect) PASS; smoke wolf/rhino PASS. Not run: other kits, workbench_test (its free-drag/build parts assume the old snap), visual check of outline/ghost look.

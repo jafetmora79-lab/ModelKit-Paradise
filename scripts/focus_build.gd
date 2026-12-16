@@ -27,7 +27,7 @@ void fragment() {
 }
 """
 const OUTLINE_COLORS := {
-	"sel": Color(0.3, 0.95, 0.4), "red": Color(1.0, 0.25, 0.2),
+	"sel": Color(0.96, 0.96, 0.96), "red": Color(1.0, 0.25, 0.2),
 	"yellow": Color(1.0, 0.82, 0.2), "ready": Color(0.3, 1.0, 0.45),
 }
 
@@ -491,6 +491,7 @@ func handle(event: InputEvent) -> void:
 			KEY_ESCAPE, KEY_SPACE: wb.leave_mode()
 			KEY_S: swap()
 			KEY_N: next_piece()
+			KEY_H: wb._toggle_ghosts()
 			KEY_Q, KEY_E:
 				var o := subject if wb.mode == "inspect" else active()
 				if _usable(o):
@@ -545,7 +546,7 @@ func _outline_mat(style: String) -> ShaderMaterial:
 	return _mats[style]
 
 
-## What should be outlined right now: selection green; the connection test overrides it while a piece is near.
+## What should be outlined right now: selection white; the connection test overrides it while a piece is near.
 func _wanted() -> Dictionary:
 	var want := {}
 	if wb.done:

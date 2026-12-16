@@ -99,6 +99,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if state.get_contact_count() > 0 and _speed < 0.35 and state.angular_velocity.length() < 0.9:
 		state.linear_velocity = v * 0.82
 		state.angular_velocity *= 0.75
+		if _speed < 0.12 and state.angular_velocity.length() < 0.3:      # resting: stay put, no slow creeping like on ice
+			state.linear_velocity = Vector3.ZERO
+			state.angular_velocity = Vector3.ZERO
 
 
 func _on_contact(_other: Node) -> void:

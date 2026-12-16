@@ -140,7 +140,7 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	box.set_art(kit, KitPlan.meta(def, kit.total()))
 	box.fill_bags(kit)
 	var body := _make("box", "box", 6.0, 0.02, 0.9, "cardboard")
-	body.global_position = Vector3(0, FLOOR_Y, HALF_Z - 3.0 - box.box_d / 2.0)         # the far (top) side of the desk, centred; left and right stay free
+	body.global_position = Vector3(0, FLOOR_Y, clampf(MAT.end.y + 1.0 + box.box_d / 2.0, MAT.end.y, HALF_Z - 0.2 - box.box_d / 2.0))         # the far (top) side of the desk, centred; left and right stay free
 	box.reparent(body, false)
 	box.transform = Transform3D.IDENTITY
 	body.flat_only = true

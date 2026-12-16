@@ -41,6 +41,16 @@ var _ask: Control
 var _display_btn: Button
 var _ghost_btn: Button
 var _nippers: Nippers
+const BIN_AT := Vector3(-27.0, 0.07, -2.0)
+const BIN_R := 3.0
+
+var focus_build: FocusBuild
+var _hud: Control
+var _panel: Control
+var _build_time := 0.0
+var _celebrated := false
+var _zoom_back: Array = []                # camera before zooming onto a held part
+var _swap_btn: Button
 var _cutting := false
 var _cut_tw: Tween
 var _nip_tw: Tween
@@ -131,7 +141,12 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	box.transform = Transform3D.IDENTITY
 	body.flat_only = true
 	_box_shapes(body, true)
+	body.anchored = true
 	body.set_held(false)
+	_make_bin()
+	focus_build = FocusBuild.new()
+	add_child(focus_build)
+	focus_build.setup(self)
 
 	var nb := _make("nippers", "nippers", 1.0, 0.05, 0.8, "runner")
 	_nippers = Nippers.new()
@@ -319,6 +334,124 @@ func _ghost_through(o: PhysObj, on: bool) -> void:
 
 # ------------------------------------------------------------------ box, cover, booklet, bags
 
+## Set something into the open box: it is placed once, stacked on what is already there, and then simply rides
+## with the box. No simulation inside, so nothing can jitter, launch or shove the box.
+func _store(o: PhysObj) -> void:
+	var bx := _objs["box"] as PhysObj
+	var half := _inside_size(bx)
+	var all := _bounds_of(o)
+	var yaw := roundf(wrapf(o.global_rotation.y - bx.global_rotation.y, -PI, PI) / (PI / 2.0)) * (PI / 2.0)
+	var turned := absf(sin(yaw)) > 0.7
+	if (all.size.z if turned else all.size.x) > half.x * 2.0 or (all.size.x if turned else all.size.z) > half.z * 2.0:
+		yaw += PI / 2.0
+	var box_in := Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO) * all
+	var lim_x := maxf(0.0, half.x - box_in.size.x / 2.0)
+	var lim_z := maxf(0.0, half.z - box_in.size.z / 2.0)
+	var mid := box_in.get_center()
+	var at := bx.global_transform.affine_inverse() * o.global_position
+	var spots := [Vector2(clampf(at.x + mid.x, -lim_x, lim_x), clampf(at.z + mid.z, -lim_z, lim_z)),
+		Vector2(-lim_x, -lim_z), Vector2(lim_x, -lim_z), Vector2(-lim_x, lim_z), Vector2(lim_x, lim_z), Vector2.ZERO]
+	var best: Vector2 = spots[0]
+	var floor_y := 1e9
+	for sp in spots:
+		var top := BoxScene.WALL
+		var foot := Rect2(sp - Vector2(box_in.size.x, box_in.size.z) / 2.0, Vector2(box_in.size.x, box_in.size.z))
+		for other in _objs.values():
+			var p := other as PhysObj
+			if p == o or not p.has_meta("stored"):
+				continue
+			var b: AABB = (p.get_meta("stowed") as Transform3D) * _bounds_of(p)
+			if foot.intersects(Rect2(b.position.x, b.position.z, b.size.x, b.size.z)):
+				top = maxf(top, b.end.y)
+		if top < floor_y - 0.05:
+			floor_y = top
+			best = sp
+	var rel := Transform3D(Basis(Vector3.UP, yaw), Vector3(best.x - mid.x, floor_y - box_in.position.y, best.y - mid.z))
+	o.set_held(true)
+	_ghost_through(o, true)
+	var tw := create_tween()
+	tw.tween_property(o, "global_transform", bx.global_transform * rel, 0.25).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_callback(func():
+		if is_instance_valid(o) and o != _held and not lid_on:
+			_mark_stored(o, rel)
+			sounds.play(o.sound, -12.0)
+			_changed())
+
+
+func _mark_stored(o: PhysObj, rel: Transform3D) -> void:
+	_stow(o, rel)
+	o.set_meta("stored", true)
+	o.held = false
+	o.add_collision_exception_with(_objs["box"])
+	o.collision_layer = PhysObj.LAYER_OBJ
+
+
+func _forget_stored(o: PhysObj) -> void:
+	for m in ["stored", "stowed", "holder"]:
+		if o.has_meta(m):
+			o.remove_meta(m)
+
+
+## Whatever sticks up out of the box and would be in the way of the cover.
+func _obstruction() -> PhysObj:
+	var bx := _objs["box"] as PhysObj
+	var inv := bx.global_transform.affine_inverse()
+	var out := box.lid_size()
+	for o in _objs.values():
+		var p := o as PhysObj
+		if p == bx or p == _held or p.kind == "lid" or p.has_meta("binned"):
+			continue
+		var b: AABB = (inv * p.global_transform) * _bounds_of(p)
+		var m := b.get_center()
+		if absf(m.x) < out.x / 2.0 and absf(m.z) < out.z / 2.0 and b.end.y > box.box_h + 0.15 and b.position.y < box.box_h * 2.0:
+			return p
+	return null
+
+
+func _make_bin() -> void:
+	var bin := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = BIN_R
+	mesh.bottom_radius = BIN_R * 0.82
+	mesh.height = 3.4
+	mesh.cap_top = false
+	bin.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.22, 0.25, 0.3)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.7
+	bin.material_override = m
+	main.add_child(bin)
+	bin.position = BIN_AT + Vector3(0, 1.7, 0)
+	var l := Label3D.new()
+	l.text = "BIN"
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.font_size = 64
+	l.pixel_size = 0.016
+	l.outline_size = 12
+	main.add_child(l)
+	l.position = BIN_AT + Vector3(0, 4.6, 0)
+
+
+func _disposable(o: PhysObj) -> bool:
+	if o.kind == "runner":
+		return _runner_empty(o.get_meta("rn"))
+	if o.kind == "bag":
+		var i := int(o.uid.trim_prefix("bag"))
+		return box.bag_state[i] == "open" or box.bag_state[i] == "gone" or (box.bag_state[i] == "torn" and (box.bag_out[i] as Array).size() >= (box._bag_proxies[i] as Array).size())
+	return false
+
+
+## Thrown away: kept (hidden) so the save and the booklet still know about it.
+func _bin_it(o: PhysObj) -> void:
+	_forget_stored(o)
+	o.set_meta("binned", true)
+	o.set_held(true)
+	_ghost_through(o, true)
+	o.global_position = BIN_AT + Vector3(0, 0.3, 0)
+	o.visible = false
+
+
 ## Things lying in a container travel with it; under the box cover they are also hidden.
 func _stow_contents(hide: bool, holder := "box") -> void:
 	var c := _objs[holder] as PhysObj
@@ -326,7 +459,12 @@ func _stow_contents(hide: bool, holder := "box") -> void:
 	var top := box.box_h + 0.5 if holder == "box" else TRAY.y + 3.0
 	for o in _objs.values():
 		var p := o as PhysObj
-		if p == c or p.kind == "lid" or p == _held or p.has_meta("stowed"):
+		if p == c or p.kind == "lid" or p == _held or p.has_meta("binned"):
+			continue
+		if p.has_meta("stowed"):
+			if hide and p.has_meta("stored") and p.get_meta("holder") == holder:
+				p.visible = false
+				p.collision_layer = 0
 			continue
 		var l := inv * p.global_position
 		if _within(c, p.global_position) and l.y > -0.5 and l.y < top:
@@ -346,7 +484,10 @@ func _stow(o: PhysObj, rel: Transform3D) -> void:
 func _unstow_all() -> void:
 	for o in _objs.values():
 		var p := o as PhysObj
-		if p.has_meta("stowed"):
+		if p.has_meta("stored"):                      # put away on purpose: still neatly in the box
+			p.visible = true
+			p.collision_layer = PhysObj.LAYER_OBJ
+		elif p.has_meta("stowed"):
 			p.remove_meta("stowed")
 			p.collision_layer = PhysObj.LAYER_OBJ
 			p.collision_mask = PhysObj.LAYER_OBJ | PhysObj.LAYER_FLOOR
@@ -392,6 +533,22 @@ func _try_close(lid: PhysObj) -> bool:
 	if flat.length() > 4.0 or absf(sin(turn)) > 0.45:
 		return false
 	var yaw := 0.0 if absf(turn) < PI / 2.0 else PI
+	var blocker := _obstruction()
+	if blocker != null:
+		sounds.play("thud", -6.0)
+		var aside := lid.global_transform
+		aside.origin = bx.global_position + bx.global_basis.x * (box.lid_size().x + 1.5) + Vector3(0, _lid_mid() + 0.05, 0)
+		lid.set_held(true)
+		_ghost_through(lid, true)
+		var back := create_tween()
+		back.tween_property(lid, "global_transform", aside, 0.4).set_trans(Tween.TRANS_CUBIC)
+		back.tween_callback(func():
+			_ghost_through(lid, false)
+			lid.add_collision_exception_with(bx)
+			lid.set_held(false))
+		say("The cover will not close - something is sticking out of the box")
+		get_tree().create_timer(0.1).timeout.connect(func(): say("The cover will not close - something is sticking out of the box"))
+		return true
 	lid.kind = "busy"
 	bx.kind = "busy"
 	lid.set_held(true)
@@ -845,11 +1002,12 @@ func _bounds_of(o: PhysObj) -> AABB:
 
 
 func enter_cut(runner: PhysObj) -> void:
-	if runner == null or runner.has_meta("stowed") or (mode == "cut" and _station == runner):
+	if runner == null or runner.has_meta("binned") or (runner.has_meta("stowed") and not (runner.has_meta("stored") and runner.visible)) or (mode == "cut" and _station == runner):
 		return
 	if _runner_empty(runner.get_meta("rn")):
 		return
 	leave_mode(false)
+	_forget_stored(runner)
 	mode = "cut"
 	_station = runner
 	_view_before = []
@@ -941,6 +1099,11 @@ func enter_build(o: PhysObj) -> void:
 ## Back to the overview. Whatever was held still is set down where it can rest.
 func leave_mode(go_home := true) -> void:
 	var was := mode
+	if focus_build != null:
+		focus_build.clear_selection()
+		if was == "pair" or was == "inspect":
+			focus_build.leave(go_home)
+			return
 	mode = "bench"
 	if was == "cut" and is_instance_valid(_station):
 		var runner := _station
@@ -999,7 +1162,7 @@ func _parked(runner: PhysObj) -> Transform3D:
 ## Slide loose pieces together on the assembly area (in assembly mode: only those that fit, next to the work).
 func move_pieces() -> void:
 	var list: Array = _clusters().filter(func(o): return o != _base and not o.has_meta("stowed") and _container_under(o.global_position, null) == null)
-	if mode == "build" and is_instance_valid(_base):
+	if (mode == "build" or mode == "pair") and is_instance_valid(_base):
 		var mine: Dictionary = _base.get_meta("members")
 		list = list.filter(func(o): return not asm.between(mine, o.get_meta("members")).is_empty())
 	else:
@@ -1011,7 +1174,7 @@ func move_pieces() -> void:
 	for o in list:
 		var p := o as PhysObj
 		var goal := p.global_transform
-		if mode == "build":
+		if (mode == "build" or mode == "pair"):
 			goal.origin = Vector3(BUILD_AT.x + 7.0 - (i % 6) * 2.8, 1.2, BUILD_AT.z - 5.0 - (i / 6) * 2.6)
 		else:
 			goal.origin = Vector3(17.0 - (i % 8) * 2.8, 1.2, 10.0 - (i / 8) * 2.8)
@@ -1260,17 +1423,86 @@ func _progress() -> void:
 		var members: Dictionary = o.get_meta("members")
 		for key in members:
 			kit.placed[key] = members.size() > 1
-		if members.size() == kit.parts.size():
+		if members.size() == kit.parts.size() and not done:
 			_display_btn.visible = true
 			say("Every part is on the model - press Display model when you are ready")
+			if not _celebrated and not _loading:
+				_celebrated = true
+				_celebrate.call_deferred(o)
 	while active_step < kit.steps().size() and step_done(active_step):
 		active_step += 1
 	manual.refresh()
 
 
+## The last part went on: fanfare, a look at the model, and the choice of what to do with it. Once per build.
+func _celebrate(o: PhysObj) -> void:
+	leave_mode(false)
+	sounds.fanfare()
+	get_tree().create_timer(0.45).timeout.connect(func():
+		if is_instance_valid(o) and not done:
+			var b := _bounds_of(o)
+			rig.go(o.global_transform * b.get_center(), clampf(b.size.length() * 1.4 + 3.0, 7.0, 34.0), PI + 0.5, 0.5))
+	_show_panel()
+	_changed()
+
+
+func _show_panel() -> void:
+	_close_panel()
+	var mid := CenterContainer.new()
+	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(mid)
+	_panel = mid
+	var frame := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.06, 0.08, 0.13, 0.94)
+	st.border_color = Color(1.0, 0.65, 0.2)
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(10)
+	st.set_content_margin_all(22)
+	frame.add_theme_stylebox_override("panel", st)
+	mid.add_child(frame)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.custom_minimum_size = Vector2(340, 0)
+	frame.add_child(v)
+	var secs := int(_build_time)
+	for line in [["MODEL COMPLETE", 26], [String(def["title"]), 20], ["Parts assembled: %d" % kit.total(), 15], ["Completion: 100%", 15],
+			["Build time: %d min %02d s" % [secs / 60, secs % 60] if secs > 0 else "Build time: not recorded", 15]]:
+		var l := Label.new()
+		l.text = line[0]
+		l.add_theme_font_size_override("font_size", line[1])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	var ratings := VBoxContainer.new()          # craftsmanship ratings will go here
+	ratings.name = "Ratings"
+	v.add_child(ratings)
+	for pair in [["Customize and paint", func(): _close_panel(); display_model()],
+			["Photography mode", func():
+				_close_panel()
+				display_model()
+				if kit.finish_pending():
+					say("Finish the paint first, then press Photo")
+				else:
+					main._on_photo()],
+			["Continue at the bench", func(): _close_panel(); _home()]]:
+		var b := Button.new()
+		b.text = pair[0]
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(pair[1])
+		v.add_child(b)
+
+
+func _close_panel() -> void:
+	if is_instance_valid(_panel):
+		_panel.queue_free()
+	_panel = null
+
+
 ## Stand the finished model on the display spot, ready for paint, stickers and photos.
 func display_model() -> void:
 	leave_mode(false)
+	_close_panel()
 	for o in _clusters():
 		if (o.get_meta("members") as Dictionary).size() == kit.parts.size():
 			done = true
@@ -1284,7 +1516,7 @@ func display_model() -> void:
 ## Photo mode shows the model alone.
 func show_loose(on: bool) -> void:
 	for o in _objs.values():
-		(o as Node3D).visible = on
+		(o as Node3D).visible = on and not o.has_meta("binned")
 	_bar.visible = on
 
 
@@ -1367,7 +1599,7 @@ func _inspect(o: PhysObj) -> void:
 		if o.kind == "runner":
 			enter_cut(o)
 		elif o.kind == "part":
-			enter_build(o)
+			focus_build.enter_inspect(o)
 		else:
 			rig.go(o.global_position, reach, rig.yaw, 0.9)
 
@@ -1378,6 +1610,11 @@ func input(event: InputEvent) -> bool:
 	if finish == "":
 		return true
 	var cam := rig.camera
+	if (mode == "pair" or mode == "inspect") and (event is InputEventMouse or event is InputEventKey):
+		if event is InputEventKey and event.keycode == KEY_C:
+			return false
+		focus_build.handle(event)
+		return true
 	if event is InputEventMouseButton:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
@@ -1397,7 +1634,13 @@ func input(event: InputEvent) -> bool:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if event.pressed:
 					var up: bool = event.button_index == MOUSE_BUTTON_WHEEL_UP
-					if _held != null:
+					if _held != null and _held.kind == "part" and not event.shift_pressed:
+						if _zoom_back.is_empty():
+							_zoom_back = [rig.target, rig.distance]
+						if up:
+							rig.target = rig.target.lerp(focus_build.center(_held), 0.3)
+						rig.distance = clampf(rig.distance * (0.85 if up else 1.18), 4.0, 100.0)
+					elif _held != null:
 						_hold_h = clampf(_hold_h + (0.6 if up else -0.6), 0.6, 16.0)
 					else:
 						rig.distance = clampf(rig.distance * (0.9 if up else 1.1), 6.0, 100.0)
@@ -1516,9 +1759,11 @@ func _tap_bag(o: PhysObj) -> void:
 
 
 func _pick_up(o: PhysObj) -> void:
+	focus_build.clear_selection()
 	if o.kind == "box" and _press.get("lid", false) and lid_on:
 		o = take_lid()
 	_press["obj"] = o
+	_forget_stored(o)
 	if o.kind == "box" and not lid_on:
 		_stow_contents(false)
 	elif o.kind == "tray":
@@ -1557,6 +1802,9 @@ func _on_plane(pos: Vector2, y: float) -> Vector3:
 
 
 func _turn(rel: Vector2) -> void:
+	if _held.kind == "part":
+		focus_build.spin_drag(_held, rel)
+		return
 	var cam := rig.camera.global_basis
 	var r := Basis(Vector3.UP, rel.x * 0.012)
 	if not _held.flat_only:
@@ -1582,12 +1830,30 @@ func _left_up(event: InputEventMouseButton) -> void:
 			_click_page(page["page"])
 		elif page.has("obj") and (page["obj"] as PhysObj).kind == "bag":
 			_tap_bag(page["obj"])
+		elif page.has("obj") and (page["obj"] as PhysObj).kind == "part" and mode == "bench" and not done:
+			focus_build.tap(page["obj"])
 		return
 	var o := _held
 	_held = null
 	var cand := _cand
 	_cand = {}
 	_hide_preview()
+	if not _zoom_back.is_empty():
+		rig.go(_zoom_back[0], _zoom_back[1], rig.yaw, rig.pitch)
+		_zoom_back = []
+	if o.kind != "lid" and Vector2(o.global_position.x - BIN_AT.x, o.global_position.z - BIN_AT.z).length() < BIN_R + 0.8:
+		if _disposable(o):
+			_bin_it(o)
+			sounds.play("paper")
+			say("Thrown away")
+			_changed()
+			return
+		o.global_position += Vector3(BIN_R + 3.0, 0, 0)
+		say("That stays - only empty runners and empty bags go in the bin")
+	if not lid_on and (o.kind == "runner" or o.kind == "bag" or o.kind == "manual") and _objs.has("box") and _within(_objs["box"], o.global_position):
+		_store(o)
+		_changed()
+		return
 	if o.kind == "part" and not cand.is_empty() and is_instance_valid(cand["other"]) and (cand["other"] as PhysObj).kind == "part":
 		_ghost_through(o, false)
 		merge(o, cand["other"], cand["joint"])
@@ -1599,6 +1865,9 @@ func _left_up(event: InputEventMouseButton) -> void:
 	var into := _container_under(o.global_position, o)
 	if into != null:
 		_settle_into(o, into)
+	if o.kind == "box":
+		o.global_rotation = Vector3(0, o.global_rotation.y, 0)
+		o.global_position.y = FLOOR_Y
 	_lift_clear(o)
 	o.set_held(false)
 	if o.kind == "tray" or (o.kind == "box" and not lid_on):
@@ -1671,7 +1940,7 @@ func _physics_process(dt: float) -> void:
 		_lost_t = 0.0
 		for o in _objs.values():
 			var p: Vector3 = (o as PhysObj).global_position
-			if o != _held and not (o as PhysObj).has_meta("stowed") and (p.y < -0.3 or absf(p.x) > HALF_X + 2 or absf(p.z) > HALF_Z + 2):
+			if o != _held and not (o as PhysObj).has_meta("stowed") and not (o as PhysObj).has_meta("binned") and (p.y < -0.3 or absf(p.x) > HALF_X + 2 or absf(p.z) > HALF_Z + 2):
 				var back := Vector3(p.x, 2.5, p.z) if absf(p.x) < HALF_X and absf(p.z) < HALF_Z else Vector3(randf_range(-3, 3), 4.0, randf_range(-3, 3))
 				o.global_position = back
 				o.rest()
@@ -1702,15 +1971,18 @@ func _toggle_ghosts() -> void:
 
 func _process(dt: float) -> void:
 	_update_shadows()
+	if finish != "" and not done and not _celebrated:
+		_build_time += dt
 	if mode == "cut" and is_instance_valid(_station):
 		_follow_nippers(dt)
 	if mode == "build" and not is_instance_valid(_base):
 		mode = "bench"
 	_show_preview()
 	_leave_btn.visible = mode != "bench"
-	_leave_btn.text = "Finish Cutting (Esc)" if mode == "cut" else "Leave assembly (Esc)"
-	_build_btn.visible = mode != "build" and is_instance_valid(_selected) and _selected.kind == "part"
-	_move_btn.visible = not _clusters().is_empty() and not done
+	_leave_btn.text = "Finish Cutting (Esc)" if mode == "cut" else ("Put it back (Esc)" if mode == "inspect" else ("Cancel / set down (Esc)" if mode == "pair" else "Leave assembly (Esc)"))
+	_swap_btn.visible = mode == "pair" and is_instance_valid(focus_build.mover)
+	_build_btn.visible = mode == "bench" and is_instance_valid(_selected) and _selected.kind == "part"
+	_move_btn.visible = not _clusters().is_empty() and not done and mode != "inspect"
 	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Pieces to assembly area"
 	if not _ghosts:
 		return
@@ -1747,6 +2019,7 @@ func _process(dt: float) -> void:
 # ------------------------------------------------------------------ HUD
 
 func _build_hud(parent: Control) -> void:
+	_hud = parent
 	_bar = PanelContainer.new()
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.anchor_top = 1.0
@@ -1772,6 +2045,8 @@ func _build_hud(parent: Control) -> void:
 	add_tool_button("Gather loose (G)", gather)
 	_ghost_btn = add_tool_button("Hints: OFF (H)", _toggle_ghosts)
 	_leave_btn = add_tool_button("Leave", func(): leave_mode())
+	_swap_btn = add_tool_button("Swap pieces (S)", func(): focus_build.swap())
+	_swap_btn.visible = false
 	_build_btn = add_tool_button("Build on selected", func(): enter_build(_selected))
 	_move_btn = add_tool_button("Pieces to assembly area", move_pieces)
 	for b in [_leave_btn, _build_btn, _move_btn]:
@@ -1802,6 +2077,10 @@ func refresh_coach() -> void:
 		say("Page buttons or arrow keys turn pages. M sits back, X closes, drag the booklet to move it")
 	elif mode == "cut":
 		say("Cutting: bring the jaws to a gate (it lights up) and click. Esc to leave")
+	elif mode == "pair":
+		say("Drag piece 2 to piece 1. Right-drag turns a piece. Green = let go to join. Esc cancels")
+	elif mode == "inspect":
+		say("Inspecting: drag to turn it, wheel zooms, Q/E roll. Esc to put it back")
 	elif mode == "build":
 		say("Building: drag a fitting piece to the glowing socket and let go. Right-drag orbits, Esc to leave")
 	elif done:
@@ -1813,7 +2092,7 @@ func refresh_coach() -> void:
 	elif box.bag_state.any(func(s): return s == "table") and not _objs.keys().any(func(k): return String(k).begins_with("r:")):
 		say("Click a bag to open it (drag to move it)")
 	else:
-		say("Click a gate to cut it. Drag parts together to plug them in. R align, Q/E roll, wheel height")
+		say("Click two parts to join them, double-click to inspect. Dragging still works (Shift+wheel height)")
 
 
 # ------------------------------------------------------------------ finish choice (asked once per kit)
@@ -1873,15 +2152,17 @@ func _xf(o: Node3D) -> Array:
 
 
 func export_state() -> Dictionary:
-	var d := {"v": 3, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "manual_out": manual_out, "done": done,
+	var d := {"v": 3, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "time": _build_time, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
+	d["stored"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stored"))
+	d["binned"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("binned"))
 	for uid in _objs:
 		var o := _objs[uid] as PhysObj
 		if o.kind == "part" or o.kind == "busy":
 			if o.has_meta("members"):
 				var c: Vector3 = o.get_meta("c")
-				d["clusters"].append({"m": (o.get_meta("members") as Dictionary).keys(), "c": [c.x, c.y, c.z], "xf": _xf(o), "boxed": o.has_meta("stowed")})
+				d["clusters"].append({"m": (o.get_meta("members") as Dictionary).keys(), "c": [c.x, c.y, c.z], "xf": Kit._xf_to(focus_build.saved_xf(o)), "boxed": o.has_meta("stowed")})
 		elif o.kind == "runner":
 			d["runners"][o.get_meta("rn")] = Kit._xf_to(_parked(o)) if o == _station else _xf(o)
 		else:
@@ -1967,6 +2248,19 @@ func load_save() -> bool:
 				_add_member(o, k)
 		if c.get("boxed", false):
 			o.set_meta("boxed", true)
+	_build_time = float(d.get("time", 0.0))
+	_celebrated = bool(d.get("celebrated", false))
+	var bxf := (_objs["box"] as PhysObj).global_transform.affine_inverse()
+	for uid in d.get("stored", []):
+		if _objs.has(uid):
+			var p := _objs[uid] as PhysObj
+			_mark_stored(p, bxf * p.global_transform)
+			if lid_on:
+				p.visible = false
+				p.collision_layer = 0
+	for uid in d.get("binned", []):
+		if _objs.has(uid):
+			_bin_it(_objs[uid])
 	if lid_on:
 		var inv := (_objs["box"] as PhysObj).global_transform.affine_inverse()
 		for uid in _objs:
@@ -1980,6 +2274,7 @@ func load_save() -> bool:
 		_open_book()
 	if d.get("done", false):
 		done = true
+		_celebrated = true
 		_display_btn.visible = false
 		kit.finish_assembly()
 	kit.import_state({"paint": d.get("paint", {}), "stickers": d.get("stickers", {})})

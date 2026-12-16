@@ -255,3 +255,11 @@ their finished-model neighbours; connections are per part (no half-seated states
 - Click a bag = open it and the runner goes to cutting; drag = move. The tear/slide drag gestures (`bag_handling.gd`) are gone.
 - Save version 3: older bench saves start fresh (finish choice kept).
 - Cutting ends by itself on the last gate (`_cut` -> `leave_mode`); nippers glide home; empty runners stay as objects.
+
+### 2026-12-16 post-playtest refinements + two-part assembly (awaiting the owner's playtest)
+- `scripts/focus_build.gd`: click two parts = focused join (red/yellow/green connector rings, Swap, continuous
+  building); double-click = inspect. Joining reuses `Workbench.merge`. Free-drag snapping is kept as the fallback.
+- Box: released runners/bags/manual are placed once (`_store`) and ride with the box, no simulation inside; the box is
+  `anchored`; the cover refuses to close while something sticks out. Bin takes empty runners and empty bags only.
+- Completion panel once per build (`_celebrate`), with build time; ratings slot left empty.
+- Not verified by hand or in renders: all mouse interaction, the look of the pair view, bin placement, panel layout.

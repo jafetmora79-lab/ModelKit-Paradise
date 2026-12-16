@@ -31,6 +31,20 @@ func _ready() -> void:
 		_bank[key] = _make(spec[key], seed_)
 
 
+## A short rising chord for a finished model.
+func fanfare() -> void:
+	var i := 0
+	for hz in [523.0, 659.0, 784.0, 1046.0]:
+		var w := _make([0.7, 0.0, 0.01, hz, 0.45, 0.22, 0.0], 3)
+		var p := AudioStreamPlayer.new()
+		p.stream = w
+		p.volume_db = -8.0
+		add_child(p)
+		p.finished.connect(p.queue_free)
+		get_tree().create_timer(0.11 * i).timeout.connect(p.play)
+		i += 1
+
+
 func play(key: String, volume_db := -4.0, pitch := 1.0) -> void:
 	if not _bank.has(key):
 		return

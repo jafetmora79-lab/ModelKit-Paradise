@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless drive of the physical workbench through code (no mouse):
 ##   godot --headless --path . -s tests/workbench_test.gd [-- wolf]
+## Also: box storage, the bin, two-part joining, inspection.
 ## Unbox, open every bag, cut every gate, plug everything together, display, save and reload.
 
 var ok := true
@@ -118,6 +119,47 @@ func _run() -> void:
 		check(base.global_position.distance_to(at) < 0.01 and (base.get_meta("members") as Dictionary).size() > 1, "receiver stayed still while the piece seated")
 	wb.leave_mode()
 	await wait(0.8)
+	# two-part focus: pick, join by the shared merge, cancel; inspect; store the empty runner; bin it
+	var pa: PhysObj = null
+	var pb: PhysObj = null
+	for x in wb._clusters():
+		for y in wb._clusters():
+			if pa == null and x != y and not wb.asm.between(x.get_meta("members"), y.get_meta("members")).is_empty():
+				pa = x
+				pb = y
+	if pa != null:
+		var n: int = wb._clusters().size()
+		wb.focus_build.enter_pair(pa, pb)
+		await wait(0.8)
+		check(wb.mode == "pair" and pa.held and pb.held, "two parts enter focused assembly")
+		var held_at := wb.focus_build.center(pa)
+		wb.focus_build.mover = pb
+		wb.focus_build.joint = wb.asm.between(pb.get_meta("members"), pa.get_meta("members"))[0]
+		wb.focus_build._join()
+		await wait(1.2)
+		check(wb._clusters().size() == n - 1 and wb.mode == "pair" and pa.held and wb.focus_build.mover == null, "joined, and the result stays as piece 1")
+		wb.leave_mode()
+		await wait(0.8)
+		check(wb.mode == "bench" and not pa.held, "set down again")
+		wb.focus_build.enter_inspect(pa)
+		await wait(0.8)
+		var mid := wb.focus_build.center(pa)
+		wb.focus_build.spin_drag(pa, Vector2(0, 260))
+		check(wb.focus_build.center(pa).distance_to(mid) < 0.05, "inspection turns about the visual centre")
+		wb.leave_mode()
+		await wait(0.8)
+	if wb.lid_on:
+		wb.take_lid().global_position = Vector3(-24, 6, 14)
+		await wait(0.5)
+	var box_was: Vector3 = wb._objs["box"].global_position
+	wb._forget_stored(st)
+	st.set_held(true)
+	st.global_position = box_was + Vector3(0, 9, 0)
+	wb._store(st)
+	await wait(1.5)
+	check(st.has_meta("stored") and wb._objs["box"].global_position.distance_to(box_was) < 0.01 and wb._obstruction() != st, "empty runner stored without pushing the box")
+	wb._bin_it(st)
+	check(not st.visible and st.has_meta("binned") and wb._disposable(st), "empty runner can be thrown away")
 	wb.gather()
 	await wait(1.0)
 

@@ -13,6 +13,7 @@ var uid := ""
 var kind := "part"
 var sound := "tick"
 var held := false
+var anchored := false       # stays put wherever it is set down: nothing inside can push it about
 var flat_only := false      # bags, lid, manual: may only turn about the vertical
 var _speed := 0.0
 var _quiet_until := 0.0
@@ -66,7 +67,7 @@ func add_hull(mesh: Mesh, xf: Transform3D) -> CollisionShape3D:
 
 func set_held(on: bool) -> void:
 	held = on
-	freeze = on
+	freeze = on or anchored
 	if on and is_inside_tree():
 		global_transform = global_transform    # tell the kinematic body where it is, or it can snap to the origin when woken
 	if not on:

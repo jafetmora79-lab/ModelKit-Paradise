@@ -145,7 +145,7 @@ func build(mat_rect: Rect2) -> void:
 	spot.position = Vector3(c.x + mat_rect.size.x / 2.0 + 13.0, 26.0, c.y + 3.0)
 	spot.look_at_from_position(spot.position, Vector3(c.x - 4.0, 0.0, c.y), Vector3.UP)
 	spot.light_color = Color(1.0, 0.86, 0.62)
-	spot.light_energy = 1.5
+	spot.light_energy = 1.0
 	spot.spot_range = 90.0
 	spot.spot_angle = 52.0
 	spot.spot_attenuation = 0.6

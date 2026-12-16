@@ -144,3 +144,27 @@ In the workflow every module, the Body too, is a carried module (`Mod.in_place` 
 - NOT done / not checked: no real-mouse browser playthrough of any new kit; separation was judged from preview renders only (some limbs are asymmetric: e.g. cheetah hind R 12 parts vs L 7, because the model itself is asymmetric); paint zones use the lion prefixes (Chassis / Front_Leg+Hind_Leg / Head / Tail+Top_Mount; lobster like the scorpion) and were not visually checked; photo studio and economy balance with 9 kits unchecked; web build size is large (see below).
 - Kit menu is now a two-column grid (`_menu_grid` in main.gd): nine kits no longer run off a 720p window (previously Panther/Bull/Lobster were unreachable in the browser). Checked with an Xvfb screenshot only.
 - Web build is now ~105 MB (8 pck chunks of 12 MiB + wasm); one publish call is limited to 64 MiB, so publish in two `publish_files` calls with `mode: patch` (chunks 4-7 first, everything else + the count files last). Loads in headless Chromium (lobster start screen verified); no timing/memory check on a real device.
+
+## Packaging / manual / bench quality overhaul (Wolf first, then every flat-layout kit gets it for free)
+Reusable systems, no per-mecha code (all driven by kit data):
+- `scripts/runner_builder.gd`: injection-moulded runners. Rounded frame (cylinders + corner balls), row rails between part rows,
+  moulded runner letter plate and part-number tabs (TextMesh), 2 gates per part. Gate points come from the real part vertices
+  (extreme point per x band at the row edge), scored by distance from connector markers (so gates avoid pegs/holes) and gate length.
+  Each gate = rail half (stays as stub) + part half (leaves a nub). `Kit.pick_gate`, `clip_gate(key, idx)`, `gates_left`, `hover_gate`;
+  a part is freed (`snip`) only after its last gate is clipped. `snip()` still cuts all gates at once for tests/bots. Gate state is saved.
+  Non-flat kits keep the old wire runner (`_build_wire_runners`). `KitPlan.GAP` raised to 1.7 for rail room.
+- Plastic colour per runner (`RunnerBuilder.plastic_color`, override with `def["plastic"][runner]`) is a `material_override` on parts
+  while `plastic_mode` (workflow + flat layout) and paint is off; `set_paint_enabled(true)` replaces it with the paint shader that
+  reveals the original texture (original Meshy mesh/UV/texture untouched).
+- `scripts/retail_package.gd` + `box_scene.gd`: container with liner/dividers/folded rim, lid that overlaps the walls, cover art
+  rendered from the real assembled model in a SubViewport (`RetailPackage.make_art`, metadata from `KitPlan.meta(def, parts)`:
+  designation, collection, scale, difficulty, parts; override any in the kit def), side strip art, pillow poly bags with three
+  mesh states (sealed / opened / empty) holding scaled copies of the real runners (`BoxScene.fill_bags`).
+- Booklet (`manual.gd`): cover state (navy booklet cover), two-page spread with fold shadow, paper texture, page-turn flip; docked
+  reading stand is unchanged. Diagram (`diagram.gd`): new parts white, built parts light grey, black outlines, tight orthographic
+  fit, 2D part-ID tags with collision-free placement and leader lines. NOT done: connector close-up panels.
+- Bench: 8-plank varied wood, ruler strips on the mat, warm shadow-casting spot lamp, nippers model, blob contact shadows, floating
+  area labels hidden, hover tooltips + orange gate highlight (`Main._show_tip`, `Workflow.hover_text`).
+Known gaps (honest): connector close-ups in the booklet; box side panels other than the front strip are plain; runner gate
+placement is geometric (extreme vertex), not artist-checked on every kit; other kits only checked with engine tests, not by hand;
+manual page-turn animation is a 2D flip, not a 3D page; camera still lets the player orbit in inspect/paint views only.

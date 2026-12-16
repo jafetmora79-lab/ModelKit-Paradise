@@ -11,7 +11,7 @@ const R_RAIL := 0.075
 const R_GATE := 0.06
 const PAD := 0.45
 const PALETTE := [
-	Color(0.80, 0.81, 0.83), Color(0.62, 0.64, 0.68), Color(0.78, 0.72, 0.58),
+	Color(0.66, 0.69, 0.75), Color(0.56, 0.58, 0.64), Color(0.78, 0.72, 0.58),
 	Color(0.46, 0.50, 0.58), Color(0.74, 0.50, 0.40), Color(0.52, 0.60, 0.52),
 ]
 

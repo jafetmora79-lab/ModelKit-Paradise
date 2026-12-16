@@ -1146,7 +1146,7 @@ func _build_moulded_runners(sprue: Node3D, runner_of: Dictionary) -> void:
 			_gates[k] = res["gates"][k]
 			cut[k] = false
 			if plastic_mode:
-				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color, 0.28)
+				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color, 0.06)
 
 
 func _build_wire_runners(sprue: Node3D, plastic: Material, runner_of: Dictionary, rbox: Dictionary) -> void:
@@ -1433,7 +1433,7 @@ func _plastic_override(k: String) -> Material:
 	if not plastic_mode:
 		return null
 	var rn := runner_of_part(k)
-	return RunnerBuilder.plastic_material(runner_color.get(rn, Color(0.7, 0.72, 0.75)), 0.28)
+	return RunnerBuilder.plastic_material(runner_color.get(rn, Color(0.7, 0.72, 0.75)), 0.06)
 
 
 ## Gate pick: a ray against the gate stalks (physics layer 5) that is not blocked by a part in front of them.
@@ -1952,7 +1952,10 @@ func export_state() -> Dictionary:
 		"stickers": {"enabled": stickers_enabled, "done": sticker_done}}
 	for k in parts:
 		var mi := parts[k] as MeshInstance3D
-		d["parts"][k] = {"cut": cut[k], "placed": placed[k], "xf": _xf_to(mi.global_transform) if (cut[k] and not placed[k]) else [], "slot": prep_slot.get(k, -1)}
+		var gc: Array = []
+		for g in _gates.get(k, []):
+			gc.append(bool(g["cut"]))
+		d["parts"][k] = {"gates": gc, "cut": cut[k], "placed": placed[k], "xf": _xf_to(mi.global_transform) if (cut[k] and not placed[k]) else [], "slot": prep_slot.get(k, -1)}
 	for m in modules:
 		if m.attached:
 			d["attached"].append(m.name)
@@ -1973,6 +1976,12 @@ func import_state(d: Dictionary) -> void:
 		if not parts.has(k):
 			continue
 		var e: Dictionary = d["parts"][k]
+		if not e.get("cut", false) and _gates.has(k):
+			var gi := 0
+			for gcut in e.get("gates", []):
+				if gcut and gi < (_gates[k] as Array).size() and not _gates[k][gi]["cut"]:
+					_cut_gate_visual(_gates[k][gi])
+				gi += 1
 		if e.get("cut", false):
 			cut[k] = true
 			_free_gates(k)

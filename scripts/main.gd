@@ -752,7 +752,14 @@ func _publish_probe() -> void:
 			if kit.placed[k]:
 				continue
 			var mi := kit.parts[k] as MeshInstance3D
-			items.append({"k": k, "cut": kit.cut[k], "at": _scr(kit.part_center(mi)), "to": _scr(kit.subject_target_center(mi))})
+			var gl: Array = []
+			if not kit.cut[k]:
+				var gi := 0
+				for g in kit._gates.get(k, []):
+					if not g["cut"] and g.has("pos"):
+						gl.append({"idx": gi, "at": _scr(g["pos"])})
+					gi += 1
+			items.append({"k": k, "cut": kit.cut[k], "at": _scr(kit.part_center(mi)), "to": _scr(kit.subject_target_center(mi)), "gates": gl})
 		d["items"] = items
 		if m.unit != null and not m.attached:
 			d["unit"] = {"at": _scr(kit.subject_center(m.unit)), "to": _scr(kit.subject_target_center(m.unit)), "angle": kit.align_angle_deg(m.unit)}

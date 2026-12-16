@@ -24,7 +24,7 @@ var table_pos := Vector3(-16, 0.12, 3.0)      # where the booklet lies after it 
 var lid_final := Vector3(18, 0, 2)            # relative to the box
 var bag_slots: Array[Vector3] = []            # world positions on the bench
 var _lid: Node3D
-var _prints: Dictionary = {}      # face name -> MeshInstance3D of the lid's printed faces
+var _prints: Dictionary = {}      # face name -> MeshInstance3D of the sleeve's printed faces
 var _bag_w: Array[float] = []
 var _bag_meshes: Array = []
 var _bag_proxies: Array = []      # per bag: Array of Node3D runner copies inside the bag
@@ -48,19 +48,17 @@ func build(k_title: String, bags: Array) -> void:
 	for i in range(1, bags.size()):
 		var rx := -BOX_W / 2 + 0.6 + (BOX_W - 1.2) * float(i) / bags.size()
 		_slab(self, card_in, Vector3(rx, 0.8, 0), Vector3(0.1, 1.2, BOX_D - 2 * wall))
-	# lid: overlaps the container; the top and all four skirts carry printed art
+	# outer art box: a printed sleeve around the inner box (the two together are the closed kit). "lid" is its
+	# name in clicks and save data.
 	_lid = Node3D.new()
-	_lid.name = "Lid"
-	_lid.position = Vector3(0, BOX_H + 0.2, 0)
+	_lid.name = "Sleeve"
 	add_child(_lid)
-	var lw := BOX_W + 0.7
-	var ld := BOX_D + 0.7
-	var model := Props.spawn(_lid, "box_lid")
-	for face in ["top", "front", "back", "left", "right"]:
+	var model := Props.spawn(_lid, "box_sleeve")
+	for face in ["top", "front", "back", "left"]:
 		var mi := model.find_child("print_" + face, true, false) as MeshInstance3D
 		mi.material_override = _std(Color(0.07, 0.09, 0.16), 0.6)
 		_prints[face] = mi
-	_add_click(_lid, Vector3(0, 0, 0), Vector3(lw, 1.6, ld), {"act": "lid"})
+	_add_click(_lid, Vector3(0, BOX_H / 2 + 0.1, 0), Vector3(BOX_W + 0.3, BOX_H + 0.6, BOX_D + 0.6), {"act": "lid"})
 	# booklet lying on the bags
 	_booklet = Node3D.new()
 	_booklet.name = "Booklet"
@@ -195,15 +193,17 @@ func open_lid(animate: bool) -> void:
 		return
 	lid_open = true
 	_set_clickable(_lid, false)
+	var rest := lid_final + Vector3(0, 0.2, 0)
 	if animate:
 		_play("box")
 		var tw := create_tween()
-		tw.tween_property(_lid, "position:y", BOX_H + 5.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(_lid, "position", lid_final + Vector3(0, 0.75, 0), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		# the sleeve slides off along the inner box, then is set aside
+		tw.tween_property(_lid, "position:x", BOX_W + 0.8, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(_lid, "position", rest, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(func(): _play("box"))
 		tw.tween_callback(func(): lid_opened.emit())
 	else:
-		_lid.position = lid_final + Vector3(0, 0.75, 0)
+		_lid.position = rest
 		lid_opened.emit()
 
 
@@ -289,7 +289,7 @@ func set_art(kit: Kit, meta: Dictionary) -> void:
 		if kit.targets.has(k):
 			models.append({"mesh": (kit.parts[k] as MeshInstance3D).mesh, "xf": kit.targets[k], "mat": kit.get("_albedo_mat")})
 	var art := RetailPackage.make_art(self, models, meta, KitDefs.selected)
-	var by_face := {"top": art["cover"], "front": art["side"], "back": art["side"], "left": art["end"], "right": art["end"]}
+	var by_face := {"top": art["cover"], "front": art["side"], "back": art["side"], "left": art["end"]}
 	for face in by_face:
 		var m := (_prints[face] as MeshInstance3D).material_override as StandardMaterial3D
 		m.albedo_texture = by_face[face]

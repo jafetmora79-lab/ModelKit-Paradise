@@ -14,7 +14,7 @@ from mathutils import Vector, noise
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "props")
 
 BOX_W, BOX_D, BOX_H, WALL = 16.0, 11.0, 5.0, 0.22
-LID_W, LID_D = BOX_W + 0.7, BOX_D + 0.7
+SLEEVE_D, SLEEVE_Y0, SLEEVE_Y1 = BOX_D + 0.6, -0.2, 5.32
 BAG_L = 9.4
 
 
@@ -179,22 +179,30 @@ def box_base():
     export("box_base")
 
 
-def box_lid():
-    """Origin = lid position used by the game: top panel at y 0..0.2, skirts hanging to -1.2."""
+def box_sleeve():
+    """The printed outer box: a sleeve closed at +x and open at -x, around the inner box (origin = inner box floor).
+    The game slides it toward +x to reveal the contents."""
     reset()
     white = mat("card_white", (0.92, 0.91, 0.87), 0.8)
     ink = mat("print", (0.08, 0.10, 0.18), 0.55)
-    shell("lidshell", LID_W, LID_D, -1.2, 0.2, WALL, white, False)
-    e, hw, hd = 0.11, LID_W / 2, LID_D / 2
-    y = 0.206
-    # camera looks toward +z, screen right is -x, so the image's left edge is at +x and its top at +z
-    quad("print_top", (hw - e, y, hd - e), (-hw + e, y, hd - e), (-hw + e, y, -hd + e), (hw - e, y, -hd + e), ink)
-    t, b, o = 0.08, -1.09, 0.006
-    quad("print_front", (hw - e, t, -hd - o), (-hw + e, t, -hd - o), (-hw + e, b, -hd - o), (hw - e, b, -hd - o), ink)
-    quad("print_back", (-hw + e, t, hd + o), (hw - e, t, hd + o), (hw - e, b, hd + o), (-hw + e, b, hd + o), ink)
-    quad("print_left", (hw + o, t, hd - e), (hw + o, t, -hd + e), (hw + o, b, -hd + e), (hw + o, b, hd - e), ink)
-    quad("print_right", (-hw - o, t, -hd + e), (-hw - o, t, hd - e), (-hw - o, b, hd - e), (-hw - o, b, -hd + e), ink)
-    export("box_lid")
+    t, hw, hd = 0.18, BOX_W / 2 + 0.05, SLEEVE_D / 2
+    y0, y1 = SLEEVE_Y0, SLEEVE_Y1
+    mid, h = (y0 + y1) / 2, y1 - y0
+    xc, w = t / 2, 2 * hw + t                     # the closed end adds its thickness on +x
+    box("top", (xc, y1 - t / 2, 0), (w, t, SLEEVE_D), white, 0.07)
+    box("bottom", (xc, y0 + t / 2, 0), (w, t, SLEEVE_D), white, 0.07)
+    for s in (-1, 1):
+        box("side%d" % s, (xc, mid, s * (hd - t / 2)), (w, h, t), white, 0.07)
+    box("end", (hw + t / 2, mid, 0), (t, h, SLEEVE_D), white, 0.07)
+    xa, xb = hw + t - 0.08, -hw + 0.08            # image left (+x) and right (-x) as seen by the player
+    e, o = 0.08, 0.006
+    top, bot = y1 - e, y0 + e + 0.2
+    quad("print_top", (xa, y1 + o, hd - e), (xb, y1 + o, hd - e), (xb, y1 + o, -hd + e), (xa, y1 + o, -hd + e), ink)
+    quad("print_front", (xa, top, -hd - o), (xb, top, -hd - o), (xb, bot, -hd - o), (xa, bot, -hd - o), ink)
+    quad("print_back", (xb, top, hd + o), (xa, top, hd + o), (xa, bot, hd + o), (xb, bot, hd + o), ink)
+    x = hw + t + o
+    quad("print_left", (x, top, hd - e), (x, top, -hd + e), (x, bot, -hd + e), (x, bot, hd - e), ink)
+    export("box_sleeve")
 
 
 # ------------------------------------------------------------------ bags
@@ -384,7 +392,7 @@ def cutting_mat():
 
 
 box_base()
-box_lid()
+box_sleeve()
 for s in ("sealed", "opened", "empty"):
     bag(s)
 nippers()
@@ -394,7 +402,7 @@ cutting_mat()
 
 if "--" in sys.argv:            # contact sheet of all props, for a visual check
     reset()
-    for i, name in enumerate(["box_base", "box_lid", "bag_sealed", "bag_opened", "bag_empty", "nippers", "toolroll", "lamp", "cutting_mat"]):
+    for i, name in enumerate(["box_base", "box_sleeve", "bag_sealed", "bag_opened", "bag_empty", "nippers", "toolroll", "lamp", "cutting_mat"]):
         before = set(bpy.context.scene.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, name + ".glb"))
         col, row = i % 3, i // 3

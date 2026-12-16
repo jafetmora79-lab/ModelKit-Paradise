@@ -270,7 +270,7 @@ func _needed_bags(m: Kit.Mod) -> Array:
 ## What the player should do now: {"text", "view", "pos"} (pos = world position for the floating hint, or ZERO).
 func next_action() -> Dictionary:
 	if not box.lid_open:
-		return {"text": "Click the box lid to open the kit", "view": "box", "pos": box.global_position + Vector3(0, 7, 0), "hint": "Lift the lid"}
+		return {"text": "Click the box to slide off its art sleeve", "view": "box", "pos": box.global_position + Vector3(0, 7, 0), "hint": "Slide off the sleeve"}
 	if not box.booklet_taken:
 		return {"text": "Take out the instruction booklet", "view": "box", "pos": box.booklet_world_pos() + Vector3(0, 3, 0), "hint": "Take the manual"}
 	var m := current_step_module()
@@ -434,7 +434,7 @@ func hover_text(cam: Camera3D, pos: Vector2) -> String:
 	if body.has_meta("act"):
 		match String(body.get_meta("act")):
 			"lid":
-				return "Click to lift the lid"
+				return "Click to slide off the sleeve"
 			"booklet":
 				return "" if box.booklet_taken else "Click to take out the instruction booklet"
 			"bag":

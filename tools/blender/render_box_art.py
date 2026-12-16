@@ -150,7 +150,7 @@ def kit_art(kit):
     backdrop(accent, False)
     cam.data.lens = 110
     fit(cam, pts, c, side.normalized(), 236 / 92, 0.96, 0.90, 0.0)
-    render(out + "_side.jpg", 472, 184)
+    render(out + "_side.jpg", 944, 368)
     print("ART", kit, "size %.2f" % size)
 
 

@@ -116,25 +116,28 @@ static func _picture(parent: Node, tex: Texture2D, r: Rect2) -> void:
 	parent.add_child(t)
 
 
-## Narrow printed skirt: title block, then the side profile, on the same navy as the renders' backdrop.
+## Side panel of the sleeve: title block and the side profile, on the same navy as the renders' backdrop.
 static func _strip(host: Node, w: int, profile: Texture2D, meta: Dictionary) -> Texture2D:
 	var sp := SubViewport.new()
-	sp.size = Vector2i(w, 92)
+	sp.size = Vector2i(w, 408)
 	sp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	host.add_child(sp)
 	var ui := Control.new()
 	sp.add_child(ui)
 	var wide := w > 1000
-	_rect(ui, Rect2(0, 0, w, 92), Color(0.06, 0.08, 0.14))
+	var orange := Color(0.95, 0.5, 0.1)
+	_rect(ui, Rect2(0, 0, w, 408), Color(0.06, 0.08, 0.14))
 	if profile != null:
-		_picture(ui, profile, Rect2(w - 236 - (150 if wide else 0), 0, 236, 92))
-	_rect(ui, Rect2(0, 0, w, 7), Color(0.95, 0.5, 0.1))
+		_picture(ui, profile, Rect2(w - 700, 100, 700, 273) if wide else Rect2((w - 620) / 2.0, 118, 620, 242))
+	_rect(ui, Rect2(0, 0, w, 10), orange)
+	_rect(ui, Rect2(0, 374, w, 34), orange)
 	var title := String(meta.get("title", "")).to_upper()
-	_label(ui, title, Vector2(22, 10), _fit_size(title, 42, 480.0 if wide else float(w - 270)), Color.WHITE)
-	_label(ui, "%s  |  %s SCALE  |  %s PARTS" % [meta.get("designation", ""), meta.get("scale", ""), meta.get("parts", "")], Vector2(24, 62), 20, Color(0.95, 0.7, 0.3))
+	_label(ui, title, Vector2(30, 22), _fit_size(title, 66, w - 250.0), Color.WHITE)
+	_label(ui, "%s  |  %s SCALE  |  %s PARTS" % [meta.get("designation", ""), meta.get("scale", ""), meta.get("parts", "")], Vector2(34, 106), 24, Color(0.95, 0.7, 0.3))
+	_label(ui, "AGES 8+", Vector2(w - 170, 36), 34, Color.WHITE)
 	if wide:
-		_label(ui, "MODELKIT PARADISE", Vector2(520, 34), 30, Color(0.8, 0.85, 0.95))
-		_label(ui, "AGES 8+", Vector2(w - 130, 30), 28, Color.WHITE)
+		_label(ui, "MECHANICAL ANIMAL\nPLASTIC MODEL KIT\n\nSNAP-FIT / NO GLUE\n%s" % meta.get("difficulty", ""), Vector2(34, 160), 28, Color(0.8, 0.85, 0.95))
+	_label(ui, "MODELKIT PARADISE", Vector2(30, 374), 24, Color(0.06, 0.08, 0.14))
 	return sp.get_texture()
 
 

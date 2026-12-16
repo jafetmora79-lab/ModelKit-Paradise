@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bblnx8yfhsr23"
-path="res://.godot/imported/rhino_parts_flat_Image_0.png-fdc58b986893eab5c5fe70c81c43013f.ctex"
+uid="uid://px8vcdpf6ukf"
+path="res://.godot/imported/connector_closeups.png-cfbdba4e6d5d3eaba7846aad21664432.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "64e33911745e4f49d447215e39922bf5"
 }
 
 [deps]
 
-source_file="res://assets/kits/rhino/rhino_parts_flat_Image_0.png"
-dest_files=["res://.godot/imported/rhino_parts_flat_Image_0.png-fdc58b986893eab5c5fe70c81c43013f.ctex"]
+source_file="res://docs/rhino/connector_closeups.png"
+dest_files=["res://.godot/imported/connector_closeups.png-cfbdba4e6d5d3eaba7846aad21664432.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

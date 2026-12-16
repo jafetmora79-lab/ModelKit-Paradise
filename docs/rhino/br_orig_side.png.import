@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwbbjkr3t33mg"
-path="res://.godot/imported/rhino_blockout_Image_0.png-81a77d72c1432144044c2048c35516e6.ctex"
+uid="uid://dagu4k3p1phmr"
+path="res://.godot/imported/br_orig_side.png-6f35a3bde84e05881ded045f0df5e22a.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "64e33911745e4f49d447215e39922bf5"
 }
 
 [deps]
 
-source_file="res://assets/kits/rhino/rhino_blockout_Image_0.png"
-dest_files=["res://.godot/imported/rhino_blockout_Image_0.png-81a77d72c1432144044c2048c35516e6.ctex"]
+source_file="res://docs/rhino/br_orig_side.png"
+dest_files=["res://.godot/imported/br_orig_side.png-6f35a3bde84e05881ded045f0df5e22a.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

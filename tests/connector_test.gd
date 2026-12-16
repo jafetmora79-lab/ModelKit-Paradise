@@ -96,7 +96,7 @@ func _run() -> void:
 		if (m["na"] as Node3D).visible:
 			printerr("FAIL: marker still visible after debug off"); ok = false
 	print("joints with real connector geometry checked: ", checked, "  markers shown in debug mode: ", shown)
-	if checked == 0 and def["id"] == "lion":
+	if checked == 0 and def["id"] != "wolf":
 		printerr("FAIL: nothing checked"); ok = false
 	print("PASS" if ok else "FAIL")
 	quit(0 if ok else 1)

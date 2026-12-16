@@ -131,3 +131,6 @@ NOT tested / known gaps: pages for steps 3-9 are generated but only steps 1-2 we
 
 ### No build pads in the workflow
 With `kit.workflow` the dark pads, their "Head 0/3 / DONE" labels and the Body label are no longer created (`kit.gd` pad loop); sub-assemblies are built on the bare table at the old pad positions (sign "ASSEMBLY AREA"). Classic (non-workflow) flow unchanged. Engine wolf workflow test + 4 smoke tests PASS; not re-run in the browser with real input.
+
+### One work mat (Body included)
+In the workflow every module, the Body too, is a carried module (`Mod.in_place` is false when `kit.workflow`). All of them are assembled at `kit.work_spot` (the "ASSEMBLY AREA", front half of the same dark mat as the prepared parts, `Workflow._build_props`); the cyan guide appears there. The finished unit is then carried to the model stand, like any sub-assembly. Manual/coach text updated ("Carry the finished Body to the model stand"). Tests updated (`workflow_test.gd`, `workflow_kits_test.gd`: build on mat, carry, install) and PASS for all four kits; smoke x4 PASS; real-input browser bot (Wolf) PASS incl. reload/resume. Not re-run with real input on rhino/lion/scorpion. Sub-assembly size vs mat: large units (scorpion body) not visually checked on the mat.

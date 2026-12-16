@@ -100,17 +100,17 @@ func _build_props() -> void:
 	tray.name = "PreparedTray"
 	root.add_child(tray)
 	var w := 14.5
-	var d := 7.4
-	var c := prep_center
+	var d := 11.4          # one work mat: prepared parts in the back half, the assembly area in the front half
+	var c := Vector3(prep_center.x, prep_center.y, prep_center.z - 2.0)
 	var base := _slab(tray, Color(0.2, 0.22, 0.27), Vector3(c.x, 0.12, c.z), Vector3(w, 0.2, d))
 	base.name = "TrayBase"
 	for e in [[0, d / 2 - 0.15, w, 0.3], [0, -d / 2 + 0.15, w, 0.3]]:
 		_slab(tray, Color(0.3, 0.33, 0.4), Vector3(c.x + e[0], 0.3, c.z + e[1]), Vector3(e[2], 0.4, e[3]))
 	for sx in [-1, 1]:
 		_slab(tray, Color(0.3, 0.33, 0.4), Vector3(c.x + sx * (w / 2 - 0.15), 0.3, c.z), Vector3(0.3, 0.4, d))
-	_sign("PREPARED PARTS", Vector3(c.x, 0.06, c.z - d / 2 - 1.0), 0.016)
+	_sign("PREPARED PARTS", Vector3(c.x, 0.26, c.z + d / 2 - 0.7), 0.011)
+	_sign("ASSEMBLY AREA", Vector3(c.x, 0.26, c.z - 1.4), 0.012)
 	_sign("RUNNER MAT", Vector3(mat_rect.position.x + mat_rect.size.x / 2.0, 0.07, mat_rect.position.y - 0.9), 0.016)
-	_sign("ASSEMBLY AREA", Vector3(4, 0.06, -12.8), 0.016)
 	_sign("MODEL STAND", Vector3(0, 0.06, -3.4), 0.016)
 	_sign("KIT BOX", Vector3(box_origin.x, 0.06, box_origin.z - 8.0), 0.016)
 	# model stand: a low display base under the stage
@@ -120,7 +120,7 @@ func _build_props() -> void:
 	# click areas (physics layer 2): selecting one flies the camera there
 	_zone("box", box_origin + Vector3(-4, 0.1, 0), Vector3(22, 0.2, 18))
 	_zone("runners", Vector3(mat_rect.get_center().x, 0.06, mat_rect.get_center().y), Vector3(mat_rect.size.x, 0.1, mat_rect.size.y))
-	_zone("sub", prep_center, Vector3(w + 2, 0.3, d + 2))
+	_zone("sub", c, Vector3(w + 2, 0.3, d + 2))
 	_zone("main", Vector3(0, 0.2, 0), Vector3(16, 0.4, 7))
 	_zone("tools", props_pos, Vector3(14, 0.4, 10))
 
@@ -290,9 +290,9 @@ func next_action() -> Dictionary:
 		need.sort()
 		return {"text": "Clip %s off the runner with the nippers" % ", ".join(need), "view": "runners", "pos": Vector3.ZERO}
 	if not m.complete():
-		return {"text": "Build the %s: carry the clipped pieces to the pad (hold, turn, release to seat)" % m.name if not m.in_place else "Build the %s on the stand: hold each piece, turn it, line it up" % m.name, "view": "sub" if not m.in_place else "main", "pos": Vector3.ZERO}
+		return {"text": "Build the %s in the assembly area of the mat: hold each piece, turn it, release to seat" % m.name if not m.in_place else "Build the %s on the stand: hold each piece, turn it, line it up" % m.name, "view": "sub" if not m.in_place else "main", "pos": Vector3.ZERO}
 	if not m.attached:
-		return {"text": "Install the finished %s on the model" % m.name, "view": "main", "pos": Vector3.ZERO}
+		return {"text": ("Carry the finished Body to the model stand" if m.name == "Body" else "Install the finished %s on the model" % m.name), "view": "main", "pos": Vector3.ZERO}
 	return {"text": "Step %d complete - open the manual (M) and turn the page" % (idx + 1), "view": "manual", "pos": Vector3.ZERO}
 
 

@@ -232,6 +232,7 @@ func _build_kit() -> void:
 		anchor = Vector3(x0 + ms.x, 0.2, z0 + ms.y)
 		_mat_rect = Rect2(x0 - 1.0, z0 - 1.0, ms.x + 2.0, ms.y + 2.0)
 		kit.prep_origin = Vector3(_mat_rect.get_center().x + 4.8, 0.25, -7.5)
+		kit.work_spot = Vector3(_mat_rect.get_center().x, 0.25, -11.0)
 	kit.setup(load(def["assembled"]), load(def["flat"]), anchor)
 	kit.part_placed.connect(_on_part_placed)
 	kit.module_completed.connect(_on_module_completed)

@@ -125,18 +125,32 @@ func _run() -> void:
 	await _w(1.0)
 	await _shot("08_prepared_tray")
 	# build the body: drag each piece to its place with the hand mechanics (auto-align assist)
-	wf.go_view("main", true)
+	wf.go_view("sub", true)
 	await _w(1.0)
+	var bm := kit.mod_of["Body_Chest"] as Kit.Mod
+	var tray_c: Vector3 = wf.prep_center
+	_check(not bm.in_place and absf(bm.pad_pos.x - tray_c.x) < 1.0 and absf(bm.pad_pos.z - tray_c.z) < 7.0, "body is assembled on the work mat, beside the prepared parts (%s vs tray %s)" % [str(bm.pad_pos.snapped(Vector3.ONE * 0.1)), str(tray_c.snapped(Vector3.ONE * 0.1))])
 	for k in ["Body_Chest", "Body_Mid", "Body_Rear"]:
 		var mi := kit.parts[k] as MeshInstance3D
 		kit.begin_drag(mi, main.rig.camera, main.rig.camera.unproject_position(kit.part_center(mi)))
 		kit.auto_align_held()
 		await _w(0.4)
-		mi.global_position += kit.subject_target_center(mi) - kit.part_center(mi)
+		mi.global_position += kit.piece_target(k).origin - mi.global_transform.origin
 		kit._want = kit.part_center(mi)
-		_check(kit.end_drag(), "%s seated" % k)
+		kit.end_drag()
 		await _w(0.5)
-	_check(kit.current_module() != null and kit.current_module().name == "Head", "Body complete, model advances")
+	_check(bm.unit != null and not bm.attached, "body subassembly finished on the work mat")
+	wf.go_view("main", true)
+	await _w(0.8)
+	var bu := bm.unit
+	kit.begin_drag(bu, main.rig.camera, main.rig.camera.unproject_position(bu.global_position))
+	kit.auto_align_held()
+	await _w(0.4)
+	bu.global_position = bm.center
+	kit._want = bm.center
+	_check(kit.end_drag(), "body carried to the model stand")
+	await _w(0.8)
+	_check(kit.current_module() != null and kit.current_module().name == "Head", "Body installed, model advances")
 	await _shot("09_body_done")
 	# the manual now shows the step as done; turn the page
 	wf.manual.docked = false

@@ -76,6 +76,7 @@ var _grab_offset := Vector3.ZERO
 var last_snap_fail := ""
 ## --- physical workflow (box, bags, runners on the mat, prepared-parts tray). Off = the classic flow.
 var workflow := false
+var work_spot := Vector3.ZERO         # workflow: where every module (the body too) is assembled, on the same mat as the prepared parts
 var flat_layout := false
 var runner_nodes: Dictionary = {}     # runner key -> Node3D (frame, gates, labels)
 var runner_parts: Dictionary = {}     # runner key -> Array[String]
@@ -260,7 +261,7 @@ func _build_modules() -> void:
 			first = false
 		m.center = box.get_center()
 		m.size = box.size
-		m.in_place = (m.name == "Body")
+		m.in_place = (m.name == "Body") and not workflow   # workflow: even the body is built on the work mat, then carried to the stand
 		m.part_names.sort()
 	# lay the carried modules out in a row of pads (screen-left is +X, so the row runs toward -X)
 	var ordered: Array[Mod] = []
@@ -280,7 +281,8 @@ func _build_modules() -> void:
 		m.pad_pos = Vector3(pads_center.x + total_w / 2.0 - (cum + w / 2.0), m.size.y / 2.0 + 0.25, PAD_Z)
 		cum += w
 		if workflow:
-			continue   # physical workflow: no pads or floating labels, sub-assemblies are built on the bare table
+			m.pad_pos = Vector3(work_spot.x, m.size.y / 2.0 + 0.25, work_spot.z)
+			continue   # physical workflow: no pads or floating labels, everything is built on the work mat
 		var pad := MeshInstance3D.new()
 		var pb := BoxMesh.new()
 		pb.size = Vector3(w - 0.4, 0.12, maxf(m.size.z, 2.0) + 1.0)

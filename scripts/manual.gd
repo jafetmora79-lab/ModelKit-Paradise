@@ -448,7 +448,9 @@ func _step(pg: Dictionary) -> void:
 		text += "%d. %s\n" % [n, line]
 		n += 1
 	if last_sub:
-		if m.in_place:
+		if m.name == "Body":
+			text += "%d. Carry the finished Body to the model stand: it is the main model.\n" % n
+		elif m.in_place:
 			text += "%d. This is the main model: build it on the stand.\n" % n
 		else:
 			text += "%d. Install on the model: the dashed lines show the position.\n" % n

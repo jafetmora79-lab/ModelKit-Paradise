@@ -92,7 +92,7 @@ static func make(def: Dictionary) -> void:
 			var lines: Array = []
 			lines.append("Clip %s from runner %s." % [", ".join(ids), runner_letter])
 			if m == "Body":
-				lines.append("Plug %s together in order on the stand." % " -> ".join(ids))
+				lines.append("Plug %s together in order in the assembly area." % " -> ".join(ids))
 			else:
 				lines.append("Plug %s together on the build pad (number order)." % " -> ".join(ids) if ids.size() > 1 else "Single piece: nothing to assemble.")
 				lines.append("Carry the finished %s to the model and press it on." % m)

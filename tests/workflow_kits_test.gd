@@ -55,12 +55,23 @@ func _build_step(si: int) -> void:
 		kit.begin_drag(mi, main.rig.camera, main.rig.camera.unproject_position(kit.part_center(mi)))
 		kit.auto_align_held()
 		await _w(0.4)
-		mi.global_position += kit.subject_target_center(mi) - kit.part_center(mi)
+		mi.global_position += kit.piece_target(k).origin - mi.global_transform.origin
 		kit._want = kit.part_center(mi)
 		if kit.end_drag():
 			seated += 1
 		await _w(0.4)
 	_check(seated == names.size(), "step %d (%s): %d/%d seated" % [si + 1, m.name, seated, names.size()])
+	_check(m.unit != null and absf(m.pad_pos.z - wf.prep_center.z) < 8.0, "step %d: %s built on the work mat next to the prepared parts" % [si + 1, m.name])
+	wf.go_view("main", true)
+	await _w(0.6)
+	var u := m.unit
+	kit.begin_drag(u, main.rig.camera, main.rig.camera.unproject_position(u.global_position))
+	kit.auto_align_held()
+	await _w(0.4)
+	u.global_position = m.center
+	kit._want = m.center
+	_check(kit.end_drag(), "step %d: %s installed on the model" % [si + 1, m.name])
+	await _w(0.6)
 
 
 func _open_bags(si: int) -> void:

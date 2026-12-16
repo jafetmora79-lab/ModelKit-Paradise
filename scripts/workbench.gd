@@ -295,16 +295,23 @@ func _box_shapes(o: PhysObj, closed: bool) -> void:
 			c.free()
 	var w := box.box_w
 	var d := box.box_d
+	var t := BoxScene.WALL
 	if closed:
-		o.add_box(Vector3(0, box.box_h / 2.0 + 0.2, 0), Vector3(w + 0.3, box.box_h + 0.4, d + 0.6))
+		var out := box.lid_size()
+		o.add_box(Vector3(0, out.y / 2.0, 0), out)
 		o.mass = 6.0
 		return
-	o.add_box(Vector3(0, 0.15, 0), Vector3(w, 0.3, d))
-	var wall := 1.9 * box.box_h / BoxScene.BOX_H
-	for s in [-1.0, 1.0]:
-		o.add_box(Vector3(0, wall / 2.0, s * (d / 2.0 - 0.15)), Vector3(w, wall, 0.3))
-		o.add_box(Vector3(s * (w / 2.0 - 0.15), wall / 2.0, 0), Vector3(0.3, wall, d))
+	o.add_box(Vector3(0, t / 2.0, 0), Vector3(w, t, d))
+	var h := box.box_h - t
+	for side in [-1.0, 1.0]:
+		o.add_box(Vector3(0, t + h / 2.0, side * (d / 2.0 - t / 2.0)), Vector3(w, h, t))
+		o.add_box(Vector3(side * (w / 2.0 - t / 2.0), t + h / 2.0, 0), Vector3(t, h, d - 2.0 * t))
 	o.mass = 3.0
+
+
+## Height of the cover body's centre above the bottom of the box when it is on.
+func _lid_mid() -> float:
+	return box.lid_size().y / 2.0
 
 
 ## While a script moves a body it collides with nothing (but can still be clicked).
@@ -352,21 +359,25 @@ func _unstow_all() -> void:
 			p.hush()
 
 
-## The art cover comes off the box as its own object.
+## The art cover comes off the box as its own object, starting exactly where it was.
 func take_lid() -> PhysObj:
 	var bx := _objs["box"] as PhysObj
 	var lid := _make("lid", "lid", 1.2, 0.02, 0.8, "cardboard")
 	lid.flat_only = true
-	lid.global_transform = bx.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, box.box_h + 1.0, 0))     # clear of the tray walls
+	var mid := _lid_mid()
+	lid.global_transform = bx.global_transform * Transform3D(Basis(Vector3.UP, box.lid_yaw), Vector3(0, mid, 0))
 	box._lid.reparent(lid, false)
-	box._lid.transform = Transform3D(Basis.IDENTITY, Vector3(0, -box.box_h / 2.0 - 0.2, 0))
+	box._lid.transform = Transform3D(Basis.IDENTITY, Vector3(0, -mid, 0))
 	box._set_clickable(box._lid, false)
-	var w := box.box_w + 0.3
-	var d := box.box_d + 0.6
-	lid.add_box(Vector3(0, box.box_h / 2.0 + 0.05, 0), Vector3(w, 0.3, d))
-	for s in [-1.0, 1.0]:
-		lid.add_box(Vector3(0, 0, s * (d / 2.0 - 0.1)), Vector3(w, box.box_h, 0.2))
-		lid.add_box(Vector3(s * (w / 2.0 - 0.1), 0, 0), Vector3(0.2, box.box_h, d - 0.6))
+	var out := box.lid_size()
+	var t := BoxScene.WALL
+	lid.add_box(Vector3(0, mid - t / 2.0, 0), Vector3(out.x, t, out.z))
+	var h := box.box_h - 0.05
+	var y := 0.05 + h / 2.0 - mid
+	for side in [-1.0, 1.0]:
+		lid.add_box(Vector3(0, y, side * (out.z / 2.0 - t / 2.0)), Vector3(out.x, h, t))
+		lid.add_box(Vector3(side * (out.x / 2.0 - t / 2.0), y, 0), Vector3(t, h, out.z - 2.0 * t))
+	lid.add_collision_exception_with(bx)        # the walls slide past each other; lifting clears them before any sideways move
 	lid_on = false
 	box.lid_open = true
 	_box_shapes(bx, false)
@@ -376,21 +387,38 @@ func take_lid() -> PhysObj:
 	return lid
 
 
-## The cover dropped squarely back over the box goes on again.
+## The cover released roughly over the box lines up above it and slides straight down over the walls.
 func _try_close(lid: PhysObj) -> bool:
 	var bx := _objs["box"] as PhysObj
 	var flat := Vector2(lid.global_position.x - bx.global_position.x, lid.global_position.z - bx.global_position.z)
-	if flat.length() > 4.0 or absf(sin(lid.global_rotation.y - bx.global_rotation.y)) > 0.45:
+	var turn := angle_difference(bx.global_rotation.y, lid.global_rotation.y)
+	if flat.length() > 4.0 or absf(sin(turn)) > 0.45:
 		return false
-	box._lid.reparent(box, false)
-	box._lid.transform = Transform3D.IDENTITY
-	box._set_clickable(box._lid, true)
-	_drop_obj(lid)
-	_stow_contents(true)
-	lid_on = true
-	box.lid_open = false
-	_box_shapes(bx, true)
-	sounds.play("cardboard")
+	var yaw := 0.0 if absf(turn) < PI / 2.0 else PI
+	lid.kind = "busy"
+	bx.kind = "busy"
+	lid.set_held(true)
+	_ghost_through(lid, true)
+	bx.set_held(true)
+	var seat := bx.global_transform * Transform3D(Basis(Vector3.UP, yaw), Vector3(0, _lid_mid(), 0))
+	var above := seat.translated(Vector3(0, box.box_h + 0.4, 0))
+	var tw := create_tween()
+	tw.tween_property(lid, "global_transform", above, 0.25).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(lid, "global_transform", seat, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		_stow_contents(true)
+		box.lid_yaw = yaw
+		box._lid.reparent(box, false)
+		box._lid.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+		box._set_clickable(box._lid, true)
+		_drop_obj(lid)
+		lid_on = true
+		box.lid_open = false
+		bx.kind = "box"
+		_box_shapes(bx, true)
+		bx.set_held(false)
+		sounds.play("cardboard")
+		_changed())
 	return true
 
 
@@ -568,7 +596,7 @@ func _print_mat() -> void:
 func _inside_size(c: PhysObj) -> Vector3:
 	if c.kind == "tray":
 		return Vector3(TRAY.x / 2.0, TRAY.y + 0.1, TRAY.z / 2.0)
-	return Vector3(box.box_w / 2.0, 1.9 * box.box_h / BoxScene.BOX_H, box.box_d / 2.0)
+	return Vector3(box.box_w / 2.0 - BoxScene.WALL, box.box_h, box.box_d / 2.0 - BoxScene.WALL)
 
 
 func _containers() -> Array:
@@ -807,7 +835,9 @@ func enter_cut(runner: PhysObj) -> void:
 	_ghost_through(runner, true)            # it travels through the box wall rather than dragging the box along
 	var size := _bounds_of(runner).size
 	var turn := size.z > size.x
-	var goal := Transform3D(Basis(Vector3.UP, PI / 2.0 if turn else 0.0), CUT_AT)
+	var at := CUT_AT
+	at.y = maxf(CUT_AT.y, size.y * 0.5 + 1.3)          # tall parts still hang clear of the mat
+	var goal := Transform3D(Basis(Vector3.UP, PI / 2.0 if turn else 0.0), at)
 	var tw := create_tween()
 	tw.tween_property(runner, "global_transform", goal, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func():
@@ -815,7 +845,7 @@ func enter_cut(runner: PhysObj) -> void:
 			runner.collision_layer = PhysObj.LAYER_OBJ)
 	var wide := maxf(size.x, size.z)
 	var deep := minf(size.x, size.z)
-	rig.go(CUT_AT, clampf(maxf(deep / 1.2, wide / 2.2) + 2.0, 8.0, 22.0), PI, 1.52)
+	rig.go(at, clampf(maxf(deep / 1.2, wide / 2.2) + 2.0, 8.0, 22.0), PI, 1.52)
 	var nb := _objs["nippers"] as PhysObj
 	_nip_home = nb.global_transform
 	nb.set_held(true)
@@ -853,7 +883,7 @@ func _follow_nippers(dt: float) -> void:
 		var z := Vector3(0, -0.6, 0.8).normalized()
 		var x := Vector3.UP.cross(z).normalized()
 		var want := Basis(x, z.cross(x), z).rotated(z, 0.7)
-		goal = Transform3D(want, _on_plane(mouse, CUT_AT.y + 0.8) - want * TIP)
+		goal = Transform3D(want, _on_plane(mouse, _station.global_position.y + 0.8) - want * TIP)
 	else:
 		goal = _jaws_at(best["node"])
 	var nb := _objs["nippers"] as PhysObj
@@ -1506,6 +1536,10 @@ func _pick_up(o: PhysObj) -> void:
 	_hold_offset = o.global_position - at
 	_hold_offset.y = 0.0
 	_held_from = _press["at"]
+	if o.kind == "lid":
+		_hold_h = o.global_position.y
+		_hold_offset = o.global_position - _on_plane(_press["at"], _hold_h)
+		_hold_offset.y = 0.0
 	if mode == "build" and o.kind == "part" and is_instance_valid(_base):
 		_hold_h = _base.global_position.y            # a comfortable working height, centred on the cursor
 		_hold_offset = Vector3.ZERO
@@ -1595,6 +1629,21 @@ func _lift_clear(o: PhysObj) -> void:
 		o.global_position.y += FLOOR_Y - low + 0.02
 
 
+## The cover can only move sideways once its rim is above the bottom box's walls; over the box it cannot go lower.
+func _guide_lid(before: Vector3, next: Vector3, dt: float) -> Vector3:
+	var bx := _objs["box"] as PhysObj
+	var clear := bx.global_position.y + box.box_h + _lid_mid() + 0.35
+	var over := false
+	for p in [before, next]:
+		var rel := bx.global_transform.affine_inverse() * (p as Vector3)
+		over = over or (absf(rel.x) < box.lid_size().x and absf(rel.z) < box.lid_size().z)
+	if not over:
+		return next
+	if before.y < clear - 0.05:
+		return Vector3(before.x, move_toward(before.y, clear, 16.0 * dt), before.z)      # straight up
+	return Vector3(next.x, maxf(next.y, clear), next.z)
+
+
 func _physics_process(dt: float) -> void:
 	for o in _objs.values():
 		var st := o as PhysObj
@@ -1610,6 +1659,8 @@ func _physics_process(dt: float) -> void:
 			goal.y = maxf(goal.y, over.global_position.y + _inside_size(over).y + _depth_below(_held) + 0.3)
 		var before := _held.global_position
 		var next := before.lerp(goal, 1.0 - exp(-20.0 * dt))
+		if _held.kind == "lid" and _objs.has("box"):
+			next = _guide_lid(before, next, dt)
 		_cand = _find_candidate(_held, goal) if _held.kind == "part" else {}
 		if not _cand.is_empty() and kit.preset != "expert":
 			# depth and fine rotation are done for them: hover just outside the socket, along the insertion direction
@@ -1830,7 +1881,7 @@ func _xf(o: Node3D) -> Array:
 
 
 func export_state() -> Dictionary:
-	var d := {"v": 2, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "manual_out": manual_out, "done": done,
+	var d := {"v": 2, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "manual_out": manual_out, "done": done,
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	for uid in _objs:
@@ -1883,6 +1934,8 @@ func load_save() -> bool:
 		_loading = false
 		return false
 	var objs: Dictionary = d.get("objs", {})
+	box.lid_yaw = float(d.get("lid_yaw", 0.0))
+	box._lid.rotation.y = box.lid_yaw
 	if objs.has("box"):
 		_place(_objs["box"], objs["box"])
 	if not d.get("lid_on", true):

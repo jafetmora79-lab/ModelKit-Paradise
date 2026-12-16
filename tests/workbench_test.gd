@@ -65,7 +65,8 @@ func _run() -> void:
 	check(st.global_position.distance_to(st_at) < 0.01, "station runner stays put")
 	await wait(1.0)
 	var drop: PhysObj = wb._objs["p:" + key0]
-	check(drop.global_position.y < Workbench.CUT_AT.y and drop.global_position.y > -0.3, "cut piece fell to the mat (y=%.2f)" % drop.global_position.y)
+	var bottom: float = drop.global_position.y - wb._depth_below(drop)
+	check(bottom < 0.6 and drop.global_position.y > -0.3, "cut piece fell to the mat (y=%.2f bottom=%.2f runner=%.2f)" % [drop.global_position.y, bottom, st_at.y])
 	wb.leave_mode()
 	await wait(1.0)
 
@@ -143,8 +144,22 @@ func _run() -> void:
 	await wait(0.6)
 	var lid: PhysObj = wb._objs["lid"]
 	lid.global_transform = wb._objs["box"].global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 2.7, 0))
-	check(wb._try_close(lid) and rn.has_meta("stowed") and not rn.visible, "cover stows the box contents")
-	wb.take_lid().global_position = Vector3(-24, 3, 14)
+	check(wb._try_close(lid), "cover accepted over the box")
+	await wait(1.2)
+	check(wb.lid_on and rn.has_meta("stowed") and not rn.visible, "cover slid on and stows the contents")
+
+	# lifting the cover: straight up until clear of the walls, only then sideways
+	var up: PhysObj = wb.take_lid()
+	var start := up.global_position
+	var bx_at: Vector3 = wb._objs["box"].global_position
+	var p := start
+	var side_low := false
+	for i in 200:
+		p = wb._guide_lid(p, p.lerp(start + Vector3(-40, 0, 0), 0.2), 1.0 / 60.0)
+		if absf(p.x - start.x) > 0.01 and p.y < bx_at.y + wb.box.box_h + wb._lid_mid():
+			side_low = side_low or absf(p.x - bx_at.x) < wb.box.lid_size().x
+	check(not side_low and p.x < start.x - 10.0, "cover clears the walls before moving sideways")
+	up.global_position = Vector3(-24, 6, 14)
 	await wait(0.6)
 	check(rn.visible and not rn.has_meta("stowed"), "cover off brings them back")
 

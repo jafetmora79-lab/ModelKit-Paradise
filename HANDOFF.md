@@ -243,3 +243,9 @@ their finished-model neighbours; connections are per part (no half-seated states
 - `_find_candidate`: screen-intent acquisition with hysteresis (Hobbyist); strict angle+distance in Expert (Style button).
   `merge()` always moves the held piece. "Pieces to assembly area" / "Bring fitting pieces" is a deliberate tween.
 - Tuning knobs: gate reach 55 px, joint reach 90/150 px, nipper roll 0.7 rad in `_jaws_at`.
+
+### 2026-12-16 two-piece box
+- `BoxScene._shape_shells` builds both pieces procedurally (full-depth four-walled bottom, cover = bottom + CLEAR + WALL);
+  the printed art is unchanged and also used on the fourth side. `assets/props/box_base|box_sleeve.glb` are no longer used.
+- Cover: `Workbench._guide_lid` (straight up until clear, then sideways), `_try_close` (align above, slide down).
+- Frozen kinematic bodies need their transform re-set (see `PhysObj.set_held`) or they can snap to the origin.

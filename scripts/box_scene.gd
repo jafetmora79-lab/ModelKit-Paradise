@@ -17,14 +17,17 @@ const BOX_D := 11.0
 const BOX_H := 5.0
 const BAG_EDGE := 0.38          # loose film beside the runners
 const CARRY_Y := 7.0
+const WALL := 0.2                 # cardboard thickness
+const CLEAR := 0.08               # play between the two pieces, each side
 const STACK_STEP := 1.6          # bags squash into each other a little where they lie on top of one another
 
 var box_w := BOX_W                # this kit's box: big enough for its runners at full size
 var box_h := BOX_H
 var box_d := BOX_D
 var _bag_t: Array[float] = []     # per bag: thickness of the runner stack inside
-var _base_model: Node3D
-var _sleeve_model: Node3D
+var _base_parts: Array[MeshInstance3D] = []     # floor, front, back, left, right
+var _lid_parts: Array[MeshInstance3D] = []      # top, front, back, left, right
+var lid_yaw := 0.0                              # which way round the cover was put on (0 or PI)
 const LID_REST := Vector3(0, 0, 0)
 
 var title := "KIT"
@@ -62,19 +65,25 @@ func build(k_title: String, bags: Array) -> void:
 	var card_in := RetailPackage.card_material(Color(0.60, 0.44, 0.27))
 	var wall := 0.22
 	# lower container (Blender prop) plus one divider rib between neighbouring bags
-	_base_model = Props.spawn(self, "box_base")
+	var card_floor := RetailPackage.card_material(Color(0.50, 0.36, 0.21))
+	for i in 5:
+		_base_parts.append(_slab(self, card_floor if i == 0 else card_in, Vector3.ZERO, Vector3.ONE))
 	# outer art box: a printed sleeve around the inner box (the two together are the closed kit). "lid" is its
 	# name in clicks and save data.
 	_lid = Node3D.new()
 	_lid.name = "Sleeve"
 	add_child(_lid)
-	var model := Props.spawn(_lid, "box_sleeve")
-	_sleeve_model = model
-	for face in ["top", "front", "back", "left"]:
-		var mi := model.find_child("print_" + face, true, false) as MeshInstance3D
+	var card_lid := _std(Color(0.92, 0.91, 0.87), 0.8)
+	for i in 5:
+		_lid_parts.append(_slab(_lid, card_lid, Vector3.ZERO, Vector3.ONE))
+	for face in ["top", "front", "back", "left", "right"]:
+		var mi := MeshInstance3D.new()
+		mi.name = "print_" + face
 		mi.material_override = _std(Color(0.07, 0.09, 0.16), 0.6)
+		_lid.add_child(mi)
 		_prints[face] = mi
-	_add_click(_lid, Vector3(0, BOX_H / 2 + 0.1, 0), Vector3(BOX_W + 0.3, BOX_H + 0.6, BOX_D + 0.6), {"act": "lid"})
+	_add_click(_lid, Vector3.ZERO, Vector3.ONE, {"act": "lid"})
+	_shape_shells()
 	# booklet lying on the bags
 	_booklet = Node3D.new()
 	_booklet.name = "Booklet"
@@ -431,7 +440,7 @@ func set_art(kit: Kit, meta: Dictionary) -> void:
 		if kit.targets.has(k):
 			models.append({"mesh": (kit.parts[k] as MeshInstance3D).mesh, "xf": kit.targets[k], "mat": kit.get("_albedo_mat")})
 	var art := RetailPackage.make_art(self, models, meta, KitDefs.selected)
-	var by_face := {"top": art["cover"], "front": art["side"], "back": art["side"], "left": art["end"]}
+	var by_face := {"top": art["cover"], "front": art["side"], "back": art["side"], "left": art["end"], "right": art["end"]}
 	for face in by_face:
 		var m := (_prints[face] as MeshInstance3D).material_override as StandardMaterial3D
 		m.albedo_texture = by_face[face]
@@ -543,11 +552,8 @@ func _layout_box() -> void:
 	var k := maxf(1.0, maxf((need_len + 1.0) / BOX_W, (need_wide + 1.0) / BOX_D))
 	box_w = BOX_W * k
 	box_d = BOX_D * k
-	box_h = maxf(BOX_H, pile + 2.0)
-	var s := Vector3(k, box_h / BOX_H, k)
-	_base_model.scale = s
-	_sleeve_model.scale = s
-	_set_click(_lid, Vector3(0, box_h / 2 + 0.1, 0), Vector3(box_w + 0.3, box_h + 0.6, box_d + 0.6))
+	box_h = maxf(BOX_H, pile + minf(_bag_t[0], 3.0) + 0.9)
+	_shape_shells()
 	var y := 0.6
 	for i in range(bags_def.size() - 1, -1, -1):          # bag 1 ends up on top
 		var bag := _bags[i]
@@ -556,6 +562,62 @@ func _layout_box() -> void:
 		y += minf(_bag_t[i], STACK_STEP)
 		_set_click(bag, Vector3(0, BagDrape.FLOOR + _bag_t[i] / 2.0, 0), Vector3(_bag_w[i], _bag_t[i], _bag_half[i] * 2.0))
 	_booklet.position = Vector3(0, y + minf(_bag_t[0], 3.0) - STACK_STEP + 0.4, 0)
+
+
+## Outer size of the cover: the bottom piece plus clearance and its own walls.
+func lid_size() -> Vector3:
+	return Vector3(box_w + 2.0 * (CLEAR + WALL), box_h + WALL, box_d + 2.0 * (CLEAR + WALL))
+
+
+func _place_slab(mi: MeshInstance3D, pos: Vector3, size: Vector3) -> void:
+	(mi.mesh as BoxMesh).size = size
+	mi.position = pos
+
+
+## Two four-walled cardboard trays: the open bottom (box_w x box_h x box_d) and the inverted cover that slides over it.
+func _shape_shells() -> void:
+	var t := WALL
+	var wall_h := box_h - t
+	_place_slab(_base_parts[0], Vector3(0, t / 2, 0), Vector3(box_w, t, box_d))
+	_place_slab(_base_parts[1], Vector3(0, t + wall_h / 2, -box_d / 2 + t / 2), Vector3(box_w, wall_h, t))
+	_place_slab(_base_parts[2], Vector3(0, t + wall_h / 2, box_d / 2 - t / 2), Vector3(box_w, wall_h, t))
+	_place_slab(_base_parts[3], Vector3(-box_w / 2 + t / 2, t + wall_h / 2, 0), Vector3(t, wall_h, box_d - 2 * t))
+	_place_slab(_base_parts[4], Vector3(box_w / 2 - t / 2, t + wall_h / 2, 0), Vector3(t, wall_h, box_d - 2 * t))
+	var o := lid_size()
+	var low := 0.05                   # the cover's rim stops just short of the desk
+	var h := box_h - low
+	_place_slab(_lid_parts[0], Vector3(0, box_h + t / 2, 0), Vector3(o.x, t, o.z))
+	_place_slab(_lid_parts[1], Vector3(0, low + h / 2, -o.z / 2 + t / 2), Vector3(o.x, h, t))
+	_place_slab(_lid_parts[2], Vector3(0, low + h / 2, o.z / 2 - t / 2), Vector3(o.x, h, t))
+	_place_slab(_lid_parts[3], Vector3(-o.x / 2 + t / 2, low + h / 2, 0), Vector3(t, h, o.z - 2 * t))
+	_place_slab(_lid_parts[4], Vector3(o.x / 2 - t / 2, low + h / 2, 0), Vector3(t, h, o.z - 2 * t))
+	# the printed wraps, just proud of the cardboard. Corners are listed as seen: top-left, top-right, bottom-right, bottom-left
+	var x := o.x / 2
+	var z := o.z / 2
+	var y := box_h + t
+	var e := 0.004
+	_wrap("top", [Vector3(x, y + e, z), Vector3(-x, y + e, z), Vector3(-x, y + e, -z), Vector3(x, y + e, -z)], Vector3.UP)
+	_wrap("front", [Vector3(x, y, -z - e), Vector3(-x, y, -z - e), Vector3(-x, low, -z - e), Vector3(x, low, -z - e)], Vector3.FORWARD)
+	_wrap("back", [Vector3(-x, y, z + e), Vector3(x, y, z + e), Vector3(x, low, z + e), Vector3(-x, low, z + e)], Vector3.BACK)
+	_wrap("left", [Vector3(x + e, y, z), Vector3(x + e, y, -z), Vector3(x + e, low, -z), Vector3(x + e, low, z)], Vector3.RIGHT)
+	_wrap("right", [Vector3(-x - e, y, -z), Vector3(-x - e, y, z), Vector3(-x - e, low, z), Vector3(-x - e, low, -z)], Vector3.LEFT)
+	_set_click(_lid, Vector3(0, y / 2, 0), Vector3(o.x, y, o.z))
+
+
+func _wrap(face: String, c: Array, out: Vector3) -> void:
+	var uv := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for tri in [[0, 1, 2], [0, 2, 3]]:
+		var order: Array = tri
+		if ((c[tri[1]] - c[tri[0]]) as Vector3).cross(c[tri[2]] - c[tri[0]]).dot(out) > 0.0:
+			order = [tri[0], tri[2], tri[1]]           # Godot's front faces wind clockwise
+		for i in order:
+			st.set_normal(out)
+			st.set_uv(uv[i])
+			st.add_vertex(c[i])
+	st.generate_tangents()
+	(_prints[face] as MeshInstance3D).mesh = st.commit()
 
 
 func _set_click(parent: Node3D, center: Vector3, size: Vector3) -> void:

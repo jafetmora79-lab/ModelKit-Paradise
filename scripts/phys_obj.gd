@@ -67,6 +67,8 @@ func add_hull(mesh: Mesh, xf: Transform3D) -> CollisionShape3D:
 func set_held(on: bool) -> void:
 	held = on
 	freeze = on
+	if on and is_inside_tree():
+		global_transform = global_transform    # tell the kinematic body where it is, or it can snap to the origin when woken
 	if not on:
 		if flat_only:
 			var y := global_rotation.y

@@ -540,28 +540,70 @@ func fill_bags(kit: Kit) -> void:
 	_layout_box()
 
 
-## Box sized to the biggest bag (same proportions on top, so the art is not squashed), bags piled inside.
+## Smallest box (same proportions on top, so the art is not squashed) that holds every bag without any sticking out.
 func _layout_box() -> void:
-	var need_len := 0.0
-	var need_wide := 0.0
-	var pile := 0.0
-	for i in bags_def.size():
-		need_len = maxf(need_len, _bag_half[i] * 2.0)
-		need_wide = maxf(need_wide, _bag_w[i])
-		pile += minf(_bag_t[i], STACK_STEP)
-	var k := maxf(1.0, maxf((need_len + 1.0) / BOX_W, (need_wide + 1.0) / BOX_D))
+	var order: Array = range(bags_def.size())
+	order.sort_custom(func(a, b): return _bag_w[a] * _bag_half[a] > _bag_w[b] * _bag_half[b])     # big ones underneath
+	var best := {}
+	var k := 1.0
+	while k < 2.7:
+		var got := _pack_bags(k, order)
+		if not got.is_empty() and (best.is_empty() or got["top"] < best["top"] - 0.5):
+			best = got
+			best["k"] = k
+		if not best.is_empty() and best["top"] <= 6.0:
+			break
+		k += 0.1
+	k = best["k"]
 	box_w = BOX_W * k
 	box_d = BOX_D * k
-	box_h = maxf(BOX_H, pile + minf(_bag_t[0], 3.0) + 0.9)
+	box_h = maxf(BOX_H, float(best["top"]) + 1.3)          # room for the booklet on top
 	_shape_shells()
-	var y := 0.6
-	for i in range(bags_def.size() - 1, -1, -1):          # bag 1 ends up on top
-		var bag := _bags[i]
-		bag.position = Vector3(0, y - BagDrape.FLOOR, 0)
-		bag.rotation.y = -PI / 2.0                        # long side along the box, mouth toward mid-bench
-		y += minf(_bag_t[i], STACK_STEP)
-		_set_click(bag, Vector3(0, BagDrape.FLOOR + _bag_t[i] / 2.0, 0), Vector3(_bag_w[i], _bag_t[i], _bag_half[i] * 2.0))
-	_booklet.position = Vector3(0, y + minf(_bag_t[0], 3.0) - STACK_STEP + 0.4, 0)
+	for n in bags_def.size():
+		var bag := _bags[n]
+		var at: Vector3 = best["at"][n]
+		bag.position = Vector3(at.x, WALL + at.y - BagDrape.FLOOR, at.z)
+		bag.rotation.y = -PI / 2.0                        # long side along the box
+		_set_click(bag, Vector3(0, BagDrape.FLOOR + _bag_t[n] / 2.0, 0), Vector3(_bag_w[n], _bag_t[n], _bag_half[n] * 2.0))
+	_booklet.position = Vector3(0, WALL + float(best["top"]) + 0.2, 0)
+
+
+## Drop each bag onto the lowest spot of a height map of the box floor. {} if one does not fit this box.
+func _pack_bags(k: float, order: Array) -> Dictionary:
+	var inner := Vector2(BOX_W * k - 2.0 * WALL, BOX_D * k - 2.0 * WALL)
+	var nx := int(inner.x)
+	var nz := int(inner.y)
+	var cell := Vector2(inner.x / nx, inner.y / nz)
+	var high := PackedFloat32Array()
+	high.resize(nx * nz)
+	var at: Array = []
+	at.resize(bags_def.size())
+	var top := 0.0
+	for i in order:
+		var fx := int(ceil(_bag_half[i] * 2.0 / cell.x))
+		var fz := int(ceil(_bag_w[i] / cell.y))
+		if fx > nx or fz > nz:
+			return {}
+		var spot := Vector2i.ZERO
+		var floor_h := 1e9
+		for z in nz - fz + 1:
+			for x in nx - fx + 1:
+				var h := 0.0
+				for dz in fz:
+					for dx in fx:
+						h = maxf(h, high[(z + dz) * nx + x + dx])
+					if h >= floor_h:
+						break
+				if h < floor_h:
+					floor_h = h
+					spot = Vector2i(x, z)
+		var up: float = floor_h + _bag_t[i] + 0.35            # the film stands a little proud of its runner
+		for dz in fz:
+			for dx in fx:
+				high[(spot.y + dz) * nx + spot.x + dx] = up
+		top = maxf(top, up)
+		at[i] = Vector3(-inner.x / 2.0 + (spot.x + fx / 2.0) * cell.x, floor_h, -inner.y / 2.0 + (spot.y + fz / 2.0) * cell.y)
+	return {"top": top, "at": at}
 
 
 ## Outer size of the cover: the bottom piece plus clearance and its own walls.

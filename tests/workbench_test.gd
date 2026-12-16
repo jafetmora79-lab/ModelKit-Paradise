@@ -67,6 +67,16 @@ func _run() -> void:
 	var drop: PhysObj = wb._objs["p:" + key0]
 	var bottom: float = drop.global_position.y - wb._depth_below(drop)
 	check(bottom < 0.6 and drop.global_position.y > -0.3, "cut piece fell to the mat (y=%.2f bottom=%.2f runner=%.2f)" % [drop.global_position.y, bottom, st_at.y])
+	for key in wb.kit.runner_parts[st.get_meta("rn")]:
+		for gi in (wb.kit._gates.get(key, []) as Array).size():
+			wb._cut({"part": key, "idx": gi})
+			await wait(0.5)
+	await wait(1.6)
+	var nip: PhysObj = wb._objs["nippers"]
+	check(wb.mode == "bench" and wb._station == null, "last gate ends cutting mode")
+	check(not nip.held and not st.held and is_instance_valid(st), "nippers released and the empty runner can be picked up")
+	wb.enter_cut(st)
+	check(wb.mode == "bench", "an empty runner does not restart cutting")
 	wb.leave_mode()
 	await wait(1.0)
 

@@ -249,3 +249,9 @@ their finished-model neighbours; connections are per part (no half-seated states
   the printed art is unchanged and also used on the fourth side. `assets/props/box_base|box_sleeve.glb` are no longer used.
 - Cover: `Workbench._guide_lid` (straight up until clear, then sideways), `_try_close` (align above, slide down).
 - Frozen kinematic bodies need their transform re-set (see `PhysObj.set_held`) or they can snap to the origin.
+
+### 2026-12-16 playtest: bags
+- One runner per bag (`KitPlan.make`); bags are packed on a height map so the cover closes over them (`BoxScene._pack_bags`).
+- Click a bag = open it and the runner goes to cutting; drag = move. The tear/slide drag gestures (`bag_handling.gd`) are gone.
+- Save version 3: older bench saves start fresh (finish choice kept).
+- Cutting ends by itself on the last gate (`_cut` -> `leave_mode`); nippers glide home; empty runners stay as objects.

@@ -22,7 +22,6 @@ var kit: Kit
 var rig: OrbitCamera
 var def: Dictionary
 var box: BoxScene
-var handling: BagHandling
 var manual: Manual
 var diagram: Diagram
 var asm: Assembly
@@ -43,13 +42,14 @@ var _display_btn: Button
 var _ghost_btn: Button
 var _nippers: Nippers
 var _cutting := false
+var _cut_tw: Tween
+var _nip_tw: Tween
 var _press: Dictionary = {}             # {obj, at, normal}
 var _held: PhysObj
 var _hold_h := 2.0
 var _hold_offset := Vector3.ZERO
 var _hold_vel := Vector3.ZERO
 var _turning := false
-var _bag_mode := false
 var _cand: Dictionary = {}              # best place the held part could plug into
 var _ghosts := false
 var _ghost_nodes: Array[MeshInstance3D] = []
@@ -145,12 +145,9 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	_make_tray()
 	_print_mat()
 
-	handling = BagHandling.new()
-	add_child(handling)
-	handling.setup(box, self)
 	box.runner_taken.connect(_on_runner_taken)
 	box.bag_changed.connect(func(): _changed())
-	box.bag_opened.connect(func(_i): _changed())
+	box.bag_opened.connect(_on_bag_emptied)
 	kit.part_cut.connect(_on_part_cut)
 	kit.paint_changed.connect(_changed)
 
@@ -756,6 +753,18 @@ func _on_runner_taken(i: int, rn: String) -> void:
 	_changed()
 
 
+## An empty bag lies flat, so it takes no room back in the box.
+func _on_bag_emptied(i: int) -> void:
+	var o := _objs.get("bag%d" % i) as PhysObj
+	if o != null:
+		for ch in o.get_children():
+			if ch is CollisionShape3D:
+				ch.free()
+		o.add_box(Vector3(0, BagDrape.FLOOR + 0.15, 0), Vector3(box.bag_width(i), 0.3, box.bag_half(i) * 2.0))
+		o.sleeping = false
+	_changed()
+
+
 # ------------------------------------------------------------------ cutting
 
 
@@ -776,6 +785,7 @@ func _cut(gate: Dictionary) -> void:
 		nb.set_held(true)
 		_ghost_through(nb, true)
 	var tw := create_tween()
+	_cut_tw = tw
 	tw.tween_property(nb, "global_transform", _jaws_at(half as Node3D), 0.08).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(sounds.play.bind("jaw", -8.0))
 	tw.tween_property(_nippers, "opening", 0.0, 0.08).set_ease(Tween.EASE_IN)
@@ -786,8 +796,6 @@ func _cut(gate: Dictionary) -> void:
 		kit.clip_gate(key, gate["idx"])
 		if runner != _station:
 			runner.sleeping = false
-		elif not (kit.runner_parts[rn] as Array).any(func(k): return not kit.cut[k]):
-			say("Every piece is off this runner. Esc to leave - then the empty runner can go back in the box")
 		_changed())
 	tw.tween_interval(0.05)
 	tw.tween_property(_nippers, "opening", 1.0, 0.07)
@@ -796,7 +804,19 @@ func _cut(gate: Dictionary) -> void:
 		tw.tween_callback(func():
 			_ghost_through(nb, false)
 			nb.set_held(false))
-	tw.tween_callback(func(): _cutting = false)
+	tw.tween_callback(func():
+		_cutting = false
+		if runner == _station and _runner_empty(rn):
+			var done := create_tween()
+			done.tween_interval(0.6)                 # let the last piece land
+			done.tween_callback(func():
+				if mode == "cut" and _station == runner:
+					leave_mode()
+					say("Runner empty - nippers put away. Drag the runner back into the box whenever you like")))
+
+
+func _runner_empty(rn: String) -> bool:
+	return not (kit.runner_parts[rn] as Array).any(func(k): return not kit.cut[k])
 
 
 ## Where the nippers sit to take this gate: reaching down from the near side, jaws straddling the stalk.
@@ -827,6 +847,8 @@ func _bounds_of(o: PhysObj) -> AABB:
 func enter_cut(runner: PhysObj) -> void:
 	if runner == null or runner.has_meta("stowed") or (mode == "cut" and _station == runner):
 		return
+	if _runner_empty(runner.get_meta("rn")):
+		return
 	leave_mode(false)
 	mode = "cut"
 	_station = runner
@@ -847,7 +869,10 @@ func enter_cut(runner: PhysObj) -> void:
 	var deep := minf(size.x, size.z)
 	rig.go(at, clampf(maxf(deep / 1.2, wide / 2.2) + 2.0, 8.0, 22.0), PI, 1.52)
 	var nb := _objs["nippers"] as PhysObj
-	_nip_home = nb.global_transform
+	if _nip_tw != null and _nip_tw.is_running():
+		_nip_tw.kill()
+	else:
+		_nip_home = nb.global_transform
 	nb.set_held(true)
 	_ghost_through(nb, true)
 	_nippers.scale = Vector3.ONE * 1.4
@@ -922,6 +947,11 @@ func leave_mode(go_home := true) -> void:
 		_station = null
 		_gate = {}
 		kit.hover_gate({})
+		if _cut_tw != null:
+			_cut_tw.kill()
+		_cutting = false
+		_press = {}
+		_turning = false
 		var tw := create_tween()
 		tw.tween_property(runner, "global_transform", _parked(runner), 0.4).set_trans(Tween.TRANS_CUBIC)
 		tw.tween_callback(func():
@@ -930,9 +960,12 @@ func leave_mode(go_home := true) -> void:
 		var nb := _objs["nippers"] as PhysObj
 		_nippers.scale = Vector3.ONE * 2.0
 		_nippers.opening = 1.0
-		nb.global_transform = _nip_home
-		_ghost_through(nb, false)
-		nb.set_held(false)
+		_nip_tw = create_tween()
+		_nip_tw.tween_property(nb, "global_transform", _nip_home, 0.35).set_trans(Tween.TRANS_CUBIC)
+		_nip_tw.tween_callback(func():
+			_ghost_through(nb, false)
+			nb.set_held(false)
+			_changed())
 	elif was == "build" and is_instance_valid(_base):
 		var o := _base
 		_base = null
@@ -1370,9 +1403,7 @@ func input(event: InputEvent) -> bool:
 						rig.distance = clampf(rig.distance * (0.9 if up else 1.1), 6.0, 100.0)
 		return true
 	if event is InputEventMouseMotion:
-		if _bag_mode:
-			handling.handle(cam, event)
-		elif _turning and _held != null:
+		if _turning and _held != null:
 			_turn(event.relative)
 		elif _orbit:
 			rig.yaw -= event.relative.x * 0.006
@@ -1384,11 +1415,8 @@ func input(event: InputEvent) -> bool:
 			rig.target += (-right * event.relative.x + fwd * event.relative.y) * k
 			rig.target.x = clampf(rig.target.x, -HALF_X, HALF_X)
 			rig.target.z = clampf(rig.target.z, -HALF_Z, HALF_Z)
-		elif _held == null and not _press.is_empty() and event.position.distance_to(_press["at"]) > 5.0:
-			if _press.get("gesture", "") == "" or not _bag_drag(event.position):
-				_pick_up(_press["obj"])
-			else:
-				handling.handle(cam, event)
+		elif _held == null and not _press.is_empty() and event.position.distance_to(_press["at"]) > (12.0 if (_press["obj"] as PhysObj).kind == "bag" else 5.0):
+			_pick_up(_press["obj"])
 		elif _held == null and _press.is_empty() and mode != "cut":
 			kit.hover_gate(_gate_at(event.position))
 		return true
@@ -1466,54 +1494,25 @@ func _left_down(event: InputEventMouseButton) -> void:
 		_selected = o
 	if mode == "build" and o == _base:
 		return                                   # the work stays still
-	if event.double_click:
+	if event.double_click and o.kind != "bag":
 		_inspect(o)
 		return
 	if o.kind == "box" and lid_on and body.has_meta("act") == false:
 		lid_grab = (hit["normal"] as Vector3).y > 0.6
-	var gesture := _bag_gesture(o, hit["position"], event.shift_pressed) if o.kind == "bag" else ""
-	_press = {"obj": o, "at": event.position, "lid": lid_grab, "gesture": gesture}
+	_press = {"obj": o, "at": event.position, "lid": lid_grab}
 	if o.kind == "manual" and manual.visible:
 		_press["page"] = hit["position"]
 
 
-## A press that could tear the seal or slide a runner out. Which it is (or a plain move) is decided by the drag.
-func _bag_gesture(o: PhysObj, point: Vector3, shift: bool) -> String:
+## A click (no drag) on a bag opens it and the runner comes out by itself.
+func _tap_bag(o: PhysObj) -> void:
 	var i := int(o.uid.trim_prefix("bag"))
-	var l := box.bag_node(i).to_local(point)
-	var half := box.bag_half(i)
-	if shift:
-		return ""
-	if box.bag_state[i] == "table" and l.z > half - 1.5:
-		return "tear"
-	if box.bag_state[i] == "torn" and absf(l.x) < box.bag_width(i) / 2.0 - 0.8 and l.z > -half + 0.8:
-		return "slide"
-	return ""
-
-
-## True when the drag turned out to be a tear or a slide and BagHandling has taken it.
-func _bag_drag(to: Vector2) -> bool:
-	var o := _press["obj"] as PhysObj
-	var gesture: String = _press["gesture"]
-	var i := int(o.uid.trim_prefix("bag"))
-	var node := box.bag_node(i)
-	var y := node.global_position.y + box.bag_top(i)
-	var d := node.global_basis.orthonormalized().inverse() * (_on_plane(to, y) - _on_plane(_press["at"], y))
-	var means_it := absf(d.x) > absf(d.z) if gesture == "tear" else d.z > absf(d.x)
-	if not means_it:
-		return false
-	o.set_held(true)
-	handling.only = i
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_LEFT
-	press.pressed = true
-	press.position = _press["at"]
-	handling.handle(rig.camera, press)
-	handling.only = -1
-	_bag_mode = handling.mode != ""
-	if not _bag_mode:
-		o.set_held(false)
-	return _bag_mode
+	if box.bag_state[i] == "table":
+		box.tear_bag(i, true)
+	elif box.bag_state[i] == "torn":
+		var j := box.runner_at(i, Vector3.ZERO)
+		if j >= 0:
+			box.take_runner(i, j, true)
 
 
 func _pick_up(o: PhysObj) -> void:
@@ -1575,21 +1574,14 @@ func _roll(a: float) -> void:
 
 
 func _left_up(event: InputEventMouseButton) -> void:
-	if _bag_mode:
-		_bag_mode = false
-		var bag := _press["obj"] as PhysObj
-		handling.handle(rig.camera, event)
-		handling.mode = ""
-		bag.set_held(false)
-		_press = {}
-		_changed()
-		return
 	var page := _press
 	_press = {}
 	_turning = false
 	if _held == null:
 		if page.has("page") and manual.visible:
 			_click_page(page["page"])
+		elif page.has("obj") and (page["obj"] as PhysObj).kind == "bag":
+			_tap_bag(page["obj"])
 		return
 	var o := _held
 	_held = null
@@ -1716,7 +1708,7 @@ func _process(dt: float) -> void:
 		mode = "bench"
 	_show_preview()
 	_leave_btn.visible = mode != "bench"
-	_leave_btn.text = "Leave cutting (Esc)" if mode == "cut" else "Leave assembly (Esc)"
+	_leave_btn.text = "Finish Cutting (Esc)" if mode == "cut" else "Leave assembly (Esc)"
 	_build_btn.visible = mode != "build" and is_instance_valid(_selected) and _selected.kind == "part"
 	_move_btn.visible = not _clusters().is_empty() and not done
 	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Pieces to assembly area"
@@ -1819,7 +1811,7 @@ func refresh_coach() -> void:
 	elif not manual_out:
 		say("The booklet and bags are loose - arrange them however you like")
 	elif box.bag_state.any(func(s): return s == "table") and not _objs.keys().any(func(k): return String(k).begins_with("r:")):
-		say("Drag across a bag's sealed end to tear it, then drag the runners out")
+		say("Click a bag to open it (drag to move it)")
 	else:
 		say("Click a gate to cut it. Drag parts together to plug them in. R align, Q/E roll, wheel height")
 
@@ -1881,7 +1873,7 @@ func _xf(o: Node3D) -> Array:
 
 
 func export_state() -> Dictionary:
-	var d := {"v": 2, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "manual_out": manual_out, "done": done,
+	var d := {"v": 3, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "manual_out": manual_out, "done": done,
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	for uid in _objs:
@@ -1930,7 +1922,7 @@ func load_save() -> bool:
 	_loading = true
 	if String(d.get("finish", "")) != "":
 		_apply_finish(d["finish"])
-	if int(d.get("v", 1)) < 2:           # a bench from before the physical workbench: keep the finish, start it fresh
+	if int(d.get("v", 1)) < 3:           # a bench from before the physical workbench: keep the finish, start it fresh
 		_loading = false
 		return false
 	var objs: Dictionary = d.get("objs", {})

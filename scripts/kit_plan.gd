@@ -61,7 +61,7 @@ static func make(def: Dictionary) -> void:
 				numbers[names[i]] = "%s%02d" % [letter, i + 1]
 		def["numbers"] = numbers
 		def["runners"] = runners
-	# bags: two runners per bag, in build order
+	# bags: one runner per bag (a flat bag each, so nothing is doubled up), in build order
 	var rn_order: Array = []
 	for m in mods:
 		for rn in runners:
@@ -71,11 +71,8 @@ static func make(def: Dictionary) -> void:
 		if not rn_order.has(rn):
 			rn_order.append(rn)
 	var bags: Array = []
-	for i in range(0, rn_order.size(), 2):
-		var rs: Array = []
-		for j in range(i, mini(i + 2, rn_order.size())):
-			rs.append(runners[rn_order[j]]["letter"])
-		bags.append({"name": "Bag %d" % (bags.size() + 1), "runners": rs})
+	for rn in rn_order:
+		bags.append({"name": "Bag %d" % (bags.size() + 1), "runners": [runners[rn]["letter"]]})
 	def["bags"] = bags
 	# the text of every module step
 	if not pipeline:

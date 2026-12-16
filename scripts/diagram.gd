@@ -305,6 +305,8 @@ func _build(spec: Dictionary) -> void:
 	var labels: bool = spec.get("labels", false)
 	var boxes: Array = []
 	match kind:
+		"joint":
+			_joint(spec["joint"])
 		"runner":
 			# the runners exactly as they lie on the mat, seen from above, with their part IDs
 			var names: Array = spec["parts"]
@@ -410,6 +412,74 @@ func _build(spec: Dictionary) -> void:
 			if kind == "attach":
 				boxes.append(AABB(center - m.size / 2.0, m.size))
 			_fit(_bounds(boxes), view)
+
+
+## Physical connectors (marker_data entries) that become possible with `names`: both parts are in hand or built
+## (`built`), and at least one of them is new.
+func joints_for(names: Array, built: Array) -> Array:
+	var out: Array = []
+	for d in kit.marker_data:
+		if d.has("geometry") and not bool(d["geometry"]):
+			continue
+		if not (kit.parts.has(String(d["a"])) and kit.parts.has(String(d["b"]))):
+			continue
+		var a := String(d["a"])
+		var b := String(d["b"])
+		var new_a := names.has(a)
+		var new_b := names.has(b)
+		if (new_a or new_b) and (new_a or built.has(a)) and (new_b or built.has(b)):
+			out.append(d)
+	return out
+
+
+## Close-up of one connector: the pin part (blue ring) drawn pulled out of the socket part (orange ring), seen side on.
+func _joint(d: Dictionary) -> void:
+	var a := String(d["a"])
+	var b := String(d["b"])
+	var p: Array = d["p"]
+	var dv: Array = d["d"]
+	var at := Vector3(p[0], p[2], -p[1])            # Blender Z-up -> Godot Y-up
+	var dir := Vector3(dv[0], dv[2], -dv[1]).normalized()
+	var r := maxf(float(d["r"]), 0.08)
+	var ac := ((kit.targets[a] as Transform3D) * (kit.parts[a] as MeshInstance3D).get_aabb()).get_center()
+	var away := dir if (ac - at).dot(dir) >= 0.0 else -dir
+	var gap := maxf(r * 5.0, 0.7)
+	var xa: Transform3D = kit.targets[a]
+	xa.origin += away * gap
+	_part(a, xa, _hi)
+	_part(b, kit.targets[b], _pale)
+	var tip := at
+	if d.has("tip"):
+		var t: Array = d["tip"]
+		tip = Vector3(t[0], t[2], -t[1])
+	_ring(tip + away * gap, away, r, Color(0.05, 0.42, 0.95))
+	_ring(at, away, r, Color(0.95, 0.45, 0.05))
+	_dashed(at + away * gap * 0.85, at + away * r, r * 0.14)
+	var side := away.cross(Vector3.UP if absf(away.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT).normalized()
+	if side.dot(at - _model_center()) < 0.0:
+		side = -side
+	var eye := (side + Vector3.UP * 0.45 - away * 0.35).normalized()
+	var mid := at + away * gap * 0.5
+	_cam.size = maxf(gap * 2.4, r * 9.0)
+	_cam.global_position = mid + eye * 60.0
+	_cam.look_at(mid, Vector3.UP)
+
+
+func _ring(at: Vector3, axis: Vector3, r: float, col: Color) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = true
+	var t := TorusMesh.new()
+	t.inner_radius = r * 1.15
+	t.outer_radius = r * 1.5
+	var mi := MeshInstance3D.new()
+	mi.mesh = t
+	mi.material_override = m
+	var x := axis.cross(Vector3.UP if absf(axis.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT).normalized()
+	mi.transform = Transform3D(Basis(x, axis, x.cross(axis)), at)
+	_root.add_child(mi)
 
 
 func _model_center() -> Vector3:

@@ -487,7 +487,15 @@ func _step(pg: Dictionary) -> void:
 	if subs > 1:
 		espec["sub"] = pg["parts"]
 		espec["before"] = pg["before"]
+	var built: Array = pg.get("before", []).duplicate()
+	for j in si:
+		built.append_array((kit.steps()[j] as Kit.Mod).part_names)
+	var joints: Array = diagram.joints_for(pg["parts"], built).slice(0, 1 if docked else 3)
+	if not joints.is_empty():
+		big.y -= 80.0 if not docked else 30.0
 	_pic(left, espec, big)
+	if not joints.is_empty():
+		_joint_panels(left, joints)
 	var tl := HFlowContainer.new()
 	left.add_child(tl)
 	# required parts, with live state
@@ -562,6 +570,28 @@ func _step(pg: Dictionary) -> void:
 		var stamp := _lbl(right, "STEP COMPLETE  -  turn the page", 16 if not docked else 12, Color(0.1, 0.55, 0.2))
 		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_next.modulate = Color(0.6, 1.0, 0.6)
+
+
+## Framed close-ups under the exploded view, one per real pin-and-socket joint on this sheet.
+func _joint_panels(parent: Control, joints: Array) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	for d in joints:
+		var frame := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.75)
+		sb.border_color = ORANGE
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		sb.set_content_margin_all(4)
+		frame.add_theme_stylebox_override("panel", sb)
+		row.add_child(frame)
+		var v := VBoxContainer.new()
+		frame.add_child(v)
+		_pic(v, {"kind": "joint", "joint": d}, Vector2(128, 82) if not docked else Vector2(80, 50))
+		var cap := _lbl(v, "%s into %s" % [kit.def["numbers"].get(String(d["a"]), d["a"]), kit.def["numbers"].get(String(d["b"]), d["b"])], 11 if not docked else 9)
+		cap.autowrap_mode = TextServer.AUTOWRAP_OFF
 
 
 func _paint() -> void:

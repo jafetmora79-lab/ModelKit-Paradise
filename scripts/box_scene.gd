@@ -28,6 +28,7 @@ var _prints: Dictionary = {}      # face name -> MeshInstance3D of the sleeve's 
 var _bag_w: Array[float] = []
 var _bag_meshes: Array = []
 var _bag_proxies: Array = []      # per bag: Array of Node3D runner copies inside the bag
+var _proxy_parts: Array = []      # [[copy, part key]] so the copies can follow the chosen finish
 var _booklet: Node3D
 var _bags: Array[Node3D] = []
 var _sfx: AudioStreamPlayer
@@ -306,6 +307,7 @@ func set_art(kit: Kit, meta: Dictionary) -> void:
 ## Puts scaled copies of the real moulded runners inside their bags (visible through the plastic).
 func fill_bags(kit: Kit) -> void:
 	_bag_proxies.clear()
+	_proxy_parts.clear()
 	for i in bags_def.size():
 		var list: Array = []
 		var letters: Array = bags_def[i]["runners"]
@@ -340,6 +342,7 @@ func fill_bags(kit: Kit) -> void:
 				var d := MeshInstance3D.new()
 				d.mesh = src.mesh
 				d.material_override = src.material_override
+				_proxy_parts.append([d, k])
 				proxy.add_child(d)
 				d.transform = kit.tray_xf[k]
 				for ch in src.get_children():
@@ -353,6 +356,11 @@ func fill_bags(kit: Kit) -> void:
 		if bag_state[i] == "open":
 			for pr in list:
 				(pr as Node3D).visible = false
+
+
+func refresh_proxy_materials(kit: Kit) -> void:
+	for pair in _proxy_parts:
+		(pair[0] as MeshInstance3D).material_override = (kit.parts[pair[1]] as MeshInstance3D).material_override
 
 
 func _rel(ch: Node3D, src: Node3D, dst: Node3D) -> Transform3D:

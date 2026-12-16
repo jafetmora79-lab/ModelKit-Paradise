@@ -103,6 +103,12 @@ func _kit(id: String) -> void:
 	kit = main.kit
 	wf = main.wf
 	_check(kit.workflow and kit.flat_layout and wf != null, "workflow on")
+	_check(wf.finish == "" and wf._ask != null, "new kit asks for the finish")
+	wf.choose_finish("prepainted")
+	var textured := true
+	for k in kit.parts:
+		textured = textured and (kit.parts[k] as MeshInstance3D).material_override == null
+	_check(textured, "pre-painted parts keep their original material")
 	var ids := {}
 	for k in kit.parts:
 		ids[kit.def["numbers"][k]] = true

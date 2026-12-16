@@ -101,10 +101,12 @@ var _ghost: MeshInstance3D
 var _highlighted: Mod
 var _tweens: Dictionary = {}
 var cut: Dictionary = {}          # String -> bool (clipped off the sprue)
+var _albedo_img: Image
 var runner_color: Dictionary = {}  # runner key -> Color (moulded plastic colour)
 var plastic_mode: bool:
 	get:
-		return workflow and flat_layout   # unpainted parts show their runner's plastic colour until painted
+		return workflow and flat_layout and not prepainted   # unpainted parts show their runner's plastic colour until painted
+var prepainted := false            # chosen before the box is opened: parts come moulded in their final colours
 var _gates: Dictionary = {}       # String -> Array[MeshInstance3D]
 var guided := true                # manual mode: only the current step's parts can be used
 var _lock_mat: StandardMaterial3D
@@ -1137,7 +1139,8 @@ func _build_moulded_runners(sprue: Node3D, runner_of: Dictionary) -> void:
 	var idx := 0
 	for rn in by_runner:
 		var letter: String = String(def.get("runners", {}).get(rn, {}).get("letter", rn))
-		var color := RunnerBuilder.plastic_color(def, String(rn), idx)
+		var pc: Dictionary = def.get("plastic", {})
+		var color: Color = pc.get(rn, _texture_color(by_runner[rn], RunnerBuilder.plastic_color(def, String(rn), idx)))
 		idx += 1
 		var res := RunnerBuilder.build(sprue, String(rn), letter, by_runner[rn], bbs, parts, tray_xf, marks, def.get("numbers", {}), color)
 		runner_nodes[rn] = res["group"]
@@ -1147,6 +1150,75 @@ func _build_moulded_runners(sprue: Node3D, runner_of: Dictionary) -> void:
 			cut[k] = false
 			if plastic_mode:
 				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color, 0.025)
+
+
+## The moulding colour of one runner, taken from the kit's own texture: the dominant colour of the surfaces of its
+## parts (area weighted), leaning toward saturated armour colours over the dark frame grey.
+func _texture_color(keys: Array, fallback: Color) -> Color:
+	if _albedo_tex == null:
+		return fallback
+	if _albedo_img == null:
+		_albedo_img = _albedo_tex.get_image()
+		if _albedo_img.is_compressed():
+			_albedo_img.decompress()
+	var w := _albedo_img.get_width()
+	var h := _albedo_img.get_height()
+	var weight := {}
+	var sum := {}
+	for k in keys:
+		var mesh := (parts[k] as MeshInstance3D).mesh
+		for s in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var n := idx.size() if idx.size() > 0 else v.size()
+			for t in range(0, n - 2, 6):          # every second triangle is plenty
+				var a := idx[t] if idx.size() > 0 else t
+				var b := idx[t + 1] if idx.size() > 0 else t + 1
+				var c := idx[t + 2] if idx.size() > 0 else t + 2
+				var m := (uv[a] + uv[b] + uv[c]) / 3.0
+				var col := _albedo_img.get_pixel(clampi(int(fposmod(m.x, 1.0) * w), 0, w - 1), clampi(int(fposmod(m.y, 1.0) * h), 0, h - 1))
+				var area := (v[b] - v[a]).cross(v[c] - v[a]).length()
+				var key := int(col.r * 5.99) * 36 + int(col.g * 5.99) * 6 + int(col.b * 5.99)
+				weight[key] = float(weight.get(key, 0.0)) + area
+				sum[key] = (sum.get(key, Vector3.ZERO) as Vector3) + Vector3(col.r, col.g, col.b) * area
+	var best := -1
+	var best_score := 0.0
+	for key in weight:
+		var avg := (sum[key] as Vector3) / float(weight[key])
+		var hi := maxf(avg.x, maxf(avg.y, avg.z))
+		var chroma := hi - minf(avg.x, minf(avg.y, avg.z))
+		var score := float(weight[key]) * (0.55 + 1.0 * chroma) * (0.12 if hi < 0.3 else 1.0)   # near-black frame only wins if there is nothing else
+		if score > best_score:
+			best_score = score
+			best = key
+	if best < 0:
+		return fallback
+	var rgb := (sum[best] as Vector3) / float(weight[best])
+	var out := Color(rgb.x, rgb.y, rgb.z)
+	if out.v < 0.3:
+		out.s *= 0.4                          # very dark: keep it a neutral grey rather than an inflated tint
+	out.v = clampf(out.v, 0.3, 0.86)       # keep shape readable: no crushed black or burnt-out white
+	return out
+
+
+## The finish chosen for this kit, before the box is opened.
+func set_finish(pre: bool) -> void:
+	prepainted = pre
+	set_paint_enabled(not pre)
+
+
+## What a part should be wearing now. null = its original textured surface material.
+func _part_material(k: String) -> Material:
+	if prepainted:
+		return null
+	if paint_enabled:
+		if float(_paint_prog.get(k, 0.0)) >= 1.0:
+			return null                       # fully sprayed: exactly the original
+		if is_complete() or not plastic_mode:
+			return _paint_mats[k]
+	return _plastic_override(k)
 
 
 func _build_wire_runners(sprue: Node3D, plastic: Material, runner_of: Dictionary, rbox: Dictionary) -> void:
@@ -1433,7 +1505,7 @@ func _plastic_override(k: String) -> Material:
 	if not plastic_mode:
 		return null
 	var rn := runner_of_part(k)
-	return RunnerBuilder.plastic_material(runner_color.get(rn, Color(0.7, 0.72, 0.75)), 0.06)
+	return RunnerBuilder.plastic_material(runner_color.get(rn, Color(0.7, 0.72, 0.75)), 0.025)
 
 
 ## Gate pick: a ray against the gate stalks (physics layer 5) that is not blocked by a part in front of them.
@@ -1658,7 +1730,7 @@ const PAINT_STEPS := [
 ]
 const PAINT_SHADER := """
 shader_type spatial;
-uniform vec3 raw_col = vec3(0.66, 0.67, 0.69);
+uniform vec3 raw_col : source_color = vec3(0.66, 0.67, 0.69);
 uniform float prog = 0.0;
 uniform float hl = 0.0;
 uniform bool use_tex = false;
@@ -1701,6 +1773,8 @@ func _ensure_paint() -> void:
 		if _albedo_tex != null:
 			m.set_shader_parameter("use_tex", true)
 			m.set_shader_parameter("albedo_tex", _albedo_tex)
+		if plastic_mode:
+			m.set_shader_parameter("raw_col", runner_color.get(runner_of_part(k), Color(0.66, 0.67, 0.69)))
 		_paint_mats[k] = m
 		_paint_prog[k] = 0.0
 
@@ -1713,8 +1787,6 @@ func set_paint_enabled(on: bool) -> void:
 		for k in parts:
 			_paint_prog[k] = 0.0
 			(_paint_mats[k] as ShaderMaterial).set_shader_parameter("prog", 0.0)
-	for k in parts:
-		(parts[k] as MeshInstance3D).material_override = _paint_mats[k] if on else _plastic_override(k)
 	_paint_refresh()
 
 
@@ -1749,6 +1821,8 @@ func paint_progress() -> Vector2i:
 
 func _paint_refresh() -> void:
 	var on := paint_pending()
+	for k in parts:
+		(parts[k] as MeshInstance3D).material_override = _part_material(k)
 	for k in _paint_mats:
 		var glow := on and paint_group(k) == paint_step and (_paint_prog[k] as float) < 1.0
 		(_paint_mats[k] as ShaderMaterial).set_shader_parameter("hl", 1.0 if glow else 0.0)
@@ -1791,6 +1865,7 @@ func spray(key: String, dt: float) -> void:
 	(_paint_mats[key] as ShaderMaterial).set_shader_parameter("prog", pr)
 	if pr >= 1.0:
 		(_paint_mats[key] as ShaderMaterial).set_shader_parameter("hl", 0.0)
+		(parts[key] as MeshInstance3D).material_override = null      # sprayed: swap back to the original surface
 		if _snip_player:
 			_snip_player.play()
 		var pg := paint_progress()
@@ -2016,6 +2091,7 @@ func import_state(d: Dictionary) -> void:
 				_paint_prog[k] = float(pd["prog"][k])
 				(_paint_mats[k] as ShaderMaterial).set_shader_parameter("prog", float(pd["prog"][k]))
 		paint_step = int(pd.get("step", 0))
+		# (_paint_refresh below puts the original material back on finished parts)
 		_paint_refresh()
 	var sd: Dictionary = d.get("stickers", {})
 	if sd.get("enabled", false):

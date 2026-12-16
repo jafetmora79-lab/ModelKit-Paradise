@@ -18,6 +18,8 @@ var manual: Manual
 var diagram: Diagram
 var view := "box"
 var active_step := 0
+var finish := ""          # "prepainted" | "unpainted"; asked once, before the box is opened
+var _ask: Control
 var manual_ever_opened := false
 var coach: Label
 var _view_buttons: Dictionary = {}
@@ -41,6 +43,62 @@ func has_save() -> bool:
 
 static func save_exists(id: String) -> bool:
 	return FileAccess.file_exists("user://build_%s.json" % id)
+
+
+## Asked once per new kit: how do the parts come out of the bags?
+func ask_finish(hud: Control) -> void:
+	_ask = ColorRect.new()
+	(_ask as ColorRect).color = Color(0, 0, 0, 0.45)      # also swallows clicks meant for the bench
+	_ask.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.add_child(_ask)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ask.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.07, 0.09, 0.96)
+	sb.border_color = Color(0.95, 0.65, 0.15)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(20)
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	panel.add_child(v)
+	var t := Label.new()
+	t.text = "%s - how do you want this kit?" % def["title"]
+	t.add_theme_font_size_override("font_size", 20)
+	v.add_child(t)
+	var info := Label.new()
+	info.text = "Pre-painted: the parts come in their final colours.\nUnpainted: single-colour plastic that you airbrush after the build."
+	info.add_theme_font_size_override("font_size", 14)
+	v.add_child(info)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	for pair in [["Pre-painted", "prepainted"], ["Unpainted (I will paint it)", "unpainted"]]:
+		var b := Button.new()
+		b.text = pair[0]
+		b.custom_minimum_size = Vector2(210, 40)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(choose_finish.bind(pair[1]))
+		row.add_child(b)
+
+
+func choose_finish(value: String) -> void:
+	_apply_finish(value)
+	if _ask != null:
+		_ask.queue_free()
+		_ask = null
+	save()
+	refresh_coach()
+
+
+func _apply_finish(value: String) -> void:
+	finish = value
+	kit.set_finish(value == "prepainted")
+	box.refresh_proxy_materials(kit)
 
 
 func clear_save() -> void:
@@ -449,6 +507,8 @@ func hover_text(cam: Camera3D, pos: Vector2) -> String:
 
 
 func click_world(cam: Camera3D, pos: Vector2) -> bool:
+	if finish == "":
+		return true
 	var from := cam.project_ray_origin(pos)
 	var to := from + cam.project_ray_normal(pos) * 400.0
 	var q := PhysicsRayQueryParameters3D.create(from, to)
@@ -581,7 +641,7 @@ func _refresh_view_buttons() -> void:
 # ------------------------------------------------------------------ saving and resuming
 
 func export_state() -> Dictionary:
-	return {"v": 1, "kit_id": def["id"], "box": box.export_state(), "step": active_step, "page": manual.index, "read": manual_ever_opened, "view": view,
+	return {"v": 1, "finish": finish, "kit_id": def["id"], "box": box.export_state(), "step": active_step, "page": manual.index, "read": manual_ever_opened, "view": view,
 		"build": kit.export_state(), "style": kit.preset}
 
 
@@ -604,7 +664,13 @@ func load_save() -> bool:
 		return false
 	_loading = true
 	manual_ever_opened = bool(d.get("read", false))
-	box.apply_state(d.get("box", {}))
+	var chosen := String(d.get("finish", ""))
+	var bs: Dictionary = d.get("box", {})
+	if chosen == "" and bs.get("lid_open", false):          # saves from before the choice existed
+		chosen = "unpainted" if (d.get("build", {}) as Dictionary).get("paint", {}).get("enabled", false) else "prepainted"
+	if chosen != "":
+		_apply_finish(chosen)
+	box.apply_state(bs)
 	kit.import_state(d.get("build", {}))
 	active_step = clampi(int(d.get("step", 0)), 0, kit.steps().size())
 	manual.index = clampi(int(d.get("page", 0)), 0, manual.pages.size() - 1)

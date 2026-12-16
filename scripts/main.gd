@@ -328,7 +328,6 @@ func _setup_workflow() -> void:
 	_stats_label.reparent(pill)
 	_stats_label.add_theme_font_size_override("font_size", 14)
 	wf.add_tool_button("Photo", func(): if kit.is_complete() and not kit.finish_pending(): _on_photo() else: _set_status("Finish the build and the paint first"))
-	wf.add_tool_button("Paint (P)", _on_paint_toggle)
 	wf.add_tool_button("Style (C)", _on_style_cycle)
 	wf.add_tool_button("Hand (B)", _on_hand_toggle)
 	wf.add_tool_button("Menu", _change_kit)
@@ -344,6 +343,8 @@ func _setup_workflow() -> void:
 	if not wf.load_save():
 		wf.go_view("box", true)
 		wf.refresh_coach()
+	if wf.finish == "":
+		wf.ask_finish(_hud_root)
 
 
 func _rig_on() -> void:
@@ -824,6 +825,9 @@ func _on_guided() -> void:
 
 
 func _on_paint_toggle() -> void:
+	if wf != null:
+		_set_status("The finish is chosen before the box is opened (Start over to change it)")
+		return
 	kit.set_paint_enabled(not kit.paint_enabled)
 	_paint_button.text = "Paint this kit: %s (P)" % ("YES" if kit.paint_enabled else "NO")
 	_set_status("Paint ON: parts come as raw grey plastic. When the kit is built you sweep the mouse over the glowing parts to spray the preset colours" if kit.paint_enabled else "Paint OFF: the kit keeps its moulded colours")

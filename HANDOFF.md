@@ -168,3 +168,14 @@ Reusable systems, no per-mecha code (all driven by kit data):
 Known gaps (honest): connector close-ups in the booklet; box side panels other than the front strip are plain; runner gate
 placement is geometric (extreme vertex), not artist-checked on every kit; other kits only checked with engine tests, not by hand;
 manual page-turn animation is a 2D flip, not a 3D page; camera still lets the player orbit in inspect/paint views only.
+
+## Visual pass, sleeve box, paint choice (2026-12-16)
+- Bench props are Blender models: `tools/blender/props.py` writes `assets/props/*.glb` (box tray, art sleeve, bags, nippers, tool roll, lamp, cutting mat); `scripts/props.gd` loads them. Run `blender -b -P tools/blender/props.py`.
+- Box art: `tools/blender/render_box_art.py` renders `assets/kits/<kit>/<kit>_cover.jpg` and `_side.jpg` for all 9 kits from `source/meshy/<kit>.glb` (read only). Re-running changes a few bytes per JPG.
+- The box is two parts: an outer art sleeve that slides off an inner tray (no lid). Save keys still say `lid_open`.
+- Booklet step pages have pin-and-socket close-up panels (`diagram.gd` kind "joint", only for joints whose parts are in hand or built).
+- Before the box is opened the player picks "Pre-painted" or "Unpainted" (`Workflow.ask_finish`, saved as `finish` in `user://build_<kit>.json`; "Start over" asks again). Pre-painted keeps the original textures and needs no paint step. Unpainted uses one plastic colour per runner sampled from that kit's texture (`Kit._texture_color`, override with `def["plastic"][runner]`); painting reveals the original. Old saves without `finish` get one inferred from paint state.
+- Long kit names now shrink to fit the cover.
+- Local Windows run used Godot 4.5 and Blender 5.2; `--rendering-driver opengl3` for windowed tests.
+- Tests (2026-12-16): `tests/finish_test.gd` (headless, both choices, all 9 kits), smoke x9, `workflow_test.gd`, `workflow_kits_test.gd`. Real-mouse browser pass (plain web export, not `build_web.py`): Wolf dialog, both choices, one part clipped, reload/resume, Start over; Hyena box and runners (unpainted).
+- Not tested: painting a whole kit by hand, photo studio with a pre-painted kit, real-mouse play of the other seven kits, `tools/build_web.py` chunked build, sleeve feel on a real device. Lobster runner A has one part that looks like it pokes outside its frame (not investigated).

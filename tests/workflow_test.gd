@@ -61,6 +61,9 @@ func _run() -> void:
 	await _start_main()
 	print("window ", root.size, " kit parts ", kit.total(), " runners ", kit.runner_nodes.size(), " bags ", wf.box.bags_def.size())
 	_check(kit.workflow and kit.flat_layout, "workflow + flat layout on")
+	_check(wf.finish == "" and wf._ask != null, "new kit asks pre-painted or unpainted")
+	wf.choose_finish("unpainted")
+	_check(wf.finish == "unpainted" and (kit.parts["Body_Chest"] as MeshInstance3D).material_override != null, "unpainted parts are plastic")
 	# every part has an ID, runners are letters
 	var ids := {}
 	for k in kit.parts:

@@ -11,8 +11,8 @@ const R_RAIL := 0.075
 const R_GATE := 0.06
 const PAD := 0.45
 const PALETTE := [
-	Color(0.66, 0.69, 0.75), Color(0.56, 0.58, 0.64), Color(0.78, 0.72, 0.58),
-	Color(0.46, 0.50, 0.58), Color(0.74, 0.50, 0.40), Color(0.52, 0.60, 0.52),
+	Color(0.62, 0.65, 0.70), Color(0.44, 0.46, 0.53), Color(0.68, 0.60, 0.43),
+	Color(0.34, 0.39, 0.50), Color(0.64, 0.37, 0.28), Color(0.38, 0.48, 0.39),
 ]
 
 
@@ -30,8 +30,11 @@ static func plastic_material(c: Color, lift := 0.0) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = c
 		m.emission_energy_multiplier = lift      # keeps the dark Meshy normals readable on the mat
-	m.roughness = 0.42
-	m.metallic_specular = 0.55
+	m.roughness = 0.36
+	m.metallic_specular = 0.45
+	m.rim_enabled = true              # soft edge light separates a part from the one behind it
+	m.rim = 0.25
+	m.rim_tint = 0.5
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED       # Meshy parts may have flipped winding; never look open
 	return m
 

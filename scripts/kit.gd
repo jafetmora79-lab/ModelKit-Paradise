@@ -1146,7 +1146,7 @@ func _build_moulded_runners(sprue: Node3D, runner_of: Dictionary) -> void:
 			_gates[k] = res["gates"][k]
 			cut[k] = false
 			if plastic_mode:
-				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color, 0.06)
+				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color, 0.025)
 
 
 func _build_wire_runners(sprue: Node3D, plastic: Material, runner_of: Dictionary, rbox: Dictionary) -> void:

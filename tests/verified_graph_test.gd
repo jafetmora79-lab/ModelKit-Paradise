@@ -4,6 +4,16 @@ extends SceneTree
 var ok := true
 
 
+## Blueprint V2 kits: the connector markers are the verified tree (each links two parts that touch, checked by tools/kitpipe/blueprint_verify.py).
+func _touch(id: String, kit: Kit, a: String, b: String) -> bool:
+	if not kit.def.get("blueprint", false):
+		return VerifiedGraph.touching(id, a, b)
+	for m in kit.marker_data:
+		if (String(m["a"]) == a and String(m["b"]) == b) or (String(m["a"]) == b and String(m["b"]) == a):
+			return true
+	return false
+
+
 func check(c: bool, what: String) -> void:
 	print(("ok   " if c else "FAIL ") + what)
 	if not c:
@@ -27,12 +37,12 @@ func _run() -> void:
 	var asm: Assembly = wb.asm
 	var bad := 0
 	for j in asm.joints:
-		if not VerifiedGraph.touching(id, j["a"], j["b"]):
+		if not _touch(id, kit, j["a"], j["b"]):
 			bad += 1
 	check(asm.joints.size() > 0 and bad == 0, "%d joints, all on verified contacts (%d not)" % [asm.joints.size(), bad])
 	var bad_m := 0
 	for m in kit.marker_data:
-		if not VerifiedGraph.touching(id, String(m["a"]), String(m["b"])):
+		if not _touch(id, kit, String(m["a"]), String(m["b"])):
 			bad_m += 1
 	check(bad_m == 0, "connector markers only between touching parts (%d not)" % bad_m)
 	# whole model reachable through joints
@@ -57,7 +67,7 @@ func _run() -> void:
 	var cross := 0
 	for a in keys:
 		for b in keys:
-			if a < b and not VerifiedGraph.touching(id, a, b) and not asm.between({a: true}, {b: true}).is_empty():
+			if a < b and not _touch(id, kit, a, b) and not asm.between({a: true}, {b: true}).is_empty():
 				cross += 1
 	check(cross == 0, "no joint between parts that do not touch (%d)" % cross)
 	# manual: each step adds parts touching what is built (order-free inside the step)
@@ -68,12 +78,12 @@ func _run() -> void:
 		for p in st["parts"]:
 			var ok_ := built.is_empty() and placed.is_empty()
 			for q in st["parts"] if false else (built.keys() + placed.keys()):
-				if VerifiedGraph.touching(id, p, q):
+				if _touch(id, kit, p, q):
 					ok_ = true
 			if not ok_:
 				# a sub-assembly start: touches another part of this same step
 				for q in st["parts"]:
-					if q != p and VerifiedGraph.touching(id, p, q):
+					if q != p and _touch(id, kit, p, q):
 						ok_ = true
 			if not ok_:
 				viol += 1

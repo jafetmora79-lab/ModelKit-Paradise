@@ -30,6 +30,8 @@ func _init(kit: Kit) -> void:
 		_add(kit, a, b, Vector3(p[0], p[2], -p[1]), Vector3(n[0], n[2], -n[1]).normalized(),
 			Kit.connector_kind(a, false), bool(d.get("geometry", true)), float(d.get("r", 0.1)))
 		_union(group, a, b)
+	if kit.def.get("blueprint", false):        # blueprint V2 kits: the markers are the whole verified tree, nothing is guessed
+		return
 	# parts without metadata: snap-only surface fit to whatever they touch in the finished model
 	var boxes := {}
 	for k in kit.parts:

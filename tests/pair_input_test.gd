@@ -212,7 +212,7 @@ func _run() -> void:
 	if odd != null:
 		fb._offer(odd)
 		await wait(1.0)
-		fb.mover.global_position = fb.base.global_position + Vector3(0.2, 0.0, 0.0)
+		fb.mover.global_position += fb.center(fb.base) - fb.center(fb.mover) + Vector3(0.2, 0.0, 0.0)     # (centres, not origins: a grown sub-assembly's origin can be far from its middle)
 		await wait(0.3)
 		check(fb.state == "red" and fb._wanted().get(fb.mover, "") == "red", "incompatible pieces: red outline (%s)" % fb.state)
 		fb.mover.global_position = fb.base.global_position + Vector3(14.0, 0.0, 0.0)
@@ -256,6 +256,10 @@ func _run() -> void:
 	fp.global_position = Vector3(0, 1.5, 2)
 	await wait(1.2)
 	s = cam.unproject_position(fb.center(fp))
+	for off in [Vector2.ZERO, Vector2(14, 0), Vector2(-14, 0), Vector2(0, 14), Vector2(0, -14), Vector2(30, 0), Vector2(-30, 0), Vector2(0, 30), Vector2(0, -30)]:     # hollow pieces: grab a spot that hits
+		if wb._hit_check(fp, s + off):
+			s += off
+			break
 	btn(MOUSE_BUTTON_LEFT, true, s)
 	await move(s + Vector2(40, 20), MOUSE_BUTTON_MASK_LEFT)
 	check(wb._held == fp, "free-drag still lifts a piece")

@@ -35,7 +35,7 @@ Nothing here touches the playable kits: output goes to `work/lobster_v2/` (git-i
 - Equivalent limbs follow the same template, but piece sizes differ a little because cut stations snap to the best section on each model.
 - Antenna whips are part of the Head (they touch it through a small shell); they are not separate parts.
 - Collision: the game uses a convex hull of each part, so pegs widen hulls slightly; no change to the physics code was made.
-- Not done: game export of this kit (runners, numbers, booklet, markers), the scorpion run, other kits.
+- Not done: other kits.
 
 ## 5. Scorpion (same pipeline, different template: `templates/arthropod_shells_blueprint.json`)
 Review sheet: `docs/media/blueprint/scorpion_v2_review.jpg`. Source: 23 366 triangles, 110 shells. Same engine (`blueprint.py`), same connector spec, same verifier; only the anatomy template differs (legs and tail are chains of source shells, so they are grouped by template instead of cut from one shell).
@@ -43,4 +43,10 @@ Review sheet: `docs/media/blueprint/scorpion_v2_review.jpg`. Source: 23 366 tria
 - Chassis = one part; pincers = Arm/Palm/Claw (fused shells cut at the template stations, 5 of 5 cuts closed outlines); tail = chain of 8 segments by contact from the chassis (armour plates under 290 faces fold into the nearest segment); 6 legs = Hip/Thigh/Foot by position along the leg axis.
 - Source problems found: the pincers float 0.054 (R) and 0.109 (L) from the chassis, and rear-left leg 3 has only 2 shells (hip floats 0.028). Mounts therefore cross those gaps with visible pegs (Pincer_L_Arm 0.14 long, Pincer_R_Arm 0.084, Leg_3_L_Hip 0.058). This is the accepted "mount rod" trade-off.
 - Leg 3 L had no source shell for its Foot, so its largest shell is cut at the middle (planar cap + peg); its connector is planar while the other legs' are shell-contact pegs. Piece count and types match the other legs.
-- Not done: game export, shell-contact pegs are not exact surface fits (cylinders into the neighbouring shell), other kits.
+- Not done: shell-contact pegs are not exact surface fits (cylinders into the neighbouring shell), other kits.
+
+## 6. Game export (lobster + scorpion)
+`python3 -I tools/kitpipe/blueprint_export.py <work dir> <name> <kit id> <rot180 0|1>` writes `assets/kits/<id>/` (blockout, parts_flat, albedo) and `scripts/<id>_kitdata.gd` (runners, numbers, steps from the verified tree, one peg marker per connector, `"blueprint": true`).
+- The V2 parts ARE the final parts: the lobster/scorpion entries were removed from `PartMerge.MAP` and `VerifiedGraphData.DATA`. The markers are the verified tree, so `Assembly` skips the AABB nearest-neighbour fallback for blueprint kits (`def.blueprint`).
+- Tests: smoke wolf/rhino/scorpion/lobster/cheetah PASS; `verified_graph_test` (markers = verified contacts for blueprint kits) PASS for both; pair_input_test PASS for scorpion, lobster, wolf (after two test-geometry fixes: red case uses centres, free-drag grabs a hit spot).
+- Not tested: bag drape was not re-baked (fallback collision drape is used for the new part shapes); no manual playtest of the new kits by a human; the other 7 kits are still legacy.

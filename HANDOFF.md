@@ -369,3 +369,8 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 - `tools/kitpipe/blueprint.py <glb> templates/arthropod_blueprint.json work/<n>` (numpy/trimesh/shapely, no bpy) -> parts GLB + blueprint.json; `blueprint_verify.py work/<n>` (acceptance audit); `blueprint_sheet.py` (+ `tools/blueprint_render.gd`, needs GODOT env var) -> review sheet.
 - Lobster result: 28 parts, 27 peg/socket connectors, all verify criteria PASS; sheet at docs/media/blueprint/lobster_v2_review.jpg. NOT exported to the game yet; playable kits untouched.
 - Scorpion done too (templates/arthropod_shells_blueprint.json, docs/media/blueprint/scorpion_v2_review.jpg): 32 parts, verify PASS. Next: user review of both sheets, then game export (kitdata, runners, numbers) and the other kits.
+
+## Blueprint V2 kits exported to the game (lobster, scorpion) - 2026-12-16
+- Lobster 28 parts / scorpion 32 parts now come from `tools/kitpipe/blueprint*.py` (see docs/BLUEPRINT_V2.md section 6). Their kitdata has `"blueprint": true`; connectors are peg markers = the verified tree; no PartMerge/VerifiedGraph data for them; Assembly adds no guessed joints for blueprint kits.
+- Tests adapted: `verified_graph_test` treats markers as the verified contacts for blueprint kits; `pair_input_test` red case now uses centres. `merge_test` only applies to cheetah now.
+- Not done: bag drape re-bake, human playtest, other kits (wolf, rhino, lion, cheetah, hyena, panther, bull still legacy; regenerate only after owner approval).

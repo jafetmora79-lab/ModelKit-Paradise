@@ -13,21 +13,6 @@ const MAP := {
 		"Chassis_Block_03": "Chassis_Group_02",
 		"Front_Leg_R_Block_01": "Front_Leg_R_Group_02",
 	},
-	"lobster": {
-		"Leg_1_L_Block_03": "Leg_1_L_Block_01",
-		"Leg_1_L_Disc_01": "Leg_1_L_Block_01",
-		"Tail_Block_03": "Tail_Block_04",
-	},
-	"scorpion": {
-		"Leg_1_L_Plate_01": "Leg_1_L_Block_03",
-		"Leg_1_R_Plate_01": "Leg_1_R_Group_02",
-		"Leg_2_L_Block_01": "Leg_2_L_Group_01",
-		"Leg_2_L_Block_03": "Leg_2_L_Group_01",
-		"Leg_2_L_Plate_01": "Leg_2_L_Group_01",
-		"Leg_2_R_Block_03": "Leg_2_R_Group_01",
-		"Leg_3_L_Block_01": "Leg_3_L_Group_01",
-		"Leg_3_R_Block_01": "Leg_3_R_Block_02",
-	},
 }
 
 

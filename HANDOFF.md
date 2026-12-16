@@ -2,26 +2,39 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
-## START HERE (for the next agent, 2026-12-16)
-**Rule from the owner: always keep GitHub up to date** - commit and push to `origin main` after every piece of work.
+## START HERE (for the next agent, updated 2026-12-16)
+**Rules from the owner:** keep GitHub up to date (commit and push `origin main` after every piece of work); their usage
+allowance is tight (small changes, headless checks, few or no renders, no mouse automation); they do the gameplay,
+visual and physics-feel testing themselves; zero further Meshy credits; no new branches.
 
-**Where things stand:** Physical Workbench V2 is implemented, pushed and published. Nobody has played it with a mouse yet.
-The owner does the gameplay, visual and physics-feel testing; wait for their notes and fix what they report.
+**Where things stand:** the latest update (commit c327dfb: two-part focused assembly and inspection, stable box storage,
+waste bin, completion panel) is pushed and in the online build, **awaiting the owner's playtest**. Wait for their notes.
 
-- Code: `scripts/workbench.gd` (start here), `phys_obj.gd`, `assembly.gd`, `nippers.gd`, `wb_sounds.gd`; packaging in
-  `box_scene.gd`, `bag_pack.gd`, `bag_handling.gd`, `bag_drape.gd` (baked films: `assets/bags/<kit>.res`, rebuild with `tools/bake_bags.gd`);
-  parts, gates, paint in `kit.gd` (`physical = true`). `main.gd` wires it up. Details in "Physical Workbench V2" at the end.
-- Nine kits in `kit_defs.gd`. No more models for now; zero further Meshy credits.
-- Checks before committing: `tests/smoke_test.gd -- wolf`, `-- rhino`, `tests/finish_test.gd`, `tests/workbench_test.gd -- wolf`
-  (all `godot --headless --path . -s ...`; exit-time leak errors are normal). After running Godot, discard `.import` churn.
-- Play locally: run Godot 4.5 with `--path <repo>`. Web package: `python tools/build_web.py <godot console exe> <outdir>`.
-- Online copy: private claude.ai artifact "Kit Builder - Wolf Mech", https://claude.ai/artifact/4zjWUPTyCG68Y6Xii1VrR2
-  (publish the changed `index.pck.b64.*`, `.count.txt` if the chunk count changes, and `index.html`; max 64 MiB per publish call,
-  so the 8 pck chunks go in two calls). Only the owner can open it.
+**Not verified by hand or on screen:** all mouse interaction; how readily the connector ring turns green (piece 2 keeps
+the pose it had on the bench, so it can need large rotations); the pair view's framing; bin placement; the repacked
+box with one bag per runner; the completion panel and its three buttons (no test covers them); Expert mode; the web build.
 
-**Likely first fixes after a playtest:** physics jitter or parts scattering when cut, how hard gates are to click, snap
-distance/angle in `_find_candidate`, hold height, nippers pose, sound levels. Not built: disassembly, insertion-blocking checks,
-discarding empty bags.
+**Owner decisions to respect:** free-drag snapping stays as the fallback until they approve two-part assembly; the
+two-part assembly spec wins over older ones; physical objects and free organisation stay; no unrelated redesigns.
+
+**Code map**
+- `scripts/workbench.gd`: the bench (modes "bench", "cut", "build", "pair", "inspect"), box/lid, storage (`_store`),
+  bin, cutting station, `merge`, completion panel (`_celebrate`), save (version 3).
+- `scripts/focus_build.gd`: two-part assembly and inspection (selection, connector rings, rotation, camera).
+- `phys_obj.gd` (`anchored` = the box never goes dynamic), `assembly.gd` (joints), `nippers.gd`, `wb_sounds.gd`.
+- Packaging: `box_scene.gd` (two-piece box built in code, `_pack_bags`), `bag_pack.gd`, `bag_drape.gd`
+  (baked films `assets/bags/<kit>.res`; rebuild with `tools/bake_bags.gd` when bag contents change).
+- `kit.gd` (parts, gates, paint; `physical = true`), `kit_plan.gd` (one runner per bag), `main.gd` wires it up.
+
+**Checks before committing** (`godot --headless --path . -s ...`; exit-time leak errors are normal):
+`tests/smoke_test.gd -- wolf` and `-- rhino`, `tests/finish_test.gd`, `tests/workbench_test.gd -- wolf` / `-- rhino`
+(these take several minutes each). After running Godot, discard `.import` churn in `assets/` and `docs/`.
+
+**Run and publish:** play locally with Godot 4.5 and `--path <repo>`. Web package:
+`python tools/build_web.py <godot console exe> <outdir>`. Online copy: private claude.ai artifact
+"Kit Builder - Wolf Mech", https://claude.ai/artifact/4zjWUPTyCG68Y6Xii1VrR2 (slug 205b01e7-c5b1-4890-b3d9-2c413bad9695,
+version 1797446863-a6e4). Update it with index.pck.b64.0-4 in one call, then 5-7 plus index.html in a second.
+Older sections below are history; where they differ from this one, this one is right.
 
 ## The game
 Idle/creative loop: **buy a model kit (Zoids-style mecha) -> build it from sprue parts -> optionally paint + sticker it -> shoot a photo in the studio -> post to a fake social feed -> gain followers + money -> buy the next kit.**

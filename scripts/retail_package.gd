@@ -25,60 +25,16 @@ static func card_material(c: Color) -> StandardMaterial3D:
 
 static func bag_material() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.88, 0.95, 1.0, 0.26)
+	m.albedo_color = Color(0.82, 0.90, 0.98, 0.55)      # vertex alpha: thin film 0.42, heat seals 1.0
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.07
-	m.metallic_specular = 1.0
+	m.roughness = 0.12
+	m.metallic_specular = 0.8
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.rim_enabled = true
-	m.rim = 0.5
+	m.rim = 0.4
 	m.rim_tint = 0.6
 	return m
-
-
-## Pillow-shaped poly bag lying on the bench. state: "sealed" (inflated, sealed edges), "opened" (flatter, mouth gaping at +z),
-## "empty" (flat, crumpled). Subtle noise wrinkles; sealed edges are opaque-ish strips (vertex colour).
-static func bag_mesh(w: float, l: float, state: String) -> ArrayMesh:
-	var h := {"sealed": 1.25, "opened": 0.6, "empty": 0.1}[state] as float
-	var seal := 0.42
-	var nx := 20
-	var nz := 34
-	var noise := FastNoiseLite.new()
-	noise.seed = 5 if state != "empty" else 9
-	noise.frequency = 0.9 if state != "empty" else 1.6
-	var amp := {"sealed": 0.05, "opened": 0.07, "empty": 0.06}[state] as float
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in 2:
-		var sgn := 1.0 if side == 0 else -1.0
-		for iz in nz:
-			for ix in nx:
-				var q := [[ix, iz], [ix + 1, iz], [ix, iz + 1], [ix + 1, iz], [ix + 1, iz + 1], [ix, iz + 1]]
-				for v in q:
-					var u := float(v[0]) / nx
-					var t := float(v[1]) / nz
-					var x := (u - 0.5) * w
-					var z := (t - 0.5) * l
-					var ex := minf(x + w * 0.5, w * 0.5 - x)
-					var ez := minf(z + l * 0.5, l * 0.5 - z)
-					var edge := clampf(minf(ex, ez) / (seal * 1.4), 0.0, 1.0)
-					var dome := sin(edge * PI * 0.5)
-					var y := sgn * h * 0.5 * dome
-					y += noise.get_noise_2d(x * 2.0, z * 2.0) * amp * (0.3 + dome)
-					if state == "opened" and side == 0:
-						# the top film peels back from the seam at +z
-						var peel := smoothstep(l * 0.5 - 3.2, l * 0.5, z)
-						y += peel * 0.9 * clampf(minf(ex, 1.5) / 1.5, 0.0, 1.0)
-					var sealed_edge := minf(ex, ez) < seal
-					var col := Color(1, 1, 1, 0.95) if sealed_edge else Color(1, 1, 1, 1)
-					if sealed_edge:
-						col = Color(0.95, 0.97, 1.0, 2.2)
-					st.set_color(col)
-					st.set_uv(Vector2(u, t))
-					st.add_vertex(Vector3(x, y, z))
-	st.generate_normals()
-	return st.commit()
 
 
 # ---------------------------------------------------------------------------- artwork
@@ -94,6 +50,12 @@ static func _label(parent: Control, txt: String, pos: Vector2, size: int, col: C
 		l.add_theme_color_override("font_outline_color", outline_col)
 	parent.add_child(l)
 	return l
+
+
+## Largest font size up to `size` at which `txt` fits in `width` pixels (long kit names).
+static func _fit_size(txt: String, size: int, width: float) -> int:
+	var w := ThemeDB.fallback_font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return size if w <= width else int(size * width / w)
 
 
 static func _rect(parent: Control, r: Rect2, col: Color) -> ColorRect:
@@ -122,16 +84,61 @@ void fragment() {
 """
 
 
-## Renders the box artwork in two SubViewports (children of `host`): returns {"cover": Texture2D, "side": Texture2D}.
+## Composes the box artwork in SubViewports (children of `host`): returns {"cover", "side", "end"} textures.
+## Pictures come from the Blender renders assets/kits/<id>/<id>_cover.jpg and _side.jpg (tools/blender/render_box_art.py);
+## all lettering is drawn here from kit data. A kit without renders gets a live render of its model instead.
 ## `meta`: title, designation, collection, scale, difficulty, parts. `models`: Array of {mesh: Mesh, xf: Transform3D, mats: Array}.
-static func make_art(host: Node, models: Array, meta: Dictionary) -> Dictionary:
-	# --- cover
+static func make_art(host: Node, models: Array, meta: Dictionary, id := "") -> Dictionary:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(COVER_W, COVER_H)
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	vp.msaa_3d = Viewport.MSAA_4X
 	host.add_child(vp)
+	var hero := "res://assets/kits/%s/%s_cover.jpg" % [id, id]
+	if ResourceLoader.exists(hero):
+		_picture(vp, load(hero), Rect2(0, 0, COVER_W, COVER_H))
+	else:
+		_render_cover(vp, models, meta)
+	_cover_text(vp, meta)
+	var side_path := "res://assets/kits/%s/%s_side.jpg" % [id, id]
+	var profile: Texture2D = load(side_path) if ResourceLoader.exists(side_path) else null
+	return {"cover": vp.get_texture(), "side": _strip(host, 1280, profile, meta), "end": _strip(host, 892, profile, meta)}
+
+
+static func _picture(parent: Node, tex: Texture2D, r: Rect2) -> void:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.position = r.position
+	t.size = r.size
+	parent.add_child(t)
+
+
+## Narrow printed skirt: title block, then the side profile, on the same navy as the renders' backdrop.
+static func _strip(host: Node, w: int, profile: Texture2D, meta: Dictionary) -> Texture2D:
+	var sp := SubViewport.new()
+	sp.size = Vector2i(w, 92)
+	sp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	host.add_child(sp)
+	var ui := Control.new()
+	sp.add_child(ui)
+	var wide := w > 1000
+	_rect(ui, Rect2(0, 0, w, 92), Color(0.06, 0.08, 0.14))
+	if profile != null:
+		_picture(ui, profile, Rect2(w - 236 - (150 if wide else 0), 0, 236, 92))
+	_rect(ui, Rect2(0, 0, w, 7), Color(0.95, 0.5, 0.1))
+	var title := String(meta.get("title", "")).to_upper()
+	_label(ui, title, Vector2(22, 10), _fit_size(title, 42, 480.0 if wide else float(w - 270)), Color.WHITE)
+	_label(ui, "%s  |  %s SCALE  |  %s PARTS" % [meta.get("designation", ""), meta.get("scale", ""), meta.get("parts", "")], Vector2(24, 62), 20, Color(0.95, 0.7, 0.3))
+	if wide:
+		_label(ui, "MODELKIT PARADISE", Vector2(520, 34), 30, Color(0.8, 0.85, 0.95))
+		_label(ui, "AGES 8+", Vector2(w - 130, 30), 28, Color.WHITE)
+	return sp.get_texture()
+
+
+static func _render_cover(vp: SubViewport, models: Array, meta: Dictionary) -> void:
 	var bb := AABB()
 	var first := true
 	for m in models:
@@ -184,6 +191,9 @@ static func make_art(host: Node, models: Array, meta: Dictionary) -> Dictionary:
 	back.position = c + (c - cam.position).normalized() * span * 2.4
 	back.look_at_from_position(back.position, cam.position, Vector3.UP)
 	vp.add_child(back)
+
+
+static func _cover_text(vp: SubViewport, meta: Dictionary) -> void:
 	var ui := Control.new()
 	ui.size = Vector2(COVER_W, COVER_H)
 	vp.add_child(ui)
@@ -195,25 +205,12 @@ static func make_art(host: Node, models: Array, meta: Dictionary) -> Dictionary:
 	_rect(ui, Rect2(0, COVER_H - 190, COVER_W, 190), Color(0.05, 0.07, 0.12, 0.88))
 	_rect(ui, Rect2(0, COVER_H - 190, COVER_W, 7), Color(0.95, 0.5, 0.1))
 	_label(ui, String(meta.get("designation", "")), Vector2(38, COVER_H - 178), 34, Color(0.95, 0.7, 0.3))
-	_label(ui, String(meta.get("title", "")).to_upper(), Vector2(34, COVER_H - 148), 92, white, 8, Color(0.02, 0.03, 0.06))
+	var title := String(meta.get("title", "")).to_upper()
+	_label(ui, title, Vector2(34, COVER_H - 148), _fit_size(title, 92, COVER_W - 390), white, 8, Color(0.02, 0.03, 0.06))
 	_label(ui, "MECHANICAL ANIMAL PLASTIC MODEL KIT", Vector2(38, COVER_H - 46), 26, Color(0.8, 0.85, 0.95))
 	var bx := COVER_W - 330
 	for i in 3:
 		var txt: Array = [String(meta.get("scale", "")) + " SCALE", String(meta.get("parts", "")) + " PARTS", "SNAP-FIT / NO GLUE"]
 		_rect(ui, Rect2(bx, COVER_H - 176 + i * 54, 292, 44), Color(0.95, 0.5, 0.1) if i == 0 else Color(0.14, 0.18, 0.3))
 		_label(ui, txt[i], Vector2(bx + 14, COVER_H - 172 + i * 54), 28, white)
-	_label(ui, String(meta.get("difficulty", "")), Vector2(COVER_W - 460, 108), 26, white, 5, Color(0.02, 0.03, 0.06))
-	# --- side strip (wide skirt of the lid)
-	var sp := SubViewport.new()
-	sp.size = Vector2i(1280, 100)
-	sp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	host.add_child(sp)
-	var sui := Control.new()
-	sp.add_child(sui)
-	_rect(sui, Rect2(0, 0, 1280, 100), Color(0.06, 0.08, 0.14))
-	_rect(sui, Rect2(0, 0, 1280, 8), Color(0.95, 0.5, 0.1))
-	_label(sui, "MODELKIT PARADISE", Vector2(24, 22), 40, white)
-	_label(sui, String(meta.get("title", "")).to_upper() + "   " + String(meta.get("designation", "")), Vector2(430, 14), 44, Color(0.95, 0.7, 0.3))
-	_label(sui, "%s SCALE  |  %s PARTS  |  %s" % [meta.get("scale", ""), meta.get("parts", ""), meta.get("difficulty", "")], Vector2(430, 62), 24, Color(0.8, 0.85, 0.95))
-	_label(sui, "AGES 8+", Vector2(1130, 30), 30, white)
-	return {"cover": vp.get_texture(), "side": sp.get_texture()}
+	_label(ui, String(meta.get("difficulty", "")), Vector2(34, 108), 26, white, 5, Color(0.02, 0.03, 0.06))

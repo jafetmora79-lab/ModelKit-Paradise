@@ -1,7 +1,7 @@
 class_name Workshop
 extends Node3D
 ## The hobby bench: wooden table top, green self-healing cutting mat, back wall, desk lamp and a few tools.
-## Pure primitives + generated textures, so it works in the Compatibility (web) renderer and adds nothing to the pck.
+## Props are small untextured GLBs (Props) plus generated textures; works in the Compatibility (web) renderer.
 
 static func wood_texture() -> ImageTexture:
 	# 8 planks of different widths, tones and grain; butt joints at different places, a few knots: far less repetitive than a stripe
@@ -104,7 +104,10 @@ func build(mat_rect: Rect2) -> void:
 	mm.albedo_texture = tex
 	mm.uv1_scale = Vector3(mat_rect.size.x / 16.0, mat_rect.size.y / 16.0, 1)
 	mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_box(Vector3(mat_rect.size.x + 1.0, 0.08, mat_rect.size.y + 1.0), Vector3(c.x, 0.0, c.y), std(Color(0.05, 0.16, 0.12), 0.9))
+	var slab := MeshInstance3D.new()
+	slab.mesh = Props.stretched_mat(mat_rect.size.x + 1.0, mat_rect.size.y + 1.0)
+	slab.position = Vector3(c.x, 0.0, c.y)
+	add_child(slab)
 	var mat_top := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = mat_rect.size
@@ -125,32 +128,33 @@ func build(mat_rect: Rect2) -> void:
 	# props on the bench, off to the front-right of the mat
 	var px := mat_rect.end.x + 5.0
 	var pz := mat_rect.position.y + 4.0
-	_box(Vector3(10, 0.6, 3.2), Vector3(px, 0.3, pz + 6.0), std(Color(0.2, 0.2, 0.22), 0.4, 0.5))               # tool roll
-	_nippers(Vector3(px - 0.5, 0.62, pz + 6.0), 12.0)
-	blob_shadow(self, Vector3(px, 0.02, pz + 6.0), Vector2(12, 5))
+	Props.spawn(self, "toolroll", Vector3(px + 0.5, 0.0, pz + 7.0), 6.0)
+	Props.spawn(self, "nippers", Vector3(px, 0.02, pz + 2.0), 12.0)
+	blob_shadow(self, Vector3(px + 0.5, 0.01, pz + 7.0), Vector2(12, 5))
+	blob_shadow(self, Vector3(px - 1.0, 0.01, pz + 2.0), Vector2(7, 2.6))
 	blob_shadow(self, Vector3(px + 6.0, 0.02, pz + 1.0), Vector2(4.4, 4.4))
-	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.9, 0.9, 0.2), 0.5))                            # glue tin
+	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
 	# desk lamp
-	_cyl(2.0, 0.5, Vector3(c.x + mat_rect.size.x / 2.0 + 12.0, 0.25, c.y + 3.0), std(Color(0.12, 0.12, 0.14), 0.4, 0.6))
-	_box(Vector3(0.5, 16, 0.5), Vector3(c.x + mat_rect.size.x / 2.0 + 12.0, 8.0, c.y + 3.0), std(Color(0.12, 0.12, 0.14), 0.4, 0.6))
-	_box(Vector3(5, 1.2, 3), Vector3(c.x + mat_rect.size.x / 2.0 + 13.0, 16.3, c.y + 3.0), std(Color(0.9, 0.5, 0.1), 0.4, 0.3), Vector3(0, 0, -10))
-	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(c.x + mat_rect.size.x / 2.0 + 9.0, 22.0, c.y - 2.0)
-	lamp.light_color = Color(1.0, 0.92, 0.78)
-	lamp.light_energy = 0.7
-	lamp.omni_range = 120.0
-	add_child(lamp)
+	var lamp_at := Vector3(c.x + mat_rect.size.x / 2.0 + 12.0, 0.0, c.y + 3.0)
+	Props.spawn(self, "lamp", lamp_at)
+	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(5.5, 5.5))
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(c.x - mat_rect.size.x / 2.0, 20.0, c.y - 8.0)
+	fill.light_color = Color(0.75, 0.83, 1.0)
+	fill.light_energy = 0.18
+	fill.omni_range = 110.0
+	add_child(fill)
 	# the desk lamp itself: a warm spot with real soft shadows (the sun casts none)
 	var spot := SpotLight3D.new()
-	spot.position = Vector3(c.x + mat_rect.size.x / 2.0 + 13.0, 26.0, c.y + 3.0)
+	spot.position = lamp_at + Vector3(-5.0, 20.0, 0)
 	spot.look_at_from_position(spot.position, Vector3(c.x - 4.0, 0.0, c.y), Vector3.UP)
-	spot.light_color = Color(1.0, 0.86, 0.62)
-	spot.light_energy = 1.0
+	spot.light_color = Color(1.0, 0.88, 0.68)
+	spot.light_energy = 0.55
 	spot.spot_range = 90.0
 	spot.spot_angle = 52.0
-	spot.spot_attenuation = 0.6
+	spot.spot_attenuation = 0.8
 	spot.shadow_enabled = true
-	spot.shadow_blur = 2.5
+	spot.shadow_blur = 2.0
 	add_child(spot)
 
 
@@ -175,50 +179,6 @@ static func blob_shadow(parent: Node3D, pos: Vector3, size: Vector2) -> void:
 	m.rotation_degrees = Vector3(-90, 0, 0)
 	m.position = pos
 	parent.add_child(m)
-
-
-## Hobby nippers lying on the tool roll: two tapered handles with orange grips crossing at a pivot screw, flat jaws.
-func _nippers(at: Vector3, yaw: float) -> void:
-	var root := Node3D.new()
-	root.position = at
-	root.rotation_degrees = Vector3(0, yaw, 0)
-	add_child(root)
-	var steel := std(Color(0.74, 0.76, 0.8), 0.22, 0.95)
-	var grip := std(Color(0.92, 0.38, 0.1), 0.55)
-	for side in [-1.0, 1.0]:
-		var h := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(4.2, 0.22, 0.32)
-		h.mesh = bm
-		h.material_override = steel
-		h.position = Vector3(-2.4, 0, side * 0.35)
-		h.rotation_degrees = Vector3(0, -side * 6.0, 0)
-		root.add_child(h)
-		var g := MeshInstance3D.new()
-		var gm := BoxMesh.new()
-		gm.size = Vector3(2.6, 0.34, 0.42)
-		g.mesh = gm
-		g.material_override = grip
-		g.position = Vector3(-4.2, 0.04, side * 0.62)
-		g.rotation_degrees = Vector3(0, -side * 6.0, 0)
-		root.add_child(g)
-		var j := MeshInstance3D.new()
-		var jm := BoxMesh.new()
-		jm.size = Vector3(1.5, 0.2, 0.3)
-		j.mesh = jm
-		j.material_override = steel
-		j.position = Vector3(0.9, 0, side * 0.17)
-		j.rotation_degrees = Vector3(0, side * 4.0, 0)
-		root.add_child(j)
-	var pivot := MeshInstance3D.new()
-	var pc := CylinderMesh.new()
-	pc.top_radius = 0.22
-	pc.bottom_radius = 0.22
-	pc.height = 0.5
-	pivot.mesh = pc
-	pivot.material_override = std(Color(0.3, 0.3, 0.34), 0.3, 0.9)
-	pivot.position = Vector3(0, 0.05, 0)
-	root.add_child(pivot)
 
 
 ## Ruler strips along the front and left edges of the cutting mat (cm ticks, numbered every 5).

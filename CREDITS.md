@@ -29,3 +29,6 @@ Meshy "Mecha Scorpion" GLB supplied by the project owner (source/meshy/scorpion.
 
 ## Cheetah, hyena, panther, bull, lobster kits (Meshy-derived)
 Meshy "Mecha Cheetah / Hyena / Panther / Bull / Lobster" 20k GLBs supplied by the project owner (`source/meshy/<name>.glb`), cut by `tools/kitpipe` (quadruped template; lobster: arthropod template). The lobster source had a half 4th walking leg on each side: islands 10 and 11 were deleted with `tools/blender/remove_islands.py` (untouched original kept as `source/meshy/lobster_original.glb`). Kit names are original. Check Meshy's plan terms (commercial use) before release.
+
+## Bench props and box art
+Original work made for this project: `assets/props/*.glb` (tools/blender/props.py) and `assets/kits/<kit>/<kit>_cover.jpg` / `_side.jpg`, rendered from the kit models listed above (tools/blender/render_box_art.py). No third-party assets added.

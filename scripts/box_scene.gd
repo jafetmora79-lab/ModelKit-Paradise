@@ -24,8 +24,7 @@ var table_pos := Vector3(-16, 0.12, 3.0)      # where the booklet lies after it 
 var lid_final := Vector3(18, 0, 2)            # relative to the box
 var bag_slots: Array[Vector3] = []            # world positions on the bench
 var _lid: Node3D
-var _cover: MeshInstance3D
-var _side_front: MeshInstance3D
+var _prints: Dictionary = {}      # face name -> MeshInstance3D of the lid's printed faces
 var _bag_w: Array[float] = []
 var _bag_meshes: Array = []
 var _bag_proxies: Array = []      # per bag: Array of Node3D runner copies inside the bag
@@ -42,49 +41,25 @@ func build(k_title: String, bags: Array) -> void:
 	for i in bags.size():
 		bag_state.append("box")
 		bag_slots.append(Vector3(-36 + i * 6.2, 0.4, 2.0) - position + position)
-	var card := RetailPackage.card_material(Color(0.72, 0.54, 0.34))
 	var card_in := RetailPackage.card_material(Color(0.60, 0.44, 0.27))
 	var wall := 0.22
-	# lower container: floor, four walls with a folded-over top rim, a darker liner and divider ribs
-	_slab(self, card, Vector3(0, wall / 2, 0), Vector3(BOX_W, wall, BOX_D))
-	_slab(self, card, Vector3(0, BOX_H / 2, BOX_D / 2 - wall / 2), Vector3(BOX_W, BOX_H, wall))
-	_slab(self, card, Vector3(0, BOX_H / 2, -BOX_D / 2 + wall / 2), Vector3(BOX_W, BOX_H, wall))
-	_slab(self, card, Vector3(BOX_W / 2 - wall / 2, BOX_H / 2, 0), Vector3(wall, BOX_H, BOX_D))
-	_slab(self, card, Vector3(-BOX_W / 2 + wall / 2, BOX_H / 2, 0), Vector3(wall, BOX_H, BOX_D))
-	_slab(self, card_in, Vector3(0, wall + 0.03, 0), Vector3(BOX_W - 2 * wall, 0.06, BOX_D - 2 * wall))
+	# lower container (Blender prop) plus one divider rib between neighbouring bags
+	Props.spawn(self, "box_base")
 	for i in range(1, bags.size()):
 		var rx := -BOX_W / 2 + 0.6 + (BOX_W - 1.2) * float(i) / bags.size()
 		_slab(self, card_in, Vector3(rx, 0.8, 0), Vector3(0.1, 1.2, BOX_D - 2 * wall))
-	for r in [[Vector3(0, BOX_H - 0.05, BOX_D / 2 - 0.5), Vector3(BOX_W, 0.1, 0.5)], [Vector3(0, BOX_H - 0.05, -BOX_D / 2 + 0.5), Vector3(BOX_W, 0.1, 0.5)]]:
-		_slab(self, card, r[0], r[1])           # inward folded rim
-	# lid: slightly larger than the container so it overlaps the walls; printed top (cover art) + four printed skirts
+	# lid: overlaps the container; the top and all four skirts carry printed art
 	_lid = Node3D.new()
 	_lid.name = "Lid"
 	_lid.position = Vector3(0, BOX_H + 0.2, 0)
 	add_child(_lid)
-	var lid_mat := RetailPackage.card_material(Color(0.93, 0.92, 0.88))
 	var lw := BOX_W + 0.7
 	var ld := BOX_D + 0.7
-	_slab(_lid, lid_mat, Vector3(0, 0.1, 0), Vector3(lw, 0.2, ld))
-	for sk in [[Vector3(0, -0.55, ld / 2 - 0.1), Vector3(lw, 1.3, 0.2)], [Vector3(0, -0.55, -ld / 2 + 0.1), Vector3(lw, 1.3, 0.2)],
-			[Vector3(lw / 2 - 0.1, -0.55, 0), Vector3(0.2, 1.3, ld)], [Vector3(-lw / 2 + 0.1, -0.55, 0), Vector3(0.2, 1.3, ld)]]:
-		_slab(_lid, lid_mat, sk[0], sk[1])
-	_cover = MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(lw - 0.02, ld - 0.02)
-	_cover.mesh = pm
-	_cover.position = Vector3(0, 0.215, 0)
-	_cover.rotation_degrees = Vector3(0, 180, 0)
-	var cm := _std(Color(0.2, 0.22, 0.3), 0.45)
-	_cover.material_override = cm
-	_lid.add_child(_cover)
-	_side_front = MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(lw - 0.05, 1.2)
-	_side_front.mesh = sq
-	_side_front.position = Vector3(0, -0.55, ld / 2 + 0.005)
-	_side_front.material_override = _std(Color(0.06, 0.08, 0.14), 0.6)
-	_lid.add_child(_side_front)
+	var model := Props.spawn(_lid, "box_lid")
+	for face in ["top", "front", "back", "left", "right"]:
+		var mi := model.find_child("print_" + face, true, false) as MeshInstance3D
+		mi.material_override = _std(Color(0.07, 0.09, 0.16), 0.6)
+		_prints[face] = mi
 	_add_click(_lid, Vector3(0, 0, 0), Vector3(lw, 1.6, ld), {"act": "lid"})
 	# booklet lying on the bags
 	_booklet = Node3D.new()
@@ -111,11 +86,12 @@ func build(k_title: String, bags: Array) -> void:
 		_bag_w.append(w)
 		var meshes := {}
 		for st in ["sealed", "opened", "empty"]:
-			meshes[st] = RetailPackage.bag_mesh(w, 9.4, st)
+			meshes[st] = Props.mesh_of("bag_" + st)
 		_bag_meshes.append(meshes)
 		var shell := MeshInstance3D.new()
 		shell.mesh = meshes["sealed"]
 		shell.material_override = plastic
+		shell.scale.x = w
 		shell.name = "Shell"
 		bag.add_child(shell)
 		var tag := _text("%s\nrunners %s" % [bags[i]["name"], " ".join(bags[i]["runners"])], Vector3(0, 0.7, 3.95), 0.007, Color(0.05, 0.07, 0.12))
@@ -312,17 +288,19 @@ func set_art(kit: Kit, meta: Dictionary) -> void:
 	for k in kit.parts:
 		if kit.targets.has(k):
 			models.append({"mesh": (kit.parts[k] as MeshInstance3D).mesh, "xf": kit.targets[k], "mat": kit.get("_albedo_mat")})
-	var art := RetailPackage.make_art(self, models, meta)
-	var cm := _cover.material_override as StandardMaterial3D
-	cm.albedo_texture = art["cover"]
-	cm.albedo_color = Color.WHITE
-	cm.emission_enabled = true
-	cm.emission_texture = art["cover"]
-	cm.emission_energy_multiplier = 0.5
-	var sm := _side_front.material_override as StandardMaterial3D
-	sm.albedo_texture = art["side"]
-	sm.albedo_color = Color.WHITE
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var art := RetailPackage.make_art(self, models, meta, KitDefs.selected)
+	var by_face := {"top": art["cover"], "front": art["side"], "back": art["side"], "left": art["end"], "right": art["end"]}
+	for face in by_face:
+		var m := (_prints[face] as MeshInstance3D).material_override as StandardMaterial3D
+		m.albedo_texture = by_face[face]
+		m.albedo_color = Color(0.92, 0.92, 0.92)
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.roughness = 0.5
+		m.emission_enabled = true
+		m.emission_texture = by_face[face]
+		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		m.emission = Color.WHITE
+		m.emission_energy_multiplier = 0.12
 
 
 ## Puts scaled copies of the real moulded runners inside their bags (visible through the plastic).

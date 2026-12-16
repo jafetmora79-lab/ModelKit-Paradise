@@ -105,16 +105,17 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if state.angular_velocity.length() > 16.0:
 		state.angular_velocity = state.angular_velocity.normalized() * 16.0
 	_speed = v.length()
-	if state.get_contact_count() > 0 and _speed < 0.35 and state.angular_velocity.length() < 0.9:
+	var w := state.angular_velocity.length()
+	if state.get_contact_count() > 0 and _speed < 0.35 and w < 0.9:
 		state.linear_velocity = v * 0.82
 		state.angular_velocity *= 0.75
-		if _speed < 0.12 and state.angular_velocity.length() < 0.3:      # resting: stay put, no slow creeping like on ice
+		if _speed < 0.2 and w < 0.5:          # resting: stay put (no creeping like on ice), and after half a second stop simulating
 			state.linear_velocity = Vector3.ZERO
 			state.angular_velocity = Vector3.ZERO
 			_rest_t += state.step
 			if _rest_t > 0.5 and not held and not anchored:
 				_rest_t = 0.0
-				set_deferred("sleeping", true)     # untouched objects must stop simulating (gravity+depenetration crept them)
+				set_deferred("sleeping", true)
 			return
 	_rest_t = 0.0
 

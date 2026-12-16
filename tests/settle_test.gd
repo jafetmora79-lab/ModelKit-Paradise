@@ -69,6 +69,7 @@ func _run() -> void:
 					first = false
 			if bb.size.y > thin * 3.0 and bb.size.y > 1.0:
 				upright += 1
+				print("EDGE ", o.uid, " dims ", dims, " bb ", bb.size, " gap %.3f" % (lowest(o) - Workbench.FLOOR_Y), " touching ", o.get_colliding_bodies().map(func(b): return b.name), " rot ", o.rotation_degrees)
 	print("INFO parts %d  worst gap %.3f  deepest penetration %.3f  thin parts standing on edge %d" % [parts.size(), worst_gap, worst_pen, upright])
 	var before := {}
 	for o in parts:

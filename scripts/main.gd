@@ -306,7 +306,7 @@ func _build_bench(_b: AABB) -> void:
 	var bench := Workshop.new()
 	add_child(bench)
 	bench_node = bench
-	bench.build(Rect2(-30.0, -20.0, 60.0, 40.0), false)
+	bench.build(Workbench.MAT, false, Rect2(-Workbench.HALF_X, -Workbench.HALF_Z, Workbench.HALF_X * 2.0, Workbench.HALF_Z * 2.0))
 	rig.target = Vector3(0, 0, 0)
 	rig.distance = 30.0
 

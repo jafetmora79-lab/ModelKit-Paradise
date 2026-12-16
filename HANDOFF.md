@@ -227,3 +227,10 @@ their finished-model neighbours; connections are per part (no half-seated states
   (`BoxScene._layout_box`). Re-bake the films (`tools/bake_bags.gd`) after changing this.
 - A bag moves on any drag (Shift forces it); it tears only on a sideways drag at the sealed end, and a runner slides only on a
   drag toward the open mouth (`Workbench._bag_gesture` / `_bag_drag`).
+
+### 2026-12-16 desk organisation
+- Desk `HALF_X/HALF_Z` is much larger than the mat (`Workbench.MAT`); printed mat areas are decoration only.
+- Containers (open box, organizer tray) share one rule set in `workbench.gd`: contents are stowed while the container is carried,
+  a ray on its floor/inner wall picks what is inside (Shift takes the container), held items are lifted over the walls and
+  bags/runners are levelled and turned to fit on release. Held objects collide with nothing.
+- The open booklet is a quad on the desk showing the 2D `Manual` rendered in a SubViewport; clicks are forwarded to it.

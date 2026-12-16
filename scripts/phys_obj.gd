@@ -32,8 +32,8 @@ static func create(uid_: String, kind_: String, mass_: float, bounce: float, fri
 	o.collision_layer = LAYER_OBJ
 	o.collision_mask = LAYER_OBJ | LAYER_FLOOR
 	o.gravity_scale = 3.0              # world units are roughly centimetres: plain gravity looks floaty
-	o.linear_damp = 0.4
-	o.angular_damp = 2.0
+	o.linear_damp = 0.6
+	o.angular_damp = 3.0
 	o.continuous_cd = true
 	o.contact_monitor = true
 	o.max_contacts_reported = 2
@@ -93,6 +93,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if state.angular_velocity.length() > 16.0:
 		state.angular_velocity = state.angular_velocity.normalized() * 16.0
 	_speed = v.length()
+	if state.get_contact_count() > 0 and _speed < 0.35 and state.angular_velocity.length() < 0.9:
+		state.linear_velocity = v * 0.82
+		state.angular_velocity *= 0.75
 
 
 func _on_contact(_other: Node) -> void:

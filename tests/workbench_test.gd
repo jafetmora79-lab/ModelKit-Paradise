@@ -74,6 +74,33 @@ func _run() -> void:
 	wb.gather()
 	await wait(1.0)
 
+	# booklet opens on the desk and its page buttons work
+	wb.read_book()
+	await wait(1.0)
+	var page: int = wb.manual.index
+	var nx: Rect2 = wb.manual._next.get_global_rect()
+	var at: Vector2 = nx.get_center() / Vector2(Workbench.BOOK_PX) - Vector2(0.5, 0.5)
+	wb._click_page(wb._spread.global_transform * Vector3(at.x * Workbench.BOOK.x, 0, at.y * Workbench.BOOK.y))
+	await wait(0.3)
+	check(wb.manual.index == page + 1, "page button on the desk booklet (%d -> %d)" % [page, wb.manual.index])
+	wb.read_book()
+
+	# a piece put in the organizer travels with it
+	var piece: PhysObj = wb._clusters()[0]
+	var tray: PhysObj = wb._objs["tray"]
+	piece.global_position = tray.global_position + Vector3(-4.6, 3.0, 2.5)
+	await wait(1.5)
+	check(wb._within(tray, piece.global_position), "piece stays in the organizer")
+	wb._stow_contents(false, "tray")
+	var rel: Vector3 = piece.global_position - tray.global_position
+	tray.set_held(true)
+	tray.global_position += Vector3(0, 4, -10)
+	await wait(0.3)
+	check((piece.global_position - tray.global_position).distance_to(rel) < 0.3, "organizer carries its pieces")
+	tray.set_held(false)
+	wb._unstow_all()
+	await wait(1.0)
+
 	# a runner left in the box is put away with the cover, and comes back
 	var rn: PhysObj = wb._objs.values().filter(func(o): return o.kind == "runner")[0]
 	rn.global_position = wb._objs["box"].global_position + Vector3(0, 1.5, 0)

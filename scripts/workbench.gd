@@ -5,10 +5,14 @@ extends Node
 ## Kit keeps the part/gate/paint data; BoxScene + BagHandling keep the packaging; this owns input, objects and the save.
 
 const FLOOR_Y := 0.07
-const HALF_X := 34.0
-const HALF_Z := 24.0
+const HALF_X := 52.0                    # the whole desk; the cutting mat is only the middle of it
+const HALF_Z := 34.0
+const MAT := Rect2(-20.0, -15.0, 40.0, 28.0)
+const BOOK := Vector2(18.0, 9.8)        # the open booklet
+const BOOK_PX := Vector2i(1140, 620)
+const TRAY := Vector3(14.0, 1.2, 10.0)  # organizer: width, wall height, depth
 const HOME_TARGET := Vector3(0, 0, 1)
-const HOME := [42.0, PI, 1.08]          # distance, yaw, pitch
+const HOME := [49.0, PI, 1.1]          # distance, yaw, pitch
 const TIP := Vector3(0, 0, 2.5)        # nipper cutting point, from the body centre
 
 var main: Node3D
@@ -54,6 +58,9 @@ var _loading := false
 var _shadows: Dictionary = {}           # PhysObj -> [quad, footprint]
 var _shadow_tex: ImageTexture
 var _lost_t := 0.0
+var _book_vp: SubViewport
+var _spread: MeshInstance3D
+var _view_before: Array = []             # camera before reading the booklet
 
 
 func save_path() -> String:
@@ -105,7 +112,7 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	box.set_art(kit, KitPlan.meta(def, kit.total()))
 	box.fill_bags(kit)
 	var body := _make("box", "box", 6.0, 0.02, 0.9, "cardboard")
-	body.global_position = Vector3(14, FLOOR_Y, 7)
+	body.global_position = Vector3(34, FLOOR_Y, 8)
 	box.reparent(body, false)
 	box.transform = Transform3D.IDENTITY
 	body.flat_only = true
@@ -118,8 +125,11 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	_nippers.scale = Vector3.ONE * 2.0
 	nb.add_child(_nippers)
 	nb.add_box(Vector3(0, 0, 0), Vector3(2.6, 0.6, 5.2))
-	nb.global_position = Vector3(-15, 0.4, -5)
+	nb.global_position = Vector3(-28, 0.4, -9)
 	nb.rotation.y = 0.5
+
+	_make_tray()
+	_print_mat()
 
 	handling = BagHandling.new()
 	add_child(handling)
@@ -132,10 +142,16 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 
 	diagram = Diagram.new(kit)
 	add_child(diagram)
+	_book_vp = SubViewport.new()
+	_book_vp.size = BOOK_PX
+	_book_vp.transparent_bg = true
+	_book_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_book_vp)
 	manual = Manual.new()
-	hud.add_child(manual)
+	manual.on_desk = true
+	_book_vp.add_child(manual)
 	manual.setup(kit, diagram, self)
-	manual.closed.connect(_changed)
+	manual.closed.connect(_on_book_closed)
 	manual.step_turned.connect(func(_i): _changed())
 	manual.page_changed.connect(func(_i): _changed())
 	_build_hud(hud)
@@ -285,22 +301,25 @@ func _ghost_through(o: PhysObj, on: bool) -> void:
 
 # ------------------------------------------------------------------ box, cover, booklet, bags
 
-## Things lying in the box travel with it, and are stowed out of sight when the cover goes on.
-func _stow_contents(hide: bool) -> void:
-	var bx := _objs["box"] as PhysObj
-	var inv := bx.global_transform.affine_inverse()
+## Things lying in a container travel with it; under the box cover they are also hidden.
+func _stow_contents(hide: bool, holder := "box") -> void:
+	var c := _objs[holder] as PhysObj
+	var inv := c.global_transform.affine_inverse()
+	var top := box.box_h + 0.5 if holder == "box" else TRAY.y + 3.0
 	for o in _objs.values():
 		var p := o as PhysObj
-		if p == bx or p.kind == "lid" or p == _held:
+		if p == c or p.kind == "lid" or p == _held or p.has_meta("stowed"):
 			continue
 		var l := inv * p.global_position
-		if absf(l.x) < box.box_w / 2.0 and absf(l.z) < box.box_d / 2.0 and l.y > -0.5 and l.y < box.box_h + 0.5:
+		if _within(c, p.global_position) and l.y > -0.5 and l.y < top:
 			_stow(p, inv * p.global_transform)
+			p.set_meta("holder", holder)
 			p.visible = not hide
 
 
 func _stow(o: PhysObj, rel: Transform3D) -> void:
 	o.set_meta("stowed", rel)
+	o.set_meta("holder", "box")
 	o.freeze = true
 	o.collision_layer = 0
 	o.collision_mask = 0
@@ -347,7 +366,7 @@ func take_lid() -> PhysObj:
 func _try_close(lid: PhysObj) -> bool:
 	var bx := _objs["box"] as PhysObj
 	var flat := Vector2(lid.global_position.x - bx.global_position.x, lid.global_position.z - bx.global_position.z)
-	if flat.length() > 2.5 or absf(angle_difference(lid.global_rotation.y, bx.global_rotation.y)) > 0.4:
+	if flat.length() > 4.0 or absf(sin(lid.global_rotation.y - bx.global_rotation.y)) > 0.45:
 		return false
 	box._lid.reparent(box, false)
 	box._lid.transform = Transform3D.IDENTITY
@@ -373,6 +392,244 @@ func take_manual() -> PhysObj:
 	sounds.play("paper")
 	_changed()
 	return o
+
+
+# ------------------------------------------------------------------ the open booklet
+
+func _open_book() -> void:
+	if manual.visible or not _objs.has("manual"):
+		return
+	var o := _objs["manual"] as PhysObj
+	var yaw := o.global_rotation.y
+	o.global_rotation = Vector3(0, yaw, 0)
+	o.global_position.y = maxf(o.global_position.y, FLOOR_Y + 0.2)
+	manual.open_book(manual.index, false)
+	_book_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if _spread == null:
+		_spread = MeshInstance3D.new()
+		var q := PlaneMesh.new()
+		q.size = BOOK
+		_spread.mesh = q
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = _book_vp.get_texture()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_spread.material_override = m
+		_spread.rotation.y = PI            # upright for a reader on the near side
+		_spread.position.y = 0.16
+		o.add_child(_spread)
+	_spread.visible = true
+	box._booklet.visible = false
+	_manual_shape(o, true)
+
+
+func _on_book_closed() -> void:
+	_book_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if _spread != null:
+		_spread.visible = false
+	box._booklet.visible = true
+	if _objs.has("manual"):
+		_manual_shape(_objs["manual"], false)
+	_look_back()
+	sounds.play("paper")
+	_changed()
+
+
+func _manual_shape(o: PhysObj, open: bool) -> void:
+	for c in o.get_children():
+		if c is CollisionShape3D:
+			c.free()
+	o.add_box(Vector3.ZERO, Vector3(BOOK.x, 0.26, BOOK.y) if open else Vector3(7.4, 0.26, 10.0))
+	o.sleeping = false
+
+
+## M / double-click: open it and lean in; again to sit back. The booklet stays where and as you left it.
+func read_book() -> void:
+	if not manual_out:
+		say("Take the booklet out of the box first")
+		return
+	if manual.visible and not _view_before.is_empty():
+		_look_back()
+		return
+	_open_book()
+	sounds.play("paper")
+	var o := _objs["manual"] as PhysObj
+	_view_before = [rig.target, rig.distance, rig.yaw, rig.pitch]
+	rig.go(o.global_position, 9.0, PI + o.global_rotation.y, 1.54)
+	say("Click the page buttons or use the arrow keys. M sits back, X closes the booklet")
+	_changed()
+
+
+func _look_back() -> void:
+	if not _view_before.is_empty():
+		rig.go(_view_before[0], _view_before[1], _view_before[2], _view_before[3])
+		_view_before = []
+
+
+## A click on the open pages is passed to the booklet's own buttons.
+func _click_page(point: Vector3) -> void:
+	var l := _spread.global_transform.affine_inverse() * point
+	var px := Vector2((l.x / BOOK.x + 0.5) * BOOK_PX.x, (l.z / BOOK.y + 0.5) * BOOK_PX.y)
+	var move := InputEventMouseMotion.new()
+	move.position = px
+	move.global_position = px
+	_book_vp.push_input(move, true)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = px
+		e.global_position = px
+		_book_vp.push_input(e, true)
+	sounds.play("paper", -10.0, 1.1)
+	_changed()
+
+
+# ------------------------------------------------------------------ organizer tray and mat printing
+
+func _make_tray() -> void:
+	var o := _make("tray", "tray", 3.0, 0.02, 0.9, "runner")
+	o.flat_only = true
+	var shell := StandardMaterial3D.new()
+	shell.albedo_color = Color(0.55, 0.66, 0.78, 0.55)
+	shell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell.roughness = 0.25
+	var base := StandardMaterial3D.new()
+	base.albedo_color = Color(0.80, 0.83, 0.86)
+	base.roughness = 0.4
+	var w := TRAY.x
+	var h := TRAY.y
+	var d := TRAY.z
+	var pieces := [[Vector3(0, 0.12, 0), Vector3(w, 0.24, d), base]]
+	for x in [-w / 2.0 + 0.12, -w / 6.0, w / 6.0, w / 2.0 - 0.12]:           # three columns
+		pieces.append([Vector3(x, h / 2.0 + 0.1, 0), Vector3(0.24, h, d), shell])
+	for z in [-d / 2.0 + 0.12, 0.0, d / 2.0 - 0.12]:                         # two rows
+		pieces.append([Vector3(0, h / 2.0 + 0.1, z), Vector3(w, h, 0.24), shell])
+	for p in pieces:
+		var mi := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = p[1]
+		mi.mesh = b
+		mi.material_override = p[2]
+		mi.position = p[0]
+		o.add_child(mi)
+		o.add_box(p[0], p[1])
+	o.global_position = Vector3(-33, FLOOR_Y, 8)
+
+
+## Faint printed areas on the cutting mat. Suggestions only: nothing reads them back.
+func _print_mat() -> void:
+	var ink := StandardMaterial3D.new()
+	ink.albedo_color = Color(0.92, 0.95, 0.85, 0.6)
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# screen left is +x
+	for area in [["PREPARED PARTS", Rect2(-19, -1, 13, 13)], ["CUTTING", Rect2(-9, -14, 18, 11)], ["ASSEMBLY", Rect2(-4, -1, 23, 13)]]:
+		var r: Rect2 = area[1]
+		var c := r.get_center()
+		for line in [[Vector2(c.x, r.position.y), Vector2(r.size.x, 0.12)], [Vector2(c.x, r.end.y), Vector2(r.size.x, 0.12)],
+				[Vector2(r.position.x, c.y), Vector2(0.12, r.size.y)], [Vector2(r.end.x, c.y), Vector2(0.12, r.size.y)]]:
+			var mi := MeshInstance3D.new()
+			var q := PlaneMesh.new()
+			q.size = line[1]
+			mi.mesh = q
+			mi.material_override = ink
+			mi.position = Vector3((line[0] as Vector2).x, 0.056, (line[0] as Vector2).y)
+			main.add_child(mi)
+		var t := Label3D.new()
+		t.text = area[0]
+		t.font_size = 48
+		t.pixel_size = 0.016
+		t.outline_size = 0
+		t.modulate = ink.albedo_color
+		t.shaded = false
+		t.position = Vector3(c.x, 0.06, r.position.y + 0.7)
+		t.rotation_degrees = Vector3(-90, 180, 0)
+		main.add_child(t)
+
+
+# ------------------------------------------------------------------ containers (the open box and the tray)
+
+## [half width, half depth, wall top] in the container's own frame.
+func _inside_size(c: PhysObj) -> Vector3:
+	if c.kind == "tray":
+		return Vector3(TRAY.x / 2.0, TRAY.y + 0.1, TRAY.z / 2.0)
+	return Vector3(box.box_w / 2.0, 1.9 * box.box_h / BoxScene.BOX_H, box.box_d / 2.0)
+
+
+func _containers() -> Array:
+	var out: Array = []
+	if _objs.has("box") and not lid_on:
+		out.append(_objs["box"])
+	if _objs.has("tray"):
+		out.append(_objs["tray"])
+	return out
+
+
+func _within(c: PhysObj, world: Vector3, margin := 0.0) -> bool:
+	var half := _inside_size(c)
+	var l := c.global_transform.affine_inverse() * world
+	return absf(l.x) < half.x + margin and absf(l.z) < half.z + margin
+
+
+## The open container this footprint is over, or null.
+func _container_under(world: Vector3, ignore: PhysObj) -> PhysObj:
+	for c in _containers():
+		if c != ignore and _within(c, world):
+			return c
+	return null
+
+
+## A ray that landed on a container's floor or inner wall belongs to what is lying in it; its outside belongs to itself.
+func _through_container(hit: Dictionary, pos: Vector2) -> Dictionary:
+	var c := hit["collider"] as PhysObj
+	if c == null or not _containers().has(c):
+		return hit
+	var inv := c.global_transform.affine_inverse()
+	var l := inv * (hit["position"] as Vector3)
+	var n := inv.basis * (hit["normal"] as Vector3)
+	if absf(n.y) < 0.5 and n.x * l.x + n.z * l.z > 0.0:
+		return hit
+	var from := rig.camera.project_ray_origin(pos)
+	var q := PhysicsRayQueryParameters3D.create(from, from + rig.camera.project_ray_normal(pos) * 500.0)
+	q.collision_mask = PhysObj.LAYER_OBJ | BoxScene.LAYER
+	q.exclude = [c.get_rid()]
+	var next := main.get_world_3d().direct_space_state.intersect_ray(q)
+	return next if not next.is_empty() and _within(c, next["position"]) else hit
+
+
+## Lowest point of an object below its own origin, from its collision shapes.
+func _depth_below(o: PhysObj) -> float:
+	var low := 0.0
+	for c in o.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape != null:
+			var b: AABB = (c as CollisionShape3D).global_transform * _shape_bounds((c as CollisionShape3D).shape)
+			low = maxf(low, o.global_position.y - b.position.y)
+	return low
+
+
+## Letting go over a container: lie level, and turn a long bag or runner the way it fits.
+func _settle_into(o: PhysObj, c: PhysObj) -> void:
+	if o.kind != "bag" and o.kind != "runner":
+		return
+	var all := AABB()
+	var first := true
+	for n in o.get_children():
+		if n is CollisionShape3D:
+			var b: AABB = (n as CollisionShape3D).transform * _shape_bounds((n as CollisionShape3D).shape)
+			all = b if first else all.merge(b)
+			first = false
+	var half := _inside_size(c)
+	var rel := wrapf(o.global_rotation.y - c.global_rotation.y, -PI, PI)
+	var turned := absf(sin(rel)) > 0.707
+	var span_x := all.size.z if turned else all.size.x
+	var span_z := all.size.x if turned else all.size.z
+	if (span_x > half.x * 2.0 - 0.6 or span_z > half.z * 2.0 - 0.6):
+		turned = not turned
+	var yaw := roundf(rel / PI) * PI if not turned else (PI / 2.0 if rel >= 0.0 else -PI / 2.0)
+	o.global_rotation = Vector3(0, c.global_rotation.y + yaw, 0)
+	o.axis_lock_angular_x = true
+	o.axis_lock_angular_z = true
 
 
 func take_bag(i: int) -> PhysObj:
@@ -733,19 +990,13 @@ func current_step_module() -> Kit.Mod:
 
 
 func toggle_manual() -> void:
-	if not manual_out:
-		say("Take the booklet out of the box first")
-		return
-	sounds.play("paper")
-	if manual.visible:
-		manual.close_book()
-	else:
-		manual.open_book(manual.index, false)
+	read_book()
 
 
 # ------------------------------------------------------------------ camera
 
 func _home(smooth := true) -> void:
+	_view_before = []
 	if smooth:
 		rig.go(HOME_TARGET, HOME[0], HOME[1], HOME[2])
 	else:
@@ -767,9 +1018,10 @@ func go_view(v: String, _force := false) -> void:
 
 func _inspect(o: PhysObj) -> void:
 	var reach: float = {"box": 26.0, "lid": 26.0, "bag": 24.0, "runner": 17.0, "manual": 15.0, "nippers": 8.0}.get(o.kind, 8.0)
-	rig.go(o.global_position, reach, rig.yaw, 0.9)
 	if o.kind == "manual":
-		toggle_manual()
+		read_book()
+	else:
+		rig.go(o.global_position, reach, rig.yaw, 0.9)
 
 
 # ------------------------------------------------------------------ input
@@ -800,7 +1052,7 @@ func input(event: InputEvent) -> bool:
 					if _held != null:
 						_hold_h = clampf(_hold_h + (0.6 if up else -0.6), 0.6, 16.0)
 					else:
-						rig.distance = clampf(rig.distance * (0.9 if up else 1.1), 6.0, 75.0)
+						rig.distance = clampf(rig.distance * (0.9 if up else 1.1), 6.0, 100.0)
 		return true
 	if event is InputEventMouseMotion:
 		if _bag_mode:
@@ -860,7 +1112,10 @@ func _ray(pos: Vector2) -> Dictionary:
 	var from := rig.camera.project_ray_origin(pos)
 	var q := PhysicsRayQueryParameters3D.create(from, from + rig.camera.project_ray_normal(pos) * 500.0)
 	q.collision_mask = PhysObj.LAYER_OBJ | BoxScene.LAYER
-	return main.get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := main.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or Input.is_key_pressed(KEY_SHIFT):      # Shift: take the container, not what is in it
+		return hit
+	return _through_container(hit, pos)
 
 
 func _left_down(event: InputEventMouseButton) -> void:
@@ -894,6 +1149,8 @@ func _left_down(event: InputEventMouseButton) -> void:
 		lid_grab = (hit["normal"] as Vector3).y > 0.6
 	var gesture := _bag_gesture(o, hit["position"], event.shift_pressed) if o.kind == "bag" else ""
 	_press = {"obj": o, "at": event.position, "lid": lid_grab, "gesture": gesture}
+	if o.kind == "manual" and manual.visible:
+		_press["page"] = hit["position"]
 
 
 ## A press that could tear the seal or slide a runner out. Which it is (or a plain move) is decided by the drag.
@@ -941,12 +1198,15 @@ func _pick_up(o: PhysObj) -> void:
 	_press["obj"] = o
 	if o.kind == "box" and not lid_on:
 		_stow_contents(false)
+	elif o.kind == "tray":
+		_stow_contents(false, "tray")
 	_held = o
 	for other in o.get_collision_exceptions():
 		o.remove_collision_exception_with(other)
 	o.axis_lock_angular_x = false
 	o.axis_lock_angular_z = false
 	o.set_held(true)
+	_ghost_through(o, true)               # carried above the desk: it never bulldozes anything
 	_hold_h = clampf(o.global_position.y + 3.0, 3.0, 14.0)
 	var at := _on_plane(_press["at"], _hold_h)
 	_hold_offset = o.global_position - at
@@ -992,23 +1252,31 @@ func _left_up(event: InputEventMouseButton) -> void:
 		_press = {}
 		_changed()
 		return
+	var page := _press
 	_press = {}
 	_turning = false
 	if _held == null:
+		if page.has("page") and manual.visible:
+			_click_page(page["page"])
 		return
 	var o := _held
 	_held = null
 	var cand := _cand
 	_cand = {}
 	if o.kind == "part" and not cand.is_empty() and is_instance_valid(cand["other"]) and (cand["other"] as PhysObj).kind == "part":
+		_ghost_through(o, false)
 		merge(o, cand["other"], cand["joint"])
 		return
 	if o.kind == "lid" and _try_close(o):
 		_changed()
 		return
+	_ghost_through(o, false)
+	var into := _container_under(o.global_position, o)
+	if into != null:
+		_settle_into(o, into)
 	_lift_clear(o)
 	o.set_held(false)
-	if o.kind == "box" and not lid_on:
+	if o.kind == "tray" or (o.kind == "box" and not lid_on):
 		_unstow_all.call_deferred()
 	o.linear_velocity = _hold_vel.limit_length(6.0)
 	_changed()
@@ -1029,16 +1297,18 @@ func _lift_clear(o: PhysObj) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if _objs.has("box"):
-		var bxf := (_objs["box"] as PhysObj).global_transform
-		for o in _objs.values():
-			if (o as PhysObj).has_meta("stowed"):
-				(o as PhysObj).global_transform = bxf * ((o as PhysObj).get_meta("stowed") as Transform3D)
+	for o in _objs.values():
+		var st := o as PhysObj
+		if st.has_meta("stowed") and _objs.has(st.get_meta("holder")):
+			st.global_transform = (_objs[st.get_meta("holder")] as PhysObj).global_transform * (st.get_meta("stowed") as Transform3D)
 	if _held != null:
 		var mouse := get_viewport().get_mouse_position()
 		var goal := _on_plane(mouse, _hold_h) + _hold_offset
 		goal.x = clampf(goal.x, -HALF_X + 1, HALF_X - 1)
 		goal.z = clampf(goal.z, -HALF_Z + 1, HALF_Z - 1)
+		var over := _container_under(goal, _held)
+		if over != null:                  # clear the walls
+			goal.y = maxf(goal.y, over.global_position.y + _inside_size(over).y + _depth_below(_held) + 0.3)
 		var before := _held.global_position
 		var next := before.lerp(goal, 1.0 - exp(-20.0 * dt))
 		_cand = _find_candidate(_held) if _held.kind == "part" else {}
@@ -1071,7 +1341,7 @@ func gather() -> void:
 	var parts := _clusters()
 	var i := 0
 	for o in parts:
-		if o != _held and not o.has_meta("stowed"):
+		if o != _held and not o.has_meta("stowed") and _container_under(o.global_position, null) == null:
 			o.global_position = Vector3(clampf(rig.target.x + 8.0 - (i % 7) * 2.6, -HALF_X + 2, HALF_X - 2), 2.0, clampf(rig.target.z - 4.0 + (i / 7) * 2.8, -HALF_Z + 2, HALF_Z - 2))
 			o.rest()
 			o.sleeping = false
@@ -1172,7 +1442,9 @@ func say(text: String) -> void:
 
 
 func refresh_coach() -> void:
-	if done:
+	if manual != null and manual.visible and not _view_before.is_empty():
+		say("Page buttons or arrow keys turn pages. M sits back, X closes, drag the booklet to move it")
+	elif done:
 		say("The model is on display")
 	elif lid_on:
 		say("Drag the art cover off by its top (drag a side to move the whole box)")
@@ -1242,7 +1514,7 @@ func _xf(o: Node3D) -> Array:
 
 func export_state() -> Dictionary:
 	var d := {"v": 2, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "manual_out": manual_out, "done": done,
-		"page": manual.index, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
+		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	for uid in _objs:
 		var o := _objs[uid] as PhysObj
@@ -1337,11 +1609,13 @@ func load_save() -> bool:
 		var inv := (_objs["box"] as PhysObj).global_transform.affine_inverse()
 		for uid in _objs:
 			var p := _objs[uid] as PhysObj
-			if p.has_meta("boxed") or (d.get("stowed", []) as Array).has(uid):
+			if p.has_meta("boxed") or ((d.get("stowed", []) as Array).has(uid) and uid != "tray"):
 				_stow(p, inv * p.global_transform)
 				p.visible = false
 	manual.index = clampi(int(d.get("page", 0)), 0, manual.pages.size() - 1)
 	_progress()
+	if d.get("book_open", false) and manual_out:
+		_open_book()
 	if d.get("done", false):
 		done = true
 		_display_btn.visible = false

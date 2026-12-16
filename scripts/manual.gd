@@ -18,6 +18,7 @@ var wf: Node                      # Workflow (step_state / active_step)
 var pages: Array = []
 var index := 0
 var docked := false
+var on_desk := false             # drawn onto the booklet lying on the bench (no screen dimming)
 var _sheet: PanelContainer
 var _content: VBoxContainer
 var _nav_label: Label
@@ -181,7 +182,7 @@ func _layout() -> void:
 		_sheet.offset_bottom = 520
 		_fold.visible = false
 	else:
-		_dim.visible = true
+		_dim.visible = not on_desk
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		_sheet.anchor_left = 0.5
 		_sheet.anchor_right = 0.5
@@ -558,7 +559,7 @@ func _step(pg: Dictionary) -> void:
 		n += 1
 	if last_sub:
 		if m.name == "Body":
-			text += "%d. Carry the finished Body to the model stand: it is the main model.\n" % n
+			text += "%d. The finished Body is the main model: join the other modules to it.\n" % n
 		elif m.in_place:
 			text += "%d. This is the main model: build it on the stand.\n" % n
 		else:

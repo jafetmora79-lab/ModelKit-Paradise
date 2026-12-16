@@ -95,7 +95,7 @@ func _cyl(r: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
 
 
 ## `mat_rect` is the area (x, z) the cutting mat covers; the wall stands behind it.
-func build(mat_rect: Rect2, spare_nippers := true) -> void:
+func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	name = "Workshop"
 	var c := mat_rect.get_center()
 	# cutting mat (slightly raised, with a darker edge)
@@ -117,7 +117,8 @@ func build(mat_rect: Rect2, spare_nippers := true) -> void:
 	add_child(mat_top)
 	_rulers(mat_rect)
 	# back wall with a pegboard feel
-	var wall_z := mat_rect.end.y + 14.0
+	var around := desk if desk.size != Vector2.ZERO else mat_rect      # keep scenery outside the usable desk
+	var wall_z := around.end.y + 14.0
 	_box(Vector3(260, 70, 0.5), Vector3(c.x, 35, wall_z), std(Color(0.30, 0.34, 0.38), 0.95))
 	_box(Vector3(260, 1.0, 1.2), Vector3(c.x, 17, wall_z - 0.5), std(Color(0.35, 0.24, 0.14), 0.7))   # shelf
 	var jar_cols := [Color(0.85, 0.2, 0.15), Color(0.2, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.9, 0.9, 0.9), Color(0.2, 0.2, 0.22)]
@@ -126,7 +127,7 @@ func build(mat_rect: Rect2, spare_nippers := true) -> void:
 		_cyl(1.0, 2.2, Vector3(x, 18.6, wall_z - 0.6), std(Color(0.85, 0.85, 0.88), 0.3, 0.2))
 		_cyl(1.02, 1.1, Vector3(x, 19.3, wall_z - 0.6), std(jar_cols[i], 0.5))
 	# props on the bench, off to the front-right of the mat
-	var px := mat_rect.end.x + 5.0
+	var px := around.end.x + 5.0
 	var pz := mat_rect.position.y + 4.0
 	Props.spawn(self, "toolroll", Vector3(px + 0.5, 0.0, pz + 7.0), 6.0)
 	if spare_nippers:                  # the physical bench has its own working pair
@@ -137,7 +138,7 @@ func build(mat_rect: Rect2, spare_nippers := true) -> void:
 	blob_shadow(self, Vector3(px + 6.0, 0.02, pz + 1.0), Vector2(4.4, 4.4))
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
 	# desk lamp
-	var lamp_at := Vector3(c.x + mat_rect.size.x / 2.0 + 12.0, 0.0, c.y + 3.0)
+	var lamp_at := Vector3(around.end.x + 4.0, 0.0, c.y + 14.0)
 	Props.spawn(self, "lamp", lamp_at)
 	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(5.5, 5.5))
 	var fill := OmniLight3D.new()

@@ -21,6 +21,7 @@ const SNAP_DISTANCE := 0.9       # world units: release this close to snap
 const SNAP_SCREEN_PX := 70.0     # ...or this close on screen (depth is forgiven)...
 const SNAP_FAR := 14.0           # ...as long as the real distance is under this
 const SNAP_FAR_UNIT := 26.0      # carried modules sit on a pad far in front of the wolf, so forgive much more depth
+const ALIGN_TOL_DEG := 30.0       # hand mode: a piece only seats when it is turned this close to its real orientation
 const GHOST_DISTANCE := 2.5      # preview the target when this close
 const MIN_PICK_SIZE := 0.25      # thin plates still get a grabbable box
 const PAD_Z := -9.0              # build pads sit in a row in front of the stage
@@ -61,6 +62,13 @@ var _hi_mat: StandardMaterial3D
 var _drag: Node3D
 var _cam: Camera3D
 var _grab_offset := Vector3.ZERO
+var last_snap_fail := ""
+var hand_mode := true              # true: pick up, turn it in your hand, push it on. false: old drag-and-drop snap
+var _hand_d := 20.0                # distance of the held piece from the camera (along the view axis)
+var _hand_user_d := 20.0
+var _quiet := false                # auto-build: do not tumble finished units
+var _ghost_ok_mat: StandardMaterial3D
+signal align_changed(deg: float, ready: bool)
 var _ghost: MeshInstance3D
 var _highlighted: Mod
 var _tweens: Dictionary = {}
@@ -92,6 +100,8 @@ func setup(assembled_scene: PackedScene, flat_scene: PackedScene, tray_anchor: V
 	_bp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_hi_mat = _unshaded(Color(0.2, 1.0, 1.0, 0.55))
 	_hi_mat.no_depth_test = true
+	_ghost_ok_mat = _unshaded(Color(0.3, 1.0, 0.4, 0.6))
+	_ghost_ok_mat.no_depth_test = true
 	for k in _ref_meshes:
 		var rm := _ref_meshes[k] as MeshInstance3D
 		rm.material_override = _bp_mat
@@ -235,7 +245,8 @@ func _build_modules() -> void:
 		pb.size = Vector3(w - 0.4, 0.12, maxf(m.size.z, 2.0) + 1.0)
 		pad.mesh = pb
 		var pm := StandardMaterial3D.new()
-		pm.albedo_color = Color(0.25, 0.4, 0.55)
+		pm.albedo_color = Color(0.15, 0.18, 0.22)
+		pm.roughness = 0.6
 		pad.material_override = pm
 		pad.position = Vector3(m.pad_pos.x, 0.06, PAD_Z)
 		pad.name = "Pad_" + m.name.replace(" ", "")
@@ -397,6 +408,8 @@ func begin_drag(n: Node3D, cam: Camera3D, screen_pos: Vector2) -> void:
 	var plane := Plane(-cam.global_transform.basis.z, c)
 	var hit = plane.intersects_ray(cam.project_ray_origin(screen_pos), cam.project_ray_normal(screen_pos))
 	_grab_offset = c - (hit if hit != null else c)
+	_hand_d = (c - cam.global_position).dot(-cam.global_transform.basis.z)
+	_hand_user_d = _hand_d
 
 
 func update_drag(cam: Camera3D, screen_pos: Vector2) -> void:
@@ -404,17 +417,98 @@ func update_drag(cam: Camera3D, screen_pos: Vector2) -> void:
 		return
 	_cam = cam
 	var c := subject_center(_drag)
-	var plane := Plane(-cam.global_transform.basis.z, c)
-	var hit = plane.intersects_ray(cam.project_ray_origin(screen_pos), cam.project_ray_normal(screen_pos))
+	var fwd := -cam.global_transform.basis.z
+	if hand_mode:
+		# near the spot where it goes, the hand depth slides to the real depth so a piece can be pushed on in one view
+		var tc := subject_target_center(_drag)
+		var sd := _screen_distance(cam, c, tc)
+		var td := (tc - cam.global_position).dot(fwd)
+		_hand_d = lerpf(_hand_user_d, td, smoothstep(220.0, 60.0, sd)) if td > 0.5 else _hand_user_d
+	else:
+		_hand_d = (c - cam.global_position).dot(fwd)
+	var plane := Plane(fwd, cam.global_position + fwd * _hand_d)
+	var ro := cam.project_ray_origin(screen_pos)
+	var hit = plane.intersects_ray(ro, cam.project_ray_normal(screen_pos))
 	if hit == null:
 		return
-	var want: Vector3 = (hit as Vector3) + _grab_offset
+	var want: Vector3 = (hit as Vector3) + _grab_offset * (0.0 if hand_mode and _hand_d != _hand_user_d else 1.0)
 	want = want.clamp(bounds.position, bounds.end)   # never let a piece fly off into space
 	_drag.global_position += want - c
+	_after_move()
+
+
+func _after_move() -> void:
+	if _drag == null:
+		return
 	if _is_close(_drag):
 		_preview(_drag)
+		if hand_mode:
+			var a := align_angle_deg(_drag)
+			var ok := a <= ALIGN_TOL_DEG
+			if _ghost != null:
+				_ghost.material_override = _ghost_ok_mat if ok else _hi_mat
+			align_changed.emit(a, ok)
 	else:
 		hide_hint()
+		align_changed.emit(-1.0, false)
+
+
+## Turn the held piece in your hand (screen-space trackball) about its centre.
+func rotate_held(cam: Camera3D, rel: Vector2) -> void:
+	if _drag == null:
+		return
+	var b := cam.global_transform.basis
+	var r := Basis(b.y, rel.x * 0.012) * Basis(b.x, rel.y * 0.012)
+	_rotate_about_center(r)
+
+
+func roll_held(cam: Camera3D, angle: float) -> void:
+	if _drag != null:
+		_rotate_about_center(Basis(-cam.global_transform.basis.z, angle))
+
+
+func _rotate_about_center(r: Basis) -> void:
+	var c := subject_center(_drag)
+	var xf := _drag.global_transform
+	xf.basis = (r * xf.basis).orthonormalized()
+	xf.origin = c + r * (xf.origin - c)
+	_drag.global_transform = xf
+	_after_move()
+
+
+func adjust_depth(factor: float) -> void:
+	_hand_user_d = clampf(_hand_user_d * factor, 3.0, 60.0)
+
+
+func target_basis(n: Node3D) -> Basis:
+	return piece_target(String(n.name)).basis.orthonormalized() if n is MeshInstance3D else Basis.IDENTITY
+
+
+func align_angle_deg(n: Node3D) -> float:
+	var q := (n.global_transform.basis.orthonormalized() * target_basis(n).inverse()).get_rotation_quaternion()
+	return rad_to_deg(q.get_angle())
+
+
+## Assist: swing the held piece into its correct orientation (also a handy "I give up" key).
+func auto_align_held() -> void:
+	if _drag == null:
+		return
+	var n := _drag
+	var c := subject_center(n)
+	var from := n.global_transform.basis.orthonormalized().get_rotation_quaternion()
+	var to := target_basis(n).get_rotation_quaternion()
+	var tw := create_tween()
+	tw.tween_method(func(t: float):
+		if _drag != n:
+			return
+		var q := from.slerp(to, t)
+		var xf := n.global_transform
+		var old_b := xf.basis.orthonormalized()
+		var r := Basis(q) * old_b.inverse()
+		xf.basis = Basis(q)
+		xf.origin = c + r * (xf.origin - c)
+		n.global_transform = xf
+		_after_move(), 0.0, 1.0, 0.25)
 
 
 ## Returns true if the dropped part/unit snapped into place.
@@ -425,6 +519,13 @@ func end_drag() -> bool:
 	_drag = null
 	hide_hint()
 	_refresh_markers()
+	if _ghost != null:
+		_ghost.material_override = _hi_mat
+	align_changed.emit(-1.0, false)
+	if hand_mode and _can_snap(n, _cam) and align_angle_deg(n) > ALIGN_TOL_DEG:
+		last_snap_fail = "Close, but turn it to match the blueprint (%d deg off) - right-drag to rotate, Q/E to roll, R to assist" % int(align_angle_deg(n))
+		return false
+	last_snap_fail = ""
 	return try_snap(n, _cam)
 
 
@@ -466,12 +567,14 @@ func _screen_distance(cam: Camera3D, a: Vector3, b: Vector3) -> float:
 
 ## Debug / test helper: build everything instantly.
 func auto_place_all() -> void:
+	_quiet = true
 	for m in modules:
 		for k in m.part_names:
 			if not placed[k]:
 				_place(k, false)
 		if m.unit != null and not m.attached:
 			_attach_unit(m, false)
+	_quiet = false
 
 
 ## Send every loose part back to its place on the tray. Returns how many moved.
@@ -587,6 +690,12 @@ func _module_done(m: Mod) -> void:
 	body.add_child(shape)
 	unit.add_child(body)
 	m.unit = unit
+	if hand_mode and not _quiet:
+		# a finished sub-assembly is picked up off the bench in whatever way it landed: it has to be turned the right way round
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(m.name)
+		var ax := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+		unit.basis = Basis(ax, deg_to_rad(rng.randf_range(70.0, 150.0)))
 	_update_label(m)
 	module_completed.emit(m.name)
 
@@ -597,10 +706,12 @@ func _attach_unit(m: Mod, animate: bool) -> void:
 	if body:
 		body.queue_free()
 	if animate:
-		var tw := create_tween()
+		var tw := create_tween().set_parallel(true)
 		tw.tween_property(unit, "global_position", m.center, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(unit, "quaternion", Quaternion.IDENTITY, 0.2)
 	else:
 		unit.global_position = m.center
+		unit.basis = Basis.IDENTITY
 	for k in m.part_names:
 		(_ref_meshes[k] as MeshInstance3D).visible = false
 	_attach_done(m)

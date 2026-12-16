@@ -28,6 +28,9 @@ var feed: FeedUI
 var _tray_board: MeshInstance3D
 var _hover: Node3D
 var _manual_label: RichTextLabel
+var bench_node: Node3D
+var _align_label: Label
+var _hand_button: Button
 var _guided_button: Button
 var _paint_button: Button
 var _card: PanelContainer
@@ -139,6 +142,8 @@ func _start(id: String) -> void:
 	_build_hud()
 	studio = Studio.new()
 	add_child(studio)
+	studio.bench = bench_node
+	studio.floor_tex = _floor_mat.albedo_texture
 	studio.setup(_env, _sun, _floor_mat, rig, kit, economy, def["stage_center"], def["finish_dist"], _hud, _tray_board, def["title"])
 	studio.closed.connect(_on_studio_closed)
 	studio.posted.connect(_on_posted)
@@ -160,7 +165,7 @@ func _build_world() -> void:
 	var env := Environment.new()
 	_env = env
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.13, 0.15, 0.18)
+	env.background_color = Color(0.10, 0.09, 0.09)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.58, 0.65)
 	env.ambient_light_energy = 0.6
@@ -181,8 +186,9 @@ func _build_world() -> void:
 	plane.size = Vector2(120, 120)
 	floor_mesh.mesh = plane
 	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(0.2, 0.22, 0.26)
-	fmat.roughness = 0.9
+	fmat.albedo_texture = Workshop.wood_texture()
+	fmat.uv1_scale = Vector3(5, 5, 1)
+	fmat.roughness = 0.8
 	_floor_mat = fmat
 	floor_mesh.material_override = fmat
 	floor_mesh.position.y = -0.02
@@ -214,10 +220,19 @@ func _build_kit() -> void:
 	box.size = Vector3(b.size.x + 1.5, b.size.y + 1.5, 0.1)
 	_tray_board.mesh = box
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.32, 0.36, 0.42)
+	m.albedo_color = Color(0.2, 0.22, 0.26)
+	m.roughness = 0.8
 	_tray_board.material_override = m
 	_tray_board.position = b.get_center() + Vector3(0, 0, 1.2)
 	add_child(_tray_board)
+
+	# the bench: cutting mat under the stage, pads and tray
+	var bench := Workshop.new()
+	add_child(bench)
+	bench_node = bench
+	var xmin := minf(-kit.pads_width / 2.0 + kit.pads_center.x, -14.0) - 4.0
+	var xmax := maxf(b.end.x, kit.pads_center.x + kit.pads_width / 2.0) + 4.0
+	bench.build(Rect2(xmin, -16.0, xmax - xmin, 22.0 + 2.0))
 
 	# start zoomed out so both the stage (wolf blueprint) and the parts tray are in view
 	var ov := _overview()
@@ -261,6 +276,10 @@ func _process(delta: float) -> void:
 	if _stats_timer > 0.5 and _stats_label != null:
 		_stats_timer = 0.0
 		_stats_label.text = _stats_text()
+	if kit != null and kit.is_dragging() and kit.hand_mode:
+		var roll := float(Input.is_key_pressed(KEY_E)) - float(Input.is_key_pressed(KEY_Q))
+		if roll != 0.0:
+			kit.roll_held(rig.camera, roll * 2.2 * delta)
 	# airbrush: holding the left button over a glowing part sprays it
 	if kit != null and kit.is_complete() and kit.paint_pending() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		kit.spray(kit.part_at(rig.camera, get_viewport().get_mouse_position()), delta)
@@ -289,19 +308,29 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif n != null:
 				_hint_token += 1
 				kit.begin_drag(n, rig.camera, event.position)
+				rig.enabled = false      # right-drag turns the piece, wheel moves it nearer/further while it is in your hand
 				_hover = n
-				_set_status("Holding the %s piece - press H to see where it goes" % kit.module_name_of(n) if n is MeshInstance3D \
-					else "Carrying the %s - drop it on the model (H shows where)" % kit.module_name_of(n))
+				_set_status(("Holding the %s piece: right-drag turns it, wheel moves it nearer, H shows where it goes" % kit.module_name_of(n)) if n is MeshInstance3D \
+					else ("Carrying the %s: turn it the right way round (right-drag, Q/E, R assists) and push it onto the model" % kit.module_name_of(n)))
 		elif kit.is_dragging():
 			var held := kit.dragged()
+			rig.enabled = true
 			if kit.end_drag():
 				_set_status("Snapped!")
+			elif kit.last_snap_fail != "":
+				_set_status(kit.last_snap_fail)
 			else:
 				_set_status("Not quite - press H while holding a piece to see where it goes")
 			_hover = held
+	elif event is InputEventMouseButton and kit.is_dragging() and kit.hand_mode and event.pressed \
+			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		kit.adjust_depth(0.9 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.1)
 	elif event is InputEventMouseMotion:
 		if kit.is_dragging():
-			kit.update_drag(rig.camera, event.position)
+			if kit.hand_mode and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+				kit.rotate_held(rig.camera, event.relative)
+			else:
+				kit.update_drag(rig.camera, event.position)
 		else:
 			var h := kit.pick(rig.camera, event.position)
 			if h != null:
@@ -313,6 +342,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_3: _focus_overview()
 			KEY_4: _focus_pads()
 			KEY_H: _on_hint()
+			KEY_R: kit.auto_align_held()
+			KEY_B: _on_hand_toggle()
 			KEY_T: _on_tidy()
 			KEY_M: kit.set_debug_markers(not kit.debug_markers)
 			KEY_G: _on_guided()
@@ -325,51 +356,73 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- HUD
 
 func _build_hud() -> void:
-	_hud = CanvasLayer.new()
-	add_child(_hud)
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	_hud = canvas
+	var root_ui := Control.new()
+	root_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_ui.theme = _make_theme()
+	canvas.add_child(root_ui)
+	var hud_parent: Control = root_ui
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_left", 12)
 	margin.add_theme_constant_override("margin_top", 12)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(margin)
+	hud_parent.add_child(margin)
+	var top_panel := PanelContainer.new()
+	top_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.08, 0.09, 0.11, 0.82), 10, 12))
+	margin.add_child(top_panel)
 
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(320, 0)
+	box.custom_minimum_size = Vector2(420, 0)
+	box.add_theme_constant_override("separation", 6)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(box)
+	top_panel.add_child(box)
 
 	_stats_label = _label(box)
+	_stats_label.add_theme_font_size_override("font_size", 16)
+	_stats_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.35))
 	_progress_label = _label(box)
+	_progress_label.add_theme_font_size_override("font_size", 13)
 	_progress_bar = ProgressBar.new()
 	_progress_bar.show_percentage = false
 	_progress_bar.custom_minimum_size = Vector2(300, 14)
 	_progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_progress_bar)
 	_status_label = _label(box)
-
-	var row := HBoxContainer.new()
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_label.custom_minimum_size = Vector2(400, 40)
+	_status_label.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
+	box.add_child(HSeparator.new())
+	_section(box, "VIEW")
+	var row := HFlowContainer.new()
 	box.add_child(row)
 	_button(row, "Hint (H)", _on_hint)
 	_button(row, "Stage (1)", _focus_stage)
 	_button(row, "Tray (2)", _focus_tray)
 	_button(row, "Both (3)", _focus_overview)
 	_button(row, "Pads (4)", _focus_pads)
-	var row2 := HBoxContainer.new()
+	_section(box, "BENCH")
+	var row2 := HFlowContainer.new()
 	box.add_child(row2)
 	_button(row2, "Tidy tray (T)", _on_tidy)
-	_button(row2, "Auto-build (debug)", func(): kit.auto_place_all())
 	_photo_button = _button(row2, "Photo studio", _on_photo)
 	_button(row2, "Feed", _on_feed)
+	_button(row2, "Shop / change kit", _change_kit)
 	_photo_button.disabled = true
 
-	_guided_button = _button(row2, "Guided: ON (G)", _on_guided)
-	var row3 := HBoxContainer.new()
+	_section(box, "BUILD STYLE")
+	var row3 := HFlowContainer.new()
 	box.add_child(row3)
+	_guided_button = _button(row3, "Guided: ON (G)", _on_guided)
 	_paint_button = _button(row3, "Paint this kit: NO (P)", _on_paint_toggle)
 	_sticker_button = _button(row3, "Stickers: NO (S)", _on_sticker_toggle)
 	_sticker_button.visible = def["stickers"] != ""
-	_button(row3, "Shop / change kit", _change_kit)
+	_hand_button = _button(row3, "Hand assembly: ON (B)", _on_hand_toggle)
+	_button(row3, "Auto-build (debug)", func(): kit.auto_place_all())
 	_card = PanelContainer.new()
 	_card.anchor_top = 1.0
 	_card.anchor_bottom = 1.0
@@ -390,7 +443,7 @@ func _build_hud() -> void:
 	_card_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(_card_tex)
 	_card.visible = false
-	_hud.add_child(_card)
+	hud_parent.add_child(_card)
 	kit.paint_changed.connect(_refresh_manual)
 	kit.paint_changed.connect(_refresh_hud)
 
@@ -404,8 +457,10 @@ func _build_hud() -> void:
 	panel.offset_top = 12
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.96, 0.94, 0.88, 0.94)
-	sb.set_content_margin_all(12)
-	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(14)
+	sb.set_corner_radius_all(10)
+	sb.border_color = Color(0.55, 0.38, 0.2)
+	sb.border_width_top = 5
 	panel.add_theme_stylebox_override("panel", sb)
 	_manual_label = RichTextLabel.new()
 	_manual_label.bbcode_enabled = true
@@ -414,16 +469,92 @@ func _build_hud() -> void:
 	_manual_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_manual_label.add_theme_color_override("default_color", Color(0.1, 0.1, 0.12))
 	panel.add_child(_manual_label)
-	_hud.add_child(panel)
+	hud_parent.add_child(panel)
 	kit.step_changed.connect(_refresh_manual)
 	kit.part_cut.connect(func(_k): _refresh_manual())
 	kit.part_placed.connect(func(_k, _a, _b): _refresh_manual())
 	_refresh_manual()
 
-	var help := _label(box)
-	help.text = "Click a part: clip it   Hold a part: yellow peg -> cyan hole   Left-drag: move   Right-drag: orbit   Middle-drag: pan   Wheel: zoom   H: where does it go?   M: show all joints"
+	# bottom bar: controls cheat-sheet + live alignment read-out while a piece is in your hand
+	var bar := PanelContainer.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.anchor_left = 0.0
+	bar.anchor_right = 1.0
+	bar.offset_top = -34
+	bar.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.07, 0.09, 0.85), 0, 8))
+	hud_parent.add_child(bar)
+	var bh := HBoxContainer.new()
+	bh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(bh)
+	var help := _label(bh)
+	help.text = "Click: clip a part   Hold + move: pick it up   Right-drag (holding): turn it   Wheel (holding): nearer/further   Q/E: roll   R: auto-turn   H: where does it go   Right-drag (empty): orbit   Wheel: zoom"
 	help.add_theme_font_size_override("font_size", 12)
-	help.modulate = Color(1, 1, 1, 0.6)
+	help.modulate = Color(1, 1, 1, 0.75)
+	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_align_label = _label(bh)
+	_align_label.add_theme_font_size_override("font_size", 14)
+	kit.align_changed.connect(_on_align_changed)
+
+
+func _on_align_changed(deg: float, ready: bool) -> void:
+	if deg < 0.0:
+		_align_label.text = ""
+	elif ready:
+		_align_label.text = "ALIGNED - release to seat it"
+		_align_label.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
+	else:
+		_align_label.text = "Turn it: %d deg off" % int(deg)
+		_align_label.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
+
+
+func _section(parent: Control, text: String) -> void:
+	var l := _label(parent)
+	l.text = text
+	l.add_theme_font_size_override("font_size", 11)
+	l.add_theme_color_override("font_color", Color(0.55, 0.6, 0.68))
+
+
+func _panel_style(c: Color, radius: int, margin: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(radius)
+	sb.set_content_margin_all(margin)
+	return sb
+
+
+func _btn_style(c: Color, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
+	var sb := _panel_style(c, 6, 6)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	return sb
+
+
+func _make_theme() -> Theme:
+	var t := Theme.new()
+	t.set_stylebox("normal", "Button", _btn_style(Color(0.17, 0.2, 0.25), Color(0.3, 0.34, 0.4)))
+	t.set_stylebox("hover", "Button", _btn_style(Color(0.24, 0.29, 0.36), Color(0.95, 0.7, 0.2)))
+	t.set_stylebox("pressed", "Button", _btn_style(Color(0.9, 0.62, 0.15), Color(1, 0.85, 0.4)))
+	t.set_stylebox("disabled", "Button", _btn_style(Color(0.12, 0.13, 0.15), Color(0.2, 0.22, 0.25)))
+	t.set_color("font_color", "Button", Color(0.92, 0.94, 0.97))
+	t.set_color("font_hover_color", "Button", Color(1, 1, 1))
+	t.set_color("font_pressed_color", "Button", Color(0.1, 0.1, 0.1))
+	t.set_color("font_disabled_color", "Button", Color(0.45, 0.47, 0.5))
+	t.set_font_size("font_size", "Button", 13)
+	t.set_color("font_color", "Label", Color(0.93, 0.94, 0.96))
+	t.set_stylebox("background", "ProgressBar", _panel_style(Color(0.14, 0.15, 0.18), 5, 0))
+	t.set_stylebox("fill", "ProgressBar", _panel_style(Color(0.95, 0.65, 0.15), 5, 0))
+	return t
+
+
+func _on_hand_toggle() -> void:
+	kit.hand_mode = not kit.hand_mode
+	if _hand_button:
+		_hand_button.text = "Hand assembly: %s (B)" % ("ON" if kit.hand_mode else "OFF")
+	_set_status("Hand assembly ON: hold a piece, right-drag to turn it, line it up and release" if kit.hand_mode else "Hand assembly OFF: quick drag-and-snap")
 
 
 func _on_guided() -> void:

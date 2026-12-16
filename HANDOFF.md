@@ -91,3 +91,12 @@ Run: `PY=<venv python with bpy> tools/kitpipe/run.sh source/meshy/lion.glb work/
 - Shared fixes: SNAP_FAR 14, paint pick bodies = trimesh, kit text no longer says wolf, snap-fit module joints say "seat flush", labels hidden at completion, menu fits 720p, classify keeps `snap_only`.
 - Scorpion: 28 of 43 joints are snap fits (10 hole-cut guard, 10 walls too far apart, 6 no wall hit, 1 volume, 1 intentional). Pincer R has no physical connector; claw hinge and stinger keyed mount could not be made (corrector joints authored, no effect). Build progress is not saved (only economy).
 - gotcha: browser harness shows "Failed to create PositionWorklet" because Playwright routes do not cover audio worklets; ignore, not a game bug.
+
+## Bench, HUD and hand assembly (latest)
+
+- `scripts/workshop.gd`: wooden bench (generated wood texture), green cutting mat with grid under stage/pads/tray, back wall with shelf and paint jars, tool roll, desk lamp (OmniLight). Primitives + generated textures only (Compatibility renderer safe, no pck growth). Hidden in the photo studio (studio.bench/floor_tex).
+- HUD: Theme + dark panels, grouped sections (VIEW / BENCH / BUILD STYLE), bottom controls bar with live alignment read-out, manual card restyled. All ASCII. Existing label/button references unchanged.
+- Hand assembly (`Kit.hand_mode`, toggle B / button, default ON; OFF = old drag-and-snap): holding a piece, right-drag turns it about its centre, wheel moves it nearer/further (depth blends to the target depth near the spot), Q/E roll, R auto-turns (assist), ghost goes green when within `ALIGN_TOL_DEG` (30) and the release only seats it when position AND orientation match (status says how many degrees off). Finished sub-assemblies spawn tumbled (deterministic per module) and must be turned the right way round before they attach. `try_snap` stays position-only (tests); rotation is checked in `end_drag` only.
+- play_test uses the real R key event as the assist; STOPAFTER=6 run: 22 parts + 5 units via real input, 0 align/drag failures (full 44-part hand-assembly run not repeated).
+- Not tested: real human feel of turning (right-drag sensitivity 0.012 rad/px is a guess), touch input, browser run of hand mode (engine run only), Q/E roll by real key events.
+- Screenshots: `docs/bench/`.

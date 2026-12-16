@@ -59,6 +59,16 @@ func _drag_to(n: Node3D, target_world: Vector3) -> bool:
 	for i in range(1, 21):
 		await _mouse(from.lerp(to, i / 20.0))
 	await _frames(2)
+	if kit.hand_mode:
+		# a real player turns the piece; the test uses the R assist key (a real key event) and checks the angle
+		var k := InputEventKey.new()
+		k.keycode = KEY_R
+		k.physical_keycode = KEY_R
+		k.pressed = true
+		Input.parse_input_event(k)
+		await _wait(0.45)
+		if kit.align_angle_deg(n) > 1.0:
+			stats["align_fail"] = int(stats.get("align_fail", 0)) + 1
 	await _mouse(to, false)
 	await _wait(0.35)
 	return true

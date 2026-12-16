@@ -60,6 +60,8 @@ var active := false
 var _env: Environment
 var _sun: DirectionalLight3D
 var _floor_mat: StandardMaterial3D
+var bench: Node3D
+var floor_tex: Texture2D
 var _rig: OrbitCamera
 var _kit: Kit
 var _eco: Economy
@@ -120,6 +122,9 @@ func open(painted: bool) -> void:
 	_filter_layer.visible = true
 	_hud.visible = false
 	_tray_board.visible = false
+	if bench != null:
+		bench.visible = false
+		_floor_mat.albedo_texture = null
 	_kit.set_studio(true)
 	_refresh_buttons()
 	_set_backdrop(_bd_i if _unlocked(_bd_i) else 0)
@@ -137,6 +142,10 @@ func close() -> void:
 	_tray_board.visible = true
 	_kit.set_studio(false)
 	_apply_backdrop(0)
+	if bench != null:
+		bench.visible = true
+		_floor_mat.albedo_texture = floor_tex
+		_floor_mat.albedo_color = Color.WHITE
 	_rig.target = _center
 	closed.emit()
 

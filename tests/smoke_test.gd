@@ -42,7 +42,8 @@ func _run() -> void:
 			printerr("FAIL: missing module " + want); ok = false
 
 	# a part dropped far away must NOT snap, one dropped close to its pad spot must
-	var leg := kit.modules.filter(func(m): return m.name == "Front Leg L")[0] as Kit.Mod
+	var legs := kit.modules.filter(func(m): return m.name == "Front Leg L" or m.name == "Leg 1 L")
+	var leg := legs[0] as Kit.Mod
 	var name1: String = leg.part_names[0]
 	var mi := kit.parts[name1] as MeshInstance3D
 	if kit.try_snap(mi):
@@ -59,7 +60,7 @@ func _run() -> void:
 	for k in leg.part_names:
 		if not kit.placed[k]:
 			kit._place(k, false)
-	if leg.unit == null or done_mod[0] != "Front Leg L":
+	if leg.unit == null or done_mod[0] != leg.name:
 		printerr("FAIL: leg did not become a unit"); ok = false
 	if leg.attached:
 		printerr("FAIL: leg attached by itself"); ok = false

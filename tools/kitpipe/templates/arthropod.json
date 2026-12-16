@@ -1,0 +1,74 @@
+{
+ "name": "arthropod",
+ "doc": "Arthropod: pincers/legs are side limbs numbered along the body, tail is a chain on the midline rising from the rear. Rules run top to bottom, first match wins. Variables are per welded island, in body-normalised coordinates: u 0=nose..1=tail, v -1..1 across the body (+ = creature's right), w 0=ground..1=top; c_* = centroid, lo_*/hi_* = extent, span_* = extent size; faces, closed, flat (thinnest bbox side / longest), disc (1 if round, short, closed). {side} becomes L/R from the sign of c_v.",
+ "modules": [
+  {
+   "name": "Tail",
+   "rule": "abs(c_v) < 0.2 and c_u > 0.6 and c_w > 0.4",
+   "connector": "keyed",
+   "order": 7,
+   "limb": false
+  },
+  {
+   "name": "Pincer {side}",
+   "rule": "c_u < 0.38 and abs(c_v) > 0.15",
+   "connector": "axle",
+   "order": 2,
+   "limb": true
+  },
+  {
+   "name": "Leg 1 {side}",
+   "rule": "c_u < 0.58 and abs(c_v) > 0.15 and c_w < 0.55",
+   "connector": "peg",
+   "order": 3,
+   "limb": true
+  },
+  {
+   "name": "Leg 2 {side}",
+   "rule": "c_u < 0.72 and abs(c_v) > 0.15 and c_w < 0.55",
+   "connector": "peg",
+   "order": 4,
+   "limb": true
+  },
+  {
+   "name": "Leg 3 {side}",
+   "rule": "abs(c_v) > 0.15 and c_w < 0.55",
+   "connector": "peg",
+   "order": 5,
+   "limb": true
+  },
+  {
+   "name": "Chassis",
+   "rule": "True",
+   "connector": "root",
+   "order": 1,
+   "limb": false
+  }
+ ],
+ "part_rules": [
+  {
+   "connector": "axle",
+   "rule": "disc == 1"
+  },
+  {
+   "connector": "tabs",
+   "rule": "flat < 0.22"
+  },
+  {
+   "connector": "peg",
+   "rule": "True"
+  }
+ ],
+ "fused_island_faces": 900,
+ "tiny_island_faces": 90,
+ "small_island_vote_faces": 250,
+ "target_parts": [
+  36,
+  44
+ ],
+ "armor_follow_faces": 1000,
+ "max_necks": 14,
+ "neck_min_conf": 0.25,
+ "ring_min_score": 0.68,
+ "armor_ring_reach": 0.11
+}

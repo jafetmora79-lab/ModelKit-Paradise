@@ -2,7 +2,7 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion"]
+const IDS := ["wolf", "rhino", "lion", "scorpion"]
 static var selected := ""
 
 
@@ -11,7 +11,7 @@ static var _pdata := {}
 
 static func pipeline_data(id: String) -> Dictionary:
 	if not _pdata.has(id):
-		_pdata[id] = JSON.parse_string(RhinoKitData.JSON_TEXT if id == "rhino" else LionKitData.JSON_TEXT)
+		_pdata[id] = JSON.parse_string({"rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 	return _pdata[id]
 
 
@@ -23,37 +23,45 @@ static func rhino_module(n: String) -> String:
 	return _pipeline_module("rhino", n)
 
 
+static func scorpion_module(n: String) -> String:
+	return _pipeline_module("scorpion", n)
+
+
 static func _pipeline_module(id: String, n: String) -> String:
 	var m: String = pipeline_data(id)["modules"].get(n, "Chassis")
 	return "Body" if m == "Chassis" else m
 
 
 static func get_def(id: String) -> Dictionary:
-	if id == "lion" or id == "rhino":
+	if id == "lion" or id == "rhino" or id == "scorpion":
 		var kd := pipeline_data(id)
 		var order: Array = ["Body"]
 		for m in kd["assembly_order"]:
 			if m != "Chassis":
 				order.append(m)
-		var lion := id == "lion"
+		var meta: Array = {
+			"lion": ["Sabertooth Lion", 150, 5, "cannon-backed lion with a fused mane", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.0],
+			"rhino": ["Rhino Mech", 250, 20, "heavy armoured rhino", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.2],
+			"scorpion": ["Venomstrike Scorpion", 350, 35, "six legs, twin pincers and a stinger tail", "Chassis", ["Leg_"], "Pincer", ["Tail"], 2.6],
+		}[id]
 		return {
-			"id": id, "price": 150 if lion else 250, "need_followers": 5 if lion else 20,
-			"title": "Sabertooth Lion" if lion else "Rhino Mech",
-			"blurb": ("%d parts - cannon-backed lion with a fused mane" if lion else "%d parts - heavy armoured rhino") % kd["numbers"].size(),
+			"id": id, "price": meta[1], "need_followers": meta[2],
+			"title": meta[0],
+			"blurb": ("%d parts - " + meta[3]) % kd["numbers"].size(),
 			"assembled": "res://assets/kits/%s/%s_blockout.glb" % [id, id], "flat": "res://assets/kits/%s/%s_parts_flat.glb" % [id, id],
 			"markers": JSON.stringify(kd["markers"]), "stickers": "",
 			"module_fn": Callable(KitDefs, id + "_module"),
 			"albedo": "res://assets/kits/%s/%s_albedo.png" % [id, id],
 			"step_order": order, "pad_order": order.slice(1),
 			"paint_steps": [
-				{"name": "Body", "prefix": ["Chassis"]},
-				{"name": "Legs & feet", "prefix": ["Front_Leg", "Hind_Leg"]},
-				{"name": "Head", "prefix": ["Head"]},
-				{"name": "Tail & extras", "prefix": ["Tail", "Top_Mount"]},
+				{"name": "Body", "prefix": [meta[4]]},
+				{"name": "Legs", "prefix": meta[5]},
+				{"name": "Head / claws", "prefix": [meta[6]]},
+				{"name": "Tail & extras", "prefix": meta[7]},
 			],
-			"design": "Sabertooth Lion" if lion else "Rhino Mech",
+			"design": meta[0],
 			"numbers": kd["numbers"], "runners": kd["runners"], "steps": kd["steps"],
-			"stage_center": Vector3(0, 3.0 if lion else 3.2, 0), "stage_dist": 17.0, "finish_dist": 11.5,
+			"stage_center": Vector3(0, meta[8], 0), "stage_dist": 17.0, "finish_dist": 11.5,
 		}
 	return {
 		"id": "wolf", "price": 0, "need_followers": 0, "title": "Wolf Mech", "blurb": "27 parts - a fast, light starter kit",

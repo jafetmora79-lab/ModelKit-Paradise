@@ -23,3 +23,6 @@ Meshy-generated "Sabertooth" lion GLB (`source/meshy/lion.glb`), cut by `tools/k
 
 ## three.js TransformControls
 `tools/region_painter/addons/controls/TransformControls.js` copied from npm package three@0.187.0, MIT licence, (c) three.js authors. Used by `tools/kit_corrector`.
+
+## Scorpion kit - Venomstrike (Meshy-derived)
+Meshy "Mecha Scorpion" GLB supplied by the project owner (source/meshy/scorpion.glb), cut with tools/kitpipe (arthropod template). Check Meshy's plan terms before release.

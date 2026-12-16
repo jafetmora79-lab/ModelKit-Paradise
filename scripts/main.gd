@@ -72,7 +72,7 @@ func _show_menu() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.custom_minimum_size = Vector2(420, 0)
-	box.position = Vector2(-210, -140)
+	box.position = Vector2(-210, -230)
 	box.add_theme_constant_override("separation", 14)
 	_menu.add_child(box)
 	var t := Label.new()
@@ -105,7 +105,7 @@ func _fill_shop() -> void:
 		else:
 			b.text = "%s   -   BUY $%d%s\n%s" % [d["title"], price, ("  (needs %d followers)" % need) if economy.followers < need else "", d["blurb"]]
 			b.modulate = Color(1, 1, 1) if can else Color(1, 1, 1, 0.55)
-		b.custom_minimum_size = Vector2(420, 84)
+		b.custom_minimum_size = Vector2(420, 66)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func():
 			if not economy.has_kit(id):
@@ -275,7 +275,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if kit.try_place_sticker(rig.camera, event.position):
 				_set_status("Stuck on!")
 			else:
-				_set_status("Click the blinking sticker spot on the wolf")
+				_set_status("Click the blinking sticker spot on the model")
 			return
 		if event.pressed:
 			var n := kit.pick(rig.camera, event.position)
@@ -291,7 +291,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				kit.begin_drag(n, rig.camera, event.position)
 				_hover = n
 				_set_status("Holding the %s piece - press H to see where it goes" % kit.module_name_of(n) if n is MeshInstance3D \
-					else "Carrying the %s - drop it on the wolf (H shows where)" % kit.module_name_of(n))
+					else "Carrying the %s - drop it on the model (H shows where)" % kit.module_name_of(n))
 		elif kit.is_dragging():
 			var held := kit.dragged()
 			if kit.end_drag():
@@ -482,7 +482,7 @@ func _refresh_manual() -> void:
 			if kit.sticker_pending():
 				t += "[b]Now:[/b] %s\n" % kit.sticker_label(kit.sticker_done) if not kit.paint_pending() else "after the paint is done\n"
 				if not kit.paint_pending():
-					t += "\n[b]How:[/b] the sticker you hold is shown bottom-left. The camera flies to the spot - [b]click the blinking sticker[/b] on the wolf to stick it on.\n"
+					t += "\n[b]How:[/b] the sticker you hold is shown bottom-left. The camera flies to the spot - [b]click the blinking sticker[/b] on the model to stick it on.\n"
 		if not kit.finish_pending():
 			t += "\n[b]All done![/b] Take a photo to post your build."
 		_manual_label.text = t
@@ -492,9 +492,9 @@ func _refresh_manual() -> void:
 		return
 	t += "Step %d of %d\n\n" % [kit.step_number(), kit.steps().size()]
 	if m.in_place:
-		t += "[b]Build the Body[/b]\n1. Clip these parts off the sprue with the nippers (click them on the tray)\n2. Plug them onto the wolf's frame in the centre\n\n"
+		t += "[b]Build the Body[/b]\n1. Clip these parts off the sprue with the nippers (click them on the tray)\n2. Plug them onto the frame in the centre\n\n"
 	else:
-		t += "[b]Build the %s[/b]\n1. Clip these parts off the sprue (click them on the tray)\n2. Plug them together on its pad\n3. Carry the finished %s to the wolf\n\n" % [m.name, m.name]
+		t += "[b]Build the %s[/b]\n1. Clip these parts off the sprue (click them on the tray)\n2. Plug them together on its pad\n3. Carry the finished %s to the model\n\n" % [m.name, m.name]
 	if def.has("steps"):
 		for st in def["steps"]:
 			if String(st["module"]).replace(" ", "_") == m.name.replace(" ", "_") or (m.in_place and st["module"] == "Chassis"):
@@ -507,7 +507,7 @@ func _refresh_manual() -> void:
 		var mark := "[color=#2a8a3a]OK[/color]" if kit.placed[k] else ("[color=#c7791a]clipped[/color]" if kit.cut[k] else "[color=#777]on sprue[/color]")
 		t += "%s  %s %s\n" % [mark, num, _pretty(k)]
 	if m.complete() and not m.attached:
-		t += "\n[b]Now carry it to the wolf.[/b]"
+		t += "\n[b]Now carry it to the model.[/b]"
 	_manual_label.text = t
 
 
@@ -533,7 +533,7 @@ func _stats_text() -> String:
 
 func _refresh_hud() -> void:
 	_stats_label.text = _stats_text()
-	_progress_label.text = "Parts: %d / %d     Modules on the wolf: %d / %d" % [kit.placed_count(), kit.total(), kit.attached_count(), kit.module_total()]
+	_progress_label.text = "Parts: %d / %d     Modules on the model: %d / %d" % [kit.placed_count(), kit.total(), kit.attached_count(), kit.module_total()]
 	_progress_bar.max_value = maxf(kit.total(), 1)
 	_progress_bar.value = kit.placed_count()
 	_photo_button.disabled = not kit.is_complete() or kit.finish_pending()
@@ -559,7 +559,7 @@ func _on_part_placed(_name: String, _placed: int, _total: int) -> void:
 
 
 func _on_module_completed(module_name: String) -> void:
-	_set_status("%s finished! Drag it onto the wolf (H shows where)." % module_name if module_name != "Body" else "Body finished - now build the other modules and attach them.")
+	_set_status("%s finished! Drag it onto the model (H shows where)." % module_name if module_name != "Body" else "Body finished - now build the other modules and attach them.")
 	_refresh_hud()
 
 

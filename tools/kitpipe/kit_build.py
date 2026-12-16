@@ -459,7 +459,7 @@ for m in cfg["assembly_order"]:
     lines = [f"Clip {', '.join(numbers[p] for p in sorted(ps, key=lambda p: numbers[p]))} from runner {runners[m]}."]
     for c in sorted(inner, key=lambda c: build_idx[c["child"]]):
         lines.append(f"Plug {numbers[c['child']]} into {numbers[c['parent']]} ({ {'peg': 'round peg', 'axle': 'axle pin', 'keyed': 'keyed pin - line up the key', 'tabs': 'two tabs'}.get(c['type'], c['type']) })." if c["validation"]["geometry"] else f"Seat {numbers[c['child']]} flush on {numbers[c['parent']]} (surface fit, no pin).")
-    for c in mc: lines.append(f"Fit the finished {m} onto {numbers[c['parent']]} using {numbers[c['child']]}'s {c['type']} connector." if m != "Chassis" else "")
+    for c in mc: lines.append("" if m == "Chassis" else (f"Fit the finished {m} onto {numbers[c['parent']]} using {numbers[c['child']]}'s {c['type']} connector." if c["validation"]["geometry"] else f"Seat the finished {m} flush on {numbers[c['parent']]} (surface fit, no pin)."))
     steps.append(dict(module=m, runner=runners[m], parts=[name_of[p] for p in ps], text=[x for x in lines if x]))
 kitdata = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={name_of[p]: mod_of[p] for p in P_}, numbers={name_of[p]: numbers[p] for p in P_}, runners={m: dict(r, parts=[name_of[p] for p in P_ if mod_of[p] == m]) for m, r in runner_rects.items()},
                assembly_order=cfg["assembly_order"], steps=steps, markers=markers)

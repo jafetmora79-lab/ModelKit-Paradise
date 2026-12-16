@@ -19,7 +19,7 @@ signal kit_completed
 
 const SNAP_DISTANCE := 0.9       # world units: release this close to snap
 const SNAP_SCREEN_PX := 70.0     # ...or this close on screen (depth is forgiven)...
-const SNAP_FAR := 9.0            # ...as long as the real distance is under this
+const SNAP_FAR := 14.0           # ...as long as the real distance is under this
 const SNAP_FAR_UNIT := 26.0      # carried modules sit on a pad far in front of the wolf, so forgive much more depth
 const GHOST_DISTANCE := 2.5      # preview the target when this close
 const MIN_PICK_SIZE := 0.25      # thin plates still get a grabbable box
@@ -269,7 +269,7 @@ func _update_label(m: Mod) -> void:
 		m.label.text = "%s\nDONE" % m.name
 		m.label.modulate = Color(0.5, 1.0, 0.6)
 	elif m.complete():
-		m.label.text = "%s\nCARRY TO WOLF" % m.name
+		m.label.text = "%s\nCARRY TO MODEL" % m.name
 		m.label.modulate = Color(1.0, 0.85, 0.3)
 	else:
 		m.label.text = "%s\n%d / %d" % [m.name, m.placed_count, m.part_names.size()]
@@ -360,8 +360,8 @@ func final_distance(mi: MeshInstance3D) -> float:
 func describe_target(n: Node3D) -> String:
 	if n is MeshInstance3D:
 		var m := mod_of[String(n.name)] as Mod
-		return "on the wolf's body (see the cyan ghost)" if m.in_place else "on the %s pad (cyan ghost)" % m.name
-	return "onto the wolf - the %s part is highlighted on the blueprint" % _mod_of_unit(n).name
+		return "on the body (see the cyan ghost)" if m.in_place else "on the %s pad (cyan ghost)" % m.name
+	return "onto the model - the %s part is highlighted on the blueprint" % _mod_of_unit(n).name
 
 
 func module_name_of(n: Node3D) -> String:
@@ -538,6 +538,8 @@ func _place(key: String, animate: bool) -> void:
 	placed[key] = true
 	_free_gates(key)
 	cut[key] = true
+	if _num_labels.has(key):
+		(_num_labels[key] as Label3D).visible = false   # also for parts placed by auto-build
 	mi.material_overlay = null
 	var body := mi.get_node_or_null("PickBody")
 	if body:
@@ -615,6 +617,9 @@ func _attach_done(m: Mod) -> void:
 	if is_complete():
 		if _reference:
 			_reference.visible = false
+		for mm in modules:
+			if mm.label != null:
+				mm.label.visible = false   # pad labels are no longer needed (and "Body DONE" floated over the finished model)
 		_paint_refresh()
 		kit_completed.emit()
 
@@ -1126,14 +1131,10 @@ func _paint_refresh() -> void:
 		var mi := parts[k] as MeshInstance3D
 		var b := mi.get_node_or_null("PaintBody")
 		if want and b == null:
-			var aabb := mi.get_aabb()
 			var body := StaticBody3D.new()
 			body.name = "PaintBody"
 			var shape := CollisionShape3D.new()
-			var box := BoxShape3D.new()
-			box.size = aabb.size.max(Vector3(0.2, 0.2, 0.2))
-			shape.shape = box
-			shape.position = aabb.get_center()
+			shape.shape = mi.mesh.create_trimesh_shape()     # the real surface, so a sweep only hits what is actually visible (AABB boxes made inner/small parts unreachable)
 			body.add_child(shape)
 			mi.add_child(body)
 		elif not want and b != null:

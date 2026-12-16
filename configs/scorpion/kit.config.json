@@ -1,10 +1,17 @@
 {
- "manual_correction": null,
+ "manual_correction": {
+  "seconds": 480,
+  "actions": 2,
+  "note": "estimated wall time (inspection + authoring) of 2 joint overrides, JSON written by hand, NOT recorded by the corrector GUI; no effect on geometry (axle: no_wall_hit, stinger keyed: gap too large)"
+ },
  "template": "arthropod",
  "forward": "-x",
  "source": "scorpion.glb",
  "sha256": "d3b7184927e10635c13e382388c29cc982260992c1f80a5113ff2cbeb64189e8",
  "target_parts": null,
+ "snap_only": [
+  "Leg_2_R_Group_01"
+ ],
  "assign": {},
  "merge": {},
  "resolved": [],
@@ -1170,7 +1177,44 @@
    "faces": 1
   }
  },
- "corrections": {},
+ "corrections": {
+  "assign": {},
+  "plane_cuts": [],
+  "joints": [
+   {
+    "parent": 1,
+    "child": 15,
+    "type": "axle",
+    "pos": [
+     -0.274,
+     0.183,
+     -0.17
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 0.014
+   },
+   {
+    "parent": 4001,
+    "child": 63,
+    "type": "keyed",
+    "pos": [
+     0.162,
+     -0.001,
+     0.071
+    ],
+    "axis": [
+     -0.27,
+     0.0,
+     0.96
+    ],
+    "radius": 0.0115
+   }
+  ]
+ },
  "modules": {
   "Pincer L": {
    "root": 1001,
@@ -2289,7 +2333,7 @@
     "flat": 0.397,
     "disc": 0.0
    },
-   "connector": "peg",
+   "connector": "keyed",
    "parent": 4001
   },
   "67": {
@@ -2549,8 +2593,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "module",
-   "clearance": 2.66
+   "kind": "module"
   },
   {
    "parent": 1001,
@@ -2570,8 +2613,7 @@
    "length": 0.0333,
    "confidence": 1.0,
    "notes": [],
-   "kind": "part",
-   "clearance": 0.61
+   "kind": "part"
   },
   {
    "parent": 2,
@@ -2593,32 +2635,30 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "module",
-   "clearance": 2.7
+   "kind": "module"
   },
   {
    "parent": 1,
    "child": 15,
    "type": "axle",
    "pos": [
-    -0.2744,
-    0.1831,
-    -0.1704
+    -0.274,
+    0.183,
+    -0.17
    ],
    "axis": [
-    -0.9864,
-    -0.1357,
-    -0.093
+    0,
+    0,
+    1
    ],
-   "radius": 0.0102,
-   "length": 0.1144,
-   "confidence": 0.78,
+   "radius": 0.014,
+   "length": 0.0364,
+   "confidence": 1.0,
    "notes": [],
    "kind": "part",
-   "source": "ring",
+   "source": "manual",
    "ring_island": 45,
-   "ring_score": 0.56,
-   "clearance": 0.92
+   "ring_score": 0.56
   },
   {
    "parent": 1,
@@ -2636,15 +2676,12 @@
    ],
    "radius": 0.0146,
    "length": 0.0923,
-   "confidence": 0.63,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
+   "confidence": 0.9,
+   "notes": [],
    "kind": "part",
    "source": "ring",
    "ring_island": 38,
-   "ring_score": 0.794,
-   "clearance": 0.45
+   "ring_score": 0.794
   },
   {
    "parent": 2,
@@ -2662,13 +2699,11 @@
    ],
    "radius": 0.0172,
    "length": 0.0516,
-   "confidence": 0.42,
+   "confidence": 0.6,
    "notes": [
-    "tiny contact patch",
-    "little wall around connector (may break the surface)"
+    "tiny contact patch"
    ],
-   "kind": "part",
-   "clearance": 0.15
+   "kind": "part"
   },
   {
    "parent": 10,
@@ -2686,13 +2721,11 @@
    ],
    "radius": 0.0178,
    "length": 0.0535,
-   "confidence": 0.42,
+   "confidence": 0.6,
    "notes": [
-    "contact is not planar (axis uncertain)",
-    "little wall around connector (may break the surface)"
+    "contact is not planar (axis uncertain)"
    ],
-   "kind": "part",
-   "clearance": 0.03
+   "kind": "part"
   },
   {
    "parent": 2,
@@ -2714,8 +2747,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 2.41
+   "kind": "part"
   },
   {
    "parent": 10,
@@ -2733,12 +2765,9 @@
    ],
    "radius": 0.0162,
    "length": 0.0487,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "module",
-   "clearance": 0.09
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "module"
   },
   {
    "parent": 4,
@@ -2756,13 +2785,11 @@
    ],
    "radius": 0.0165,
    "length": 0.0494,
-   "confidence": 0.42,
+   "confidence": 0.6,
    "notes": [
-    "contact is not planar (axis uncertain)",
-    "little wall around connector (may break the surface)"
+    "contact is not planar (axis uncertain)"
    ],
-   "kind": "part",
-   "clearance": 0.04
+   "kind": "part"
   },
   {
    "parent": 4,
@@ -2782,8 +2809,7 @@
    "length": 0.0322,
    "confidence": 1.0,
    "notes": [],
-   "kind": "part",
-   "clearance": 0.69
+   "kind": "part"
   },
   {
    "parent": 4,
@@ -2801,12 +2827,9 @@
    ],
    "radius": 0.0165,
    "length": 0.0494,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.33
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 11,
@@ -2826,8 +2849,7 @@
    "length": 0.0166,
    "confidence": 1.0,
    "notes": [],
-   "kind": "part",
-   "clearance": 1.04
+   "kind": "part"
   },
   {
    "parent": 4000,
@@ -2845,13 +2867,11 @@
    ],
    "radius": 0.0055,
    "length": 0.0166,
-   "confidence": 0.42,
+   "confidence": 0.6,
    "notes": [
-    "contact is not planar (axis uncertain)",
-    "little wall around connector (may break the surface)"
+    "contact is not planar (axis uncertain)"
    ],
-   "kind": "part",
-   "clearance": 0.47
+   "kind": "part"
   },
   {
    "parent": 4000,
@@ -2873,31 +2893,28 @@
    "notes": [
     "contact is not planar (axis uncertain)"
    ],
-   "kind": "part",
-   "clearance": 2.0
+   "kind": "part"
   },
   {
    "parent": 4001,
    "child": 63,
-   "type": "peg",
+   "type": "keyed",
    "pos": [
-    0.1624,
-    -0.0011,
-    0.0715
+    0.162,
+    -0.001,
+    0.071
    ],
    "axis": [
-    -0.274,
-    0.0006,
-    0.9617
+    -0.27,
+    0.0,
+    0.96
    ],
-   "radius": 0.0101,
-   "length": 0.0304,
-   "confidence": 0.2,
-   "notes": [
-    "parts do not touch: connector guessed between centres"
-   ],
+   "radius": 0.0115,
+   "length": 0.0299,
+   "confidence": 1.0,
+   "notes": [],
    "kind": "part",
-   "clearance": 4.03
+   "source": "manual"
   },
   {
    "parent": 2,
@@ -2915,12 +2932,9 @@
    ],
    "radius": 0.0148,
    "length": 0.0443,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "module",
-   "clearance": 0.01
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "module"
   },
   {
    "parent": 26,
@@ -2938,12 +2952,9 @@
    ],
    "radius": 0.0148,
    "length": 0.0443,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.24
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 26,
@@ -2963,8 +2974,7 @@
    "length": 0.0267,
    "confidence": 1.0,
    "notes": [],
-   "kind": "part",
-   "clearance": 0.71
+   "kind": "part"
   },
   {
    "parent": 26,
@@ -2986,8 +2996,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 0.22
+   "kind": "part"
   },
   {
    "parent": 10,
@@ -3005,12 +3014,9 @@
    ],
    "radius": 0.0112,
    "length": 0.0337,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "module",
-   "clearance": 0.1
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "module"
   },
   {
    "parent": 67,
@@ -3032,8 +3038,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 1.04
+   "kind": "part"
   },
   {
    "parent": 6,
@@ -3051,12 +3056,9 @@
    ],
    "radius": 0.0178,
    "length": 0.0533,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.29
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 67,
@@ -3078,8 +3080,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 0.48
+   "kind": "part"
   },
   {
    "parent": 2,
@@ -3099,8 +3100,7 @@
    "length": 0.0538,
    "confidence": 1.0,
    "notes": [],
-   "kind": "module",
-   "clearance": 0.85
+   "kind": "module"
   },
   {
    "parent": 24,
@@ -3118,12 +3118,9 @@
    ],
    "radius": 0.0162,
    "length": 0.0487,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.09
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 8,
@@ -3141,13 +3138,11 @@
    ],
    "radius": 0.0162,
    "length": 0.0487,
-   "confidence": 0.42,
+   "confidence": 0.6,
    "notes": [
-    "contact is not planar (axis uncertain)",
-    "little wall around connector (may break the surface)"
+    "contact is not planar (axis uncertain)"
    ],
-   "kind": "part",
-   "clearance": 0.11
+   "kind": "part"
   },
   {
    "parent": 24,
@@ -3169,8 +3164,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 0.85
+   "kind": "part"
   },
   {
    "parent": 10,
@@ -3188,12 +3182,9 @@
    ],
    "radius": 0.0198,
    "length": 0.0593,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "module",
-   "clearance": 0.03
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "module"
   },
   {
    "parent": 21,
@@ -3211,12 +3202,9 @@
    ],
    "radius": 0.0104,
    "length": 0.0313,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.05
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 21,
@@ -3234,12 +3222,9 @@
    ],
    "radius": 0.0189,
    "length": 0.0568,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.07
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 21,
@@ -3261,8 +3246,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 0.83
+   "kind": "part"
   },
   {
    "parent": 2,
@@ -3280,15 +3264,12 @@
    ],
    "radius": 0.0127,
    "length": 0.1179,
-   "confidence": 0.64,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
+   "confidence": 0.91,
+   "notes": [],
    "kind": "module",
    "source": "ring",
    "ring_island": 34,
-   "ring_score": 0.824,
-   "clearance": 0.06
+   "ring_score": 0.824
   },
   {
    "parent": 20,
@@ -3306,12 +3287,9 @@
    ],
    "radius": 0.0148,
    "length": 0.0443,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.32
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 20,
@@ -3331,8 +3309,7 @@
    "length": 0.0402,
    "confidence": 1.0,
    "notes": [],
-   "kind": "part",
-   "clearance": 0.75
+   "kind": "part"
   },
   {
    "parent": 17,
@@ -3350,12 +3327,9 @@
    ],
    "radius": 0.0148,
    "length": 0.0443,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.34
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 20,
@@ -3377,8 +3351,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 0.48
+   "kind": "part"
   },
   {
    "parent": 2,
@@ -3396,15 +3369,12 @@
    ],
    "radius": 0.0139,
    "length": 0.4238,
-   "confidence": 0.54,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
+   "confidence": 0.77,
+   "notes": [],
    "kind": "module",
    "source": "ring",
    "ring_island": 33,
-   "ring_score": 0.545,
-   "clearance": 0.47
+   "ring_score": 0.545
   },
   {
    "parent": 23,
@@ -3422,12 +3392,9 @@
    ],
    "radius": 0.0154,
    "length": 0.0461,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.41
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 18,
@@ -3445,12 +3412,9 @@
    ],
    "radius": 0.0154,
    "length": 0.0461,
-   "confidence": 0.7,
-   "notes": [
-    "little wall around connector (may break the surface)"
-   ],
-   "kind": "part",
-   "clearance": 0.31
+   "confidence": 1.0,
+   "notes": [],
+   "kind": "part"
   },
   {
    "parent": 23,
@@ -3472,8 +3436,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 0.69
+   "kind": "part"
   },
   {
    "parent": 23,
@@ -3495,8 +3458,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 2.07
+   "kind": "part"
   },
   {
    "parent": 119,
@@ -3518,8 +3480,7 @@
    "notes": [
     "parts do not touch: connector guessed between centres"
    ],
-   "kind": "part",
-   "clearance": 2.08
+   "kind": "part"
   }
  ],
  "flags": [
@@ -3652,59 +3613,6 @@
    ]
   }
  ],
- "timings_s": {
-  "load+weld": 0.1,
-  "cuts": 5.5,
-  "exploded": 3.1,
-  "connectors": 5.6,
-  "total": 14.3
- },
- "part_numbers": {
-  "1000": 33,
-  "1001": 32,
-  "1": 36,
-  "2": 4,
-  "4000": 38,
-  "4001": 37,
-  "4": 44,
-  "5": 10,
-  "6": 30,
-  "7": 31,
-  "8": 20,
-  "9": 39,
-  "10": 1,
-  "11": 40,
-  "12": 3,
-  "13": 26,
-  "14": 43,
-  "15": 34,
-  "16": 2,
-  "17": 6,
-  "18": 15,
-  "19": 35,
-  "20": 7,
-  "21": 27,
-  "22": 25,
-  "23": 17,
-  "24": 23,
-  "26": 12,
-  "32": 11,
-  "36": 41,
-  "37": 8,
-  "41": 21,
-  "42": 5,
-  "49": 18,
-  "63": 42,
-  "67": 29,
-  "109": 9,
-  "110": 13,
-  "111": 14,
-  "118": 22,
-  "119": 16,
-  "120": 24,
-  "121": 28,
-  "138": 19
- },
  "build": {
   "connections": [
    {
@@ -3838,12 +3746,11 @@
     "child": "Pincer_R_Block_01",
     "kind": "part",
     "type": "axle",
-    "source": "ring",
+    "source": "manual",
     "moved_from_contact": 0.0,
-    "radius_pct_diag": 0.74,
+    "radius_pct_diag": 1.01,
     "fail_reasons": {
-     "gap": 716,
-     "no_wall_hit": 25
+     "no_wall_hit": 100
     },
     "anchored": false,
     "wall_gap_over_r": null,
@@ -3856,12 +3763,12 @@
     "exterior_safe": false,
     "joint_kind": "hinge",
     "axis_believable": true,
-    "axis_vs_link_cos": 0.53,
-    "path_blocked_fraction": 0.17,
+    "axis_vs_link_cos": 0.21,
+    "path_blocked_fraction": 0.01,
     "path_blockers": {
-     "Pincer_R_Group_01": 81
+     "Pincer_R_Group_01": 7
     },
-    "path_free": false,
+    "path_free": true,
     "geometry": false,
     "valid": false
    },
@@ -4948,14 +4855,14 @@
     "parent": "Tail_Block_01",
     "child": "Tail_Group_01",
     "kind": "part",
-    "type": "peg",
-    "source": "contact",
+    "type": "keyed",
+    "source": "manual",
     "moved_from_contact": 0.0,
-    "radius_pct_diag": 0.73,
+    "radius_pct_diag": 0.83,
     "fail_reasons": {
-     "no_wall_hit": 198,
-     "gap": 853,
-     "gap_visible": 127
+     "no_wall_hit": 174,
+     "gap": 1007,
+     "gap_visible": 212
     },
     "anchored": false,
     "wall_gap_over_r": null,
@@ -5091,21 +4998,18 @@
   },
   "timings_s": {
    "load": 0.3,
-   "parts+caps": 3.4,
-   "validate+connectors": 9.0,
-   "join": 0.5,
+   "parts+caps": 3.7,
+   "validate+connectors": 8.6,
+   "join": 0.4,
    "export parts": 0.3,
-   "export game": 0.3
+   "export game": 0.4
   },
   "counts": {
    "parts": 44,
    "connectors": 43,
    "valid": 9,
    "with_geometry": 15,
-   "path_blocked": 14
+   "path_blocked": 13
   }
- },
- "snap_only": [
-  "Leg_2_R_Group_01"
- ]
+ }
 }

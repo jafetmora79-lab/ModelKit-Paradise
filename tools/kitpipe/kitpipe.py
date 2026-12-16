@@ -448,7 +448,7 @@ def classify(work, template, forward=None):
     modinfo = {m: dict(root=root[m], parts=ps, order=order_of.get(m, 1), connector=ctype_of.get(m, "root")) for m, ps in mods.items()}
     flags = [dict(island=d["id"], faces=d["faces"], reason="fused island, no reliable neck found - template cut or Region Painter") for d in an["islands"] if d["faces"] > tpl["fused_island_faces"] and "parent_island" not in d and "cut_of" not in d and str(d["id"]) not in cfg.get("resolved", [])]
     flags += [dict(island=i, faces=0, reason=f"auto-cut at {len(c)} necks (confidence {[x['confidence'] for x in c]}) - review in preview") for i, c in necks.items() if c]
-    cfg_out = dict(manual_correction=cfg.get("manual_correction"), template=tpl_name, forward=fr["forward"], source=an["source"], sha256=an["sha256"], target_parts=cfg.get("target_parts"),
+    cfg_out = dict(manual_correction=cfg.get("manual_correction"), template=tpl_name, forward=fr["forward"], source=an["source"], sha256=an["sha256"], target_parts=cfg.get("target_parts"), snap_only=cfg.get("snap_only", []),
                    assign=cfg.get("assign", {}), merge={str(k): v for k, v in merge.items()}, resolved=cfg.get("resolved", []), regions=cfg.get("regions"), approved_connectors=cfg.get("approved_connectors", {}),
                    necks={str(i): c for i, c in necks.items()}, island_info={str(i): dict(c=I[i]["c"], faces=I[i]["faces"]) for i in I}, corrections=corr, modules=modinfo, parts={str(p): v for p, v in pv.items()}, connectors=conns, flags=flags,
                    assembly_order=[m for m, _ in sorted(modinfo.items(), key=lambda kv: kv[1]["order"])],

@@ -54,6 +54,7 @@ var _busy := false
 var _sel_id := 0
 var _noted: Dictionary = {}          # module names already announced
 var _flash := 0.0
+var _no_assist := false             # after R the alignment help stays off until the player touches the piece again
 var _start_xf: Dictionary = {}       # PhysObj -> pose it had when focused assembly arranged it (R returns there)
 var _hint: Label
 var _mats: Dictionary = {}
@@ -294,7 +295,9 @@ func _judge(dt: float) -> void:
 		return
 	state = "green" if ang <= (12.0 if strict else 32.0) and best_d < (25.0 if strict else 55.0) and apart < (0.6 if strict else 1.8) else "yellow"
 	# gentle help only once it is already nearly right: turn about the connector, never from far off
-	if not strict and _spin_on == null and ang < 45.0 and ang > 0.5 and best_d < 110.0:
+	if _drag or _spin_on != null:
+		_no_assist = false
+	if not strict and not _no_assist and _spin_on == null and ang < 45.0 and ang > 0.5 and best_d < 110.0:
 		var q := (fb.basis.orthonormalized() * fa.basis.orthonormalized().inverse()).get_rotation_quaternion()
 		spin(mover, Basis(Quaternion.IDENTITY.slerp(q, 1.0 - exp(-4.0 * dt))), pa)
 	# depth and a gentle sideways pull are solved for the player while dragging: screen aim is enough
@@ -512,12 +515,14 @@ func reset_active() -> void:
 	if not _usable(o) or _busy or not _start_xf.has(o):
 		return
 	_drag = false
+	_no_assist = true
 	var from := o.global_transform
 	var to: Transform3D = _start_xf[o]
-	var tw := create_tween()
+	# held bodies are frozen: only physics-tick writes stick; the start pose is known good, so no collision blocking
+	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tw.tween_method(func(t: float):
 		if is_instance_valid(o):
-			wb.place_checked(o, from.interpolate_with(to, t)), 0.0, 1.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			o.global_transform = from.interpolate_with(to, t), 0.0, 1.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	wb.say("Piece reset to where it started")
 
 
@@ -536,6 +541,7 @@ func _keys(dt: float) -> void:
 		h = 0
 		v = 0
 	if h != 0 or v != 0 or roll != 0:
+		_no_assist = false
 		var r := Basis(cam.y.normalized(), h * 2.0 * dt) * Basis(cam.x.normalized(), v * 2.0 * dt) * Basis(cam.z.normalized(), roll * 2.0 * dt)
 		spin(o, r)
 

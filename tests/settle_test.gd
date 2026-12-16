@@ -54,6 +54,7 @@ func _run() -> void:
 	var upright := 0
 	for o in parts:
 		var g := lowest(o) - Workbench.FLOOR_Y
+		print("GAP %.3f %s sz %s mass %.3f %s" % [g, o.uid, wb._bounds_of(o).size, o.mass, o.get_children().filter(func(c): return c is CollisionShape3D).map(func(c): return c.shape.get_class() + str(c.shape.size if c.shape is BoxShape3D else ""))])
 		worst_gap = maxf(worst_gap, g)
 		worst_pen = minf(worst_pen, g)
 		var dims: Vector3 = wb._bounds_of(o).size

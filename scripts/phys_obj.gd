@@ -47,19 +47,25 @@ func add_box(center: Vector3, size: Vector3, basis_ := Basis.IDENTITY) -> Collis
 	var cs := CollisionShape3D.new()
 	var b := BoxShape3D.new()
 	b.size = Vector3(maxf(size.x, 0.16), maxf(size.y, 0.16), maxf(size.z, 0.16))
+	b.margin = MARGIN
 	cs.shape = b
 	cs.transform = Transform3D(basis_, center)
 	add_child(cs)
 	return cs
 
 
-## Simplified convex hull of a mesh; very thin pieces get a box instead so they cannot slip through the bench.
+## Convex hull of the visible mesh. Collision margin is cut from the engine default (0.04, a visible gap in these units),
+## and tiny pieces keep their true hull (no inflated minimum box) so they rest on their real surface.
+const MARGIN := 0.004
+
+
 func add_hull(mesh: Mesh, xf: Transform3D) -> CollisionShape3D:
-	var bb := mesh.get_aabb()
-	if minf(bb.size.x, minf(bb.size.y, bb.size.z)) < 0.16:
-		return add_box(xf * bb.get_center(), bb.size, xf.basis)
 	var cs := CollisionShape3D.new()
-	cs.shape = mesh.create_convex_shape(true, true)
+	var bb := mesh.get_aabb()
+	var small := minf(bb.size.x, minf(bb.size.y, bb.size.z)) < 0.16
+	var shape := mesh.create_convex_shape(true, false)
+	shape.margin = MARGIN
+	cs.shape = shape
 	cs.transform = xf
 	add_child(cs)
 	return cs

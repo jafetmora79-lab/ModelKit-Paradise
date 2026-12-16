@@ -13,6 +13,7 @@ static func pipeline_data(id: String) -> Dictionary:
 	if not _pdata.has(id):
 		_pdata[id] = JSON.parse_string({"rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
 			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+		PartMerge.apply(id, _pdata[id])
 	return _pdata[id]
 
 

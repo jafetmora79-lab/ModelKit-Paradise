@@ -2522,11 +2522,13 @@ func load_save() -> bool:
 			_place(r, d["runners"][rn])
 	var n := 0
 	for c in d.get("clusters", []):
+		var live: Array = (c["m"] as Array).filter(func(k): return kit.parts.has(k))     # parts merged since the save are gone
+		if live.is_empty():
+			continue
 		var o := _make_cluster("s%d" % n, Vector3(c["c"][0], c["c"][1], c["c"][2]), Kit._xf_from(c["xf"]))
 		n += 1
-		for k in c["m"]:
-			if kit.parts.has(k):
-				_add_member(o, k)
+		for k in live:
+			_add_member(o, k)
 		if c.get("boxed", false):
 			o.set_meta("boxed", true)
 	_build_time = float(d.get("time", 0.0))

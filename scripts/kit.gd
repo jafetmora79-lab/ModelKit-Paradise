@@ -156,19 +156,31 @@ func setup(assembled_scene: PackedScene, flat_scene: PackedScene, tray_anchor: V
 		tray_bounds = AABB(tray_anchor, tb.size)
 
 	# 3. Parts: reparent under the kit (keeping pose), add pick boxes.
+	var absorbed := PartMerge.map_for(String(def.get("id", "")))      # tiny decorative parts live inside their neighbour
+	var absorbed_mi := {}
+	for mi in flat:
+		if absorbed.has(String(mi.name)):
+			absorbed_mi[String(mi.name)] = mi
 	for mi in flat:
 		var key := String(mi.name)
+		if absorbed.has(key):
+			continue
 		if not targets.has(key):
 			push_warning("Kit: part '%s' is on the tray but not in the assembly - skipped" % key)
 			continue
 		mi.reparent(self, true)
 		if flat_layout:
 			mi.global_transform = _flat_pose(mi, tray_anchor, def["layout"][key])
+		var kids := absorbed.keys().filter(func(c): return absorbed[c] == key and absorbed_mi.has(c) and targets.has(c))
+		if not kids.is_empty():
+			mi.mesh = _merged_mesh(mi.mesh, kids.map(func(c): return [(absorbed_mi[c] as MeshInstance3D).mesh, (targets[key] as Transform3D).affine_inverse() * (targets[c] as Transform3D)]))
 		_apply_albedo(mi)
 		parts[key] = mi
 		placed[key] = false
 		tray_xf[key] = mi.global_transform
 		_add_pick_body(mi)
+	for c in absorbed:
+		targets.erase(c)
 	tray.queue_free()
 	if flat_layout:
 		var bb := AABB()
@@ -190,6 +202,40 @@ func setup(assembled_scene: PackedScene, flat_scene: PackedScene, tray_anchor: V
 	_ghost.material_override = _hi_mat
 	_ghost.visible = false
 	add_child(_ghost)
+
+
+## The part's own surfaces plus the absorbed parts' surfaces moved into its local space: geometry, UVs, normals and
+## materials are copied untouched, only positions/normals are re-expressed relative to the new owner.
+static func _merged_mesh(base: Mesh, extra: Array) -> ArrayMesh:
+	var am := ArrayMesh.new()
+	var sources := [[base, Transform3D.IDENTITY]] + extra
+	for src in sources:
+		var m: Mesh = src[0]
+		var xf: Transform3D = src[1]
+		var nb := xf.basis.inverse().transposed()
+		for s in m.get_surface_count():
+			var arr := m.surface_get_arrays(s)
+			if xf != Transform3D.IDENTITY:
+				var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				for i in v.size():
+					v[i] = xf * v[i]
+				arr[Mesh.ARRAY_VERTEX] = v
+				if arr[Mesh.ARRAY_NORMAL] != null:
+					var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+					for i in n.size():
+						n[i] = (nb * n[i]).normalized()
+					arr[Mesh.ARRAY_NORMAL] = n
+				if arr[Mesh.ARRAY_TANGENT] != null:
+					var tg: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT]
+					for i in range(0, tg.size(), 4):
+						var tv := (xf.basis * Vector3(tg[i], tg[i + 1], tg[i + 2])).normalized()
+						tg[i] = tv.x
+						tg[i + 1] = tv.y
+						tg[i + 2] = tv.z
+					arr[Mesh.ARRAY_TANGENT] = tg
+			am.add_surface_from_arrays(m.surface_get_primitive_type(s), arr)
+			am.surface_set_material(am.get_surface_count() - 1, m.surface_get_material(s))
+	return am
 
 
 var _albedo_tex: Texture2D

@@ -110,7 +110,7 @@ func _build_props() -> void:
 		_slab(tray, Color(0.3, 0.33, 0.4), Vector3(c.x + sx * (w / 2 - 0.15), 0.3, c.z), Vector3(0.3, 0.4, d))
 	_sign("PREPARED PARTS", Vector3(c.x, 0.06, c.z - d / 2 - 1.0), 0.016)
 	_sign("RUNNER MAT", Vector3(mat_rect.position.x + mat_rect.size.x / 2.0, 0.07, mat_rect.position.y - 0.9), 0.016)
-	_sign("BUILD PADS", Vector3(4, 0.06, -12.8), 0.016)
+	_sign("ASSEMBLY AREA", Vector3(4, 0.06, -12.8), 0.016)
 	_sign("MODEL STAND", Vector3(0, 0.06, -3.4), 0.016)
 	_sign("KIT BOX", Vector3(box_origin.x, 0.06, box_origin.z - 8.0), 0.016)
 	# model stand: a low display base under the stage

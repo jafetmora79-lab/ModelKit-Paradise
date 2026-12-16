@@ -279,6 +279,8 @@ func _build_modules() -> void:
 		var w := maxf(m.size.x, 2.5) + PAD_GAP
 		m.pad_pos = Vector3(pads_center.x + total_w / 2.0 - (cum + w / 2.0), m.size.y / 2.0 + 0.25, PAD_Z)
 		cum += w
+		if workflow:
+			continue   # physical workflow: no pads or floating labels, sub-assemblies are built on the bare table
 		var pad := MeshInstance3D.new()
 		var pb := BoxMesh.new()
 		pb.size = Vector3(w - 0.4, 0.12, maxf(m.size.z, 2.0) + 1.0)
@@ -294,7 +296,8 @@ func _build_modules() -> void:
 	for m in modules:
 		if m.in_place:
 			m.pad_pos = m.center
-			_make_label(m, m.center + Vector3(0, m.size.y / 2.0 + 3.5, 0))
+			if not workflow:
+				_make_label(m, m.center + Vector3(0, m.size.y / 2.0 + 3.5, 0))
 	for m in modules:
 		_update_label(m)
 

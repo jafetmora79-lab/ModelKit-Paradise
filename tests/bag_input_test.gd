@@ -111,7 +111,11 @@ func _run() -> void:
 		# the drag followed the mouse: more movement, more tear
 		var far := cam.unproject_position(bn.to_global(Vector3(w / 2.0 + 0.5, 0.2, h - 0.5)))
 		btn(MOUSE_BUTTON_LEFT, true, s0)
+		var bag_obj: PhysObj = wb._objs["bag0"]
+		var bag_at := bag_obj.global_position
 		await move(far, MOUSE_BUTTON_MASK_LEFT, 16)
+		await move(far + Vector2(0, -160), MOUSE_BUTTON_MASK_LEFT, 12)      # keep dragging after the seam is torn through
+		check(wb._held == null and bag_obj.global_position.distance_to(bag_at) < 0.05, "overshooting a finished tear does not carry the bag")
 		btn(MOUSE_BUTTON_LEFT, false, pos)
 		await wait(0.8)
 		check(box.bag_state[0] == "torn", "a full drag along the seam opens the bag (%s)" % box.bag_state[0])

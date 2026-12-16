@@ -1786,6 +1786,8 @@ func input(event: InputEvent) -> bool:
 			rig.target += (-right * event.relative.x + fwd * event.relative.y) * k
 			rig.target.x = clampf(rig.target.x, -HALF_X, HALF_X)
 			rig.target.z = clampf(rig.target.z, -HALF_Z, HALF_Z)
+		elif _held == null and _press.has("done"):
+			pass                                  # a finished tear owns this press until release: no carrying the bag
 		elif _held == null and (_press.has("tear") or _press.has("slide")) and _bag_gesture_move(event.position):
 			pass
 		elif _held == null and not _press.is_empty() and event.position.distance_to(_press["at"]) > (12.0 if (_press["obj"] as PhysObj).kind == "bag" else 5.0):

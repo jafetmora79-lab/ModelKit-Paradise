@@ -345,3 +345,6 @@ Not done / not verified: bag-specific collision boxes, per-material profiles, co
 
 ### Box carry height
 Dragging the box (or tray) used the small-part hold height (+3 units), so it hovered in the air while carried. Now box/tray are carried at +0.4 above the desk (wheel cannot lift the box higher than that floor). Release still snaps it to the desk. Headless probe: held y 0.47 (was 3.07), released y 0.07, wolf+rhino smoke PASS. Not tested with real mouse play.
+
+### Bag tear input ownership
+Cause: when a tear reached 100%, `_bag_gesture_move` erased `tear` and set `done`, but the mouse-motion dispatch only skipped the pick-up branch while `tear`/`slide` existed, so continued dragging fell through to `_pick_up` and carried the bag mid-press. Fix: a press with `done` is swallowed until release (motion ignored); a new press is needed to move the bag or pull a runner. `bag_input_test` now overshoots a finished tear and checks the bag does not move (PASS). Note: `R resets orientation` in that test fails with or without this change (pair-mode, not investigated).

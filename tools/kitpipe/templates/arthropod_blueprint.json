@@ -1,0 +1,60 @@
+{
+ "name": "lobster_v2",
+ "note": "Anatomical construction template (stations / fractions, not coordinates of one model). Used by tools/kitpipe/blueprint.py.",
+ "length_axis": "z",
+ "lateral_axis": "x",
+ "limb_min_faces": 700,
+ "claw_from": 0.8,
+ "own_part_min_faces": 600,
+ "mount_name": "Antenna",
+ "touch_frac": 0.0045,
+ "peg": {
+  "frac": 0.55,
+  "min": 0.006,
+  "max": 0.02,
+  "length": 0.03,
+  "clear": 0.0012,
+  "wall": 0.004
+ },
+ "chassis": {
+  "stations": [
+   0.115,
+   0.208,
+   0.3,
+   0.43,
+   0.77
+  ],
+  "snap": 0.03,
+  "names": [
+   "Chassis_Telson",
+   "Chassis_Abdomen_4",
+   "Chassis_Abdomen_3",
+   "Chassis_Abdomen_2",
+   "Chassis_Thorax",
+   "Chassis_Head"
+  ],
+  "root": "Chassis_Thorax"
+ },
+ "limbs": {
+  "leg": {
+   "cuts": [
+    0.34,
+    0.67
+   ],
+   "names": [
+    "Hip",
+    "Thigh",
+    "Foot"
+   ]
+  },
+  "claw": {
+   "cuts": [
+    0.45
+   ],
+   "names": [
+    "Palm",
+    "Claw"
+   ]
+  }
+ }
+}

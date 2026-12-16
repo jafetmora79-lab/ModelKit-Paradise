@@ -364,3 +364,8 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 - Tests: `tests/verified_graph_test.gd -- scorpion|lobster` PASS; smoke wolf/rhino/scorpion/lobster/cheetah PASS; `pair_input_test` scorpion/lobster/wolf PASS (test now levels the mover with the receiver and re-aims).
 - Not done: other 7 kits on legacy graph; equivalent-limb graphs differ (pipeline template issue); lobster 4 absorbed pincer parts need boundary redesign; not run in a real browser.
 - Next: user review of scorpion/lobster, then generate contacts for other kits.
+
+## Manufacturing pipeline V2 (blueprint first) - lobster, see docs/BLUEPRINT_V2.md
+- `tools/kitpipe/blueprint.py <glb> templates/arthropod_blueprint.json work/<n>` (numpy/trimesh/shapely, no bpy) -> parts GLB + blueprint.json; `blueprint_verify.py work/<n>` (acceptance audit); `blueprint_sheet.py` (+ `tools/blueprint_render.gd`, needs GODOT env var) -> review sheet.
+- Lobster result: 28 parts, 27 peg/socket connectors, all verify criteria PASS; sheet at docs/media/blueprint/lobster_v2_review.jpg. NOT exported to the game yet; playable kits untouched.
+- Next: user review of the lobster sheet, then scorpion (different topology: pincer shells, multi-shell legs, curled tail), then game export (kitdata, runners, numbers).

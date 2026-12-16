@@ -20,8 +20,8 @@ TOL_FRAC = 0.004        # contact tolerance, fraction of the model diagonal (imp
 MIN_PTS = 6             # samples of each part within tolerance of the other for a real patch
 
 
-def load_parts(kit):
-    sc = trimesh.load(os.path.join(ROOT, "assets", "kits", kit, f"{kit}_blockout.glb"))
+def load_parts(kit, path=None):
+    sc = trimesh.load(path or os.path.join(ROOT, "assets", "kits", kit, f"{kit}_blockout.glb"))
     parts = {}
     for node in sc.graph.nodes_geometry:
         tf, gname = sc.graph[node]
@@ -36,8 +36,8 @@ def sample(g, spacing):
     return np.vstack([pts, g.vertices])
 
 
-def analyse(kit):
-    parts = load_parts(kit)
+def analyse(kit, path=None):
+    parts = load_parts(kit, path)
     allv = np.vstack([g.vertices for g in parts.values()])
     diag = float(np.linalg.norm(allv.max(0) - allv.min(0))); tol = TOL_FRAC * diag
     S = {k: sample(g, tol) for k, g in parts.items()}

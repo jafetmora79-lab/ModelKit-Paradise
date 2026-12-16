@@ -80,7 +80,7 @@ def fit(c, p, ax, r):
             sc = (cov + fc + fp, -abs(g))
             if best is None or sc > best[0]: best = (sc, dict(ta=float(ta), tb=float(tb), depth=float(depth), gap=float(g), child_hosted=fc, parent_hosted=fp, covered=cov))
     return best[1] if best else None
-def refine(c, grid=9):
+def refine_axis(c, grid=9):
     """Search a small disc (perpendicular to the axis) around the contact point for the largest pin that fits anchored on both parts."""
     pos = np.array(c["pos"]); ax = np.array(c["axis"]); ax = ax / np.linalg.norm(ax); side, up = frame_of(ax); best_ = None
     ext = lambda q: float(np.ptp(pc[poly_part == q], axis=0).max()); R0 = min(0.04 * diag, 0.5 * min(ext(c["child"]), ext(c["parent"])))
@@ -99,6 +99,42 @@ def refine(c, grid=9):
                 break
     if best_ is None: return pos, c["radius"], None
     return best_[1], best_[2], best_[3]
+def contact_search(c, n_pts=48):
+    """Second chance when the declared joint point/axis misses a wall: look at the actual CONTACT patch between the two parts. Candidate points = child polygons that lie
+    close to the parent surface, insertion axis = the direction child -> parent surface (both signs tried). The same anchored/covered/clearance rules apply."""
+    ch, pa = c["child"], c["parent"]; idx = np.where(poly_part == ch)[0]; cand = []
+    for i in idx[:: max(1, len(idx) // 900)]:
+        q = pc[i]; h = PB[pa].find_nearest(Vector(q))
+        if h[0] is not None and h[3] < 0.03 * diag: cand.append((h[3], q, np.array(h[0][:]) - q, np.array(h[1][:])))
+    if not cand: return None
+    cand.sort(key=lambda t: t[0]); pick = []                                                    # spread the candidates over the contact patch (greedy farthest point)
+    for t in cand[: 400]:
+        if all(np.linalg.norm(t[1] - u[1]) > 0.012 * diag for u in pick): pick.append(t)
+        if len(pick) >= n_pts: break
+    best_ = None
+    for d_, q, to_par, nrm in pick:
+        dirs = []
+        for v_ in (to_par, nrm, -nrm):
+            if np.linalg.norm(v_) > 1e-9: dirs.append(v_ / np.linalg.norm(v_))
+        for ax in dirs:
+            for rf in (1.0, 0.75, 0.55, 0.4):
+                r = c["radius"] * rf
+                if r < 0.0012 * diag: continue
+                f = fit(c, q, ax, r)
+                if f is None: continue
+                sc = (round(r / diag, 4), f["covered"] + f["child_hosted"] + f["parent_hosted"])
+                if best_ is None or sc > best_[0]: best_ = (sc, q, r, f, ax)
+                break
+    return best_
+def refine(c, grid=9):
+    pos, r, f = refine_axis(c, grid)
+    if f is not None or c["type"] == "axle": return pos, r, f                                   # an axle stays on its circular centre: no re-siting
+    t0 = c["type"]
+    for t in ((t0, "peg") if t0 in ("tabs", "keyed") else (t0,)):                               # tabs / keyed fall back to a single round peg when there is no room for them
+        c["type"] = t; b = contact_search(c)
+        if b is not None:
+            c["axis"] = [float(x) for x in b[4]]; c["axis_choice"] = "contact-patch search" + ("" if t == t0 else f" (fell back from {t0} to a round peg)"); return b[1], b[2], b[3]
+    c["type"] = t0; return pos, r, None
 # ------------------------------------------------------------------ assembly model (order-aware obstacles)
 conns = [dict(c) for c in cfg["connectors"] if c["type"] != "root"]
 order = {m: v["order"] for m, v in cfg["modules"].items()}
@@ -314,7 +350,7 @@ for c in sorted(conns, key=lambda c: (order.get(mod_of[c["child"]], 9), c["child
     link = local_c(c["parent"]) - local_c(c["child"]); link = link / (np.linalg.norm(link) + 1e-12); cosang = abs(float(ax @ link))
     v["joint_kind"] = ("hinge" if cosang < 0.55 else "swivel") if c["type"] == "axle" else "fixed"; v["axis_believable"] = bool(cosang < 0.55 or cosang > 0.85) if c["type"] == "axle" else bool(cosang > 0.25); v["axis_vs_link_cos"] = round(cosang, 2)
     bf, bl, _ = path_check(c, ax, L); v["path_blocked_fraction"] = round(bf, 2); v["path_blockers"] = bl; v["path_free"] = bool(bf <= 0.05)
-    v["geometry"] = bool(fitd and v["exterior_safe"])                                             # a real physical connector exists only if it is anchored on both walls and its hole is covered
+    v["geometry"] = bool(fitd and v["exterior_safe"] and name_of[c["child"]] not in cfg.get("snap_only", []))                                             # a real physical connector exists only if it is anchored on both walls and its hole is covered
     v["valid"] = bool(v["geometry"] and v["path_free"] and v["axis_believable"])
     c["axis"] = [float(x) for x in ax]; c["validation"] = v; report.append(v)
     if v["geometry"]:

@@ -4645,5 +4645,9 @@
     "type": "peg"
    }
   ]
- }
+ },
+ "snap_only": [
+  "Head_Spike_02",
+  "Top_Mount_Mount_01"
+ ]
 }

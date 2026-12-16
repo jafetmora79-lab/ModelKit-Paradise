@@ -83,6 +83,7 @@ for c in bj["connectors"]:
         fb = bvh(fco, ftr); dd = np.array([fb.find_nearest(Vector(v))[3] for v in inn]); row["clearance_min_over_r"] = round(float(dd.min() / r), 3); row["clearance_max_over_r"] = round(float(dd.max() / r), 3); row["fits"] = bool(dd.min() >= 0.03 * r and dd.max() <= 0.4 * r)
     else: row["fits"] = False
     am = centroid_axis(mco, pos, ax, ta + 0.1 * r, tb + dp, 0.03 * r); af = centroid_axis(fco, pos, ax, tb - 0.2 * r, tb + dp + 0.05 * r, 0.03 * r); row["axis_male_cos"] = None if am is None else round(am, 5); row["axis_female_cos"] = None if af is None else round(af, 5)
+    tipd = float(np.linalg.norm(mco - np.array(c["pin_tip"]), axis=1).min()); row["pin_tip_to_male_mesh_over_r"] = round(tipd / r, 2)
     row["axes_match"] = bool(am is not None and af is not None and am > 0.999 and af > 0.999)
     vh = visible_from_outside(pos + ax * tb, -ax); vm = visible_from_outside(pos + ax * 0.5 * (ta + tb), -ax) if tb - ta > 0.5 * r else 0; row["hole_visible_dirs"] = vh; row["gap_visible_dirs"] = vm; row["hidden"] = bool(vh == 0 and vm == 0)
     uv = m.data.uv_layers.active; uvs = np.array([l.uv[:] for l in uv.data]); fuv = np.array([l.uv[:] for l in fe.data.uv_layers.active.data]); row["grey_uv"] = bool(np.ptp(uvs, axis=0).max() < 1e-4 and np.ptp(fuv, axis=0).max() < 1e-4 and np.allclose(uvs[0], fuv[0], atol=1e-4))
@@ -100,7 +101,7 @@ for c in bj["connectors"]:
         xs = orig_xyz[pid[pa]][i]; ext = max(np.linalg.norm(xs[k] - xs[(k + 1) % len(xs)]) for k in range(len(xs))); near += int(dsegs(xs) <= ext)
     row["polygons_missing_from_parent"] = int(len(miss)); row["polygons_missing_not_at_a_hole"] = int(len(miss) - near)   # includes polygons of OTHER holes of this parent (counted per hole)
     if c["type"] == "axle": v = [x for x in cfg["build"]["connections"] if x["child"] == c["child"] and x["parent"] == c["parent"]][0]; row["axle_offset_from_ring_centre_over_r"] = round(v["moved_from_contact"] * diag / r, 2)
-    row["pass"] = bool(row["male_on_child_wall"] and row["flange_crosses_wall"] and row["hole_open"] and row["socket_has_floor"] and row["fits"] and row["axes_match"] and row["hidden"] and row["grey_uv"] and row["one_material"])
+    row["pass"] = bool(row["male_on_child_wall"] and row["flange_crosses_wall"] and row["hole_open"] and row["socket_has_floor"] and row["fits"] and row["axes_match"] and row["hidden"] and row["grey_uv"] and row["one_material"] and tipd <= 1.35 * r)
     res.append(row)
 n_pass = sum(r["pass"] for r in res); summary = dict(connectors_with_geometry=len(res), all_checks_pass=int(n_pass), male_female_pairs=len(res), snap_only=len(bj["connectors"]) - len(res))
 json.dump(dict(summary=summary, connectors=res), open(os.path.join(outd, "audit.json"), "w"), indent=1)

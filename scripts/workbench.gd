@@ -1769,7 +1769,7 @@ func input(event: InputEvent) -> bool:
 							rig.target = rig.target.lerp(focus_build.center(_held), 0.3)
 						rig.distance = clampf(rig.distance * (0.85 if up else 1.18), 4.0, 100.0)
 					elif _held != null:
-						_hold_h = clampf(_hold_h + (0.6 if up else -0.6), 0.6, 16.0)
+						_hold_h = clampf(_hold_h + (0.6 if up else -0.6), (FLOOR_Y + 0.2) if _held.kind == "box" else 0.6, 16.0)
 					else:
 						rig.distance = clampf(rig.distance * (0.9 if up else 1.1), 6.0, 100.0)
 		return true
@@ -2041,6 +2041,8 @@ func _pick_up(o: PhysObj) -> void:
 	o.set_held(true)
 	_ghost_through(o, true)               # carried above the desk: it never bulldozes anything
 	_hold_h = clampf(o.global_position.y + 3.0, 3.0, 14.0)
+	if o.kind == "box" or o.kind == "tray":
+		_hold_h = o.global_position.y + 0.4       # big containers slide along the desk instead of hovering
 	var at := _on_plane(_press["at"], _hold_h)
 	_hold_offset = o.global_position - at
 	_hold_offset.y = 0.0

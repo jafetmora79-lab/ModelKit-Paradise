@@ -2,6 +2,27 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## START HERE (for the next agent, 2026-12-16)
+**Rule from the owner: always keep GitHub up to date** - commit and push to `origin main` after every piece of work.
+
+**Where things stand:** Physical Workbench V2 is implemented, pushed and published. Nobody has played it with a mouse yet.
+The owner does the gameplay, visual and physics-feel testing; wait for their notes and fix what they report.
+
+- Code: `scripts/workbench.gd` (start here), `phys_obj.gd`, `assembly.gd`, `nippers.gd`, `wb_sounds.gd`; packaging in
+  `box_scene.gd`, `bag_pack.gd`, `bag_handling.gd`, `bag_drape.gd` (baked films: `assets/bags/<kit>.res`, rebuild with `tools/bake_bags.gd`);
+  parts, gates, paint in `kit.gd` (`physical = true`). `main.gd` wires it up. Details in "Physical Workbench V2" at the end.
+- Nine kits in `kit_defs.gd`. No more models for now; zero further Meshy credits.
+- Checks before committing: `tests/smoke_test.gd -- wolf`, `-- rhino`, `tests/finish_test.gd`, `tests/workbench_test.gd -- wolf`
+  (all `godot --headless --path . -s ...`; exit-time leak errors are normal). After running Godot, discard `.import` churn.
+- Play locally: run Godot 4.5 with `--path <repo>`. Web package: `python tools/build_web.py <godot console exe> <outdir>`.
+- Online copy: private claude.ai artifact "Kit Builder - Wolf Mech", https://claude.ai/artifact/4zjWUPTyCG68Y6Xii1VrR2
+  (publish the changed `index.pck.b64.*`, `.count.txt` if the chunk count changes, and `index.html`; max 64 MiB per publish call,
+  so the 8 pck chunks go in two calls). Only the owner can open it.
+
+**Likely first fixes after a playtest:** physics jitter or parts scattering when cut, how hard gates are to click, snap
+distance/angle in `_find_candidate`, hold height, nippers pose, sound levels. Not built: disassembly, insertion-blocking checks,
+discarding empty bags.
+
 ## The game
 Idle/creative loop: **buy a model kit (Zoids-style mecha) -> build it from sprue parts -> optionally paint + sticker it -> shoot a photo in the studio -> post to a fake social feed -> gain followers + money -> buy the next kit.**
 Engine: Godot 4.5, GDScript. Ships as a **web build** (Compatibility renderer). Art: Meshy AI models cut into kit parts with Blender. Original designs only - no real Zoids/Tomy IP.

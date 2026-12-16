@@ -10,3 +10,4 @@
 8. Keep the pck small: kit GLBs embed 8x8 image stubs; the real texture is a lossless PNG at `assets/kits/<kit>/<kit>_albedo.png`.
 9. Credit-conscious owner: prefer small targeted changes and cheap checks (headless tests) over repeated heavy renders.
 10. Never commit `.godot/`, `build/`, `export_presets.cfg`, `*.b64.txt`.
+11. Keep GitHub up to date (owner's rule): commit and push to `origin main` after each piece of work, with `HANDOFF.md` current.

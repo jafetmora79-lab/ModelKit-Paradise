@@ -70,7 +70,7 @@ shim = """<script>
 </script>"""
 assert '<script src="index.js"></script>' in html
 html = html.replace('<script src="index.js"></script>', shim + '\n<script src="index.js"></script>', 1)
-html = re.sub(r"<title>.*?</title>", '<title>Kit Builder - Wolf Mech</title>\n\t\t<meta name="claude:search" content="A 3D model-kit building game in the browser. Build a mechanical wolf mecha in sub-assemblies: put the parts of each leg, the head, tail and pods together on build pads, then carry each finished module onto the wolf. Take a photo to gain followers and money. Similar to a Gunpla or Zoids model-kit builder, a small puzzle and tycoon prototype.">', html, count=1)
+html = re.sub(r"<title>.*?</title>", '<title>Kit Builder - Wolf Mech</title>\n\t\t<meta name="claude:search" content="A 3D plastic model-kit hobby simulator in the browser: unbox mechanical-animal kits, tear open the bags, cut parts off the runners with nippers and plug them together anywhere on the workbench, then paint and photograph the model.">', html, count=1)
 open(os.path.join(out, "index.html"), "w").write(html)
 shutil.rmtree(tmp)
 print("built", out)

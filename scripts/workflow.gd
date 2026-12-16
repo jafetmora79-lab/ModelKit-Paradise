@@ -14,6 +14,8 @@ var kit: Kit
 var rig: OrbitCamera
 var def: Dictionary
 var box: BoxScene
+var handling: BagHandling
+var package_bag := 0
 var manual: Manual
 var diagram: Diagram
 var view := "box"
@@ -125,11 +127,16 @@ func setup(m: Node, k: Kit, r: OrbitCamera, d: Dictionary, hud_parent: Control, 
 	box.set_art(kit, KitPlan.meta(def, kit.total()))
 	box.fill_bags(kit)
 	for i in box.bag_slots.size():
-		box.bag_slots[i] = Vector3(-37.0 + i * 6.4, 0.4, 3.0)
+		box.bag_slots[i] = Vector3(-21.5 - (box.bag_slots.size() - 1 - i) * 5.4, 0.4, -2.0)
 	box.lid_opened.connect(_on_lid_opened)
 	box.booklet_removed.connect(_on_booklet_taken)
 	box.bag_removed.connect(func(_i): _changed("bag out"))
 	box.bag_opened.connect(_on_bag_opened)
+	box.bag_changed.connect(func(): _changed("bag"))
+	box.runner_taken.connect(_on_runner_taken)
+	handling = BagHandling.new()
+	add_child(handling)
+	handling.setup(box, self)
 	diagram = Diagram.new(kit)
 	add_child(diagram)
 	manual = Manual.new()
@@ -231,8 +238,11 @@ func _zone(name: String, pos: Vector3, size: Vector3) -> void:
 func view_params(v: String) -> Array:
 	var step := current_step_module()
 	match v:
+		"package":
+			var at := box.bag_slots[package_bag]
+			return [Vector3(at.x, 0.3, at.z - 1.0), 12.5, PI + 0.3, 1.0]
 		"box":
-			return [box_origin + Vector3(8, 0, -2), 30.0, PI, 0.95]
+			return [box_origin + Vector3(8, 0, -4.5), 33.0, PI, 0.95]
 		"manual":
 			return [box.table_pos + Vector3(0, 0, 0), 12.0, PI, 1.2]
 		"runners":
@@ -281,7 +291,7 @@ func go_view(v: String, force := false) -> void:
 		var y: float = p[2]
 		tgt += Vector3(cos(y), 0, -sin(y)) * (p[1] as float) * 0.3      # keep the action clear of the docked booklet
 	rig.go(tgt, p[1], p[2], p[3])
-	rig.enabled = (v == "inspect" or v == "paint")
+	rig.enabled = (v == "inspect" or v == "paint" or v == "package")
 	view_changed.emit(v)
 	_refresh_view_buttons()
 
@@ -298,7 +308,34 @@ func step_done(i: int) -> bool:
 
 
 func bag_open(bi: int) -> bool:
-	return box != null and bi < box.bag_state.size() and box.bag_state[bi] == "open"
+	return box != null and bi < box.bag_state.size() and (box.bag_state[bi] == "open" or box.bag_state[bi] == "gone")
+
+
+## Mouse events on the film bags (grab, tear, slide, discard). True when the event is used up.
+func bag_input(cam: Camera3D, event: InputEvent) -> bool:
+	if handling == null or finish == "" or (manual.visible and not manual.docked):
+		return false
+	var used := handling.handle(cam, event)
+	if used and event is InputEventMouseButton and not event.pressed:
+		_changed("bag handled")
+	return used
+
+
+func look_at_bag(i: int) -> void:
+	package_bag = i
+	go_view("package", true)
+
+
+func say(text: String) -> void:
+	if coach:
+		coach.text = text
+
+
+func _on_runner_taken(_bi: int, runner: String) -> void:
+	kit.open_runner(runner, not _loading)
+	_changed("runner out")
+	if manual:
+		manual.refresh()
 
 
 func step_state(i: int) -> Dictionary:
@@ -342,7 +379,9 @@ func next_action() -> Dictionary:
 		if st == "box":
 			return {"text": "Step %d needs %s: take it out of the box" % [idx + 1, def["bags"][bi]["name"]], "view": "box", "pos": box._bags[bi].global_position + Vector3(0, 3, 0), "hint": "Take this bag out"}
 		if st == "table":
-			return {"text": "Tear open %s to free its runners" % def["bags"][bi]["name"], "view": "box", "pos": box._bags[bi].global_position + Vector3(0, 3, 0), "hint": "Tear it open"}
+			return {"text": "Grab a top corner of %s and drag across the seal to tear it" % def["bags"][bi]["name"], "view": "package", "pos": box._bags[bi].global_position + Vector3(0, 0.5, 6.0), "hint": "Tear it open"}
+		if st == "torn":
+			return {"text": "Slide the runners out of %s through the open end" % def["bags"][bi]["name"], "view": "package", "pos": box._bags[bi].global_position + Vector3(0, 0.5, 6.0), "hint": "Pull a runner out"}
 	var need: Array = []
 	for k in m.part_names:
 		if not kit.cut[k]:
@@ -497,7 +536,8 @@ func hover_text(cam: Camera3D, pos: Vector2) -> String:
 				return "" if box.booklet_taken else "Click to take out the instruction booklet"
 			"bag":
 				var i := int(body.get_meta("bag"))
-				return "Click to take this bag out" if box.bag_state[i] == "box" else ("Click to tear it open" if box.bag_state[i] == "table" else "")
+				return {"box": "Drag this bag out of the box", "table": "Grab a top corner and drag across the seal", "torn": "Drag a runner out through the open end",
+					"open": "Empty bag - drag it away to throw it out"}.get(box.bag_state[i], "")
 	if body.has_meta("zone"):
 		var z := String(body.get_meta("zone"))
 		if z == "main" and kit.work_spot != Vector3.ZERO:

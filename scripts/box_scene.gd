@@ -8,25 +8,29 @@ signal lid_opened
 signal booklet_removed
 signal bag_removed(i: int)
 signal bag_opened(i: int)
+signal runner_taken(i: int, runner: String)
+signal bag_changed
 
 const LAYER := 4
 const BOX_W := 16.0
 const BOX_D := 11.0
 const BOX_H := 5.0
+const BAG_HALF := 4.7
+const CARRY_Y := 7.0
 const LID_REST := Vector3(0, 0, 0)
 
 var title := "KIT"
 var bags_def: Array = []
 var lid_open := false
 var booklet_taken := false
-var bag_state: Array = []        # "box" | "table" | "open"
+var bag_state: Array = []        # "box" | "table" | "torn" | "open" (emptied) | "gone" (thrown away)
+var bag_out: Array = []          # per bag: letters-order indices of the runners already slid out
 var table_pos := Vector3(-16, 0.12, 3.0)      # where the booklet lies after it is taken out
 var lid_final := Vector3(18, 0, 2)            # relative to the box
 var bag_slots: Array[Vector3] = []            # world positions on the bench
 var _lid: Node3D
 var _prints: Dictionary = {}      # face name -> MeshInstance3D of the sleeve's printed faces
 var _bag_w: Array[float] = []
-var _bag_meshes: Array = []
 var _bag_proxies: Array = []      # per bag: Array of Node3D runner copies inside the bag
 var _proxy_parts: Array = []      # [[copy, part key]] so the copies can follow the chosen finish
 var _booklet: Node3D
@@ -41,6 +45,7 @@ func build(k_title: String, bags: Array) -> void:
 	bags_def = bags
 	for i in bags.size():
 		bag_state.append("box")
+		bag_out.append([])
 		bag_slots.append(Vector3(-36 + i * 6.2, 0.4, 2.0) - position + position)
 	var card_in := RetailPackage.card_material(Color(0.60, 0.44, 0.27))
 	var wall := 0.22
@@ -71,8 +76,7 @@ func build(k_title: String, bags: Array) -> void:
 	bt.rotation_degrees = Vector3(-90, 180, 0)
 	_booklet.add_child(bt)
 	_add_click(_booklet, Vector3(0, 0, 0), Vector3(7.4, 0.6, 10.0), {"act": "booklet"})
-	# one sealed bag per bag of runners: pillow-shaped poly bag, three mesh states (sealed / opened / empty)
-	var plastic := RetailPackage.bag_material()
+	# one sealed poly bag (BagPack) per bag of runners
 	var n := bags.size()
 	for i in n:
 		var bag := Node3D.new()
@@ -81,20 +85,15 @@ func build(k_title: String, bags: Array) -> void:
 		bag.position = Vector3(x, 1.0, 0)
 		add_child(bag)
 		_bags.append(bag)
+		bag.rotation.y = PI               # the mouth faces the player
 		var w := (BOX_W - 1.6) / n - 0.3
 		_bag_w.append(w)
-		var meshes := {}
-		for st in ["sealed", "opened", "empty"]:
-			meshes[st] = Props.mesh_of("bag_" + st)
-		_bag_meshes.append(meshes)
-		var shell := MeshInstance3D.new()
-		shell.mesh = meshes["sealed"]
-		shell.material_override = plastic
+		var shell := BagPack.new()
 		shell.scale.x = w
 		shell.name = "Shell"
 		bag.add_child(shell)
-		var tag := _text("%s\nrunners %s" % [bags[i]["name"], " ".join(bags[i]["runners"])], Vector3(0, 0.7, 3.95), 0.007, Color(0.05, 0.07, 0.12))
-		tag.rotation_degrees = Vector3(-90, 180, 0)
+		var tag := _text("%s - %s" % [bags[i]["name"], " ".join(bags[i]["runners"])], Vector3(0, 0.7, -4.45), 0.009, Color(0.05, 0.07, 0.12))
+		tag.rotation_degrees = Vector3(-90, 0, 0)
 		tag.name = "Tag"
 		bag.add_child(tag)
 		_add_click(bag, Vector3.ZERO, Vector3(w, 1.3, 9.4), {"act": "bag", "bag": i})
@@ -110,7 +109,8 @@ func build(k_title: String, bags: Array) -> void:
 	_sfx = AudioStreamPlayer.new()
 	_sfx.volume_db = -3.0
 	add_child(_sfx)
-	_sounds = {"box": _noise(0.18, 140.0, 0.05, 0.6), "rustle": _noise(0.35, 0.0, 0.0, 0.5), "tear": _tear()}
+	_sounds = {"box": _noise(0.18, 140.0, 0.05, 0.6), "rustle": _noise(0.35, 0.0, 0.0, 0.5), "tear": _tear(),
+		"crinkle": _crackle(0.22, 90, 3), "crinkle2": _crackle(0.16, 60, 11), "rip": _crackle(0.10, 130, 21)}
 
 
 func _std(c: Color, rough: float) -> StandardMaterial3D:
@@ -172,6 +172,123 @@ func show_hint(text: String, at: Vector3) -> void:
 	_hint.visible = text != ""
 	_hint.text = text
 	_hint.global_position = at
+
+
+func bag_node(i: int) -> Node3D:
+	return _bags[i]
+
+
+func bag_width(i: int) -> float:
+	return _bag_w[i]
+
+
+func pack(i: int) -> BagPack:
+	return _bags[i].get_node("Shell") as BagPack
+
+
+func runner_proxy(i: int, j: int) -> Node3D:
+	return _bag_proxies[i][j]
+
+
+## The runner of a torn bag under a bag-local point (the nearest one still inside), or -1.
+func runner_at(i: int, local: Vector3) -> int:
+	var best := -1
+	var best_d := 1e9
+	var list: Array = _bag_proxies[i]
+	for j in list.size():
+		if (bag_out[i] as Array).has(j):
+			continue
+		var z := 0.0 if list.size() == 1 else -2.3 + j * 4.6
+		if absf(local.z - z) < best_d:
+			best_d = absf(local.z - z)
+			best = j
+	return best
+
+
+## The strip is off: the bag is open, its runners still inside.
+func finish_tear(i: int) -> void:
+	if bag_state[i] != "table":
+		return
+	bag_state[i] = "torn"
+	var p := pack(i)
+	_set_clickable(_bags[i], false)
+	var tw := create_tween()
+	tw.tween_method(func(v: float): p.grab = v; p.stretch = 0.0; p.tear = 1.0; p.refresh(), p.grab, 0.0, 0.25)
+	bag_changed.emit()
+
+
+## The player let go before the strip was off: the plastic springs back, the torn part stays torn.
+func relax(i: int) -> void:
+	var p := pack(i)
+	var g := p.grab
+	var st := p.stretch
+	var tw := create_tween()
+	tw.tween_method(func(v: float): p.grab = g * v; p.stretch = st * v; p.refresh(), 1.0, 0.0, 0.2)
+	bag_changed.emit()
+
+
+func take_runner(i: int, j: int, animate: bool) -> void:
+	if (bag_out[i] as Array).has(j):
+		return
+	bag_out[i].append(j)
+	var proxy := runner_proxy(i, j)
+	var rn := String(proxy.name).trim_prefix("Runner_")
+	if animate:
+		_play("rustle")
+		var tw := create_tween()
+		tw.tween_property(proxy, "position:z", proxy.position.z + 2.0, 0.2)
+		tw.tween_callback(func(): proxy.visible = false)
+	else:
+		proxy.visible = false
+	runner_taken.emit(i, rn)
+	if (bag_out[i] as Array).size() >= (_bag_proxies[i] as Array).size():
+		_empty(i, animate)
+	else:
+		bag_changed.emit()
+
+
+func _empty(i: int, animate: bool) -> void:
+	bag_state[i] = "open"
+	var p := pack(i)
+	p.tear = 1.0
+	p.grab = 0.0
+	p.stretch = 0.0
+	var tag := _bags[i].get_node_or_null("Tag") as Label3D
+	if tag:
+		tag.visible = false
+	if animate:
+		var tw := create_tween()
+		tw.tween_method(func(v: float): p.emptied = v; p.refresh(), 0.0, 1.0, 0.45)
+		tw.tween_interval(0.3)
+		tw.tween_callback(func(): bag_opened.emit(i))
+	else:
+		p.emptied = 1.0
+		p.refresh()
+		bag_opened.emit(i)
+
+
+func discard(i: int, animate: bool) -> void:
+	if bag_state[i] != "open":
+		return
+	bag_state[i] = "gone"
+	var bag := _bags[i]
+	if animate:
+		_play("rustle")
+		var tw := create_tween()
+		tw.tween_property(bag, "scale", Vector3.ONE * 0.08, 0.3).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(bag, "position:y", bag.position.y + 3.0, 0.3)
+		tw.tween_callback(func(): bag.visible = false)
+	else:
+		bag.visible = false
+	bag_changed.emit()
+
+
+func play_crinkle() -> void:
+	_play("crinkle" if randf() < 0.5 else "crinkle2")
+
+
+func play_rip() -> void:
+	_play("rip")
 
 
 func act(meta: Dictionary) -> void:
@@ -250,37 +367,26 @@ func remove_bag(i: int, animate: bool) -> void:
 
 
 func tear_bag(i: int, animate: bool) -> void:
-	if bag_state[i] != "table":
+	if bag_state[i] == "table":
+		_auto_tear(i, animate)
+
+
+## Tear and empty a bag without the mouse (tests).
+func _auto_tear(i: int, animate: bool) -> void:
+	var p := pack(i)
+	_set_clickable(_bags[i], false)
+	bag_state[i] = "torn"
+	if not animate:
+		p.tear = 1.0
+		for j in (_bag_proxies[i] as Array).size():
+			take_runner(i, j, false)
 		return
-	bag_state[i] = "open"
-	var bag := _bags[i]
-	_set_clickable(bag, false)
-	var tag := bag.get_node_or_null("Tag") as Label3D
-	if tag:
-		tag.text = "%s\n(open)" % bags_def[i]["name"]
-	var shell := bag.get_node("Shell") as MeshInstance3D
-	var meshes: Dictionary = _bag_meshes[i]
-	var proxies: Array = _bag_proxies[i] if i < _bag_proxies.size() else []
-	if animate:
-		_play("tear")
-		var tw := create_tween()
-		for j in 6:
-			tw.tween_property(bag, "rotation:z", 0.12 * (1 if j % 2 == 0 else -1), 0.04)
-		tw.tween_property(bag, "rotation:z", 0.0, 0.04)
-		tw.tween_callback(func(): shell.mesh = meshes["opened"])          # seam split: the mouth gapes open
-		for pr in proxies:
-			tw.parallel().tween_property(pr, "position:z", (pr as Node3D).position.z + 3.2, 0.3).set_delay(0.04)
-		tw.tween_interval(0.12)
-		tw.tween_callback(func():
-			for pr in proxies:
-				(pr as Node3D).visible = false
-			shell.mesh = meshes["empty"])                                  # runners slid out: empty crumpled bag
-		tw.tween_callback(func(): bag_opened.emit(i))
-	else:
-		for pr in proxies:
-			(pr as Node3D).visible = false
-		shell.mesh = meshes["empty"]
-		bag_opened.emit(i)
+	_play("tear")
+	var tw := create_tween()
+	tw.tween_method(func(v: float): p.tear = v; p.refresh(), 0.0, 1.0, 0.5)
+	for j in (_bag_proxies[i] as Array).size():
+		tw.tween_callback(take_runner.bind(i, j, true))
+		tw.tween_interval(0.25)
 
 
 ## Generated box artwork from the real model; `meta` from KitPlan.meta().
@@ -332,6 +438,8 @@ func fill_bags(kit: Kit) -> void:
 			var z := (-2.3 + ji * 4.6) if letters.size() > 1 else 0.0
 			proxy.scale = Vector3.ONE * sc
 			var c := bb.get_center()
+			proxy.rotation.y = PI             # keep the runner's numbers the right way up inside the turned bag
+			c = Vector3(-c.x, c.y, -c.z)
 			proxy.position = Vector3(0, 0.0, z) - Vector3(c.x, c.y, c.z) * sc
 			(_bags[i] as Node3D).add_child(proxy)
 			var g := (kit.runner_nodes[rn] as Node3D).duplicate() as Node3D
@@ -353,7 +461,7 @@ func fill_bags(kit: Kit) -> void:
 			_strip(proxy)
 			list.append(proxy)
 		_bag_proxies.append(list)
-		if bag_state[i] == "open":
+		if bag_state[i] == "open" or bag_state[i] == "gone":
 			for pr in list:
 				(pr as Node3D).visible = false
 
@@ -383,15 +491,38 @@ func apply_state(d: Dictionary) -> void:
 	if d.get("booklet_taken", false):
 		take_booklet(false)
 	var bs: Array = d.get("bags", [])
+	var tears: Array = d.get("tear", [])
+	var sides: Array = d.get("side", [])
+	var outs: Array = d.get("out", [])
 	for i in mini(bs.size(), bag_state.size()):
-		if bs[i] == "table" or bs[i] == "open":
+		if bs[i] != "box":
 			remove_bag(i, false)
-		if bs[i] == "open":
-			tear_bag(i, false)
+		var p := pack(i)
+		p.side = int(sides[i]) if i < sides.size() else 1
+		p.tear = float(tears[i]) if i < tears.size() else 0.0
+		p.refresh()
+		if bs[i] == "torn" or bs[i] == "open" or bs[i] == "gone":
+			_set_clickable(_bags[i], false)
+			bag_state[i] = "torn"
+			p.tear = 1.0
+			p.refresh()
+			var gone_out: Array = outs[i] if i < outs.size() else []
+			if bs[i] != "torn":
+				gone_out = range((_bag_proxies[i] as Array).size())
+			for j in gone_out:
+				take_runner(i, int(j), false)
+			if bs[i] == "gone":
+				discard(i, false)
 
 
 func export_state() -> Dictionary:
-	return {"lid_open": lid_open, "booklet_taken": booklet_taken, "bags": bag_state.duplicate()}
+	var tears: Array = []
+	var sides: Array = []
+	for i in bag_state.size():
+		tears.append(pack(i).tear)
+		sides.append(pack(i).side)
+	return {"lid_open": lid_open, "booklet_taken": booklet_taken, "bags": bag_state.duplicate(), "tear": tears, "side": sides,
+		"out": bag_out.duplicate(true)}
 
 
 # ----------------------------------------------------------------------------- sound
@@ -430,6 +561,29 @@ func _tear() -> AudioStreamWAV:
 		var env := (1.0 - t / 0.7) * (0.5 + 0.5 * sin(t * 90.0))
 		var v := rng.randf_range(-1, 1) * env * 0.7
 		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 28000.0))
+	return _wav(data, rate)
+
+
+## Thin plastic: a scatter of very short, bright clicks.
+func _crackle(dur: float, clicks: int, seed_: int) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * dur)
+	var vals := PackedFloat32Array()
+	vals.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	for c in clicks:
+		var at := rng.randi_range(0, n - 80)
+		var amp := rng.randf_range(0.15, 0.7) * (1.0 - float(at) / n)
+		var prev := 0.0
+		for k in rng.randi_range(12, 70):
+			var r := rng.randf_range(-1.0, 1.0)
+			vals[at + k] += (r - prev) * amp * exp(-k / 14.0)
+			prev = r
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		data.encode_s16(i * 2, int(clampf(vals[i], -1.0, 1.0) * 24000.0))
 	return _wav(data, rate)
 
 

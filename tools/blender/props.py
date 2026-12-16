@@ -1,21 +1,19 @@
-"""Builds the bench props (box, bags, nippers, tool roll, lamp, cutting mat) as small GLBs in assets/props/.
+"""Builds the bench props (box, nippers, tool roll, lamp, cutting mat) as small GLBs in assets/props/.
 Original geometry, flat materials, no textures (printed faces get their art in Godot).
     blender -b -P tools/blender/props.py [-- preview.png]
 All coordinates below are GODOT coordinates (x, y up, z); P() converts to Blender's Z-up."""
 import math
 import os
-import random
 import sys
 
 import bpy
 import bmesh
-from mathutils import Vector, noise
+from mathutils import Vector
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "props")
 
 BOX_W, BOX_D, BOX_H, WALL = 16.0, 11.0, 5.0, 0.22
 SLEEVE_D, SLEEVE_Y0, SLEEVE_Y1 = BOX_D + 0.6, -0.2, 5.32
-BAG_L = 9.4
 
 
 def P(x, y, z):
@@ -205,67 +203,6 @@ def box_sleeve():
     export("box_sleeve")
 
 
-# ------------------------------------------------------------------ bags
-
-def bag(state):
-    """Poly bag of width 1 (scaled in x by the game) and length BAG_L. Heat seals at +-z, fold creases pulling from them.
-    Vertex alpha marks the seals (denser film). opened = torn mouth at +z; empty = collapsed and crumpled."""
-    reset()
-    film = mat("film", (0.85, 0.92, 1.0), 0.1)
-    nx, nz = 18, 44
-    height = {"sealed": 0.95, "opened": 0.55, "empty": 0.12}[state]
-    bm = bmesh.new()
-    col = bm.loops.layers.float_color.new("Color")
-    rng = random.Random(4)
-    teeth = [rng.random() for _ in range(nx + 1)]
-    for side in (1, -1):
-        grid = []
-        for iz in range(nz + 1):
-            row = []
-            t = iz / nz
-            for ix in range(nx + 1):
-                u = ix / nx
-                x, z = u - 0.5, (t - 0.5) * BAG_L
-                ex = min(u, 1 - u)                                  # fraction of the width
-                ez = min(t, 1 - t) * BAG_L                          # distance from a sealed end
-                dome = math.sin(min(ex / 0.22, 1.0) * math.pi / 2) * math.sin(min(max(ez - 0.45, 0) / 2.0, 1.0) * math.pi / 2)
-                y = side * height * 0.5 * dome
-                # creases fanning out of the heat seals, strongest just inside them
-                near = math.exp(-((ez - 0.75) / 0.8) ** 2)
-                y += near * 0.10 * math.sin(u * 37.0 + side * 1.7 + math.sin(u * 11.0) * 2.0)
-                n = noise.noise(Vector((u * 5.0, z * 0.9, side * 3.0 + (7 if state == "empty" else 0))))
-                y += n * (0.20 if state == "empty" else 0.07) * (0.35 + dome)
-                zz = z
-                if iz in (0, nz):
-                    zz += (0.09 if ix % 2 else 0.0) * (1 if iz == nz else -1)        # crimped pinking edge
-                if state != "sealed" and iz == nz:
-                    zz += (teeth[ix] - 0.5) * 0.8                                     # torn
-                if state == "opened" and side > 0:
-                    peel = max(0.0, (t - 0.66) / 0.34) ** 2
-                    y += peel * 0.95 * math.sin(min(ex / 0.15, 1.0) * math.pi / 2)
-                    zz -= peel * 0.55
-                if state == "empty":
-                    x2 = x * (1.0 - 0.06 * abs(math.sin(t * 9.0)))
-                    zz += n * 0.25
-                else:
-                    x2 = x * (1.0 - 0.05 * dome)
-                sealed = ez < 0.45 or ex < 0.012
-                row.append((bm.verts.new(P(x2, y, zz)), sealed))
-            grid.append(row)
-        for iz in range(nz):
-            for ix in range(nx):
-                q = [grid[iz][ix], grid[iz + 1][ix], grid[iz + 1][ix + 1], grid[iz][ix + 1]]
-                if side < 0:
-                    q.reverse()
-                f = bm.faces.new([v for v, _ in q])
-                crimp = 0.75 if (iz % 2 and q[0][1]) else 1.0
-                for loop, (_, sealed) in zip(f.loops, q):
-                    loop[col] = (1, 1, 1, 1.0 * crimp if sealed else 0.42)
-    o = obj("bag", bm, film, smooth=True)
-    o.data.color_attributes.active_color_index = 0
-    export("bag_" + state)
-
-
 # ------------------------------------------------------------------ nippers, tool roll
 
 def nippers():
@@ -393,8 +330,6 @@ def cutting_mat():
 
 box_base()
 box_sleeve()
-for s in ("sealed", "opened", "empty"):
-    bag(s)
 nippers()
 toolroll()
 lamp()
@@ -402,14 +337,12 @@ cutting_mat()
 
 if "--" in sys.argv:            # contact sheet of all props, for a visual check
     reset()
-    for i, name in enumerate(["box_base", "box_sleeve", "bag_sealed", "bag_opened", "bag_empty", "nippers", "toolroll", "lamp", "cutting_mat"]):
+    for i, name in enumerate(["box_base", "box_sleeve", "nippers", "toolroll", "lamp", "cutting_mat"]):
         before = set(bpy.context.scene.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, name + ".glb"))
         col, row = i % 3, i // 3
         for o in set(bpy.context.scene.objects) - before:
             if o.parent is None:
-                if name.startswith("bag"):
-                    o.scale.x *= 4.5
                 if name == "cutting_mat":
                     o.scale = (2.5, 2.5, 3)
                 o.location += Vector((col * 20, -row * 18, 0))

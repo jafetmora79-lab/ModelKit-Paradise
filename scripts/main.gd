@@ -348,7 +348,7 @@ func _setup_workflow() -> void:
 
 
 func _rig_on() -> void:
-	rig.enabled = (wf == null) or wf.view == "inspect" or wf.view == "paint"
+	rig.enabled = (wf == null) or wf.view == "inspect" or wf.view == "paint" or wf.view == "package"
 
 
 func _focus_stage() -> void:
@@ -404,6 +404,9 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if kit == null or (studio != null and studio.active) or (feed != null and feed.visible):
+		return
+	if wf != null and not kit.is_dragging() and wf.bag_input(rig.camera, event):
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and kit.is_complete() and kit.sticker_pending() and not kit.paint_pending():
@@ -739,7 +742,11 @@ func _publish_probe() -> void:
 		var bag_at: Array = []
 		for bg in bx._bags:
 			bag_at.append(_scr(bg.global_position))
-		d["wf"] = {"view": wf.view, "lid": bx.lid_open, "booklet": bx.booklet_taken, "bags": bx.bag_state, "step": wf.active_step, "manual": wf.manual.visible,
+		var corners: Array = []
+		for bi in bx._bags.size():
+			corners.append([_scr(bx._bags[bi].to_global(Vector3(-bx.bag_width(bi) / 2.0, 0.15, BoxScene.BAG_HALF))),
+					_scr(bx._bags[bi].to_global(Vector3(bx.bag_width(bi) / 2.0, 0.15, BoxScene.BAG_HALF)))])
+		d["wf"] = {"corners": corners, "tear": bx.export_state()["tear"], "out": bx.bag_out, "view": wf.view, "lid": bx.lid_open, "booklet": bx.booklet_taken, "bags": bx.bag_state, "step": wf.active_step, "manual": wf.manual.visible,
 			"docked": wf.manual.docked, "page": wf.manual.index, "coach": wf.coach.text, "lid_at": _scr(bx.global_position + Vector3(0, 6.0, 0)),
 			"booklet_at": _scr(bx.booklet_world_pos()), "bag_at": bag_at,
 			"next_btn": [int(wf.manual._next.get_global_rect().get_center().x), int(wf.manual._next.get_global_rect().get_center().y)],

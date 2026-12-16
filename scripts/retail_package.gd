@@ -23,20 +23,6 @@ static func card_material(c: Color) -> StandardMaterial3D:
 	return m
 
 
-static func bag_material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.82, 0.90, 0.98, 0.55)      # vertex alpha: thin film 0.42, heat seals 1.0
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.12
-	m.metallic_specular = 0.8
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.rim_enabled = true
-	m.rim = 0.4
-	m.rim_tint = 0.6
-	return m
-
-
 # ---------------------------------------------------------------------------- artwork
 
 static func _label(parent: Control, txt: String, pos: Vector2, size: int, col: Color, outline := 0, outline_col := Color.BLACK) -> Label:

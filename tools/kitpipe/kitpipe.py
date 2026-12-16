@@ -232,6 +232,121 @@ def split_at_necks(an, tpl, cfg, diag, fr):
     return an2, necks
 
 
+def segment_limbs(an, I, mod, adj, fr, spec, over):
+    """Limb membership by seeded region growing instead of by centroid rules (legs touch each other near the body, and a staggered
+    creature is not mirror symmetric, so neither centroids nor mirrored positions identify a leg reliably).
+    Seeds: the lowest shell of each leg (feet clustered along the body, per side) and the biggest shell of each pincer. Every other limb
+    shell joins the seed it is most strongly in contact with, growing outward along the heaviest contacts first. Legs are numbered
+    front to back and pincers/legs are named per side, so equivalent limbs are built from the same kind of region."""
+    import numpy as np, heapq
+    lat, ax = fr["lat"], fr["ax"]
+    mid = (fr["lo"][lat] + fr["hi"][lat]) / 2
+    diag = float(np.linalg.norm(np.array(fr["hi"]) - np.array(fr["lo"])))
+    limb_ids = [i for i in I if mod[i].startswith(("Leg ", "Pincer ")) and str(i) not in over]
+    if not limb_ids: return
+    seeds = {}
+    for side, side_name in ((1, "R"), (-1, "L")):
+        side_ids = [i for i in limb_ids if (I[i]["c"][lat] - mid) * side > 0.02 * diag]
+        # pincer seed: the biggest shell of the module already called Pincer on this side
+        pin = [i for i in side_ids if mod[i] == "Pincer " + side_name]
+        if pin: seeds[max(pin, key=lambda i: I[i]["faces"])] = "Pincer " + side_name
+        # feet: shells in the lowest band of the legs, clustered along the body axis
+        zlo = min(I[i]["lo"][2] for i in side_ids); zhi = max(I[i]["hi"][2] for i in side_ids)
+        feet = sorted([i for i in side_ids if I[i]["c"][2] < zlo + 0.36 * (zhi - zlo) and I[i]["faces"] >= 90 and not mod[i].startswith("Pincer")], key=lambda i: I[i]["c"][ax])
+        groups = []
+        for i in feet:
+            if groups and abs(I[i]["c"][ax] - np.mean([I[j]["c"][ax] for j in groups[-1]])) < 0.07 * diag: groups[-1].append(i)
+            else: groups.append([i])
+        order = groups if fr["sign"] < 0 else groups[::-1]            # front (nose) first
+        for k, g in enumerate(order):
+            seeds[max(g, key=lambda i: I[i]["faces"])] = f"Leg {k + 1} {side_name}"
+    # multi-source shortest path: an edge costs the distance between two shells, made dearer when they only barely touch, so a shell
+    # ends up in the leg whose chain of strongly-touching shells reaches it first (not in the neighbouring leg it brushes against)
+    best = {i: 0.0 for i in seeds}
+    label = dict(seeds)
+    pq = [(0.0, i) for i in seeds]
+    heapq.heapify(pq)
+    while pq:
+        cst, u = heapq.heappop(pq)
+        if cst > best.get(u, 1e18): continue
+        for v, n in adj.get(u, {}).items():
+            if v not in limb_ids or v in seeds: continue
+            if (I[v]["c"][lat] - mid) * (1 if label[u].endswith("R") else -1) < 0: continue      # never grow across the body
+            w = float(np.linalg.norm(np.array(I[u]["c"]) - np.array(I[v]["c"]))) / diag * (1.0 + 4.0 / max(n, 1) ** 0.5)
+            if cst + w < best.get(v, 1e18):
+                best[v] = cst + w; label[v] = label[u]; heapq.heappush(pq, (cst + w, v))
+    for i in limb_ids:
+        if i not in label:                                              # not touching any grown limb: nearest seed on the same side
+            side = 1 if I[i]["c"][lat] > mid else -1
+            cands = [s_ for s_ in seeds if (I[s_]["c"][lat] > mid) == (side > 0)]
+            label[i] = seeds[min(cands, key=lambda s_: float(np.linalg.norm(np.array(I[s_]["c"]) - np.array(I[i]["c"]))))] if cands else mod[i]
+    for i, lab in label.items(): mod[i] = lab
+
+
+def construct(an, I, mod, adj, spec, fr, over):
+    """Top-down construction template. Returns ({(module, station): [island ids]}, {module: [station names]}).
+    Stations are distances from the limb root normalised to 0..1, so a left leg and a right leg - or leg 1 and leg 3 - are cut at the
+    same places and get the same part list. Structural shells are placed by their centroid; small decorative shells (few faces, tiny share
+    of the limb) are NOT placed on their own: they follow the structural shell they touch most, or else the nearest one."""
+    import numpy as np
+    out, names = {}, {}
+    lat = fr["lat"]; mid = (fr["lo"][lat] + fr["hi"][lat]) / 2
+    diag = float(np.linalg.norm(np.array(fr["hi"]) - np.array(fr["lo"])))
+    segment_limbs(an, I, mod, adj, fr, spec, over)
+    twins = {}
+    flip = lambda m: m[:-1] + ("L" if m.endswith("R") else "R") if m.endswith((" L", " R")) else m
+    by_mod = {}
+    for d in an["islands"]:
+        by_mod.setdefault(mod[d["id"]], []).append(d["id"])
+    grp_all = {}
+    for m, ids in by_mod.items():
+        fam = next((f for f in spec["families"] if m.startswith(f["match"].strip()) or m == f["match"]), None)
+        if fam is None or any(str(i) in over for i in ids): continue
+        C = {i: np.array(I[i]["c"]) for i in ids}
+        tot = sum(I[i]["faces"] for i in ids)
+        big = [i for i in ids if not (I[i]["faces"] < spec["small_faces"] and I[i]["faces"] < spec["small_share"] * tot * 3) or I[i]["faces"] >= 600]
+        if not big: big = list(ids)
+        w = np.array([I[i]["faces"] for i in big], float)
+        if fam.get("axis") == "body":                              # chassis: front to back along the body
+            sgn = fr["sign"]; k = fr["ax"]
+            val = {i: ((C[i][k] - fr["lo"][k]) / fr["ext"][k]) if sgn < 0 else 1 - (C[i][k] - fr["lo"][k]) / fr["ext"][k] for i in ids}
+            s_of = {i: 1 - val[i] for i in ids}                   # 0 = nose
+            lo, hi = min(s_of[i] for i in big), max(s_of[i] for i in big)
+            s_of = {i: (s_of[i] - lo) / max(hi - lo, 1e-9) for i in ids}
+        else:
+            mid = (fr["lo"][fr["lat"]] + fr["hi"][fr["lat"]]) / 2
+            # root = the structural shell nearest the body centre line (limbs) / the rear-lowest (tail); tip = farthest from it
+            if fam["match"] == "Tail":
+                root = min(big, key=lambda i: (C[i][2] + 0.4 * abs(C[i][fr["lat"]] - mid)))
+            else:
+                root = min(big, key=lambda i: abs(C[i][fr["lat"]] - mid) + 0.25 * abs(C[i][2] - max(C[j][2] for j in big)))
+            dist = {i: float(np.linalg.norm(C[i] - C[root])) for i in ids}
+            L = max(dist[i] for i in big) or 1.0
+            s_of = {i: min(dist[i] / L, 1.0) for i in ids}
+        edges = [0.0] + list(fam["stations"]) + [9.0]
+        def station(sv):
+            return next(k for k in range(len(edges) - 1) if edges[k] <= sv < edges[k + 1])
+        grp = {i: station(s_of[i]) for i in big}
+        for i in sorted([i for i in ids if i not in big], key=lambda i: -I[i]["faces"]):   # decorative shells follow their structural neighbour
+            nb = sorted(((adj.get(i, {}).get(j, 0), j) for j in big), reverse=True)
+            if nb and nb[0][0] > 0: grp[i] = grp[nb[0][1]]
+            else: grp[i] = grp[min(big, key=lambda j: float(np.linalg.norm(C[i] - C[j])))]
+        grp_all[m] = (fam, grp)
+    for m, (fam, grp) in grp_all.items():                      # twins share their station (the right-hand shell is the reference)
+        for i in list(grp):
+            j = twins.get(i)
+            if j is not None and j in grp_all.get(flip(m), (None, {}))[1] and I[i]["c"][lat] < mid:
+                grp[i] = grp_all[flip(m)][1][j]
+    for m, (fam, grp) in grp_all.items():
+        peer = grp_all.get(flip(m), (None, {}))[1] if flip(m) != m else {}
+        used = sorted(set(grp.values()) | set(peer.values()))   # mirrored modules always list the same stations
+        names[m] = [fam["names"][k] for k in used]
+        for new_k, k in enumerate(used):
+            ids_k = sorted([i for i in grp if grp[i] == k], key=lambda i: -I[i]["faces"])
+            if ids_k: out[(m, new_k)] = ids_k
+    return out, names
+
+
 def classify(work, template, forward=None):
     import numpy as np
     an = json.load(open(os.path.join(work, "analysis.json")))
@@ -344,7 +459,13 @@ def classify(work, template, forward=None):
         return sum(adj.get(i, {}).get(j, 0) for i in ga for j in gb)
     auto_merged = {}
     target_hi = (cfg.get("target_parts") or tpl["target_parts"])[1]
-    while True:
+    seg_of, seg_names = {}, {}                    # (module, station index) -> islands ; module -> station names (top-down construction template)
+    if tpl.get("construction") and os.environ.get("KITPIPE_CONSTRUCT"):      # draft stage, off by default (see docs/PIPELINE_AUDIT.md)
+        seg_of, seg_names = construct(an, I, mod, adj, tpl["construction"], fr, over)
+        for ids in seg_of.values():
+            for i in ids[1:]: parent_of[find(i)] = find(ids[0])
+        target_hi = 0                              # no cost-based merging: the template decides
+    while target_hi:
         g = pgroups()
         if len(g) <= target_hi: break
         faces = {r: sum(I[i]["faces"] for i in ids) for r, ids in g.items()}
@@ -365,6 +486,7 @@ def classify(work, template, forward=None):
         big = max(ids, key=lambda i: I[i]["faces"])
         pv[big] = dict(module=mod[big], islands=sorted(ids), faces=sum(I[i]["faces"] for i in ids))
     of = {i: p for p, d in pv.items() for i in d["islands"]}
+    of_tmp = of
     # names: Module_Kind_nn ordered along the creature
     cnt = Counter(); cut_labels = locals().get("cut_labels", {})
     for p in sorted(pv, key=lambda p: (pv[p]["module"], I[p]["v"]["c_u"])):
@@ -372,7 +494,11 @@ def classify(work, template, forward=None):
         if len(pv[p]["islands"]) > 3: kind = "Group"
         kind = cut_labels.get(str(p), kind)
         m = pv[p]["module"]; cnt[(m, kind)] += 1
-        pv[p]["name"] = f"{m.replace(' ', '_')}_{kind}_{cnt[(m, kind)]:02d}"; pv[p]["var"] = {k: round(float(x), 3) for k, x in I[p]["v"].items()}
+        pv[p]["name"] = f"{m.replace(' ', '_')}_{kind}_{cnt[(m, kind)]:02d}"
+        for (sm, si), ids in seg_of.items():
+            if ids and of_tmp.get(ids[0]) == p:
+                pv[p]["name"] = f"{m.replace(' ', '_')}_{seg_names[sm][si]}"; pv[p]["station"] = si
+        pv[p]["var"] = {k: round(float(x), 3) for k, x in I[p]["v"].items()}
     # 3. connectors from the REAL contact patch between the two parts
     pairs = {}
     for k in an["contacts"]:
@@ -383,6 +509,8 @@ def classify(work, template, forward=None):
     chassis_parts = set(mods.get("Chassis", []))
     def to_chassis(p): return sum(len(pairs.get((min(p, q), max(p, q)), [])) for q in chassis_parts if q != p)
     root = {m: max(ps, key=lambda p: (to_chassis(p) >= 8, pv[p]["faces"])) if m != "Chassis" else max(ps, key=lambda p: pv[p]["faces"]) for m, ps in mods.items()}   # attachment root = the part that really touches the chassis
+    for m_, ps_ in mods.items():                  # construction template: the root is station 0 and parts chain outward in order
+        if ps_ and all(pv[p_].get("station") is not None for p_ in ps_): root[m_] = min(ps_, key=lambda p_: pv[p_]["station"])
     ctype_of = {m["name"].replace("{side}", s): m["connector"] for m in tpl["modules"] for s in "LR"}
     order_of = {m["name"].replace("{side}", s): m["order"] for m in tpl["modules"] for s in "LR"}
     def centroid(p):
@@ -413,6 +541,11 @@ def classify(work, template, forward=None):
             best = max(((len(pairs.get((min(r, q), max(r, q)), [])), q) for q in mods["Chassis"] if q != r), default=(0, None))
             par = best[1] if best[0] else root["Chassis"]
             c = connector(par, r, ctype_of.get(m, "peg")); c["kind"] = "module"; conns.append(c)
+        if all(pv[p_].get("station") is not None for p_ in ps):      # chain Hip -> Thigh -> Foot (identical for equivalent limbs)
+            order = sorted(ps, key=lambda p_: pv[p_]["station"])
+            for a_, b_ in zip(order, order[1:]):
+                c = connector(a_, b_, "peg"); c["kind"] = "part"; conns.append(c)
+            continue
         done = {r}; q = [r]
         while q:
             u = q.pop(0)

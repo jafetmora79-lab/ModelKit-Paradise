@@ -4,3 +4,4 @@ export_presets.cfg
 build/
 *.b64.txt
 __pycache__/
+work/

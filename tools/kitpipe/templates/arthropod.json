@@ -70,5 +70,63 @@
  "max_necks": 14,
  "neck_min_conf": 0.25,
  "ring_min_score": 0.68,
- "armor_ring_reach": 0.11
+ "armor_ring_reach": 0.11,
+ "construction": {
+  "doc": "Top-down construction: every limb module is cut into the SAME stations (distance from its root, 0..1) so equivalent limbs get identical part counts, names, connector types and sizes. Small decorative shells never become parts: they follow the structural shell they touch inside the same station.",
+  "small_faces": 260,
+  "small_share": 0.03,
+  "families": [
+   {
+    "match": "Leg ",
+    "stations": [
+     0.38,
+     0.72
+    ],
+    "names": [
+     "Hip",
+     "Thigh",
+     "Foot"
+    ]
+   },
+   {
+    "match": "Pincer ",
+    "stations": [
+     0.42
+    ],
+    "names": [
+     "Arm",
+     "Claw"
+    ]
+   },
+   {
+    "match": "Tail",
+    "stations": [
+     0.22,
+     0.44,
+     0.66,
+     0.84
+    ],
+    "names": [
+     "Base",
+     "Seg1",
+     "Seg2",
+     "Seg3",
+     "Stinger"
+    ]
+   },
+   {
+    "match": "Chassis",
+    "stations": [
+     0.45,
+     0.75
+    ],
+    "names": [
+     "Front",
+     "Mid",
+     "Rear"
+    ],
+    "axis": "body"
+   }
+  ]
+ }
 }

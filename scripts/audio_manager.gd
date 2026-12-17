@@ -36,6 +36,8 @@ var _pos := -1
 var _cur: AudioStreamPlayer
 var _next: AudioStreamPlayer
 var _amb: AudioStreamPlayer
+var _rain: AudioStreamPlayer
+var _rain_on := false
 var _fade_tw: Tween
 var _paused := false
 var _cues := {}
@@ -67,6 +69,7 @@ func _ready() -> void:
 	_cur = _new_player("Music")
 	_next = _new_player("Music")
 	_amb = _new_player("Ambience")
+	set_rain.call_deferred(_rain_on)
 	if _web:
 		JavaScriptBridge.eval(WEB_PLAYER, true)
 	scan_music()
@@ -349,6 +352,61 @@ static func sample(key: String) -> AudioStream:
 				r.add_stream(-1, load(path))
 		_samples[key] = r if r.streams_count > 0 else null
 	return _samples[key]
+
+
+## Rain on the window, on top of the room tone (the "Rain" room lighting). Follows the Ambience volume.
+func set_rain(on: bool) -> void:
+	_rain_on = on
+	if not is_inside_tree():
+		return                                   # _ready starts it
+	if on and _rain == null:
+		_rain = _new_player("Ambience")
+		_rain.stream = rain_tone()
+		_rain.volume_db = -17.0
+	if _rain != null and on != _rain.playing:
+		if on:
+			_rain.play()
+		else:
+			_rain.stop()
+
+
+## A 5 second seamless loop: a soft hiss with scattered drops tapping the pane; no files needed.
+static func rain_tone() -> AudioStreamWAV:
+	var rate := 16000
+	var n := rate * 5
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var vals := PackedFloat32Array()
+	vals.resize(n)
+	var low := 0.0
+	var lower := 0.0
+	for i in n:
+		var white := rng.randf_range(-1.0, 1.0)
+		low += (white - low) * 0.45
+		lower += (white - lower) * 0.04
+		vals[i] = (low - lower) * 0.55
+	for d in 260:
+		var at := rng.randi_range(0, n - 400)
+		var f := rng.randf_range(900.0, 2600.0)
+		var amp := rng.randf_range(0.08, 0.3)
+		for i in 300:
+			vals[at + i] += sin(TAU * f * i / rate) * amp * exp(-i / 45.0)
+	var xf := rate / 2
+	for i in xf:
+		var k := float(i) / xf
+		vals[n - xf + i] = vals[n - xf + i] * (1.0 - k) + vals[i] * k
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		data.encode_s16(i * 2, int(clampf(vals[i], -1.0, 1.0) * 20000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = xf
+	w.loop_end = n - 1
+	return w
 
 
 ## A 6 second seamless loop of soft low room noise (brown noise with a slow swell); no files needed.

@@ -160,7 +160,7 @@ func _run() -> void:
 	var blocked := false
 	for n in room.find_children("*", "MeshInstance3D", false, false):
 		var a: AABB = cm((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb())
-		if n.name != "Sky" and a.position.z <= HobbyRoom.Z1 + 2.0 and a.end.z >= HobbyRoom.Z1 and a.intersects(AABB(Vector3(-90, 25, 94), Vector3(180, 98, 4))):
+		if not String(n.name).begins_with("Sky") and a.position.z <= HobbyRoom.Z1 + 2.0 and a.end.z >= HobbyRoom.Z1 and a.intersects(AABB(Vector3(-90, 25, 94), Vector3(180, 98, 4))):
 			blocked = true
 	check(not blocked, "no wall behind the glass")
 	var org := box_of(room.placed["tool_organizer"])

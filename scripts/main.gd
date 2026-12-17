@@ -372,6 +372,13 @@ func _fit_desk_to_room(bench: Workshop) -> void:
 	pm.size = desk
 	_floor_mat.uv1_scale = Vector3(desk.x / 24.0, desk.y / 24.0, 1) * Vector3(Workbench.KIT_SCALE, Workbench.KIT_SCALE, 1)
 	_floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var satin := Workshop.satin_texture()
+	var dress := func() -> void:
+		_floor_mat.albedo_texture = satin
+		_floor_mat.roughness = 0.42
+		_floor_mat.metallic = 0.0
+	dress.call()
+	bench.visibility_changed.connect(func(): if bench.visible: dress.call())
 	bench.visibility_changed.connect(func(): pm.size = desk if bench.visible else Vector2(120, 120))
 	bench.room.populate(economy.owned, economy.posts)
 	bench.visibility_changed.connect(func(): if bench.visible: bench.room.populate(economy.owned, economy.posts))

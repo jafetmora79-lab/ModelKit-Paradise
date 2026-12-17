@@ -65,6 +65,21 @@ static func laminate_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## The hobby room's desktop: satin white laminate with a very faint grain.
+static func satin_texture() -> ImageTexture:
+	var w := 256
+	var img := Image.create(w, w, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for y in w:
+		var line := 1.0 + (rng.randf() - 0.5) * 0.012
+		for x in w:
+			var k := line + (rng.randf() - 0.5) * 0.018
+			img.set_pixel(x, y, Color(0.74 * k, 0.75 * k, 0.765 * k))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 static func mat_texture() -> ImageTexture:
 	var w := 512
 	var img := Image.create(w, w, false, Image.FORMAT_RGB8)

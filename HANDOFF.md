@@ -592,3 +592,12 @@ monitor's `Screen` surface, keyboard model (still a placeholder).
 - `work/` now has a local `.gdignore` (scratch models were being packed into local exports).
 - Checked: smoke wolf/rhino/rex, workbench_test wolf/rex, ui_test, room_test, finish_test wolf, verified_graph_test, local web export, desktop screenshots. Not checked: hand play, phone.
 - Open: desktop surface stays grey laminate (reference shows satin white) - owner's call. The other 14 slots are placeholders.
+
+## Environment polish (2026-12-17)
+
+Visual only; no gameplay, scale, camera or save code touched. Satin white desktop (`Workshop.satin_texture`, the desk
+plane had been showing grey laminate), tiled floor, per-material finishes (`HobbyRoom.FINISH`), soft shading at wall
+junctions and under furniture (flat quads, no real shadows added), daylight omni from the window, stronger task light,
+less flat ambient. Window view: `assets/shaders/window_view.gdshader` (sky, skyline, houses, trees with shader parallax,
+per preset in `HobbyRoom.VIEWS`), drops on the glass and a generated rain sound (`AudioManager.set_rain`) in "Rain".
+Not checked: how the rain sounds, and frame rate on a real browser.

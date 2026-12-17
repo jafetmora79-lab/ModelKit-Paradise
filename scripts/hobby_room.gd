@@ -26,14 +26,26 @@ const ORGANIZER_AT := Vector3(-82.0, 0.0, 37.0)   # centimetres, like everything
 const DESK_HX := Workbench.HALF_X + 1.0      # workbench top: 240 x 110 cm, in bench units (the room itself is in cm)
 const DESK_HZ := Workbench.HALF_Z + 1.0
 
+## material name -> metallic, roughness, specular: painted steel, brushed metal, moulded plastic, fabric
+const FINISH := {"m_graphite": [0.45, 0.46, 0.5], "m_silver": [0.8, 0.30, 0.6], "m_satin": [0.35, 0.36, 0.55], "m_white": [0.0, 0.46, 0.45],
+	"m_dark": [0.0, 0.62, 0.35], "m_office_chair": [0.0, 0.96, 0.12], "m_rug": [0.0, 1.0, 0.05], "m_bead": [0.0, 1.0, 0.05]}
 ## Atmosphere presets. The task light over the bench stays neutral white in every preset (plastic colours must stay accurate).
 const PRESETS := {
-	"day": {"ambient": Color(0.70, 0.72, 0.75), "ambient_e": 0.62, "window": Color(0.92, 0.96, 1.0), "window_e": 1.6,
-		"fill": Color(0.95, 0.97, 1.0), "fill_e": 0.30, "lamp_e": 0.55, "task_e": 0.16},
-	"evening": {"ambient": Color(0.52, 0.45, 0.46), "ambient_e": 0.50, "window": Color(1.0, 0.62, 0.38), "window_e": 1.0,
-		"fill": Color(1.0, 0.72, 0.55), "fill_e": 0.16, "lamp_e": 0.80, "task_e": 0.22},
-	"rain": {"ambient": Color(0.52, 0.57, 0.64), "ambient_e": 0.55, "window": Color(0.62, 0.70, 0.80), "window_e": 0.9,
-		"fill": Color(0.75, 0.82, 0.95), "fill_e": 0.20, "lamp_e": 0.72, "task_e": 0.22},
+	"day": {"ambient": Color(0.70, 0.72, 0.75), "ambient_e": 0.46, "window": Color(0.92, 0.96, 1.0), "day_e": 0.55,
+		"fill": Color(0.95, 0.97, 1.0), "fill_e": 0.22, "lamp_e": 0.50, "task_e": 0.30},
+	"evening": {"ambient": Color(0.52, 0.45, 0.46), "ambient_e": 0.38, "window": Color(1.0, 0.62, 0.38), "day_e": 0.42,
+		"fill": Color(1.0, 0.72, 0.55), "fill_e": 0.14, "lamp_e": 0.70, "task_e": 0.36},
+	"rain": {"ambient": Color(0.52, 0.57, 0.64), "ambient_e": 0.42, "window": Color(0.62, 0.70, 0.80), "day_e": 0.30,
+		"fill": Color(0.75, 0.82, 0.95), "fill_e": 0.16, "lamp_e": 0.62, "task_e": 0.34},
+}
+## What is outside the window under each preset (assets/shaders/window_view.gdshader).
+const VIEWS := {
+	"day": {"sky_top": Color(0.36, 0.58, 0.88), "sky_low": Color(0.80, 0.88, 0.96), "far_col": Color(0.60, 0.68, 0.79),
+		"house_col": Color(0.66, 0.60, 0.56), "roof_col": Color(0.45, 0.28, 0.24), "tree_col": Color(0.22, 0.40, 0.24), "lit": 0.0, "cloud": 0.55, "rain": 0.0},
+	"evening": {"sky_top": Color(0.20, 0.22, 0.42), "sky_low": Color(0.98, 0.56, 0.32), "far_col": Color(0.38, 0.27, 0.38),
+		"house_col": Color(0.25, 0.18, 0.23), "roof_col": Color(0.16, 0.10, 0.14), "tree_col": Color(0.08, 0.11, 0.11), "lit": 0.55, "cloud": 0.35, "rain": 0.0},
+	"rain": {"sky_top": Color(0.36, 0.41, 0.48), "sky_low": Color(0.62, 0.66, 0.71), "far_col": Color(0.46, 0.51, 0.57),
+		"house_col": Color(0.36, 0.36, 0.38), "roof_col": Color(0.24, 0.22, 0.23), "tree_col": Color(0.16, 0.25, 0.20), "lit": 0.22, "cloud": 0.9, "rain": 1.0},
 }
 ## Accent colours offered in the lighting menu.
 const ACCENTS := {"Cyan": Color(0.10, 0.80, 1.0), "Blue": Color(0.20, 0.35, 1.0), "Violet": Color(0.60, 0.30, 1.0),
@@ -44,7 +56,10 @@ var placed := {}                   # slot id (or id_2, id_3 for further instance
 var from_asset := {}               # same keys -> true when a supplied GLB is in use
 var preset := "day"
 var accent := ACCENTS["Cyan"]
-var _window_mat: StandardMaterial3D
+var _window_mat: ShaderMaterial
+var _drops_mat: ShaderMaterial
+var _drops: MeshInstance3D
+var _daylight: OmniLight3D
 var _accent_mat: StandardMaterial3D
 var _led_white: StandardMaterial3D
 var _glass: StandardMaterial3D
@@ -54,6 +69,10 @@ var _accent_lights: Array[OmniLight3D] = []
 var _task: SpotLight3D
 var _mats := {}
 var _colours := {}
+
+
+func _exit_tree() -> void:
+	AudioManager.get_or_create(get_tree()).set_rain(false)
 
 
 ## Build the whole room.
@@ -105,8 +124,10 @@ func _mat(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
 
 
 func _materials() -> void:
-	_window_mat = Workshop.std(Color(1, 1, 1), 1.0)
-	_window_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_window_mat = ShaderMaterial.new()
+	_window_mat.shader = load("res://assets/shaders/window_view.gdshader")
+	_drops_mat = ShaderMaterial.new()
+	_drops_mat.shader = load("res://assets/shaders/window_rain.gdshader")
 	_accent_mat = Workshop.std(Color(0.05, 0.05, 0.06), 0.5)
 	_accent_mat.emission_enabled = true
 	_accent_mat.emission_energy_multiplier = 1.6
@@ -136,6 +157,93 @@ func _laminate() -> StandardMaterial3D:
 
 func _alu() -> StandardMaterial3D:
 	return _mat(Color(0.70, 0.72, 0.75), 0.35, 0.85)
+
+
+## Large matte floor tiles with a fine speckle: enough texture to give the floor scale, quiet enough to stay behind.
+func _floor_material() -> StandardMaterial3D:
+	var w := 256
+	var img := Image.create(w, w, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for y in w:
+		for x in w:
+			var tone := 1.0 if ((x < w / 2) == (y < w / 2)) else 0.955      # alternate tiles
+			var k := tone + (rng.randf() - 0.5) * 0.07
+			if x % (w / 2) < 2 or y % (w / 2) < 2:
+				k *= 0.80                                                       # joint
+			img.set_pixel(x, y, Color(0.44 * k, 0.45 * k, 0.47 * k))
+	img.generate_mipmaps()
+	var m := Workshop.std(Color.WHITE, 0.72)
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE / 120.0                    # object space is centimetres: 60 cm tiles
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+## A flat, unlit dark patch with soft edges. `soft` is the share of each half that fades out.
+func _shade(size: Vector2, pos: Vector3, rot: Vector3, strength: float, edge_only: bool) -> void:
+	var key := "shade_%s_%s" % [strength, edge_only]
+	if not _mats.has(key):
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var a := 0.0
+				if edge_only:                          # darkest at v = 1 (the corner of the room), gone at v = 0
+					a = pow((y + 0.5) / n, 2.2)
+				else:                                  # soft rounded rectangle
+					var q := Vector2(absf((x + 0.5) / n * 2.0 - 1.0), absf((y + 0.5) / n * 2.0 - 1.0))
+					var out := Vector2(maxf(q.x - 0.45, 0.0), maxf(q.y - 0.45, 0.0)).length()
+					a = 1.0 - smoothstep(0.0, 0.55, out)
+				img.set_pixel(x, y, Color(0, 0, 0, a * strength))
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		m.texture_repeat = false
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.render_priority = -1
+		_mats[key] = m
+	var mi := MeshInstance3D.new()
+	mi.name = "Shade"
+	var quad := QuadMesh.new()
+	quad.size = size
+	mi.mesh = quad
+	mi.material_override = _mats[key]
+	mi.position = pos
+	mi.rotation = rot
+	add_child(_noshadow(mi), true)
+
+
+## Soft darkening where the floor and ceiling meet the walls, so the room stops reading as flat planes.
+func _room_shading(w: float, d: float, cx: float, cz: float) -> void:
+	var band := 45.0
+	_shade(Vector2(w, band), Vector3(cx, FLOOR + 0.15, Z1 - band / 2.0), Vector3(-PI / 2.0, PI, 0), 0.42, true)     # floor, back wall
+	_shade(Vector2(d, band), Vector3(X0 + band / 2.0, FLOOR + 0.2, cz), Vector3(-PI / 2.0, -PI / 2.0, 0), 0.34, true)
+	_shade(Vector2(d, band), Vector3(X1 - band / 2.0, FLOOR + 0.2, cz), Vector3(-PI / 2.0, PI / 2.0, 0), 0.34, true)
+	_shade(Vector2(w, band), Vector3(cx, FLOOR + band / 2.0, Z1 - 0.12), Vector3(0, PI, 0), 0.30, true)            # up the back wall
+	_shade(Vector2(d, band), Vector3(X0 + 0.12, FLOOR + band / 2.0, cz), Vector3(0, PI / 2.0, 0), 0.24, true)
+	_shade(Vector2(d, band), Vector3(X1 - 0.12, FLOOR + band / 2.0, cz), Vector3(0, -PI / 2.0, 0), 0.24, true)
+
+
+## Contact shadows under the furniture and the desk organizer.
+func _grounding() -> void:
+	for key in placed:
+		var n := placed[key] as Node3D
+		var id := String(key).rstrip("_0123456789")
+		var s := _size_of(id)
+		var on_floor := absf(n.position.y - FLOOR) < 2.0
+		if id == "floor_rug" or s == Vector3.ZERO or not (on_floor or id == "tool_organizer"):
+			continue
+		var k := 1.25
+		var alpha := 0.42
+		if id in ["workbench_body", "paint_desk", "photo_table", "computer_desk", "office_chair", "tripod_camera", "softbox_light"]:
+			alpha = 0.30                              # open legs let light under
+			k = 1.1
+		var yaw := deg_to_rad(n.rotation_degrees.y)
+		var lift := 1.05 if id == "office_chair" else (0.25 if on_floor else 0.12)          # the chair stands on the rug
+		_shade(Vector2(s.x, s.z) * k, Vector3(n.position.x, n.position.y + lift, n.position.z), Vector3(-PI / 2.0, yaw, 0), alpha, false)
 
 
 # ------------------------------------------------------------------ primitive helpers
@@ -247,6 +355,13 @@ func _configure_asset(root: Node3D) -> void:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif mn.contains("led"):
 				m.set_surface_override_material(s, _led_white if root.name.begins_with("led_task") or root.name.begins_with("softbox") else _accent_mat)
+			elif mat is StandardMaterial3D and FINISH.has(mn):              # same colour, a finish that reads as what it is
+				var fin := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				var f: Array = FINISH[mn]
+				fin.metallic = f[0]
+				fin.roughness = f[1]
+				fin.metallic_specular = f[2]
+				m.set_surface_override_material(s, fin)
 			elif mn.contains("screen"):
 				m.set_surface_override_material(s, _mat(Color(0.03, 0.05, 0.08), 0.2, 0.1))
 
@@ -293,7 +408,7 @@ func movables(slot_key: String) -> Array:
 func _architecture() -> void:
 	var wall := _mat(Color(0.80, 0.81, 0.82), 0.95)
 	var back := _mat(Color(0.20, 0.21, 0.23), 0.9)             # graphite accent wall behind the displays
-	var floor_m := _mat(Color(0.42, 0.43, 0.45), 0.85)
+	var floor_m := _floor_material()
 	var ceil_m := _mat(Color(0.93, 0.93, 0.92), 0.95)
 	var w := X1 - X0
 	var d := Z1 - Z0
@@ -309,6 +424,15 @@ func _architecture() -> void:
 	var sky := _bx(self, Vector3(WINDOW_HX * 2.0 + 60.0, WINDOW_Y1 - WINDOW_Y0 + 50.0, 0.5), Vector3(0, (WINDOW_Y0 + WINDOW_Y1) / 2.0, Z1 + 14.0), _window_mat)
 	sky.name = "Sky"
 	_noshadow(sky)
+	var drops := QuadMesh.new()                       # drops on the glass, rain only: inside the opening, behind the frame
+	drops.size = Vector2(WINDOW_HX * 2.0, WINDOW_Y1 - WINDOW_Y0)
+	_drops = MeshInstance3D.new()
+	_drops.name = "SkyDrops"                          # part of the view, like the card behind it
+	_drops.mesh = drops
+	_drops.material_override = _drops_mat
+	_drops.position = Vector3(0, (WINDOW_Y0 + WINDOW_Y1) / 2.0, Z1 + 0.6)
+	_drops.rotation.y = PI
+	add_child(_noshadow(_drops))
 	_bx(self, Vector3(w, h, 1.0), Vector3(cx, cy, Z0 - 0.5), wall)
 	_bx(self, Vector3(1.0, h, d), Vector3(X0 - 0.5, cy, cz), wall)
 	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, cy, cz), wall)
@@ -319,6 +443,7 @@ func _architecture() -> void:
 	_bx(self, Vector3(1.0, 6.0, d), Vector3(X1 - 0.5, FLOOR + 3.0, cz), skirt)
 	_noshadow(_bx(self, Vector3(w, 1.2, 0.8), Vector3(cx, FLOOR + 7.0, Z1 - 0.5), _accent_mat))
 	_noshadow(_bx(self, Vector3(w, 1.2, 0.8), Vector3(cx, CEIL - 6.0, Z1 - 0.5), _accent_mat))
+	_room_shading(w, d, cx, cz)
 
 
 func _stations() -> void:
@@ -344,6 +469,7 @@ func _stations() -> void:
 	# Model collection and display area (back right)
 	_slot("display_cabinet", Vector3(240, FLOOR, Z1 - 16.0), 180.0, _ph_cabinet)
 	_compartment_lights()
+	_grounding()
 	# Unopened model kit storage (right wall)
 	_slot("kit_shelf", Vector3(X1 - 40.0, FLOOR, -70), -90.0, _ph_kit_shelf)
 	# the mobile tool cabinet, beside the main bench
@@ -381,6 +507,14 @@ func _lights() -> void:
 	_task.spot_attenuation = 0.5
 	_task.shadow_enabled = false
 	add_child(_task)
+	# daylight spilling in from the window, in the colour of the preset (gives the room a direction to be lit from)
+	_daylight = OmniLight3D.new()
+	_daylight.name = "Daylight"
+	_daylight.position = Vector3(0, 90.0, Z1 - 45.0)
+	_daylight.omni_range = 420.0 / Workbench.KIT_SCALE
+	_daylight.omni_attenuation = 1.2
+	_daylight.shadow_enabled = false
+	add_child(_daylight)
 	# subtle accent glow at the display cabinets, the computer station and the kit shelf (short range: never reaches the bench)
 	for p in [Vector3(235, 60, 40), Vector3(X0 + 50.0, 40, -150), Vector3(X1 - 60.0, 60, -70), Vector3(-250, 60, 40)]:
 		var o := OmniLight3D.new()
@@ -627,7 +761,16 @@ func apply_preset(p: String, env: Environment = null, fill: OmniLight3D = null, 
 	preset = p
 	var d: Dictionary = PRESETS[p]
 	if _window_mat != null:
-		_window_mat.albedo_color = (d["window"] as Color) * float(d["window_e"]) * 0.6
+		var v: Dictionary = VIEWS[p]
+		for n in v:
+			_window_mat.set_shader_parameter(n, v[n])
+	if _drops != null:
+		_drops.visible = p == "rain"
+	if is_inside_tree():
+		AudioManager.get_or_create(get_tree()).set_rain(p == "rain")
+	if _daylight != null:
+		_daylight.light_color = d["window"]
+		_daylight.light_energy = d["day_e"]
 	if _task != null:
 		_task.light_energy = float(d["task_e"])
 	if _diffuser != null:

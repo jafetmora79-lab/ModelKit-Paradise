@@ -36,7 +36,9 @@ func _run() -> void:
 	await process_frame
 	for b in AudioManager.BUSES:
 		check(AudioServer.get_bus_index(b) >= 0, "bus %s exists" % b)
-	check(m.tracks().is_empty(), "no music files: silent, no error")
+	check(m.tracks().size() >= 2, "the game's own music tracks are found")
+	m._playlist.clear()   # the rest uses generated tones
+	m._reshuffle()
 	check(m._amb.playing and m._amb.stream is AudioStreamWAV, "procedural room tone plays")
 	m.set_volume("music", 0.25)
 	m.set_flag("shuffle", false)

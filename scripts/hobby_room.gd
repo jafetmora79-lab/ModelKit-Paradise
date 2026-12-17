@@ -16,8 +16,11 @@ const X0 := -340.0
 const X1 := 340.0
 const Z0 := -330.0
 const Z1 := 95.0
-const DESK_HX := 120.0               # workbench top: 240 x 110 cm
-const DESK_HZ := 55.0
+## The furniture adapts to the gameplay, never the other way round: the desk top is the play area of Workbench (its own
+## bench-local rectangle, HALF_X x HALF_Z around the origin) plus a 1 cm rim. Replacing the desk model changes none of the physics,
+## camera or input code, which only know Workbench's constants.
+const DESK_HX := Workbench.HALF_X + 1.0      # workbench top: 240 x 110 cm
+const DESK_HZ := Workbench.HALF_Z + 1.0
 
 ## Atmosphere presets. The task light over the bench stays neutral white in every preset (plastic colours must stay accurate).
 const PRESETS := {

@@ -1770,6 +1770,7 @@ func input(event: InputEvent) -> bool:
 						if up:
 							rig.target = rig.target.lerp(focus_build.center(_held), 0.3)
 						rig.distance = clampf(rig.distance * (0.85 if up else 1.18), 4.0, 100.0)
+						_keep_held_in_place()
 					elif _held != null:
 						_hold_h = clampf(_hold_h + (0.6 if up else -0.6), (FLOOR_Y + 0.2) if _held.kind == "box" else 0.6, 16.0)
 					else:
@@ -2066,6 +2067,17 @@ func _pick_up(o: PhysObj) -> void:
 		box.play_crinkle()
 	else:
 		sounds.play(o.sound, -14.0, 1.25)
+
+
+## Zooming the camera must never move the piece in your hand: after the view changes, the cursor-to-piece offset is re-measured
+## on the new view so the piece stays exactly where it is in the world (it follows the cursor again from there).
+func _keep_held_in_place() -> void:
+	if _held == null:
+		return
+	rig._apply()                                  # the camera node follows the rig at the next frame; bring it up to date now
+	var at := _on_plane(get_viewport().get_mouse_position(), _hold_h)
+	_hold_offset = _held.global_position - at
+	_hold_offset.y = 0.0
 
 
 func _on_plane(pos: Vector2, y: float) -> Vector3:

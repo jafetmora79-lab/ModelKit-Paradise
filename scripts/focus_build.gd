@@ -202,7 +202,7 @@ func _layout(first := true) -> void:
 		_move_to(base, at - right * gap * 0.5)
 		if _usable(mover):
 			_move_to(mover, at + right * gap * 0.5)
-		var dist := clampf((gap + ra + rb) * 1.6 + 9.0, 11.0, 34.0)
+		var dist := clampf((gap + ra + rb) * 1.5 + 3.0, 7.0, 34.0)       # close-up: the pair and its connectors fill the view
 		wb.rig.go(at, dist, VIEW_YAW, VIEW_PITCH)
 	else:
 		at = center(base)
@@ -479,7 +479,15 @@ func handle(event: InputEvent) -> void:
 				_pan = e.pressed and e.shift_pressed
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if e.pressed:
-					rig.distance = clampf(rig.distance * (0.88 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.14), 1.5, 60.0)
+					var up := e.button_index == MOUSE_BUTTON_WHEEL_UP
+					var tgt: PhysObj = subject if wb.mode == "inspect" else active()
+					if up and _usable(tgt):
+						rig.target = rig.target.lerp(center(tgt), 0.25)       # zoom in toward the piece being worked, not the old centre
+					rig.distance = clampf(rig.distance * (0.88 if up else 1.14), 1.5, 60.0)
+					if _drag and _usable(mover):                               # zooming mid-drag: the piece stays put, the grab is re-measured
+						rig._apply()
+						_plane = center(mover)
+						_grab = _plane - _mouse_on_plane(_mouse)
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
 		if _spin_on != null and is_instance_valid(_spin_on):

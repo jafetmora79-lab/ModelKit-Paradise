@@ -1,6 +1,6 @@
 """Install the cut Ironjaw as a blueprint kit.  python -I tools/ironjaw/export_game.py
 Reads source/ironjaw/{ironjaw_parts.glb,report.json} (made by cut.py), source/ironjaw/legs/ (made by armor.py, one run per
-leg: armour plates and inner frames) and the texture of source/meshy/ironjaw.glb; writes
+leg: armour plates and inner frames; body.py adds the chassis inner frame) and the texture of source/meshy/ironjaw.glb; writes
 assets/kits/ironjaw/ and scripts/ironjaw_kitdata.gd.  Geometry is copied as cut; cut faces point at one dark texel."""
 import json, struct, io, os, re, collections
 import numpy as np
@@ -30,7 +30,7 @@ def rot(v): return np.stack([v[..., 2], v[..., 1], -v[..., 0]], -1)             
 raw = {}
 LEGS = ["Front_L", "Front_R", "Rear_L", "Rear_R"]
 def nodes_of():                                            # later files replace parts of the same name
-    for path in ["source/ironjaw/ironjaw_parts.glb"] + [f"source/ironjaw/legs/{l}.glb" for l in LEGS]:
+    for path in ["source/ironjaw/ironjaw_parts.glb"] + [f"source/ironjaw/legs/{l}.glb" for l in LEGS + ["Body"]]:
         pj, pb = load(path)
         for n in pj["nodes"]:
             if "mesh" in n: yield pj, pb, n

@@ -499,3 +499,6 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - Build order: `cut.py`, then `armor.py -- <dir> <leg>` for all four legs (writes source/ironjaw/legs/, untracked), then `export_game.py`, bake_bags, render_box_art. Run all of them again after any change.
 - Plates have the pin, frames the socket; each plate is pegged along its pull direction. Supersedes the "not in the game" notes above.
 - PASS: smoke wolf/rhino/ironjaw, connector, verified_graph, finish, ui (ironjaw). merge_test and regression_test (segfault) fail the same way on wolf; play/pair/bag tests fail as before. Not played by mouse.
+
+## Ironjaw chassis inner frame (in the game)
+- `tools/ironjaw/body.py` (after cut.py, before export_game.py) sinks pockets with drums and pistons into the flat faces of Chassis_Front/Rear; no textured surface changes, sockets unmoved. Still 46 parts. Rear side faces stay solid (pockets would cut skin). Some thin original slivers remain on the chassis blocks when seen alone.

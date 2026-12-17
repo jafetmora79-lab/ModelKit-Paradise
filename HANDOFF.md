@@ -490,3 +490,4 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 
 ## Ironjaw armour/frame trial (front left leg only, not in the game)
 - `tools/ironjaw/armor.py`: 4 armour plates cut off the frame by texture colour, one peg each; picture `docs/ironjaw/armor_trial_leg.jpg`. Frame underneath is flat with ragged edges; a few near-zero slivers and one tiny chip stay loose. Waiting for the owner.
+- Inner frame modelled for that leg (same script): beams, twin pistons, plate seats and pegs; original hip, knee disc and foot kept. Picture `docs/ironjaw/inner_frame_leg.jpg`. Plate/frame overlap is tiny (max 4e-6); slide-off and in-game build not tested.

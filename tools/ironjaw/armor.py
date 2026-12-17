@@ -65,7 +65,7 @@ def cutter(n, pts):
     nb.faces.new(lo); nb.faces.new(hi)
     for i in range(len(hull)): nb.faces.new([lo[i], lo[(i + 1) % len(hull)], hi[(i + 1) % len(hull)], hi[i]])
     return from_bm("cutter", nb)
-result = {}; report = []
+result = {}; report = []; seats = {}
 for part in ("Front_L_Upper", "Front_L_Lower"):
     base = bpy.data.objects[part]; base.name = part + "_orig"
     rest = obj(part + "_frame", base.data.copy()); k = 0
@@ -104,8 +104,69 @@ for name, (o, parent, n) in result.items():                    # pegs: on the fr
         q, d, r, depth, anchor = found
         c1 = cylinder(q, d, r + CLEAR, -0.001, depth + 0.0015); np_ = boolean(o, c1, "DIFFERENCE", "p"); drop(c1); drop(o); np_.name = name
         c2 = cylinder(q, d, r, -anchor, depth); nf = boolean(frame, c2, "UNION", "f"); drop(c2); drop(frame); nf.name = parent
-        result[name] = (np_, parent, n); result[parent] = (nf, None, None)
+        result[name] = (np_, parent, n); result[parent] = (nf, None, None); seats[name] = (parent, q.copy(), d.copy(), r, depth, anchor)
     report.append(dict(plate=name, peg=bool(found), volume=volume(result[name][0])))
+# ---- a real inner frame: original joints kept, everything between them new
+metal = bpy.data.materials.new("metal"); metal.diffuse_color = (0.22, 0.24, 0.27, 1)
+J = {j["child"]: j for j in json.load(open("source/ironjaw/report.json"))["joints"]}
+P1 = Vector(J["Front_L_Upper"]["peg"]["point"]); P2 = Vector(J["Front_L_Lower"]["peg"]["point"]); P3 = Vector(J["Front_L_Foot"]["peg"]["point"])
+def rod(a, b, r, seg=8, mat=1):
+    d = b - a; nb = bmesh.new()
+    bmesh.ops.create_cone(nb, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=d.length, matrix=Matrix.Translation((a + b) / 2) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4())
+    o = from_bm("rod", nb)
+    if mat == 2:
+        o.data.materials.append(metal)
+        for p in o.data.polygons: p.material_index = 2
+    return o
+def ball(c, r):
+    nb = bmesh.new(); bmesh.ops.create_icosphere(nb, subdivisions=3, radius=r, matrix=Matrix.Translation(c)); return from_bm("ball", nb)
+def add(a, b):
+    u = boolean(a, b, "UNION", "u"); drop(a); drop(b); return u
+def beam(a, b):
+    d = (b - a).normalized(); side = d.cross(Vector((1, 0, 0))).normalized()
+    o = rod(a, b, 0.021)
+    for t in (0.0, 1.0): o = add(o, rod(a.lerp(b, t) - d * 0.009, a.lerp(b, t) + d * 0.009, 0.029, 12))
+    o = add(o, rod(a.lerp(b, 0.45), a.lerp(b, 0.57), 0.026, 8))
+    for s_ in (-1, 1):                                          # twin pistons on lugs
+        q0 = a.lerp(b, 0.14) + side * s_ * 0.030; q1 = a.lerp(b, 0.86) + side * s_ * 0.030; m = q0.lerp(q1, 0.55)
+        o = add(o, rod(q0, m, 0.0085, 12)); o = add(o, rod(m - d * 0.004, q1, 0.0052, 12, 2))
+        for q in (q0, q1): o = add(o, rod(q - side * s_ * 0.028, q + side * s_ * 0.008, 0.0075, 8))
+    return o, d
+segments = {"Front_L_Upper": (P1, P2), "Front_L_Lower": (P2, P3)}
+for part, (a, b) in segments.items():
+    old = result[part + "_frame"][0]
+    core = None
+    for c_, rad in ((a, 0.048 if part.endswith("Upper") else 0.092), (b, 0.052 if part.endswith("Upper") else 0.040)):
+        k = obj("k", bpy.data.objects[part + "_orig"].data.copy()); sp = ball(c_, rad); got = boolean(k, sp, "INTERSECT", "core"); drop(k); drop(sp)
+        if len(got.data.polygons): core = got if core is None else add(core, got)
+        else: drop(got)
+    new, d = beam(a, b)
+    if core is not None: new = add(new, core)
+    mine = [(n_, v) for n_, v in seats.items() if v[0] == part + "_frame"]
+    for n_, (_, q, nd, r, depth, anchor) in mine:             # a seat pad under each plate, on a strut from the beam
+        foot = a + d * max(0.02, min((b - a).length - 0.02, (q - a).dot(d)))
+        pad = rod(q - nd * 0.011, q, max(0.02, r * 2.4), 8); new = add(new, pad)
+        new = add(new, rod(foot, q - nd * 0.006, 0.0115, 8))
+    for other in [result[n_][0] for n_, v in seats.items()] + [bpy.data.objects[n_] for n_ in ("Front_L_Hip", "Front_L_Foot")]:
+        x = boolean(new, other, "DIFFERENCE", "x"); drop(new); new = x
+    if part.endswith("Lower"):
+        x = boolean(new, result["Front_L_Upper_frame"][0], "DIFFERENCE", "x"); drop(new); new = x
+    for n_, (_, q, nd, r, depth, anchor) in mine: new = add(new, cylinder(q, nd, r, -anchor, depth))
+    comps = components(new.data); bits = sorted((subset(new, cc, "v") for cc in comps), key=lambda o: -abs(volume(o))); drop(new)
+    print(part, "frame pieces", len(bits), "dropped volumes", ["%.1g" % abs(volume(o)) for o in bits[1:]])
+    for o in bits[1:]: drop(o)
+    drop(old); bits[0].name = part + "_frame"; result[part + "_frame"] = (bits[0], None, None)
+for name in list(result):
+    o, parent, n = result[name]; cs = components(o.data)
+    if len(cs) > 1:
+        bits = sorted((subset(o, cc, "v") for cc in cs), key=lambda x: -abs(volume(x))); keep = [x for x in bits if abs(volume(x)) > 1e-7]
+        for x in bits:
+            if x not in keep: drop(x)
+        base_ = keep[0]
+        for x in keep[1:]: print("chip left on", name, "%.1g" % abs(volume(x))); base_ = add(base_, x)
+        drop(o); base_.name = name; result[name] = (base_, parent, n)
+for n_, v in seats.items():
+    x = boolean(result[n_][0], result[v[0]][0], "INTERSECT", "x"); print("overlap", n_, "%.2g" % (abs(volume(x)) if len(x.data.polygons) else 0)); drop(x)
 for name, (o, parent, n) in result.items():
     cs = components(o.data)
     if len(cs) > 1:
@@ -131,6 +192,15 @@ def shot(path, view):
     SC.render.resolution_x = 1000; SC.render.resolution_y = 850; SC.render.filepath = os.path.abspath(path); bpy.ops.render.render(write_still=True); bpy.data.objects.remove(co)
 VIEW = (0.75, -0.75, 0.5)
 sh.color_type = "TEXTURE"; shot(os.path.join(out, "1.png"), VIEW)
+for o in SC.collection.objects:
+    if o.name in ("Front_L_Upper_orig", "Front_L_Lower_orig"): o.location = Vector()
+hid = [o for o in SC.collection.objects if o.type == "MESH" and not o.hide_render]
+for o in hid:
+    if o.name in result: o.hide_render = True
+for n_ in ("Front_L_Upper_orig", "Front_L_Lower_orig"): bpy.data.objects[n_].hide_render = False
+shot(os.path.join(out, "0.png"), VIEW)
+for n_ in ("Front_L_Upper_orig", "Front_L_Lower_orig"): bpy.data.objects[n_].hide_render = True; bpy.data.objects[n_].location = Vector((9, 9, 9))
+for o in hid: o.hide_render = False
 for name, (o, parent, n) in result.items():
     lower = Vector((0.03, -0.03, -0.09)) if "Lower" in name else Vector()
     o.location = lower + (n * 0.1 if parent else Vector())

@@ -32,9 +32,9 @@ for f in range(len(lab)):
     tree.insert((c[0], -c[2], c[1]), f)
 tree.balance()
 bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
-L = bm.faces.layers.int.new("seg"); worst = 0.0
+L = bm.faces.layers.int.new("seg"); SRC = bm.faces.layers.int.new("src"); worst = 0.0
 for f in bm.faces:
-    _, i, d = tree.find(f.calc_center_median()); worst = max(worst, d); f[L] = lab[i] if lab[i] >= 0 else REST
+    _, i, d = tree.find(f.calc_center_median()); worst = max(worst, d); f[L] = lab[i] if lab[i] >= 0 else REST; f[SRC] = i + 1
 print("faces", len(bm.faces), "worst label match", worst)
 
 # ---- render helpers
@@ -189,10 +189,11 @@ def obj(name, nb):
     m = bpy.data.meshes.new(name); nb.to_mesh(m); nb.free(); m.materials.append(me.materials[0])
     o = bpy.data.objects.new(name, m); bpy.context.scene.collection.objects.link(o); return o
 def make(name, faces):
-    nb = bmesh.new(); nu = nb.loops.layers.uv.new(me.uv_layers.active.name); vm = {}
+    nb = bmesh.new(); nu = nb.loops.layers.uv.new(me.uv_layers.active.name); ns = nb.faces.layers.int.new("src"); vm = {}
     for f in faces:
         nf = nb.faces.new([vm.get(v) or vm.setdefault(v, nb.verts.new(v.co)) for v in f.verts])
         for a, c in zip(f.loops, nf.loops): c[nu].uv = a[uvl].uv
+        nf[ns] = f[SRC]
     old = set(nb.faces)
     for co, no in planes:
         edges = [e for e in nb.edges if len(e.link_faces) == 1 and all(abs((v.co - co).dot(no)) < 2e-5 for v in e.verts)]
@@ -234,7 +235,7 @@ def make(name, faces):
                 except ValueError: pass
     for f in nb.faces:
         if f not in old:
-            f.smooth = False
+            f.smooth = False; f[ns] = 0
             for l in f.loops: l[nu].uv = PLAIN
     bmesh.ops.recalc_face_normals(nb, faces=nb.faces)
     return obj(name, nb)
@@ -319,8 +320,9 @@ def flat_socket(child, parent, co, no, toward, uv):
         j = (k + 1) % N
         made.append(nb.faces.new([ring[k], ring[j], deep[j], deep[k]]))
     made.append(nb.faces.new(deep))
+    ns = nb.faces.layers.int.get("src")
     for f in made:
-        f.smooth = False
+        f.smooth = False; f[ns] = 0
         for l in f.loops: l[nu].uv = PLAIN
     nb.to_mesh(parent.data); nb.free(); C[0].free()
     return pt, n, r
@@ -332,7 +334,7 @@ for o in list(objs[names.index("lower jaw")]):                          # loose 
 for i in range(REST): print("group", names[i], "objects", sorted((len(o.data.polygons) for o in objs[i]), reverse=True)[:6], "open edges", sum(open_edges(o) for o in objs[i]))
 centre = lambda os_: sum((v.co for o in os_ for v in o.data.vertices), Vector()) / sum(len(o.data.vertices) for o in os_)
 big = [max(objs[i], key=lambda o: len(o.data.polygons)) for i in range(REST)]
-pegs = [[] for _ in range(REST)]; axis = {}
+pegs = [[] for _ in range(REST)]; axis = {}; joints = []
 for i in [names.index(n) for n in PARENT]:
     up = PAR[i]
     mid = bounds.get((i, up), [])
@@ -362,6 +364,7 @@ for i in [names.index(n) for n in PARENT]:
         if found: pt, d, r = found; how += ", flat socket r %.4f" % r
         else: how += ", NO SOCKET (no room on the flat faces)"
     pegs[i].append(cylinder(pt - d * 0.014, pt + d * 0.028, r, uv_of(big[i]))); axis[i] = d
+    joints.append(dict(child=names[i], parent=names[up], point=list(pt), axis=list(d), radius=r, tip=0.028, socket="flat socket" in how))
     print("joint", names[i], "->", names[up], how, "faces in parent", len(target.data.polygons))
 
 def hull2(pts):
@@ -413,6 +416,12 @@ print("bulk rear x percentiles (spine left out)", [round(xs[int(f * (len(xs) - 1
 pts = [x.co.copy() for o in objs[front] for x in o.data.vertices if X - 0.05 < x.co.x <= X + 0.02 and not (abs(x.co.y) < 0.02 and x.co.z < 0.055)]
 pegs[front].append(plate(pts, Vector((X, 0, sum(q.z for q in pts) / len(pts))), Vector((1, 0, 0)), 0.86, 0.016))
 print("bulkhead on Body 1 from", len(pts), "points, y", round(min(q.y for q in pts), 3), round(max(q.y for q in pts), 3), "z", round(min(q.z for q in pts), 3), round(max(q.z for q in pts), 3))
+
+def dump(o):
+    m = o.data; m.calc_loop_triangles(); uv = m.uv_layers.active.data; a = m.attributes.get("src")
+    return [[a.data[t.polygon_index].value - 1 if a else -1, [[list(m.vertices[m.loops[l].vertex_index].co), list(uv[l].uv)] for l in t.loops]] for t in m.loop_triangles]
+json.dump({names[i]: [t for o in objs[i] + pegs[i] for t in dump(o)] for i in range(REST)}, open(os.path.join(out, "parts.json"), "w"))
+json.dump(joints, open(os.path.join(out, "joints.json"), "w"))
 
 ob.hide_render = True
 parts = {}

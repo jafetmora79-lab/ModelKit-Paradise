@@ -7,13 +7,7 @@ extends RefCounted
 static var disabled := false
 
 ## kit id -> { tiny part : part it is merged into }
-const MAP := {
-	"cheetah": {
-		"Chassis_Block_01": "Chassis_Group_01",
-		"Chassis_Block_03": "Chassis_Group_02",
-		"Front_Leg_R_Block_01": "Front_Leg_R_Group_02",
-	},
-}
+const MAP := {}
 
 
 static var _cache := {}

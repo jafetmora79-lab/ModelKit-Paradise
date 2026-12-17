@@ -232,8 +232,67 @@ class Kit:
                     if nme not in capped: self.mount_todo.append((nme, nme, [have[q - 1]] if q else ["Chassis_Body"]))
                 self.limb_info[f"Leg_{rank}_{sc}"] = dict(axis=a, names=have, no_mount=True)
         self.detail(body, sorted(used))
+        self.heal()
         self.mounts()
         return self.finish()
+
+    # ---------------------------------------------------------------- one part = one connected piece of plastic
+    def heal(self):
+        """Every part must be ONE physically connected piece.  A part whose faces fall into several islands that do not touch
+        (source shells grouped by region, or detail attached by 'most close points') is re-assigned island by island: an island
+        goes to the neighbouring part it really touches; one that touches no other part and is big enough becomes its own part;
+        anything else stays and is reported.  Geometry is never moved, hidden or remeshed."""
+        V, F = self.M["V"], self.M["F"]; tol = self.touch
+        for _ in range(4):
+            changed = False
+            parts = [p for p in sorted(set(self.lab)) if p not in ("", "#drop")]
+            samp = {}; comp = {}
+            for p in parts:
+                m = np.where(self.lab == p)[0]
+                key = np.round(V[F[m]].reshape(-1, 3) / 1e-5).astype(np.int64)
+                _, vid = np.unique(key, axis=0, return_inverse=True); vid = vid.reshape(-1, 3)
+                n = int(vid.max()) + 1
+                g = coo_matrix((np.ones(len(m) * 2), (np.r_[vid[:, 0], vid[:, 1]], np.r_[vid[:, 1], vid[:, 2]])), shape=(n, n))
+                _, cv = connected_components(g, directed=False); fc = cv[vid[:, 0]]      # face -> vertex-connected island
+                ids = np.unique(fc); pts = {}
+                for c in ids:
+                    sel = m[fc == c]
+                    t = trimesh.Trimesh(V, F[sel], process=False)
+                    pts[c] = np.vstack([t.sample(min(600, max(60, len(sel) * 3))) if len(sel) else V[F[sel]].reshape(-1, 3), V[F[sel]].reshape(-1, 3)])
+                trees = {c: cKDTree(pts[c]) for c in ids}; par = {c: c for c in ids}
+                def f(x):
+                    while par[x] != x: par[x] = par[par[x]]; x = par[x]
+                    return x
+                idl = list(ids)
+                for i, a in enumerate(idl):
+                    for b in idl[i + 1:]:
+                        if f(a) != f(b) and trees[b].query(pts[a])[0].min() <= tol: par[f(a)] = f(b)
+                grp = {}
+                for c in ids: grp.setdefault(f(c), []).append(c)
+                area = {r: float(sum(len(m[fc == c]) for c in cs)) for r, cs in grp.items()}
+                comp[p] = (m, fc, grp, area, pts); samp[p] = np.vstack([pts[c] for c in ids])
+            ptree = {p: cKDTree(samp[p]) for p in parts}
+            for p in parts:
+                m, fc, grp, area, pts = comp[p]
+                if len(grp) < 2: continue
+                main = max(area, key=area.get)
+                for r, cs in grp.items():
+                    if r == main or r not in grp: continue
+                    P = np.vstack([pts[c] for c in cs]); sel = np.concatenate([m[fc == c] for c in cs])
+                    best = min(((float(ptree[q].query(P)[0].min()), q) for q in parts if q != p), default=(9e9, None))
+                    if best[1] is not None and best[0] <= tol:
+                        self.lab[sel] = best[1]; changed = True
+                        self.rep["notes"].append(f"heal: {len(sel)} faces of {p} touched only {best[1]} -> reassigned")
+                    elif len(sel) >= self.tpl["own_part_min_faces"]:
+                        nm = f"{self.tpl['mount_name']}_{p}"; k = 1; base = nm
+                        while (self.lab == nm).any(): k += 1; nm = f"{base}_{k}"
+                        self.lab[sel] = nm; changed = True
+                        self.rep["notes"].append(f"heal: {len(sel)} faces of {p} touch nothing of it -> own part {nm} (gap {best[0]:.4f})")
+                        self.clusters.append(dict(shells=[], faces=len(sel), piece=best[1] or p, gap=best[0], close=0, part=nm, pts=P))
+                    else:
+                        self.rep["floating"].append(dict(part=p, faces=len(sel), gap=round(best[0], 4), how="UNRESOLVED island"))
+                break
+            if not changed: break
 
     # ---------------------------------------------------------------- chassis
     def chassis(self, body_sh):
@@ -498,8 +557,42 @@ class Kit:
                 nrm /= (np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12)
                 VV.append(ev); NN.append(nrm); UU.append(np.tile(neutral, (len(ev), 1))); FF.append(ef + off); off += len(ev)
             parts[p] = dict(V=np.vstack(VV), N=np.vstack(NN), UV=np.vstack(UU), F=np.vstack(FF), orig_faces=int(keep.sum()), neutral=neutral.tolist())
+        self.bridge(parts)
         self.parts = parts
         return parts
+
+    def bridge(self, parts):
+        """Final physical check on the finished parts (after cuts, caps, sockets): every part must be ONE connected piece.
+        An island that still touches nothing of its part gets a printed support stem (a real cylinder, same as the detail stems)
+        from its nearest point to the part's main body.  Nothing is moved, hidden or remeshed; stems are reported."""
+        tol = self.touch; self.rep.setdefault("bridges", [])
+        for p, d in parts.items():
+            for _ in range(16):
+                t = trimesh.Trimesh(d["V"], d["F"], process=False); t.merge_vertices(digits_vertex=5)
+                cs = t.split(only_watertight=False)
+                if len(cs) < 2: break
+                pts = [np.vstack([c.vertices, c.sample(max(50, min(800, len(c.faces) * 3)))]) for c in cs]; tr = [cKDTree(q) for q in pts]
+                n = len(cs); r, c_ = [], []
+                for i in range(n):
+                    for j in range(i + 1, n):
+                        if tr[j].query(pts[i])[0].min() <= tol: r.append(i); c_.append(j)
+                k, lab = connected_components(coo_matrix((np.ones(len(r)), (r, c_)), shape=(n, n)), directed=False) if r else (n, np.arange(n))
+                if k < 2: break
+                fcount = [sum(len(cs[i].faces) for i in range(n) if lab[i] == q) for q in range(k)]; mainq = int(np.argmax(fcount))
+                A = np.vstack([pts[i] for i in range(n) if lab[i] == mainq]); ta = cKDTree(A)
+                q = next(q for q in range(k) if q != mainq)                   # one island per pass, re-measured each time
+                B = np.vstack([pts[i] for i in range(n) if lab[i] == q]); dd, ii = ta.query(B); j = int(np.argmin(dd)); pa, pb = A[ii[j]], B[j]
+                v = pa - pb; L = float(np.linalg.norm(v))
+                if L < 1e-9: break
+                u = v / L; rr = float(np.clip(0.1 * min(np.ptp(B, axis=0).max(), 0.2), 0.003, 0.007))
+                ev, ef = cyl_tris(pb - u * 0.002, u, rr, L + 0.004, 0.0, cap_far=True, cap_near=True)
+                tri = ev[ef]; fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); fn /= (np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12)
+                nrm = np.zeros_like(ev)
+                for kk in range(3): np.add.at(nrm, ef[:, kk], fn)
+                nrm /= (np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12)
+                off = len(d["V"]); d["V"] = np.vstack([d["V"], ev]); d["N"] = np.vstack([d["N"], nrm])
+                d["UV"] = np.vstack([d["UV"], np.tile(np.array(d["neutral"]), (len(ev), 1))]); d["F"] = np.vstack([d["F"], ef + off])
+                self.rep["bridges"].append(dict(part=p, gap=round(L, 4), island_faces=int(sum(len(cs[i].faces) for i in range(n) if lab[i] == q))))
 
 
 def write_glb(parts, img, path, offsets=None):

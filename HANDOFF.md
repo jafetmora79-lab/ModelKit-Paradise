@@ -379,3 +379,7 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 - Implemented: `HobbyRoom` (slot system + placeholders + presets), `assets/room/manifest.json` + generated `docs/ROOM_ASSET_MANIFEST.md`, pro cutting mat texture, warmer lighting. Verified headless only (room_test, smoke wolf/rhino); screenshots looked at, no hands-on play.
 - Next, in order: audio manager (phase 4), shared UI theme + menus/HUD (5), tutorial (6), collection (7), photo/social (8), commissions (9), career (10), economy/save (11). Furniture GLBs: owner supplies them into `assets/room/<id>.glb` (names in the manifest).
 - After running Godot, `git clean -fdq docs assets` deletes `.import` files; run `godot --headless --path . --import` again before the next test run.
+
+## Audio manager (phase 4) - see docs/AUDIO.md
+- Implemented: AudioManager (buses, persistent settings, playlist with cross-fade/shuffle, ducking, room tone, shutter cue), AudioPanel (opened by the "Sound" button), SFX players routed to the SFX bus. Verified headless (`tests/audio_test.gd`); nothing listened to.
+- No music files in the repo: the track list to supply is in docs/AUDIO.md. Next: phase 5 (UI design system; embed AudioPanel in the pause menu).

@@ -8,8 +8,10 @@ var _bank: Dictionary = {}
 
 
 func _ready() -> void:
+	AudioManager.get_or_create(get_tree())
 	for i in 6:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
 	# [seconds, noise level, noise decay, tone Hz, tone level, tone decay, second click at]
@@ -38,6 +40,7 @@ func fanfare() -> void:
 		var w := _make([0.7, 0.0, 0.01, hz, 0.45, 0.22, 0.0], 3)
 		var p := AudioStreamPlayer.new()
 		p.stream = w
+		p.bus = "SFX"
 		p.volume_db = -8.0
 		add_child(p)
 		p.finished.connect(p.queue_free)

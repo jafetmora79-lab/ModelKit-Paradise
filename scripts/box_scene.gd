@@ -123,6 +123,7 @@ func build(k_title: String, bags: Array) -> void:
 	add_child(_hint)
 	_sfx = AudioStreamPlayer.new()
 	_sfx.volume_db = -3.0
+	_sfx.bus = "SFX"
 	add_child(_sfx)
 	_sounds = {"box": _noise(0.18, 140.0, 0.05, 0.6), "rustle": _noise(0.35, 0.0, 0.0, 0.5), "tear": _tear(),
 		"crinkle": _crackle(0.22, 90, 3), "crinkle2": _crackle(0.16, 60, 11), "rip": _crackle(0.10, 130, 21)}

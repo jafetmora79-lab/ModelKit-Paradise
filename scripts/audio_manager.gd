@@ -1,0 +1,356 @@
+class_name AudioManager
+extends Node
+## Music, ambience and sound-effect mixing for the whole game. One persistent node (AudioManager.get_or_create) so music
+## keeps playing across kit changes.
+## - Buses Music / Ambience / SFX (children of Master) are created at run time; volumes are linear 0..1 and saved to user://audio.json.
+## - Music: every audio file in res://assets/audio/music/ (ogg, mp3, wav) joins the playlist; sequential or shuffled (never the same track
+##   twice in a row), cross-faded. With no files the manager stays silent and `tracks()` is empty (see docs/AUDIO.md for the track list).
+## - Ambience: res://assets/audio/ambience/* if present, otherwise a soft procedural room tone.
+## - Effects: WbSounds, the box, connectors and the shutter cue all play on the SFX bus.
+
+signal track_changed(title: String)
+
+const SETTINGS_PATH := "user://audio.json"
+const MUSIC_DIR := "res://assets/audio/music"
+const AMBIENCE_DIR := "res://assets/audio/ambience"
+const FADE := 2.5                     # seconds of cross-fade between tracks
+const BUSES := ["Music", "Ambience", "SFX"]
+const AUDIO_EXT := ["ogg", "mp3", "wav"]
+
+var settings := {"master": 0.9, "music": 0.55, "ambience": 0.5, "sfx": 0.85, "music_on": true, "shuffle": true}
+var _playlist: Array[String] = []
+var _order: Array[int] = []
+var _pos := -1
+var _cur: AudioStreamPlayer
+var _next: AudioStreamPlayer
+var _amb: AudioStreamPlayer
+var _fade_tw: Tween
+var _paused := false
+var _cues := {}
+var current_title := ""
+var settings_path := SETTINGS_PATH
+
+
+static func get_or_create(tree: SceneTree) -> AudioManager:
+	var r := tree.root
+	var m := r.get_node_or_null("AudioManager") as AudioManager
+	if m == null:
+		m = AudioManager.new()
+		m.name = "AudioManager"
+		r.add_child(m)
+	return m
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_make_buses()
+	load_settings()
+	_apply_all()
+	_cur = _new_player("Music")
+	_next = _new_player("Music")
+	_amb = _new_player("Ambience")
+	scan_music()
+	_start_ambience()
+	if bool(settings["music_on"]) and not _playlist.is_empty():
+		next_track()
+
+
+# ------------------------------------------------------------------ buses and settings
+
+func _make_buses() -> void:
+	for b in BUSES:
+		if AudioServer.get_bus_index(b) == -1:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, "Master")
+
+
+func _new_player(bus: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.bus = bus
+	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(p)
+	return p
+
+
+func set_volume(key: String, v: float) -> void:
+	settings[key] = clampf(v, 0.0, 1.0)
+	_apply_all()
+	save_settings()
+
+
+func set_flag(key: String, v: bool) -> void:
+	settings[key] = v
+	if key == "music_on":
+		if v:
+			if _cur != null and not _cur.playing and not _playlist.is_empty():
+				next_track()
+			elif _cur != null:
+				_fade(_cur, 1.0, 0.8)
+		elif _cur != null:
+			_fade(_cur, 0.0, 0.8)
+	save_settings()
+
+
+func _apply_all() -> void:
+	_bus_vol("Master", float(settings["master"]))
+	_bus_vol("Music", float(settings["music"]))
+	_bus_vol("Ambience", float(settings["ambience"]))
+	_bus_vol("SFX", float(settings["sfx"]))
+
+
+func _bus_vol(bus: String, lin: float) -> void:
+	var i := AudioServer.get_bus_index(bus)
+	if i >= 0:
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(lin, 0.0001)))
+		AudioServer.set_bus_mute(i, lin <= 0.001)
+
+
+func save_settings() -> void:
+	var f := FileAccess.open(settings_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(settings))
+
+
+func load_settings() -> void:
+	if not FileAccess.file_exists(settings_path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(settings_path))
+	if d is Dictionary:
+		for k in settings:
+			if d.has(k) and typeof(d[k]) == typeof(settings[k]):
+				settings[k] = d[k]
+
+
+# ------------------------------------------------------------------ music
+
+## Files in the music folder. Exported builds list "x.ogg.import" or "x.ogg.remap": the suffix is stripped.
+func scan_music() -> void:
+	_playlist.clear()
+	var d := DirAccess.open(MUSIC_DIR)
+	if d != null:
+		var names := d.get_files()
+		names.sort()
+		for n in names:
+			var f: String = n.trim_suffix(".import").trim_suffix(".remap")
+			if f.get_extension().to_lower() in AUDIO_EXT and not _playlist.has(MUSIC_DIR + "/" + f):
+				_playlist.append(MUSIC_DIR + "/" + f)
+	_reshuffle()
+
+
+func tracks() -> Array[String]:
+	return _playlist
+
+
+## For tests and future downloadable packs: add a track that is already a stream.
+var _extra: Dictionary = {}
+
+
+func add_stream_track(title: String, s: AudioStream) -> void:
+	_extra["mem://" + title] = s
+	_playlist.append("mem://" + title)
+	_reshuffle()
+
+
+func _reshuffle() -> void:
+	_order.clear()
+	for i in _playlist.size():
+		_order.append(i)
+	if bool(settings["shuffle"]) and _order.size() > 1:
+		var last := _order[_pos] if _pos >= 0 and _pos < _order.size() else -1
+		_order.shuffle()
+		if _order[0] == _order_track_at(_pos) and last != -1:     # never repeat the track that just ended
+			var t: int = _order[0]
+			_order[0] = _order[_order.size() - 1]
+			_order[_order.size() - 1] = t
+	_pos = -1
+
+
+func _order_track_at(p: int) -> int:
+	return _order[p] if p >= 0 and p < _order.size() else -1
+
+
+func set_shuffle(on: bool) -> void:
+	var playing := current_title
+	settings["shuffle"] = on
+	var cur_idx := _playlist.find(_current_path)
+	_reshuffle()
+	if cur_idx >= 0:
+		_pos = _order.find(cur_idx)
+	save_settings()
+
+
+var _current_path := ""
+
+
+func next_track() -> void:
+	if _playlist.is_empty():
+		return
+	var before := _current_path
+	_pos += 1
+	if _pos >= _order.size():
+		_reshuffle()
+		_pos = 0
+		if _order.size() > 1 and _playlist[_order[0]] == before:     # a fresh shuffle must not start with the track that just ended
+			var t: int = _order[0]
+			_order[0] = _order[1]
+			_order[1] = t
+	_play_path(_playlist[_order[_pos]])
+
+
+func prev_track() -> void:
+	if _playlist.is_empty():
+		return
+	_pos = (_pos - 1 + _order.size()) % _order.size()
+	_play_path(_playlist[_order[_pos]])
+
+
+func _load_stream(path: String) -> AudioStream:
+	if _extra.has(path):
+		return _extra[path]
+	var s = load(path)
+	return s as AudioStream
+
+
+func _play_path(path: String) -> void:
+	var s := _load_stream(path)
+	if s == null:
+		return
+	if s is AudioStreamOggVorbis or s is AudioStreamMP3:
+		(s as Object).set("loop", false)
+	# cross-fade: the old player fades out while the new one fades in
+	var old := _cur
+	_cur = _next
+	_next = old
+	_cur.stream = s
+	_cur.volume_db = -60.0
+	_cur.play()
+	_current_path = path
+	current_title = path.get_file().get_basename().replace("_", " ") if not path.begins_with("mem://") else path.substr(6)
+	if not _cur.finished.is_connected(_on_finished):
+		_cur.finished.connect(_on_finished)
+	if _next.finished.is_connected(_on_finished):
+		_next.finished.disconnect(_on_finished)
+	if _fade_tw != null:
+		_fade_tw.kill()
+	_fade_tw = create_tween().set_parallel(true)
+	_fade_tw.tween_property(_cur, "volume_db", 0.0 if not _paused else -12.0, FADE)
+	if _next.playing:
+		_fade_tw.tween_property(_next, "volume_db", -60.0, FADE)
+		_fade_tw.chain().tween_callback(_next.stop)
+	track_changed.emit(current_title)
+
+
+func _on_finished() -> void:
+	if bool(settings["music_on"]):
+		next_track()
+
+
+func _fade(p: AudioStreamPlayer, target_lin: float, t: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(p, "volume_db", linear_to_db(maxf(target_lin, 0.0001)), t)
+
+
+## Pause menu integration: music and ambience duck (softer, not stopped) while a menu is open.
+func set_menu_open(open: bool) -> void:
+	_paused = open
+	if _cur != null and _cur.playing:
+		_fade(_cur, 0.25 if open else 1.0, 0.4)
+
+
+func is_playing() -> bool:
+	return _cur != null and _cur.playing
+
+
+# ------------------------------------------------------------------ ambience
+
+func _start_ambience() -> void:
+	var s: AudioStream = null
+	var d := DirAccess.open(AMBIENCE_DIR)
+	if d != null:
+		for n in d.get_files():
+			var f: String = n.trim_suffix(".import").trim_suffix(".remap")
+			if f.get_extension().to_lower() in AUDIO_EXT:
+				var r = load(AMBIENCE_DIR + "/" + f)
+				if r is AudioStream:
+					s = r
+					break
+	if s == null:
+		s = room_tone()
+	_amb.stream = s
+	_amb.volume_db = -22.0
+	_amb.play()
+
+
+## A 6 second seamless loop of soft low room noise (brown noise with a slow swell); no files needed.
+static func room_tone() -> AudioStreamWAV:
+	var rate := 16000
+	var n := rate * 6
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var vals := PackedFloat32Array()
+	vals.resize(n)
+	var acc := 0.0
+	for i in n:
+		acc = clampf(acc * 0.985 + rng.randf_range(-1.0, 1.0) * 0.06, -1.0, 1.0)
+		vals[i] = acc * (0.75 + 0.25 * sin(TAU * float(i) / n * 2.0))
+	var xf := rate / 2                          # cross-fade the tail into the head so the loop has no click
+	for i in xf:
+		var k := float(i) / xf
+		vals[n - xf + i] = vals[n - xf + i] * (1.0 - k) + vals[i] * k
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		data.encode_s16(i * 2, int(clampf(vals[i], -1.0, 1.0) * 20000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n - xf
+	return w
+
+
+# ------------------------------------------------------------------ one-shot cues
+
+## Cues that are not part of WbSounds: "shutter" (camera, two clicks and a short whirr).
+func cue(key: String, volume_db := -4.0) -> void:
+	if not _cues.has(key):
+		_cues[key] = _make_cue(key)
+	if _cues[key] == null:
+		return
+	var p := AudioStreamPlayer.new()
+	p.bus = "SFX"
+	p.stream = _cues[key]
+	p.volume_db = volume_db
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+func _make_cue(key: String) -> AudioStreamWAV:
+	if key != "shutter":
+		return null
+	var rate := 22050
+	var n := int(rate * 0.32)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var v := 0.0
+		for at in [0.0, 0.07]:                       # open and close of the shutter
+			var u: float = t - at
+			if u >= 0.0:
+				v += rng.randf_range(-1.0, 1.0) * 0.5 * exp(-u / 0.006) + sin(TAU * 2600.0 * u) * 0.35 * exp(-u / 0.01)
+		if t > 0.12:                                 # soft motor whirr
+			v += sin(TAU * (420.0 - (t - 0.12) * 700.0) * t) * 0.12 * exp(-(t - 0.12) / 0.08)
+		data.encode_s16(i * 2, int(clampf(v * 0.8, -1.0, 1.0) * 30000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w

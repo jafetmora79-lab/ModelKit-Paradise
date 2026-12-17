@@ -177,6 +177,17 @@ func _start(id: String) -> void:
 	_refresh_hud()
 
 
+var _sound_panel: AudioPanel
+
+
+func _toggle_sound() -> void:
+	if _sound_panel == null:
+		_sound_panel = AudioPanel.make(AudioManager.get_or_create(get_tree()))
+		_sound_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+		_hud_root.add_child(_sound_panel)
+	_sound_panel.toggle()
+
+
 func _change_kit() -> void:
 	if wf != null:
 		wf.save()
@@ -345,6 +356,7 @@ func _setup_workflow() -> void:
 	_stats_label.add_theme_font_size_override("font_size", 14)
 	wf.add_tool_button("Photo", func(): if kit.is_complete() and not kit.finish_pending(): _on_photo() else: _set_status("Finish the build and the paint first"))
 	wf.add_tool_button("Style (C)", _on_style_cycle)
+	wf.add_tool_button("Sound", _toggle_sound)
 	wf.add_tool_button("Menu", _change_kit)
 	wf.add_tool_button("Start over", func():
 		wf.clear_save()

@@ -404,6 +404,7 @@ func _shoot() -> void:
 	_ui.visible = false
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
+	AudioManager.get_or_create(get_tree()).cue("shutter")
 	var img := get_viewport().get_texture().get_image()
 	var vp := get_viewport().get_visible_rect().size
 	var k := float(img.get_width()) / vp.x

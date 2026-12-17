@@ -1478,6 +1478,7 @@ func _play_sfx(kind: String) -> void:
 		_sfx = {"peg": _make_connect_sound("peg"), "axle": _make_connect_sound("axle"), "tab": _make_connect_sound("tab")}
 		_sfx_player = AudioStreamPlayer.new()
 		_sfx_player.volume_db = -2.0
+		_sfx_player.bus = "SFX"
 		add_child(_sfx_player)
 	_sfx_player.stream = _sfx[kind]
 	_sfx_player.play()

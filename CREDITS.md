@@ -32,3 +32,6 @@ Meshy "Mecha Cheetah / Hyena / Panther / Bull / Lobster" 20k GLBs supplied by th
 
 ## Bench props and box art
 Original work made for this project: `assets/props/*.glb` (tools/blender/props.py) and `assets/kits/<kit>/<kit>_cover.jpg` / `_side.jpg`, rendered from the kit models listed above (tools/blender/render_box_art.py). No third-party assets added.
+
+## Audio
+All sound effects and the room tone are generated procedurally at run time by this project's code (no third-party audio). No music files are included yet; any track added to `assets/audio/music/` must be listed here with author, source and licence.

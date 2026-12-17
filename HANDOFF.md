@@ -445,3 +445,8 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 ## Region Painter: Lobster and Scorpion buttons
 - Run `make_models.sh` in `tools/region_painter`, serve the folder, paint one colour per wanted part, export. Owner plans to paint leg splits (start: one scorpion leg).
 - Not built yet: feeding painted regions into the `blueprint.py` pipeline (flat cut fitted to the painted boundary, caps, peg/socket).
+
+## Painted leg split: trial (not in the game yet)
+- `tools/kitpipe/paint_cut.py` (Blender 5.2) splits `tools/regions/scorpion_leg1.json` on the source model. The leg is separate closed shells, so whole shells go to the painted group; only pegs and sockets are new geometry.
+- Result: 3 pieces (tip, middle, upper) - `docs/scorpion/leg1_paint_trial.png`. Peg buried 89% / 85% / 99%; a little of the middle peg shows by the blue plate.
+- Next, after owner approval: paint the other legs, then export into the game (numbers, runner, markers) and replace the one-piece legs.

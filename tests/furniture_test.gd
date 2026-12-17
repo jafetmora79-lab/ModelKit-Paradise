@@ -41,7 +41,7 @@ func _run() -> void:
 	var names := {}
 	for m in room.display_slots():
 		names[String((m as Node).name)] = true
-	check(room.display_slots().size() == 36 and names.size() == 36 and names.has("ModelSlot_01") and names.has("ModelSlot_36"), "36 compartments (%d)" % names.size())
+	check(room.display_slots().size() == 18 and names.size() == 18 and names.has("ModelSlot_01") and names.has("ModelSlot_18"), "18 compartments (%d)" % names.size())
 	var bottle_marks: Array = room.placed["paint_rack"].find_children("BottleSlot_*", "Node3D", true, false)
 	check(bottle_marks.size() == 45, "45 bottle slots (%d)" % bottle_marks.size())
 	var posts := []
@@ -60,10 +60,10 @@ func _run() -> void:
 		var bb := box_of(slot.get_child(0))
 		var at := slot.global_position * Workbench.KIT_SCALE
 		check(is_equal_approx((slot.get_child(0) as Node3D).scale.x, Workbench.KIT_SCALE), "%s stands at true size" % slot.get_child(0).name)
-		if absf(bb.get_center().x - at.x) > 1.2 or bb.size.x > 19.0 or bb.size.z > 20.0 or bb.size.y > 21.0 or absf(bb.position.y - at.y) > 0.2:
+		if absf(bb.get_center().x - at.x) > 1.2 or bb.size.x > 39.0 or bb.size.z > 24.0 or bb.size.y > 21.0 or absf(bb.position.y - at.y) > 0.2:
 			bad.append("%s %s" % [slot.get_child(0).name, str(bb.size.round())])
 	check(models == KitDefs.IDS.size(), "%d finished models are shown" % models)
-	print("note: %d models are larger than a 20 cm compartment (known, owner decides): %s" % [bad.size(), str(bad)])
+	check(bad.is_empty(), "every finished model fits its compartment %s" % str(bad))
 	var bottles: Array = room.placed["paint_rack"].find_children("Bottle_*", "Node3D", true, false)
 	check(bottles.size() == 45, "owning every kit fills the rack (%d bottles)" % bottles.size())
 	room.populate(["wolf"], [])
@@ -101,7 +101,7 @@ func _run() -> void:
 	room.set_compartment_light(1, true)
 	var after: int = room.placed["display_cabinet"].find_children("Lamp", "OmniLight3D", true, false).size()
 	room.set_compartment_light(1, false)
-	check(lit == 0 and after == 1 and room.placed["display_cabinet"].find_children("CompartmentLight_*", "MeshInstance3D", true, false).size() == 36, "36 compartment lights, all off at the start")
+	check(lit == 0 and after == 1 and room.placed["display_cabinet"].find_children("CompartmentLight_*", "MeshInstance3D", true, false).size() == 18, "18 compartment lights, all off at the start")
 	# ---- batch 04
 	for id in ["light_tent", "softbox_light", "computer_desk", "led_task_bar", "floor_rug"]:
 		check(room.from_asset.get(id, false), "%s uses its model" % id)

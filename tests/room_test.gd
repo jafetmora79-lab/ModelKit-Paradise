@@ -32,7 +32,7 @@ func _run() -> void:
 		if bool(room.manifest[sid].get("enabled", true)) and bool(room.manifest[sid].get("wired", true)) and not room.placed.has(sid):
 			missing.append(sid)
 	check(missing.is_empty(), "all %d manifest slots are placed (missing %s)" % [room.manifest.size(), str(missing)])
-	check(room.display_slots().size() >= 20, "display cabinets have model slots (%d)" % room.display_slots().size())
+	check(room.display_slots().size() >= KitDefs.IDS.size(), "the display cabinet has a compartment per kit (%d)" % room.display_slots().size())
 	check(room.kit_slots().size() >= 10, "kit shelf has kit slots (%d)" % room.kit_slots().size())
 	var meshes := room.find_children("*", "MeshInstance3D", true, false).size()
 	check(meshes < 400, "room mesh count stays web-friendly (%d)" % meshes)

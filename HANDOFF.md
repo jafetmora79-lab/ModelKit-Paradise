@@ -549,8 +549,8 @@ multicolour sections yet). `assets/bags/*.res` were rebaked. A save made before 
 
 ## Workspace scale (applied)
 
-Bench objects are `Workbench.KIT_SCALE` (2.25) cm per unit; `HobbyRoom` is scaled 1/2.25. Open: cabinet compartments are too
-small for models at this size (docs/SCALE_AUDIT.md). Keep new room content in cm and
+Bench objects are `Workbench.KIT_SCALE` (2.25) cm per unit; `HobbyRoom` is scaled 1/2.25. The display cabinet has 3 x 6
+compartments so models fit at true size. Keep new room content in cm and
 new bench content in units. `tests/scale_test.gd` checks sizes, every kit and old saves. Details: `docs/SCALE_AUDIT.md`.
 Not yet played by hand: cutting, assembly and unboxing at the new mat size. Rollback tags: `pre-scale-2.25`, `pre-scale-1.5`.
 

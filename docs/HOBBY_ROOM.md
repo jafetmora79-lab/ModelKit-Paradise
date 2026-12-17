@@ -67,7 +67,7 @@ Not done: nothing fills the shelf yet, drawers have no interiors or interaction,
 
 | Asset | W x D x H (cm) | Tris | Notes |
 |---|---|---|---|
-| display_cabinet | 130 x 30 x 150 | 4.3k | `ModelSlot_01..36`, cells 19.8 x 21.4; `Door_L`, `Door_R` |
+| display_cabinet | 130 x 30 x 150 | 4.3k | `ModelSlot_01..18`, cells 40 x 21.4; `Door_L`, `Door_R` |
 | paint_desk | 190 x 80 x 181 | 18k | top at 76; shelf underside 82 above it; `Drawer_L1..R4` |
 | paint_rack | 55 x 33 x 37 | 9.7k | `BottleSlot_01..45`, real recesses 4.2 across (bottle 3.8) |
 | photo_table | 130 x 71 x 152 | 5.0k | `Backdrop` is its own mesh and material |

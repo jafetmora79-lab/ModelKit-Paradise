@@ -269,7 +269,7 @@ func _surface_colliders(root: Node3D) -> void:
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
 		if root.name == "display_cabinet" and from_asset_path("display_cabinet"):
-			sh.size = Vector3(19.5, 1.0, 20.0)                                       # one compartment each
+			sh.size = Vector3(39.5, 1.0, 21.0)                                       # one compartment each
 		else:
 			sh.size = Vector3(30.0, 1.0, 60.0 if String((m as Node).name).begins_with("KitSlot_") else 30.0)
 		cs.shape = sh
@@ -665,12 +665,12 @@ func set_door(door: String, open: bool, seconds := 0.6) -> void:
 			create_tween().tween_property(d, "rotation_degrees:y", a, seconds)
 
 
-## One small lamp per compartment (CompartmentLight_01..36), built dark: emissive strip and light only while switched on.
+## One small lamp per compartment (CompartmentLight_01..18), built dark: emissive strip and light only while switched on.
 func _compartment_lights() -> void:
 	for m in display_slots():
 		var strip := MeshInstance3D.new()
 		var b := BoxMesh.new()
-		b.size = Vector3(12.0, 0.4, 1.0)
+		b.size = Vector3(26.0, 0.4, 1.0)
 		strip.mesh = b
 		strip.name = "CompartmentLight_" + String((m as Node).name).get_slice("_", 1)
 		strip.material_override = _mat(Color(0.62, 0.64, 0.68), 0.5)
@@ -691,7 +691,7 @@ func set_compartment_light(number: int, on: bool) -> void:
 		lamp = OmniLight3D.new()
 		lamp.name = "Lamp"
 		lamp.position = Vector3(0, -2.0, 0)
-		lamp.omni_range = 22.0 / Workbench.KIT_SCALE
+		lamp.omni_range = 28.0 / Workbench.KIT_SCALE
 		lamp.light_energy = 0.5
 		strip.add_child(lamp)
 	elif not on and lamp != null:

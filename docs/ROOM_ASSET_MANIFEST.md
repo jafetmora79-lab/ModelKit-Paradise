@@ -101,7 +101,7 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | graphite, satin silver trays, rubber feet |
 | Instances | 1 |
 
-## `display_cabinet` - Glass display cabinet, 6 x 6 compartments
+## `display_cabinet` - Glass display cabinet, 3 x 6 compartments
 
 | | |
 |---|---|

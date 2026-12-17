@@ -158,7 +158,7 @@ def export(name):
 
 LEGENDS_USED = [False]
 
-# ================================================================ display cabinet: 130 x 28 x 150, 6 x 6 compartments
+# ================================================================ display cabinet: 130 x 28 x 150, 3 x 6 compartments (41 wide: a 27 cm model fits)
 W, H = 65.0, 150.0
 for sx in (-1, 1):                                                     # feet
     box("Body", "dark", sx * 56 - 6, sx * 56 + 6, -12, 12, 0, 4.2, 0.6)
@@ -172,8 +172,8 @@ for sx in (-1, 1):
     cap("Body", sx * 59, -14.6, 144.8, sx, 10, 3, 4.6)
 box("Body", "satin", -62, 62, 12.2, 13.2, 10, 144, 0)                  # back panel
 IW, IZ0, IZ1 = 61.6, 10.0, 144.0
-cw, ch = 2 * IW / 6, (IZ1 - IZ0) / 6
-for i in range(1, 6):
+cw, ch = 2 * IW / 3, (IZ1 - IZ0) / 6
+for i in range(1, 3):
     x = -IW + i * cw
     box("Body", "satin", x - 0.4, x + 0.4, -9.4, 12.4, IZ0, IZ1, 0.2, 1)
 for i in range(1, 6):
@@ -182,7 +182,7 @@ for i in range(1, 6):
 box("Body", "silver", -IW, IW, -10, 12.4, IZ0 - 0.1, IZ0 + 0.5, 0.2, 1)
 n = 1
 for row in range(6):                                                   # 01 is top left as the player sees it
-    for col in range(6):
+    for col in range(3):
         anchor("ModelSlot_%02d" % n, (-IW + (col + 0.5) * cw, 1.0, IZ0 + (5 - row) * ch + 0.5))
         n += 1
 for side, name in ((-1, "Door_L"), (1, "Door_R")):

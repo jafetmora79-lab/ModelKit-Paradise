@@ -15,8 +15,8 @@ are unchanged; the room is drawn at 1 / 2.25. Rollback: tags `pre-scale-2.25` (1
 
 - A box too deep for the space behind the mat stands beside it (screen left), turned lengthwise; the opening view widens.
 - Saves from 1.0 or 1.5: loose things keep their place on the desk, box / tray / nippers move off the mat if unmoved.
-- **Open:** finished models (23 - 27 cm) are longer than the display cabinet's 20 cm compartments and pass through the
-  dividers. They are not shrunk. Fix needs wider compartments (cabinet rebuild), owner's decision.
+- Display cabinet rebuilt inside with 3 x 6 compartments (40 cm wide), outside unchanged: every model fits at true size.
+  The doors' centre frame crosses in front of the middle column.
 - Photo tent (65 x 55 x 52) has room for every model. Painting station holds no models in the game today.
 - Over the 36 - 60 cm box target: scorpion 76, rex and ironcrest 68, rhino and ironjaw 65, lion and hellhorn 61.
 

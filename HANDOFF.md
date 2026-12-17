@@ -547,6 +547,16 @@ in number order, never resized; rounded thick frame, thinner rails, a branch bar
 size), lettered tag above the frame, numbered tab under each part showing only the number. One colour per runner (no
 multicolour sections yet). `assets/bags/*.res` were rebaked. A save made before this has the old gate layout.
 
+## Room assets, batch 02
+
+Added: PC tower, curved monitor, four-level kit shelf, mobile tool cabinet, mouse (`tools/room/prep2.py`,
+details in `docs/HOBBY_ROOM.md`). Also removed: a spike on the workbench leg, specks on the booth grate,
+a shading mark on the lamp head. Rule from the owner: check every new model for spikes from all sides
+before shipping (render six views).
+
+Next, only with the owner's approval: put bought kit boxes on `room.kit_slots()`, show content on the
+monitor's `Screen` surface, keyboard model (still a placeholder).
+
 ## Room assets, batch 01 (2026-12-17) - see docs/HOBBY_ROOM.md "Supplied models"
 - Real models for `workbench_body`, `office_chair` (one only - owner: no extra chairs), `spray_booth`, `desk_lamp`, `tripod_camera`. 75 Meshy credits (15 each, balance 1010). The owner said: do not generate further room assets after this batch.
 - Fixed a loader bug: `HobbyRoom._fit` measured supplied models in world space, so any real GLB landed off its slot. `tests/room_test.gd` now checks this.

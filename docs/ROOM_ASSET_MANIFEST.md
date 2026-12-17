@@ -118,9 +118,9 @@ No Meshy credits are used by the game; the placeholders are procedural.
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 120 x 40 x 190 |
+| Size W x D x H (cm) | 105 x 74.4 x 120.5 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Stores sealed kit boxes. Add Marker3D children KitSlot_1..N on shelf surfaces (box-sized slots). Kit boxes are NOT part of the mesh. |
+| Function | Empty four-level rolling shelf for bought kit boxes. KitSlot_1..12 (3 per level, box long side front-to-back, stack up to 3). |
 | Collision | Shelf surfaces get thin colliders at each KitSlot |
 | Independently movable parts | none |
 | Used in the room | Right wall, front half |
@@ -196,11 +196,11 @@ No Meshy credits are used by the game; the placeholders are procedural.
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 80 x 25 x 50 |
+| Size W x D x H (cm) | 85 x 44.9 x 53.2 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Screen emissive material named 'Screen' (the game may display the feed later). |
+| Function | Curved ultrawide. Node 'ScreenSurface' (material 'Screen', 0..1 UVs, top-left = 0,0) is the surface for future in-game content. |
 | Collision | none |
-| Independently movable parts | none |
+| Independently movable parts | ScreenSurface |
 | Used in the room | On the computer desk |
 | Materials | black bezel, emissive 'Screen' |
 | Instances | 1 |
@@ -209,22 +209,22 @@ No Meshy credits are used by the game; the placeholders are procedural.
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 22 x 45 x 48 |
+| Size W x D x H (cm) | 48.1 x 26.2 x 48 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Fan/strip materials named 'LED' take the room accent colour. |
+| Function | Gaming PC, glass side to the room. Node 'GlassPane' (material 'Glass') over modelled internals. No LED material yet: the cyan accents are paint. |
 | Collision | none |
 | Independently movable parts | none |
 | Used in the room | Beside the monitor |
 | Materials | graphite case, glass named 'Glass' |
 | Instances | 1 |
 
-## `keyboard_mouse` - Keyboard and mouse
+## `keyboard_mouse` - Keyboard (placeholder)
 
 | | |
 |---|---|
 | Size W x D x H (cm) | 45 x 15 x 3 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Decor, one mesh or two nodes. |
+| Function | Decor. The mouse has its own slot. |
 | Collision | none |
 | Independently movable parts | none |
 | Used in the room | In front of the monitor |
@@ -255,4 +255,30 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Independently movable parts | none |
 | Used in the room | Floor, main station |
 | Materials | charcoal / grey |
+| Instances | 1 |
+
+## `mouse` - Gaming mouse
+
+| | |
+|---|---|
+| Size W x D x H (cm) | 6.3 x 12.5 x 3.7 |
+| Orientation | glTF front (+Z) towards the user, buttons away |
+| Function | Decor. |
+| Collision | none |
+| Independently movable parts | none |
+| Used in the room | On the computer desk |
+| Materials | graphite plastic, cyan paint |
+| Instances | 1 |
+
+## `tool_cabinet` - Mobile tool cabinet (five drawers, side door, perforated panel, locking wheels, empty top)
+
+| | |
+|---|---|
+| Size W x D x H (cm) | 100 x 70.4 x 77 |
+| Orientation | glTF front (+Z) towards the user, Y up, origin at bottom centre |
+| Function | Future tool storage. Parts: Body, Drawer_1..5 (top to bottom, pull along +Z), Door (hinge on its left edge). No interior modelled behind them yet. |
+| Collision | none |
+| Independently movable parts | Drawer_1..5, Door |
+| Used in the room | Beside the main bench |
+| Materials | graphite steel, satin silver top and handles |
 | Instances | 1 |

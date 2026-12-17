@@ -40,3 +40,20 @@ Meshy image-to-3D (Smart Topology meshy-t2.5 + meshy-n1 texture, 15 credits each
 - `tests/room_test.gd`: all 19 slots placed, supplied models stand on their slots, desk 240 x 110, nothing on the desktop.
 - Screenshots from the desktop Compatibility renderer. Not tested by hand: playing with mouse, phone.
 - Not done: the other 14 slots are still placeholders; the visible desktop keeps the grey laminate (the model's white top is hidden under it); no cabinet door or drawer animation.
+
+## Supplied models, batch 02
+
+Built by `tools/room/prep2.py` from `source/meshy/room/` (Meshy `meshy-t2.5`, 1024 textures, 15 credits each).
+
+| Asset | Size W x D x H (cm) | Tris | Notes |
+|---|---|---|---|
+| pc_tower | 48 x 26 x 48 | 11.6k | stray triangles over the window removed; separate `GlassPane` (material `Glass`) |
+| monitor | 85 x 45 x 53 | 6.2k | separate curved `ScreenSurface` (material `Screen`, UV 0..1) for future content |
+| kit_shelf | 105 x 74 x 120 | 9.0k | three long spikes removed; `KitSlot_1..12`, surfaces at 23/55/85/116 cm |
+| tool_cabinet | 100 x 70 x 77 | 10.2k | `Drawer_1..5` and `Door` are separate parts with pivots; blue back repainted graphite |
+| mouse | 6.3 x 12.5 x 3.7 | 4.9k | own slot; the keyboard is still a placeholder |
+
+Each kit box (largest 33.6 x 23.1 cm) fits a shelf position long side front-to-back; three fit across.
+The spray booth has a Godot `OmniLight3D` (`BoothLight`) in its chamber. The room has no separate painting
+camera or painting coordinates (painting happens on the bench), so none were changed.
+Not done: nothing fills the shelf yet, drawers have no interiors or interaction, the screen shows nothing.

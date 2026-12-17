@@ -44,3 +44,9 @@ Rex Havoc, Ironcrest, Riftspine, Shatterback and Hellhorn: five mechanical dinos
 
 ## Room furniture, batch 01 (Meshy-derived)
 `assets/room/{workbench_body,office_chair,spray_booth,desk_lamp,tripod_camera}.glb`: generated 2026-12-17 with Meshy AI image-to-3D on the project owner's account from reference images supplied by the owner (made with ChatGPT). Raw files in `source/meshy/room/`, prepared with `tools/room/prep.py`; the booth's duct hose is original geometry. Check Meshy's plan terms (commercial use) before release.
+
+## Room furniture, batch 02
+
+`pc_tower`, `monitor`, `kit_shelf`, `tool_cabinet`, `mouse` in `assets/room/`: generated with Meshy
+(image-to-3D, `meshy-t2.5` + `meshy-n1`) from reference images supplied by the project owner, then cleaned
+in Blender (`tools/room/prep2.py`). Original designs, no third-party IP.

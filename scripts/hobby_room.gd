@@ -235,7 +235,7 @@ func _configure_asset(root: Node3D) -> void:
 ## Display and storage surfaces: a thin collider under every ModelSlot_n / KitSlot_n marker, so objects can rest on shelves.
 func _surface_colliders(root: Node3D) -> void:
 	var marks := []
-	for c in root.find_children("*", "Marker3D", true, false):
+	for c in root.find_children("*", "Node3D", true, false):
 		var nm := String(c.name)
 		if nm.begins_with("ModelSlot_") or nm.begins_with("KitSlot_"):
 			marks.append(c)
@@ -249,7 +249,7 @@ func _surface_colliders(root: Node3D) -> void:
 	for m in marks:
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
-		sh.size = Vector3(30.0, 1.0, 30.0)
+		sh.size = Vector3(30.0, 1.0, 60.0 if String((m as Node).name).begins_with("KitSlot_") else 30.0)
 		cs.shape = sh
 		cs.position = (m as Node3D).position - Vector3(0, 0.5, 0)
 		body.add_child(cs)
@@ -303,13 +303,23 @@ func _stations() -> void:
 	_slot("window", Vector3(0, 14.0, Z1 - 4.0), 180.0, _ph_window)
 	# Painting and customization station (back left)
 	_slot("paint_desk", Vector3(-250, FLOOR, 55), 180.0, _ph_desk.bind(false))
-	_slot("spray_booth", Vector3(-285, 0.0, 56), 180.0, _ph_booth)
+	var booth := _slot("spray_booth", Vector3(-285, 0.0, 56), 180.0, _ph_booth)
+	if booth != null and from_asset["spray_booth"]:
+		var lamp := OmniLight3D.new()              # the booth's chamber light (Godot, never baked into the model)
+		lamp.name = "BoothLight"
+		lamp.position = Vector3(0, 30.0, 12.0)
+		lamp.omni_range = 34.0
+		lamp.light_energy = 0.55
+		lamp.light_color = Color(0.97, 0.98, 1.0)
+		booth.add_child(lamp)
 	_slot("paint_rack", Vector3(-215, 24.0, Z1 - 6.0), 180.0, _ph_paint_rack)
 	# Model collection and display area (back right)
 	_slot("display_cabinet", Vector3(185, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
 	_slot("display_cabinet", Vector3(285, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
 	# Unopened model kit storage (right wall)
-	_slot("kit_shelf", Vector3(X1 - 22.0, FLOOR, -70), -90.0, _ph_kit_shelf)
+	_slot("kit_shelf", Vector3(X1 - 40.0, FLOOR, -70), -90.0, _ph_kit_shelf)
+	# the mobile tool cabinet, beside the main bench
+	_slot("tool_cabinet", Vector3(178, FLOOR, -4), 180.0, _ph_cabinet_cart)
 	# Photography station (front right)
 	_slot("photo_table", Vector3(225, FLOOR, -235), 180.0, _ph_desk.bind(false))
 	_slot("light_tent", Vector3(225, 0.0, -235), 180.0, _ph_tent)
@@ -318,9 +328,10 @@ func _stations() -> void:
 	_slot("tripod_camera", Vector3(225, FLOOR, -291), 0.0, _ph_tripod)
 	# Computer and community station (left wall, front half)
 	_slot("computer_desk", Vector3(X0 + 40.0, FLOOR, -150), 90.0, _ph_desk.bind(false))
-	_slot("monitor", Vector3(X0 + 28.0, 0.0, -150), 90.0, _ph_monitor)
-	_slot("pc_tower", Vector3(X0 + 28.0, 0.0, -222.0), 90.0, _ph_tower)
-	_slot("keyboard_mouse", Vector3(X0 + 66.0, 0.0, -150), 90.0, _ph_keyboard)
+	_slot("monitor", Vector3(X0 + 30.0, 0.0, -135), 90.0, _ph_monitor)
+	_slot("pc_tower", Vector3(X0 + 30.0, 0.0, -204.0), 90.0, _ph_tower)
+	_slot("keyboard_mouse", Vector3(X0 + 62.0, 0.0, -135), 90.0, _ph_keyboard)
+	_slot("mouse", Vector3(X0 + 62.0, 0.0, -167), 90.0, _ph_mouse)
 
 
 # ------------------------------------------------------------------ lights (generated, never baked)
@@ -535,7 +546,14 @@ func _ph_tower(r: Node3D, s: Vector3) -> void:
 
 func _ph_keyboard(r: Node3D, s: Vector3) -> void:
 	_bx(r, Vector3(s.x, 2.0, s.z), Vector3(0, 1.0, 0), _mat(Color(0.08, 0.08, 0.09), 0.5))
-	_bx(r, Vector3(6.0, 3.0, 10.0), Vector3(s.x / 2.0 + 14.0, 1.5, 0), _mat(Color(0.08, 0.08, 0.09), 0.5))
+
+
+func _ph_mouse(r: Node3D, s: Vector3) -> void:
+	_bx(r, s, Vector3(0, s.y / 2.0, 0), _mat(Color(0.08, 0.08, 0.09), 0.5))
+
+
+func _ph_cabinet_cart(r: Node3D, s: Vector3) -> void:
+	_bx(r, Vector3(s.x, s.y - 10.0, s.z), Vector3(0, s.y / 2.0 + 5.0, 0), _graphite())
 
 
 # ------------------------------------------------------------------ atmosphere and accent
@@ -578,7 +596,7 @@ func display_slots() -> Array:
 	var out := []
 	for k in placed:
 		if String(k).begins_with("display_cabinet"):
-			for c in placed[k].find_children("ModelSlot_*", "Marker3D", true, false):
+			for c in placed[k].find_children("ModelSlot_*", "Node3D", true, false):
 				out.append(c)
 	return out
 
@@ -588,6 +606,6 @@ func kit_slots() -> Array:
 	var out := []
 	for k in placed:
 		if String(k).begins_with("kit_shelf"):
-			for c in placed[k].find_children("KitSlot_*", "Marker3D", true, false):
+			for c in placed[k].find_children("KitSlot_*", "Node3D", true, false):
 				out.append(c)
 	return out

@@ -174,6 +174,10 @@ def export(n):
 
 # ---- workbench: exact 240 x 110; top at 75.9 so the game's desktop plane (y = -0.02) stays the one visible, playable surface
 o = load("workbench_body")
+stray = [v for v in o.data.vertices if v.co.y > 0.2396 and v.co.z > 0.05]     # a point sticking out of the back edge
+print("NOTE workbench stray points pulled in", len(stray))
+for v in stray:
+    v.co.y = 0.214                           # back inside the leg post
 fit(o, size=(240.0, 110.0, 75.9))
 top = [v for v in o.data.vertices if v.co.z > 74.4]
 print("NOTE workbench top z range before flattening", round(min(v.co.z for v in top), 2), round(max(v.co.z for v in top), 2))
@@ -211,8 +215,32 @@ export("office_chair")
 # ---- spray booth: add the duct hose that did not generate, clean stray white marks on the grate
 o = load("spray_booth")
 lo, hi = bounds(o)
-grate = lambda c, n: n.z > 0.9 and abs(c.x) < 0.27 and lo.y + 0.12 < c.y < lo.y + 0.45 and c.z < lo.z + 0.3
-print("NOTE booth grate faces repainted", repaint(o, grate, lambda rgb: rgb.mean() > 0.45))
+# white specks baked into the grate: darken every bright texel of the chamber floor (the silver rim in front is outside the region)
+img = image_of(o)
+w, h = img.size
+px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+uv = o.data.uv_layers.active.data
+hit = np.zeros((h, w), bool)
+for p in o.data.polygons:
+    c = p.center
+    if abs(p.normal.z) > 0.8 and abs(c.x) < 0.33 and lo.y + 0.10 < c.y < lo.y + 0.52 and c.z < lo.z + 0.3:
+        t = np.array([uv[i].uv for i in p.loop_indices]) * [w, h]
+        a_, b_ = np.floor(t.min(0)).astype(int).clip(0), np.ceil(t.max(0)).astype(int).clip(0, [w - 1, h - 1])
+        yy, xx = np.mgrid[a_[1]:b_[1] + 1, a_[0]:b_[0] + 1]
+        area = np.cross(t[1] - t[0], t[2] - t[0])
+        if abs(area) < 1e-6:
+            continue
+        inside = np.ones(xx.shape, bool)
+        for i in range(3):
+            e = t[(i + 1) % 3] - t[i]
+            d = (e[0] * (yy + 0.5 - t[i][1]) - e[1] * (xx + 0.5 - t[i][0])) * np.sign(area)
+            inside &= d > -1.5 * np.linalg.norm(e)
+        hit[yy[inside], xx[inside]] = True
+bright = hit & (px[..., :3].mean(axis=2) > 0.45)
+px[bright, :3] = 0.22
+img.pixels = px.ravel()
+img.update()
+print("NOTE booth grate bright texels darkened", int(bright.sum()))
 top = np.array([v.co for v in o.data.vertices if v.co.z > hi.z - 0.025])
 cx, cy = top[:, 0].mean(), top[:, 1].mean()
 rad = max(top[:, 0].max() - top[:, 0].min(), 0.09) / 2.0
@@ -254,6 +282,50 @@ k = 60.0 / (hi.x - lo.x)
 for v in me.vertices:
     v.co = to(v.co)
 finish_material(o, 1024)
+# a few grate faces still sample white texture: give those a plain dark material
+img = image_of(o)
+w, h = img.size
+px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+uv = o.data.uv_layers.active.data
+dark = bpy.data.materials.new("M_grate_dark")
+dark.use_nodes = True
+dark.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.04, 0.043, 0.047, 1)
+dark.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.6
+o.data.materials.append(dark)
+rng = np.random.default_rng(1)
+patched = 0
+for p in o.data.polygons:
+    c = p.center
+    if abs(p.normal.z) > 0.8 and abs(c.x) < 19 and -25 < c.y < 16 and 7 < c.z < 13:
+        q = np.array([uv[i].uv for i in p.loop_indices][:3]) * [w, h]
+        b = rng.dirichlet([1, 1, 1], 200) @ q
+        lum = px[b[:, 1].astype(int) % h, b[:, 0].astype(int) % w, :3].mean(axis=1)
+        if (lum > 0.45).mean() > 0.04:
+            p.material_index = len(o.data.materials) - 1
+            patched += 1
+print("NOTE booth grate faces given the dark material", patched)
+# some grate faces are inside out (culled in game, so the table shows through): turn them up
+bm = bmesh.new()
+bm.from_mesh(o.data)
+bm.faces.ensure_lookup_table()
+bm.normal_update()
+down = [f for f in bm.faces if f.normal.z < -0.5 and abs(f.calc_center_median().x) < 19 and -25 < f.calc_center_median().y < 16 and 7 < f.calc_center_median().z < 13]
+bmesh.ops.reverse_faces(bm, faces=down)
+for f in down:
+    f.material_index = len(o.data.materials) - 1
+    f.smooth = False
+bm.to_mesh(o.data)
+bm.free()
+print("NOTE booth inside-out grate faces turned", len(down))
+# the grate has gaps and nothing solid under it, so the table showed through: a dark tray just below it
+bm = bmesh.new()
+tray = [bm.verts.new((x, y, 8.9)) for x, y in ((-18, -24), (18, -24), (18, 15), (-18, 15))]
+bm.faces.new(tray)
+tm = bpy.data.meshes.new("Tray")
+bm.to_mesh(tm)
+bm.free()
+tm.materials.append(dark)
+bpy.context.scene.collection.objects.link(bpy.data.objects.new("Tray", tm))
 export("spray_booth")
 
 # ---- tripod camera: camera body separate from the stand
@@ -280,6 +352,14 @@ for f in inverted:
 bm.to_mesh(o.data)
 bm.free()
 print("NOTE lamp inside-out faces flipped", len(inverted))
+if True:                                   # the flipped faces kept their old normals: give the head's top its own face normals
+    me = o.data
+    normals = [n.vector.copy() for n in me.corner_normals]
+    for p in me.polygons:
+        if p.normal.z > 0.9 and -0.47 < p.center.x < -0.05 and p.center.z > 0.36:
+            for i in p.loop_indices:
+                normals[i] = V((0, 0, 1))
+    me.normals_split_custom_set(normals)
 top_head = lambda c, n: n.z > 0.6 and c.x < 0.05 and c.z > 0.25
 print("NOTE lamp head faces repainted", repaint(o, top_head, lambda rgb: rgb.mean() > 0.16 and rgb.max() - rgb.min() < 0.12))
 lo, hi = bounds(o)

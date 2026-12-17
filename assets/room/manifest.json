@@ -145,12 +145,12 @@
    "id": "kit_shelf",
    "name": "Open steel shelving unit for unopened kits (5 levels)",
    "size": [
-    120,
-    40,
-    190
+    105,
+    74.4,
+    120.5
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Stores sealed kit boxes. Add Marker3D children KitSlot_1..N on shelf surfaces (box-sized slots). Kit boxes are NOT part of the mesh.",
+   "function": "Empty four-level rolling shelf for bought kit boxes. KitSlot_1..12 (3 per level, box long side front-to-back, stack up to 3).",
    "collision": "Shelf surfaces get thin colliders at each KitSlot",
    "movable": "none",
    "used_in": "Right wall, front half",
@@ -247,14 +247,14 @@
    "id": "monitor",
    "name": "Ultrawide monitor with stand",
    "size": [
-    80,
-    25,
-    50
+    85,
+    44.9,
+    53.2
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Screen emissive material named 'Screen' (the game may display the feed later).",
+   "function": "Curved ultrawide. Node 'ScreenSurface' (material 'Screen', 0..1 UVs, top-left = 0,0) is the surface for future in-game content.",
    "collision": "none",
-   "movable": "none",
+   "movable": "ScreenSurface",
    "used_in": "On the computer desk",
    "materials": "black bezel, emissive 'Screen'",
    "instances": 1,
@@ -264,12 +264,12 @@
    "id": "pc_tower",
    "name": "Gaming PC tower with tempered-glass side (RGB fans)",
    "size": [
-    22,
-    45,
+    48.1,
+    26.2,
     48
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Fan/strip materials named 'LED' take the room accent colour.",
+   "function": "Gaming PC, glass side to the room. Node 'GlassPane' (material 'Glass') over modelled internals. No LED material yet: the cyan accents are paint.",
    "collision": "none",
    "movable": "none",
    "used_in": "Beside the monitor",
@@ -279,14 +279,14 @@
   },
   {
    "id": "keyboard_mouse",
-   "name": "Keyboard and mouse",
+   "name": "Keyboard (placeholder)",
    "size": [
     45,
     15,
     3
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Decor, one mesh or two nodes.",
+   "function": "Decor. The mouse has its own slot.",
    "collision": "none",
    "movable": "none",
    "used_in": "In front of the monitor",
@@ -325,6 +325,40 @@
    "movable": "none",
    "used_in": "Floor, main station",
    "materials": "charcoal / grey",
+   "instances": 1,
+   "enabled": true
+  },
+  {
+   "id": "mouse",
+   "name": "Gaming mouse",
+   "size": [
+    6.3,
+    12.5,
+    3.7
+   ],
+   "orientation": "glTF front (+Z) towards the user, buttons away",
+   "function": "Decor.",
+   "collision": "none",
+   "movable": "none",
+   "used_in": "On the computer desk",
+   "materials": "graphite plastic, cyan paint",
+   "instances": 1,
+   "enabled": true
+  },
+  {
+   "id": "tool_cabinet",
+   "name": "Mobile tool cabinet (five drawers, side door, perforated panel, locking wheels, empty top)",
+   "size": [
+    100,
+    70.4,
+    77
+   ],
+   "orientation": "glTF front (+Z) towards the user, Y up, origin at bottom centre",
+   "function": "Future tool storage. Parts: Body, Drawer_1..5 (top to bottom, pull along +Z), Door (hinge on its left edge). No interior modelled behind them yet.",
+   "collision": "none",
+   "movable": "Drawer_1..5, Door",
+   "used_in": "Beside the main bench",
+   "materials": "graphite steel, satin silver top and handles",
    "instances": 1,
    "enabled": true
   }

@@ -12,6 +12,7 @@ var _root: Control
 var _sound: AudioPanel
 var _confirm: Control
 var open := false
+var _vbox: VBoxContainer
 
 
 static func make() -> PauseMenu:
@@ -44,6 +45,7 @@ func _build() -> void:
 	v.custom_minimum_size = Vector2(260, 0)
 	v.add_theme_constant_override("separation", 8)
 	pc.add_child(v)
+	_vbox = v
 	var h := Label.new()
 	h.text = "Paused"
 	h.theme_type_variation = "Heading"
@@ -60,6 +62,40 @@ func _build() -> void:
 	_root.add_child(_sound)
 	_confirm = _make_confirm()
 	_root.add_child(_confirm)
+
+
+## Room lighting: atmosphere presets and the RGB accent colour (both saved). Called by main once the room exists.
+func attach_room(room: HobbyRoom, env: Environment, fill: OmniLight3D, spot: SpotLight3D) -> void:
+	var h := Label.new()
+	h.text = "Room lighting"
+	h.theme_type_variation = "Muted"
+	_vbox.add_child(h)
+	var presets := HBoxContainer.new()
+	presets.add_theme_constant_override("separation", 6)
+	_vbox.add_child(presets)
+	for p in ["day", "evening", "rain"]:
+		var b := Button.new()
+		b.text = p.capitalize()
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			room.apply_preset(p, env, fill, spot)
+			room.save_settings())
+		presets.add_child(b)
+	var sw := HBoxContainer.new()
+	sw.add_theme_constant_override("separation", 6)
+	_vbox.add_child(sw)
+	for n in HobbyRoom.ACCENTS:
+		var c: Color = HobbyRoom.ACCENTS[n]
+		var b := Button.new()
+		b.tooltip_text = n
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(32, 22)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, UiStyle.box(c.darkened(0.15), 6, 4, Color.WHITE if st != "normal" else Color(0, 0, 0, 0), 2))
+		b.pressed.connect(func(): room.set_accent(c))
+		sw.add_child(b)
 
 
 func _add(parent: Node, text: String, cb: Callable, variation := "") -> void:

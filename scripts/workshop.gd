@@ -47,6 +47,22 @@ static func wood_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Light grey matte laminate for the workbench top (fine speckle, very faint brushed lines); 256 px tile, repeats every 24 cm.
+static func laminate_texture() -> ImageTexture:
+	var w := 256
+	var img := Image.create(w, w, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	var base := Color(0.40, 0.41, 0.42)
+	for y in w:
+		var line := 1.0 + (rng.randf() - 0.5) * 0.02
+		for x in w:
+			var k := line + (rng.randf() - 0.5) * 0.035
+			img.set_pixel(x, y, Color(base.r * k, base.g * k, base.b * k))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 static func mat_texture() -> ImageTexture:
 	var w := 512
 	var img := Image.create(w, w, false, Image.FORMAT_RGB8)
@@ -201,7 +217,7 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 		_cyl(1.0, 2.2, Vector3(x, 18.6, wall_z - 0.6), std(Color(0.85, 0.85, 0.88), 0.3, 0.2))
 		_cyl(1.02, 1.1, Vector3(x, 19.3, wall_z - 0.6), std(jar_cols[i], 0.5))
 	# props on the bench, off to the front-right of the mat
-	var px := around.end.x + 5.0
+	var px := (mat_rect.end.x + 18.0) if desk != Rect2() else (around.end.x + 5.0)         # workflow: tools sit beside the mat, on the desk
 	var pz := mat_rect.position.y + 4.0
 	Props.spawn(self, "toolroll", Vector3(px + 0.5, 0.0, pz + 7.0), 6.0)
 	if spare_nippers:                  # the physical bench has its own working pair
@@ -212,14 +228,14 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	blob_shadow(self, Vector3(px + 6.0, 0.02, pz + 1.0), Vector2(4.4, 4.4))
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
 	# desk lamp
-	var lamp_at := Vector3(around.end.x + 4.0, 0.0, c.y + 14.0)
+	var lamp_at := Vector3((mat_rect.end.x + 36.0) if desk != Rect2() else (around.end.x + 4.0), 0.0, c.y + 14.0)
 	var lamp_node := Props.spawn(self, "lamp", lamp_at)
 	set_meta("lamp_at", lamp_at)
 	_solids(lamp_node, wall_z, c.x)
 	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(5.5, 5.5))
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(c.x - mat_rect.size.x / 2.0, 20.0, c.y - 8.0)
-	fill.light_color = Color(0.75, 0.83, 1.0)
+	fill.light_color = Color(0.95, 0.97, 1.0)
 	fill.light_energy = 0.18
 	fill_light = fill
 	fill.omni_range = 110.0
@@ -228,7 +244,7 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	var spot := SpotLight3D.new()
 	spot.position = lamp_at + Vector3(-5.0, 20.0, 0)
 	spot.look_at_from_position(spot.position, Vector3(c.x - 4.0, 0.0, c.y), Vector3.UP)
-	spot.light_color = Color(1.0, 0.88, 0.68)
+	spot.light_color = Color(1.0, 0.99, 0.96)          # neutral white task light: plastic colours stay accurate
 	spot.light_energy = 0.55
 	spot.spot_range = 90.0
 	spot.spot_angle = 52.0

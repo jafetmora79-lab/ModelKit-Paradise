@@ -32,7 +32,8 @@ func _run() -> void:
 		if bool(room.manifest[sid].get("enabled", true)) and bool(room.manifest[sid].get("wired", true)) and not room.placed.has(sid):
 			missing.append(sid)
 	check(missing.is_empty(), "all %d manifest slots are placed (missing %s)" % [room.manifest.size(), str(missing)])
-	check(room.display_slots().size() >= 8, "display cabinet has model slots (%d)" % room.display_slots().size())
+	check(room.display_slots().size() >= 20, "display cabinets have model slots (%d)" % room.display_slots().size())
+	check(room.kit_slots().size() >= 10, "kit shelf has kit slots (%d)" % room.kit_slots().size())
 	var meshes := room.find_children("*", "MeshInstance3D", true, false).size()
 	check(meshes < 400, "room mesh count stays web-friendly (%d)" % meshes)
 	for p in ["day", "evening", "rain"]:
@@ -40,7 +41,21 @@ func _run() -> void:
 		check(room.preset == p and bench.fill_light.light_energy > 0.1, "preset %s applies" % p)
 	room.apply_preset("day", main._env, bench.fill_light, bench.lamp_spot)
 	var pm := main._floor_mesh.mesh as PlaneMesh
-	check(is_equal_approx(pm.size.x, HobbyRoom.DESK_HX * 2.0), "desk plane is desk sized (%s)" % str(pm.size))
+	check(is_equal_approx(pm.size.x, 240.0) and is_equal_approx(pm.size.y, 110.0), "desk top is 240 x 110 cm (%s)" % str(pm.size))
+	check(Workbench.HALF_X >= 119.0 and Workbench.HALF_Z >= 54.0, "play area matches the desk")
+	# the whole central surface is free: nothing built into the room stands on the desktop except the lamp and the tool roll
+	var wb: Workbench = main.wf
+	var worst := 0.0
+	for k in wb._objs:
+		var o: PhysObj = wb._objs[k]
+		worst = maxf(worst, maxf(absf(o.global_position.x) / Workbench.HALF_X, absf(o.global_position.z) / Workbench.HALF_Z))
+	check(worst < 1.0, "every bench object starts inside the desk (%.2f of the half extents)" % worst)
+	var blockers := []
+	for k in room.placed:
+		var n: Node3D = room.placed[k]
+		if absf(n.global_position.x) < Workbench.HALF_X and absf(n.global_position.z) < Workbench.HALF_Z and n.global_position.y > -1.0 and n.global_position.y < 60.0 and not String(k).begins_with("workbench_body"):
+			blockers.append(k)
+	check(blockers.is_empty(), "no room furniture stands on the desktop (%s)" % str(blockers))
 	bench.visible = false
 	check(pm.size.x >= 120.0, "studio gets the big plane back while the room is hidden")
 	bench.visible = true

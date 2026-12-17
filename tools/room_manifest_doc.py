@@ -6,7 +6,8 @@ m = json.load(open(r / "assets/room/manifest.json"))
 o = ["# Room asset manifest", "",
      "Units: " + m["units"] + ".", "",
      "Drop a GLB at `assets/room/<id>.glb`: the room loads it instead of the placeholder, scales it uniformly to fit the listed size (largest fitting scale) and puts its bottom centre at the slot origin. No code changes are needed. Orientation: glTF front is +Z; the room turns it to face the player.", "",
-     "No Meshy credits are used by the game; the placeholders are procedural.", ""]
+     "No Meshy credits are used by the game; the placeholders are procedural.", "",
+     "**Art direction.** " + m.get("art_direction", ""), "", "**Conventions.** " + m.get("conventions", ""), ""]
 for s in m["slots"]:
     o += ["## `%s` - %s" % (s["id"], s["name"]), "",
           "| | |", "|---|---|",
@@ -16,5 +17,6 @@ for s in m["slots"]:
           "| Collision | %s |" % s["collision"],
           "| Independently movable parts | %s |" % s["movable"],
           "| Used in the room | %s |" % s["used_in"],
-          "| Reference | %s |" % (s["reference"] or "-"), ""]
+          "| Materials | %s |" % (s.get("materials") or "-"),
+          "| Instances | %s |" % s.get("instances", 1), ""]
 (r / "docs/ROOM_ASSET_MANIFEST.md").write_text("\n".join(o))

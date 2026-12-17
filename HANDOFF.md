@@ -392,3 +392,7 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 - Not started on purpose. The owner will expand the physical building mechanics and interactions first, and integrate the final Meshy environment assets. The tutorial gets built once core gameplay, controls, building stages, painting, photography and progression are final, because it teaches those exact actions.
 - When it is picked up again, use the 18-step sequence in the 2026-12-17 brief (actions detected automatically, optional hints, skip/replay/reset, persisted completion, existing starter kit). Nothing in the current code depends on it.
 - Order of the remaining brief phases is the owner's call; implemented so far: 1-3 (room, mat, lighting), 4 (audio), 5 part 1 (UI). See docs/HOBBY_ROOM.md, docs/AUDIO.md, docs/UI.md.
+
+## Modern hobby studio redesign (2026-12-17) - see docs/HOBBY_ROOM.md
+- The wooden room was replaced by a modern gaming/collector studio with six stations; workbench desk is now 240 x 110 cm (`Workbench.HALF_X/HALF_Z` = 119/54; gameplay objects unscaled, saves still valid). Manifest rewritten (19 slots) for the supplied Meshy GLBs; drop `assets/room/<id>.glb` to replace a placeholder. Lighting: neutral task light, accent RGB and presets in the pause menu, saved in `user://room.json`.
+- Implemented and tested headless: room test, smoke wolf/rhino, UI, audio, pair input. Not seen on real hardware or with real assets. `desk_lamp` slot not yet wired.

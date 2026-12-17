@@ -5,8 +5,8 @@ extends Node
 ## Kit keeps the part/gate/paint data; BoxScene + BagHandling keep the packaging; this owns input, objects and the save.
 
 const FLOOR_Y := 0.07
-const HALF_X := 52.0                    # the whole desk; the cutting mat is only the middle of it
-const HALF_Z := 34.0
+const HALF_X := 119.0                   # the whole desk: 240 x 110 cm top, play area inside a 1 cm rim; the cutting mat is only the middle of it
+const HALF_Z := 54.0
 const MAT := Rect2(-20.0, -15.0, 40.0, 28.0)
 const BOOK := Vector2(18.0, 9.8)        # the open booklet
 const BOOK_PX := Vector2i(1140, 620)

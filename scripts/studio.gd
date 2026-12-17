@@ -7,8 +7,8 @@ signal posted(post: Dictionary)
 
 const PANEL_W := 236.0
 const BACKDROPS := [
-	{"name": "Workshop", "need": 0, "bg": Color(0.13, 0.15, 0.18), "floor": Color(0.2, 0.22, 0.26), "amb": Color(0.66, 0.60, 0.53), "amb_e": 0.62,
-		"sun": Color(1, 0.97, 0.9), "sun_e": 0.6, "sun_rot": Vector3(-50, 150, 0), "rough": 0.9, "metal": 0.0},
+	{"name": "Workshop", "need": 0, "bg": Color(0.13, 0.15, 0.18), "floor": Color(0.2, 0.22, 0.26), "amb": Color(0.70, 0.72, 0.75), "amb_e": 0.62,
+		"sun": Color(1, 0.99, 0.96), "sun_e": 0.6, "sun_rot": Vector3(-50, 150, 0), "rough": 0.9, "metal": 0.0},
 	{"name": "Light studio", "need": 0, "bg": Color(0.86, 0.87, 0.9), "floor": Color(0.93, 0.93, 0.95), "amb": Color(1, 1, 1), "amb_e": 0.95,
 		"sun": Color(1, 1, 1), "sun_e": 0.7, "sun_rot": Vector3(-60, 140, 0), "rough": 0.6, "metal": 0.0},
 	{"name": "Sunset", "need": 25, "sky": [Color(0.16, 0.18, 0.42), Color(1.0, 0.58, 0.32), Color(0.42, 0.3, 0.25)], "floor": Color(0.5, 0.34, 0.26),

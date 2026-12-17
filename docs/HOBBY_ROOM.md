@@ -1,17 +1,30 @@
-# Hobby room, cutting mat and atmosphere (update 1 of the "Hobby Room, Presentation and Career" brief)
+# Modern hobby studio (room redesign, 2026-12-17)
 
-## What is implemented (phases 1-3)
-- `scripts/hobby_room.gd` (`HobbyRoom`): walls (sage), skirting, crown moulding, floor, ceiling, window with a glowing pane, rug, office chair, workbench body with drawer pedestals and knee shelf, rear hutch, two wall shelves, paint rack (one MultiMesh, 24 bottles), tool pegboard, display cabinet, storage drawers, photography corner. ~120 meshes.
-- Every furniture piece is a **slot** described in `assets/room/manifest.json` (size, orientation, function, collision, movable parts, location). `docs/ROOM_ASSET_MANIFEST.md` is generated from it (`python3 -I tools/room_manifest_doc.py`). Put a GLB at `assets/room/<id>.glb` and it replaces the placeholder automatically (uniform fit to the slot, bottom centre on the origin). Set `"enabled": false` to remove a slot (e.g. the hutch when the supplied desk already has one).
-- The room lives inside the `Workshop` node, so the photo studio still hides it (and gets the big floor plane back). The playable desk plane and all collision are unchanged (`Workbench.HALF_X/HALF_Z`); the room never takes part in gameplay physics.
-- Professional cutting mat (`Workshop.mat_texture_pro`): one unique 32 px/cm texture, muted green, 1 cm grid, half-cm ticks, 5 and 10 cm emphasis, white border with corner marks, 15-degree angle rays (45 highlighted) and protractor arcs, rubber speckle. Existing ruler numbers kept.
-- Lighting: warm ambient, window fill (no shadows, cheap), the lamp spot with soft shadows; atmosphere presets `day` (default), `evening`, `rain` in `HobbyRoom.PRESETS` / `apply_preset()`. Nothing exposes the presets in a menu yet.
-- Anisotropic filtering on the desktop wood; studio backdrop "Workshop" now matches the room's day lighting.
+Replaces the earlier wooden room. Art direction: matte charcoal / graphite / light grey / off-white, powder-coated metal, aluminium, tempered glass, laminate, subtle cyan accent, no wood. Final furniture comes from supplied Meshy GLBs; everything visible now is a plain procedural placeholder.
 
-## Not done yet (remaining phases of the brief)
-Audio manager (phase 4), UI/HUD redesign (5), tutorial (6), persistent collection (7), photography and community expansion (8), commissions (9), career ranks and workshop upgrades (10), economy and save integration (11). The `desk_lamp` slot is listed in the manifest but the game still uses `assets/props/lamp.glb` (marked `"wired": false`).
+## Layout (1 unit = 1 cm; workbench top is y = 0, floor y = -76; room 680 x 425 x 250)
+| Station | Where | Slots |
+|---|---|---|
+| Main model-building | centre | `workbench_body` 240 x 110 x 76, `office_chair`, `led_task_bar`, `floor_rug`, `window` (back wall) |
+| Painting and customization | back left | `paint_desk`, `spray_booth`, `paint_rack`, chair |
+| Collection and display | back right | 2 x `display_cabinet` (glass, LED shelves, 20 `ModelSlot_n` markers) |
+| Unopened kit storage | right wall | `kit_shelf` (15 `KitSlot_n` markers) |
+| Photography | front right | `photo_table`, `light_tent`, 2 x `softbox_light`, `tripod_camera` |
+| Computer and community | left wall | `computer_desk`, `monitor`, `pc_tower`, `keyboard_mouse`, chair |
+Stations are 1-2 m apart with open floor between them.
+
+## The workbench (dimensions checked against the game's objects)
+- Measured: wolf box 23.8 x 16 (rhino 32.6 x 22.6), tray 14 x 10, cutting mat 40 x 28, assembled models 10-12 wide, nippers 4 x 6.5. The old play area was 104 x 68 and the rhino box sat on its far rim. The desk is now 240 x 110 (play area 238 x 108 inside a 1 cm rim): `Workbench.HALF_X/HALF_Z` = 119/54. No gameplay object was scaled; start positions are unchanged, so existing saves load inside the larger desk. The extra desk is free space for loose parts, more runners, a manual and finishing mechanics.
+- Nothing is built onto the top: no hutch, organizers or decoration. Legroom under the top is open (one drawer pod at the right end only).
+- Existing tool props moved to sit beside the mat on the desk (lamp, tool roll, glue tin).
+
+## Asset system
+`assets/room/manifest.json` (19 slots; generated doc `docs/ROOM_ASSET_MANIFEST.md`, regenerate with `python3 -I tools/room_manifest_doc.py`). Drop `assets/room/<id>.glb`: it is scaled uniformly to the slot size, bottom centre at the origin, front +Z (the room turns it to face the user). Textures and materials stay as authored. Conventions: material `Glass` becomes clear tempered glass; `LED` takes the accent colour (white for task lights and softboxes); `Screen` becomes a dim screen; nodes `ModelSlot_n` / `KitSlot_n` get surface colliders so objects can rest on shelves; `Door_*`, `Drawer_*`, `Bottle_*`, `Fan`, `Hood*` are listed by `HobbyRoom.movables(key)` for later animation; Godot's `-col` / `-convcol` suffixes make collision. `"enabled": false` removes a slot. Interactive objects (tools, kits, models) are never part of furniture meshes.
+
+## Lighting (all generated by Godot)
+Neutral white task light over the bench (ceiling spot + desk lamp spot with soft shadows), cool-neutral window fill, short-range accent lights at displays, kit shelf, paint and computer stations. Presets `day` / `evening` / `rain` are kept; the task light stays neutral in all of them. The accent colour (Cyan, Blue, Violet, Green, Amber, White) and preset are chosen in the pause menu ("Room lighting") and saved in `user://room.json`.
 
 ## Verified vs implemented
-- Verified headless: `tests/room_test.gd` (slots placed, cabinet model slots, mesh count, presets, desk plane swap), smoke tests wolf and rhino.
-- Looked at in software-rendered screenshots (`docs/media/room/`, `tests/room_shot.gd`): desk, wide room, mat. Not seen on real hardware, in the web build, or in the studio.
-- Not verified: web performance (shadows are only the lamp spot, as before), lamp coverage of the mat, look of Meshy replacements (none exist yet; no credits were used).
+- Verified headless (`tests/room_test.gd`): all 19 slots placed, slot markers, 231 meshes, presets, desk 240 x 110, every bench object starts inside the desk, nothing on the desktop; smoke wolf/rhino, UI, audio, pair-input tests.
+- Looked at software-rendered screenshots (`tests/room_shot.gd`). Not seen on real hardware, in the web build, or with real Meshy assets (none provided yet).
+- Not done: `desk_lamp` slot is not wired (the game still uses `assets/props/lamp.glb`); the photo studio view is unchanged; furniture surface colliders are tested only through placeholder markers; no real cabinet door or drawer animation.

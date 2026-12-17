@@ -280,9 +280,9 @@ func _build_world() -> void:
 	plane.size = Vector2(120, 120)
 	floor_mesh.mesh = plane
 	var fmat := StandardMaterial3D.new()
-	fmat.albedo_texture = Workshop.wood_texture()
+	fmat.albedo_texture = Workshop.laminate_texture()
 	fmat.uv1_scale = Vector3(5, 5, 1)
-	fmat.roughness = 0.8
+	fmat.roughness = 0.65
 	_floor_mat = fmat
 	floor_mesh.material_override = fmat
 	floor_mesh.position.y = -0.02
@@ -367,12 +367,12 @@ func _fit_desk_to_room(bench: Workshop) -> void:
 	if bench.room == null:
 		return
 	var pm := _floor_mesh.mesh as PlaneMesh
-	var desk := Vector2(HobbyRoom.DESK_HX * 2.0, 72.0)
+	var desk := Vector2(HobbyRoom.DESK_HX * 2.0, HobbyRoom.DESK_HZ * 2.0)
 	pm.size = desk
 	_floor_mat.uv1_scale = Vector3(desk.x / 24.0, desk.y / 24.0, 1)
 	_floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	bench.visibility_changed.connect(func(): pm.size = desk if bench.visible else Vector2(120, 120))
-	bench.room.apply_preset("day", _env, bench.fill_light, bench.lamp_spot)
+	bench.room.apply_preset(bench.room.preset, _env, bench.fill_light, bench.lamp_spot)
 
 
 func _setup_workflow() -> void:
@@ -388,6 +388,9 @@ func _setup_workflow() -> void:
 	_hud_root.add_child(_player_hud)
 	_pause = PauseMenu.make()
 	add_child(_pause)
+	var ws := bench_node as Workshop
+	if ws != null and ws.room != null:
+		_pause.attach_room(ws.room, _env, ws.fill_light, ws.lamp_spot)
 	_pause.kit_shop.connect(_change_kit)
 	_pause.start_over.connect(func():
 		wf.clear_save()

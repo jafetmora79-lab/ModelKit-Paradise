@@ -16,7 +16,7 @@ func _run() -> void:
 		(c as CanvasLayer).visible = false
 	main._hud.visible = false
 	var P := PI
-	var views := [["desk", Vector3(0, 0, 0), 60.0, P, 0.6], ["wide", Vector3(0, 10, 20), 130.0, P, 0.2], ["left", Vector3(-40, 10, 10), 120.0, P + 0.9, 0.25], ["mat", Vector3(0, 0, -2), 28.0, P, 0.95]]
+	var views := [["desk", Vector3(0, 0, 0), 110.0, P, 0.55], ["overview", Vector3(0, -20, 0), 300.0, P, 0.5], ["left", Vector3(-200, -20, -40), 260.0, P - 0.9, 0.35], ["right", Vector3(220, -20, -90), 280.0, P + 0.9, 0.35], ["mat", Vector3(0, 0, -2), 28.0, P, 0.95]]
 	for v in views:
 		rig.target = v[1]
 		rig.distance = v[2]

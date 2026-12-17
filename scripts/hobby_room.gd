@@ -1,57 +1,62 @@
 class_name HobbyRoom
 extends Node3D
-## The hobby room around the desk: walls, floor, ceiling, window, furniture and accessories.
-## Every furniture piece is a SLOT described in assets/room/manifest.json (size, orientation, function). If
-## assets/room/<id>.glb exists it is loaded and fitted to the slot, otherwise a procedural placeholder stands there.
-## Replacing a placeholder therefore never touches gameplay code. 1 unit = 1 cm, desk plane y = 0, room floor y = FLOOR.
-## Gameplay (collision, held pieces, camera) never depends on anything built here: the desk collision lives in Workbench.
+## The modern hobby and gaming studio around the workbench: matte charcoal, graphite, light grey and off-white; powder-coated metal,
+## aluminium, tempered glass, laminate; subtle cyan accent. No gameplay depends on anything built here (the desk collision lives in Workbench).
+##
+## Every furniture piece is a SLOT described in assets/room/manifest.json (size, orientation, function, collision, movable parts, materials).
+## If assets/room/<id>.glb exists it is loaded, fitted to the slot and configured (glass, LED, screen materials; surface colliders), otherwise a
+## plain procedural placeholder stands there. Placeholders are temporary and deliberately simple: the final art comes from supplied Meshy GLBs.
+## 1 unit = 1 cm. Desk plane y = 0, floor y = FLOOR. Lighting is generated here and in Workshop, never baked.
 
 const MANIFEST := "res://assets/room/manifest.json"
-const FLOOR := -75.0
-const CEIL := 170.0
-const X0 := -170.0          # left wall
-const X1 := 170.0           # right wall
-const Z0 := -190.0          # wall behind the camera
-const Z1 := 54.0            # back wall behind the desk
-const DESK_HX := 64.0
-const DESK_Z0 := -36.0
-const DESK_Z1 := 52.0
+const SETTINGS_PATH := "user://room.json"
+const FLOOR := -76.0
+const CEIL := 174.0
+const X0 := -340.0
+const X1 := 340.0
+const Z0 := -330.0
+const Z1 := 95.0
+const DESK_HX := 120.0               # workbench top: 240 x 110 cm
+const DESK_HZ := 55.0
 
-## Atmosphere presets (day is the default; evening and rain are ready for a later settings option).
+## Atmosphere presets. The task light over the bench stays neutral white in every preset (plastic colours must stay accurate).
 const PRESETS := {
-	"day": {"ambient": Color(0.66, 0.60, 0.53), "ambient_e": 0.62, "window": Color(1.0, 0.95, 0.82), "window_e": 1.6,
-		"fill": Color(1.0, 0.92, 0.80), "fill_e": 0.34, "lamp_e": 0.55},
-	"evening": {"ambient": Color(0.55, 0.42, 0.36), "ambient_e": 0.50, "window": Color(1.0, 0.62, 0.35), "window_e": 1.0,
-		"fill": Color(1.0, 0.72, 0.5), "fill_e": 0.20, "lamp_e": 0.85},
-	"rain": {"ambient": Color(0.50, 0.55, 0.62), "ambient_e": 0.55, "window": Color(0.62, 0.70, 0.80), "window_e": 0.9,
-		"fill": Color(0.75, 0.82, 0.95), "fill_e": 0.22, "lamp_e": 0.75},
+	"day": {"ambient": Color(0.70, 0.72, 0.75), "ambient_e": 0.62, "window": Color(0.92, 0.96, 1.0), "window_e": 1.6,
+		"fill": Color(0.95, 0.97, 1.0), "fill_e": 0.30, "lamp_e": 0.55, "task_e": 0.16},
+	"evening": {"ambient": Color(0.52, 0.45, 0.46), "ambient_e": 0.50, "window": Color(1.0, 0.62, 0.38), "window_e": 1.0,
+		"fill": Color(1.0, 0.72, 0.55), "fill_e": 0.16, "lamp_e": 0.80, "task_e": 0.22},
+	"rain": {"ambient": Color(0.52, 0.57, 0.64), "ambient_e": 0.55, "window": Color(0.62, 0.70, 0.80), "window_e": 0.9,
+		"fill": Color(0.75, 0.82, 0.95), "fill_e": 0.20, "lamp_e": 0.72, "task_e": 0.22},
 }
+## Accent colours offered in the lighting menu.
+const ACCENTS := {"Cyan": Color(0.10, 0.80, 1.0), "Blue": Color(0.20, 0.35, 1.0), "Violet": Color(0.60, 0.30, 1.0),
+	"Green": Color(0.15, 0.95, 0.55), "Amber": Color(1.0, 0.65, 0.20), "White": Color(0.95, 0.97, 1.0)}
 
 var manifest := {}                 # slot id -> manifest entry
-var placed := {}                   # slot id -> Node3D (placeholder or supplied asset)
-var from_asset := {}               # slot id -> true when a supplied GLB is in use
+var placed := {}                   # slot id (or id_2, id_3 for further instances) -> Node3D
+var from_asset := {}               # same keys -> true when a supplied GLB is in use
 var preset := "day"
+var accent := ACCENTS["Cyan"]
 var _window_mat: StandardMaterial3D
-var _wood: StandardMaterial3D
-var _wood_dark: StandardMaterial3D
-var _metal: StandardMaterial3D
-var _cream: StandardMaterial3D
+var _accent_mat: StandardMaterial3D
+var _led_white: StandardMaterial3D
+var _glass: StandardMaterial3D
+var _accent_lights: Array[OmniLight3D] = []
+var _task: SpotLight3D
 var _mats := {}
 
 
-func _ready() -> void:
-	pass
-
-
-## Build the whole room. `env`/`fill`/`spot` are the scene lights, restyled by the atmosphere preset.
+## Build the whole room.
 func build() -> void:
 	name = "HobbyRoom"
 	_load_manifest()
+	_load_settings()
 	_materials()
 	_architecture()
-	_desk()
-	_furniture()
+	_stations()
+	_lights()
 	apply_preset(preset)
+	set_accent(accent, false)
 
 
 func _load_manifest() -> void:
@@ -62,9 +67,27 @@ func _load_manifest() -> void:
 			manifest[String(s["id"])] = s
 
 
+func _load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+	if d is Dictionary:
+		if PRESETS.has(String(d.get("preset", ""))):
+			preset = d["preset"]
+		var a = d.get("accent", null)
+		if a is Array and a.size() == 3:
+			accent = Color(float(a[0]), float(a[1]), float(a[2]))
+
+
+func save_settings() -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"preset": preset, "accent": [accent.r, accent.g, accent.b]}))
+
+
 # ------------------------------------------------------------------ materials
 
-func _mat(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
+func _mat(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
 	var key := "%s_%s_%s" % [c.to_html(), rough, metal]
 	if not _mats.has(key):
 		_mats[key] = Workshop.std(c, rough, metal)
@@ -72,18 +95,32 @@ func _mat(c: Color, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
 
 
 func _materials() -> void:
-	var tex := Workshop.wood_texture()
-	_wood = Workshop.std(Color(1.0, 0.82, 0.68), 0.62)
-	_wood.albedo_texture = tex
-	_wood.uv1_triplanar = true
-	_wood.uv1_scale = Vector3(0.012, 0.012, 0.012)
-	_wood.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_wood_dark = _wood.duplicate() as StandardMaterial3D
-	_wood_dark.albedo_color = Color(0.66, 0.5, 0.42)
-	_metal = Workshop.std(Color(0.16, 0.16, 0.17), 0.45, 0.6)
-	_cream = Workshop.std(Color(0.93, 0.89, 0.8), 0.85)
-	_window_mat = Workshop.std(Color(1, 0.95, 0.8), 1.0)
+	_window_mat = Workshop.std(Color(1, 1, 1), 1.0)
 	_window_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_accent_mat = Workshop.std(Color(0.05, 0.05, 0.06), 0.5)
+	_accent_mat.emission_enabled = true
+	_accent_mat.emission_energy_multiplier = 1.6
+	_led_white = Workshop.std(Color(0.96, 0.97, 1.0), 0.5)
+	_led_white.emission_enabled = true
+	_led_white.emission = Color(0.96, 0.97, 1.0)
+	_led_white.emission_energy_multiplier = 1.4
+	_glass = StandardMaterial3D.new()
+	_glass.albedo_color = Color(0.78, 0.88, 0.95, 0.14)
+	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glass.roughness = 0.04
+	_glass.metallic_specular = 0.9
+
+
+func _graphite() -> StandardMaterial3D:
+	return _mat(Color(0.17, 0.18, 0.20), 0.55, 0.35)           # powder-coated steel
+
+
+func _laminate() -> StandardMaterial3D:
+	return _mat(Color(0.80, 0.81, 0.82), 0.6)
+
+
+func _alu() -> StandardMaterial3D:
+	return _mat(Color(0.70, 0.72, 0.75), 0.35, 0.85)
 
 
 # ------------------------------------------------------------------ primitive helpers
@@ -114,6 +151,11 @@ func _cy(parent: Node3D, r: float, h: float, pos: Vector3, mat: Material, segs :
 	return mi
 
 
+func _noshadow(mi: MeshInstance3D) -> MeshInstance3D:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
 # ------------------------------------------------------------------ slots
 
 func _size_of(id: String) -> Vector3:
@@ -122,11 +164,17 @@ func _size_of(id: String) -> Vector3:
 
 
 ## Put the slot's content (supplied GLB, else the placeholder from `builder`) at `pos` (bottom centre) turned by `yaw` degrees.
+## Further instances of one slot get the key id_2, id_3 ...
 func _slot(id: String, pos: Vector3, yaw: float, builder: Callable) -> Node3D:
 	if manifest.has(id) and not bool(manifest[id].get("enabled", true)):
 		return null
+	var key := id
+	var n := 2
+	while placed.has(key):
+		key = "%s_%d" % [id, n]
+		n += 1
 	var root := Node3D.new()
-	root.name = id
+	root.name = key
 	root.position = pos
 	root.rotation_degrees.y = yaw
 	add_child(root)
@@ -138,11 +186,13 @@ func _slot(id: String, pos: Vector3, yaw: float, builder: Callable) -> Node3D:
 			var inst := (ps as PackedScene).instantiate() as Node3D
 			root.add_child(inst)
 			_fit(inst, _size_of(id))
+			_configure_asset(root)
 			used = true
 	if not used:
 		builder.call(root, _size_of(id))
-	placed[id] = root
-	from_asset[id] = used
+	_surface_colliders(root)
+	placed[key] = root
+	from_asset[key] = used
 	return root
 
 
@@ -161,255 +211,343 @@ func _fit(n: Node3D, size: Vector3) -> void:
 	n.position = Vector3(-(bb.position.x + bb.size.x * 0.5), -bb.position.y, -(bb.position.z + bb.size.z * 0.5)) * k
 
 
+## Supplied GLBs keep their own textures. By material-name convention only: "Glass" becomes clear tempered glass, "LED" takes the accent
+## (or white for task lights), "Screen" becomes a dim emissive screen. Everything else is left exactly as authored.
+func _configure_asset(root: Node3D) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for s in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(s)
+			var mn := (mat.resource_name if mat != null else "").to_lower()
+			if mn.contains("glass"):
+				m.set_surface_override_material(s, _glass)
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif mn.contains("led"):
+				m.set_surface_override_material(s, _led_white if root.name.begins_with("led_task") or root.name.begins_with("softbox") else _accent_mat)
+			elif mn.contains("screen"):
+				m.set_surface_override_material(s, _mat(Color(0.03, 0.05, 0.08), 0.2, 0.1))
+
+
+## Display and storage surfaces: a thin collider under every ModelSlot_n / KitSlot_n marker, so objects can rest on shelves.
+func _surface_colliders(root: Node3D) -> void:
+	var marks := []
+	for c in root.find_children("*", "Marker3D", true, false):
+		var nm := String(c.name)
+		if nm.begins_with("ModelSlot_") or nm.begins_with("KitSlot_"):
+			marks.append(c)
+	if marks.is_empty():
+		return
+	var body := StaticBody3D.new()
+	body.name = "SurfaceColliders"
+	body.collision_layer = PhysObj.LAYER_FLOOR
+	body.collision_mask = 0
+	root.add_child(body)
+	for m in marks:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(30.0, 1.0, 30.0)
+		cs.shape = sh
+		cs.position = (m as Node3D).position - Vector3(0, 0.5, 0)
+		body.add_child(cs)
+
+
+## Independently movable parts of a slot (doors, drawers, bottles ...), by the naming convention in the manifest.
+func movables(slot_key: String) -> Array:
+	var out := []
+	if placed.has(slot_key):
+		for c in placed[slot_key].find_children("*", "Node3D", true, false):
+			var n := String(c.name)
+			if n.begins_with("Door") or n.begins_with("Drawer") or n.begins_with("Bottle_") or n == "Fan" or n.begins_with("Hood"):
+				out.append(c)
+	return out
+
+
 # ------------------------------------------------------------------ architecture
 
 func _architecture() -> void:
-	var wall := _mat(Color(0.66, 0.70, 0.60), 0.95)             # sage
-	var wall_dim := _mat(Color(0.60, 0.64, 0.55), 0.95)
-	var floor_m := _wood_dark
-	var ceil_m := _mat(Color(0.92, 0.9, 0.84), 0.95)
+	var wall := _mat(Color(0.80, 0.81, 0.82), 0.95)
+	var back := _mat(Color(0.20, 0.21, 0.23), 0.9)             # graphite accent wall behind the displays
+	var floor_m := _mat(Color(0.42, 0.43, 0.45), 0.85)
+	var ceil_m := _mat(Color(0.93, 0.93, 0.92), 0.95)
 	var w := X1 - X0
 	var d := Z1 - Z0
 	var h := CEIL - FLOOR
-	# floor, ceiling
-	_bx(self, Vector3(w, 1.0, d), Vector3((X0 + X1) / 2.0, FLOOR - 0.5, (Z0 + Z1) / 2.0), floor_m)
-	_bx(self, Vector3(w, 1.0, d), Vector3((X0 + X1) / 2.0, CEIL + 0.5, (Z0 + Z1) / 2.0), ceil_m)
-	# walls (thin boxes, seen from inside)
-	_bx(self, Vector3(w, h, 1.0), Vector3((X0 + X1) / 2.0, (FLOOR + CEIL) / 2.0, Z1 + 0.5), wall)
-	_bx(self, Vector3(w, h, 1.0), Vector3((X0 + X1) / 2.0, (FLOOR + CEIL) / 2.0, Z0 - 0.5), wall_dim)
-	_bx(self, Vector3(1.0, h, d), Vector3(X0 - 0.5, (FLOOR + CEIL) / 2.0, (Z0 + Z1) / 2.0), wall_dim)
-	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, (FLOOR + CEIL) / 2.0, (Z0 + Z1) / 2.0), wall_dim)
-	# skirting boards and a crown moulding, so the room reads as built, not as boxes
-	var trim := _cream
-	_bx(self, Vector3(w, 9.0, 1.4), Vector3((X0 + X1) / 2.0, FLOOR + 4.5, Z1 - 0.7), trim)
-	_bx(self, Vector3(1.4, 9.0, d), Vector3(X0 + 0.7, FLOOR + 4.5, (Z0 + Z1) / 2.0), trim)
-	_bx(self, Vector3(1.4, 9.0, d), Vector3(X1 - 0.7, FLOOR + 4.5, (Z0 + Z1) / 2.0), trim)
-	_bx(self, Vector3(w, 5.0, 2.0), Vector3((X0 + X1) / 2.0, CEIL - 2.5, Z1 - 1.0), trim)
-	_bx(self, Vector3(2.0, 5.0, d), Vector3(X0 + 1.0, CEIL - 2.5, (Z0 + Z1) / 2.0), trim)
-	_bx(self, Vector3(2.0, 5.0, d), Vector3(X1 - 1.0, CEIL - 2.5, (Z0 + Z1) / 2.0), trim)
-	# a ceiling light fixture (emissive disc; the real light comes from the lamp and the window)
-	var fix := _cy(self, 14.0, 2.0, Vector3(0, CEIL - 1.0, 10.0), _window_mat, 20)
-	fix.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cx := (X0 + X1) / 2.0
+	var cz := (Z0 + Z1) / 2.0
+	var cy := (FLOOR + CEIL) / 2.0
+	_bx(self, Vector3(w, 1.0, d), Vector3(cx, FLOOR - 0.5, cz), floor_m)
+	_bx(self, Vector3(w, 1.0, d), Vector3(cx, CEIL + 0.5, cz), ceil_m)
+	_bx(self, Vector3(w, h, 1.0), Vector3(cx, cy, Z1 + 0.5), back)
+	_bx(self, Vector3(w, h, 1.0), Vector3(cx, cy, Z0 - 0.5), wall)
+	_bx(self, Vector3(1.0, h, d), Vector3(X0 - 0.5, cy, cz), wall)
+	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, cy, cz), wall)
+	# slim skirting and an accent LED strip along the back wall and the left wall (the strip takes the accent colour)
+	var skirt := _mat(Color(0.14, 0.15, 0.16), 0.7)
+	_bx(self, Vector3(w, 6.0, 1.0), Vector3(cx, FLOOR + 3.0, Z1 - 0.5), skirt)
+	_bx(self, Vector3(1.0, 6.0, d), Vector3(X0 + 0.5, FLOOR + 3.0, cz), skirt)
+	_bx(self, Vector3(1.0, 6.0, d), Vector3(X1 - 0.5, FLOOR + 3.0, cz), skirt)
+	_noshadow(_bx(self, Vector3(w, 1.2, 0.8), Vector3(cx, FLOOR + 7.0, Z1 - 0.5), _accent_mat))
+	_noshadow(_bx(self, Vector3(w, 1.2, 0.8), Vector3(cx, CEIL - 6.0, Z1 - 0.5), _accent_mat))
 
 
-func _desk() -> void:
-	# desk plane stays the existing wood floor mesh in main.gd; here: the rear ledge, edge band and the body below it
-	var edge := _wood
-	var ledge_z := (Z1 + 34.0) / 2.0
-	_bx(self, Vector3(DESK_HX * 2.0, 3.0, Z1 - 34.0 - 0.5), Vector3(0, -1.55, ledge_z), edge)         # rear ledge continues the desktop
-	_slot("workbench_body", Vector3(0, FLOOR, (DESK_Z0 + DESK_Z1) / 2.0), 180.0, _ph_workbench)
-	_slot("workbench_hutch", Vector3(0, 0.0, 44.0), 180.0, _ph_hutch)
+func _stations() -> void:
+	# Main model-building station (centre): the workbench with nothing built onto it, a chair pushed out to one side
+	_slot("floor_rug", Vector3(0, FLOOR + 0.05, -60), 0.0, _ph_rug)
+	_slot("workbench_body", Vector3(0, FLOOR, 0), 180.0, _ph_desk.bind(true))
+	_slot("office_chair", Vector3(-60, FLOOR, -108), 18.0, _ph_chair)
+	_slot("led_task_bar", Vector3(0, CEIL - 5.0, 0), 0.0, _ph_task_bar)
+	_slot("window", Vector3(0, 14.0, Z1 - 4.0), 180.0, _ph_window)
+	# Painting and customization station (back left)
+	_slot("paint_desk", Vector3(-250, FLOOR, 55), 180.0, _ph_desk.bind(false))
+	_slot("spray_booth", Vector3(-285, 0.0, 56), 180.0, _ph_booth)
+	_slot("paint_rack", Vector3(-215, 24.0, Z1 - 6.0), 180.0, _ph_paint_rack)
+	_slot("office_chair", Vector3(-250, FLOOR, -12), 190.0, _ph_chair)
+	# Model collection and display area (back right)
+	_slot("display_cabinet", Vector3(185, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
+	_slot("display_cabinet", Vector3(285, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
+	# Unopened model kit storage (right wall)
+	_slot("kit_shelf", Vector3(X1 - 22.0, FLOOR, -70), -90.0, _ph_kit_shelf)
+	# Photography station (front right)
+	_slot("photo_table", Vector3(225, FLOOR, -235), 180.0, _ph_desk.bind(false))
+	_slot("light_tent", Vector3(225, 0.0, -235), 180.0, _ph_tent)
+	_slot("softbox_light", Vector3(150, FLOOR, -235), 90.0, _ph_softbox)
+	_slot("softbox_light", Vector3(300, FLOOR, -235), -90.0, _ph_softbox)
+	_slot("tripod_camera", Vector3(225, FLOOR, -295), 0.0, _ph_tripod)
+	# Computer and community station (left wall, front half)
+	_slot("computer_desk", Vector3(X0 + 40.0, FLOOR, -150), 90.0, _ph_desk.bind(false))
+	_slot("monitor", Vector3(X0 + 28.0, 0.0, -150), 90.0, _ph_monitor)
+	_slot("pc_tower", Vector3(X0 + 28.0, 0.0, -222.0), 90.0, _ph_tower)
+	_slot("keyboard_mouse", Vector3(X0 + 66.0, 0.0, -150), 90.0, _ph_keyboard)
+	_slot("office_chair", Vector3(X0 + 115.0, FLOOR, -150), -90.0, _ph_chair)
 
 
-func _furniture() -> void:
-	_slot("floor_rug", Vector3(-20, FLOOR + 0.02, -70), 0.0, _ph_rug)
-	_slot("office_chair", Vector3(-70, FLOOR, -62), 25.0, _ph_chair)
-	_slot("window", Vector3(X0 + 3.0, 0.0, -10), 90.0, _ph_window)
-	_slot("display_cabinet", Vector3(-105, FLOOR, Z1 - 17.0), 180.0, _ph_cabinet)
-	_slot("storage_drawers", Vector3(105, FLOOR, Z1 - 21.0), 180.0, _ph_drawers)
-	_slot("wall_shelf", Vector3(-40, 40, Z1 - 9.5), 180.0, _ph_shelf)
-	_slot("wall_shelf", Vector3(-40, 64, Z1 - 9.5), 180.0, _ph_shelf)              # second instance: `placed` keeps the last, both are children
-	_slot("paint_rack", Vector3(-48, 64 + 2.0, Z1 - 9.5), 180.0, _ph_paint_rack)
-	_slot("tool_pegboard", Vector3(55, 45, Z1 - 1.6), 180.0, _ph_pegboard)
-	_slot("photo_corner", Vector3(125, FLOOR, -40), -90.0, _ph_photo)
+# ------------------------------------------------------------------ lights (generated, never baked)
+
+func _lights() -> void:
+	# neutral white wide task light over the bench (no shadows; the desk lamp spot makes the soft shadows)
+	_task = SpotLight3D.new()
+	_task.name = "TaskLight"
+	_task.position = Vector3(0, CEIL - 8.0, 0)
+	_task.rotation_degrees = Vector3(-90, 0, 0)
+	_task.light_color = Color(1.0, 0.99, 0.97)
+	_task.spot_range = 280.0
+	_task.spot_angle = 62.0
+	_task.spot_attenuation = 0.5
+	_task.shadow_enabled = false
+	add_child(_task)
+	# subtle accent glow at the display cabinets, the computer station and the kit shelf (short range: never reaches the bench)
+	for p in [Vector3(235, 60, 40), Vector3(X0 + 50.0, 40, -150), Vector3(X1 - 60.0, 60, -70), Vector3(-250, 60, 40)]:
+		var o := OmniLight3D.new()
+		o.position = p
+		o.omni_range = 120.0
+		o.light_energy = 0.28
+		o.shadow_enabled = false
+		add_child(o)
+		_accent_lights.append(o)
 
 
-# ------------------------------------------------------------------ placeholders (procedural, replaceable)
+# ------------------------------------------------------------------ placeholders (procedural, replaceable, deliberately plain)
 
-func _ph_workbench(r: Node3D, s: Vector3) -> void:
-	# s = (128, 75, 88): origin bottom centre, front (drawers) towards +Z, top surface at y = s.y (the desk plane)
+## Desk: slab top plus four steel legs; the main bench gets one drawer pod at the right and an open middle (legroom).
+func _ph_desk(r: Node3D, s: Vector3, main: bool) -> void:
 	var h := s.y
-	var dark := _mat(Color(0.2, 0.2, 0.21), 0.5, 0.5)
-	_bx(r, Vector3(s.x, 3.2, s.z), Vector3(0, h - 1.7, 0), _wood)                                       # top slab
-	var pw := 32.0
-	var pd := 62.0
-	var pz := s.z / 2.0 - pd / 2.0 - 2.0                                                              # pedestal depth centre
-	for sgn in [-1.0, 1.0]:
-		var cx: float = sgn * (s.x / 2.0 - pw / 2.0 - 2.0)
-		_bx(r, Vector3(pw, h - 3.4, pd), Vector3(cx, (h - 3.4) / 2.0, pz), dark)
-		var dh := (h - 10.0) / 3.0
+	_bx(r, Vector3(s.x, 3.0, s.z), Vector3(0, h - 1.5, 0), _laminate())
+	_bx(r, Vector3(s.x, 0.8, 0.8), Vector3(0, h - 3.3, s.z / 2.0 - 0.4), _alu())            # brushed aluminium edge under the front
+	var g := _graphite()
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_bx(r, Vector3(5.0, h - 3.0, 5.0), Vector3(sx * (s.x / 2.0 - 6.0), (h - 3.0) / 2.0, sz * (s.z / 2.0 - 6.0)), g)
+	_bx(r, Vector3(s.x - 20.0, 4.0, 2.0), Vector3(0, h - 12.0, -s.z / 2.0 + 8.0), g)         # rear stretcher (leaves legroom clear)
+	if main:
+		_bx(r, Vector3(44.0, 50.0, s.z - 24.0), Vector3(s.x / 2.0 - 34.0, h - 3.0 - 25.0, 0), g)
 		for i in 3:
-			var dy := 4.0 + dh * (i + 0.5)
-			_bx(r, Vector3(pw - 3.0, dh - 1.4, 1.2), Vector3(cx, dy, pz + pd / 2.0 + 0.4), _wood)
-			_bx(r, Vector3(14.0, 1.4, 1.6), Vector3(cx, dy + dh * 0.15, pz + pd / 2.0 + 1.6), _metal)
-	# modesty panel at the back and a knee shelf between the pedestals
-	var iw := s.x - pw * 2.0 - 8.0
-	_bx(r, Vector3(iw, h - 14.0, 1.2), Vector3(0, (h - 14.0) / 2.0 + 10.0, pz - pd / 2.0 + 1.0), _mat(Color(0.24, 0.21, 0.2), 0.8))
-	_bx(r, Vector3(iw, 2.4, pd - 10.0), Vector3(0, 24.0, pz - 3.0), _wood)
-
-
-func _ph_hutch(r: Node3D, s: Vector3) -> void:
-	# s = (124, 24, 16); front +Z in slot space (the slot is turned 180 degrees so it faces the player)
-	var wd := _wood
-	var back := _mat(Color(0.5, 0.33, 0.22), 0.8)
-	_bx(r, Vector3(s.x, s.y, 1.0), Vector3(0, s.y / 2.0, -s.z / 2.0 + 0.5), back)
-	for sgn in [-1.0, 1.0]:
-		_bx(r, Vector3(1.6, s.y, s.z), Vector3(sgn * (s.x / 2.0 - 0.8), s.y / 2.0, 0), wd)
-	for i in 5:
-		_bx(r, Vector3(1.2, s.y * 0.5, s.z), Vector3(-s.x / 2.0 + (i + 1) * s.x / 6.0, s.y * 0.25, 0), wd)
-	_bx(r, Vector3(s.x, 1.2, s.z), Vector3(0, s.y * 0.52, 0), wd)
-	_bx(r, Vector3(s.x, 1.2, s.z), Vector3(0, s.y - 0.6, 0), wd)
-	# a pair of small drawers and a caddy with tools
-	var cad := _mat(Color(0.45, 0.38, 0.34), 0.7)
-	_bx(r, Vector3(12, 8, 9), Vector3(-6, 4, 1.0), cad)
-	_bx(r, Vector3(5.2, 3.0, 0.6), Vector3(-9.5, 5.0, 5.7), _metal)
-	_bx(r, Vector3(5.2, 3.0, 0.6), Vector3(-2.5, 5.0, 5.7), _metal)
+			_bx(r, Vector3(40.0, 14.5, 1.0), Vector3(s.x / 2.0 - 34.0, h - 3.0 - 8.0 - i * 16.0, s.z / 2.0 - 12.0 + 0.6), _mat(Color(0.24, 0.25, 0.27), 0.6, 0.2))
 
 
 func _ph_rug(r: Node3D, s: Vector3) -> void:
-	_bx(r, Vector3(s.x, 0.8, s.z), Vector3(0, 0.4, 0), _mat(Color(0.34, 0.27, 0.24), 1.0))
-	_bx(r, Vector3(s.x - 16.0, 0.9, s.z - 16.0), Vector3(0, 0.4, 0), _mat(Color(0.45, 0.4, 0.32), 1.0))
+	_bx(r, Vector3(s.x, 0.8, s.z), Vector3(0, 0.4, 0), _mat(Color(0.16, 0.17, 0.19), 1.0))
+	_bx(r, Vector3(s.x - 14.0, 0.9, s.z - 14.0), Vector3(0, 0.4, 0), _mat(Color(0.24, 0.25, 0.28), 1.0))
 
 
 func _ph_chair(r: Node3D, s: Vector3) -> void:
-	var lea := _mat(Color(0.26, 0.15, 0.10), 0.55)
-	var blk := _mat(Color(0.12, 0.1, 0.1), 0.5, 0.1)
-	for i in 5:                                           # five-star base
+	var fab := _mat(Color(0.19, 0.20, 0.22), 0.9)
+	var blk := _graphite()
+	for i in 5:
 		var a := i * TAU / 5.0
-		var leg := _bx(r, Vector3(3.2, 2.6, 30.0), Vector3(sin(a) * 15.0, 7.0, cos(a) * 15.0), blk)
+		var leg := _bx(r, Vector3(4.0, 2.6, 30.0), Vector3(sin(a) * 15.0, 7.0, cos(a) * 15.0), _alu())
 		leg.rotation.y = a
 		_cy(r, 2.4, 4.0, Vector3(sin(a) * 29.0, 2.5, cos(a) * 29.0), blk, 10)
 	_cy(r, 3.0, 30.0, Vector3(0, 22.0, 0), blk, 10)
-	_bx(r, Vector3(52.0, 9.0, 50.0), Vector3(0, 43.0, 0), lea)                                   # seat
-	_bx(r, Vector3(48.0, 62.0, 10.0), Vector3(0, 78.0, -24.0), lea)                               # back
-	_bx(r, Vector3(24.0, 14.0, 8.0), Vector3(0, 114.0 - 4.0, -24.0), lea)                         # headrest
-	for sgn in [-1.0, 1.0]:
-		_bx(r, Vector3(5.0, 26.0, 5.0), Vector3(sgn * 27.0, 58.0, -2.0), blk)
-		_bx(r, Vector3(7.0, 3.0, 28.0), Vector3(sgn * 27.0, 72.0, 2.0), blk)
+	_bx(r, Vector3(54.0, 9.0, 50.0), Vector3(0, 47.0, 0), fab)                                  # seat
+	_bx(r, Vector3(50.0, 66.0, 10.0), Vector3(0, 86.0, -25.0), fab)                             # back
+	_bx(r, Vector3(28.0, 16.0, 8.0), Vector3(0, 126.0 - 8.0, -25.0), fab)                       # headrest
+	for sg in [-1.0, 1.0]:
+		_bx(r, Vector3(5.0, 26.0, 5.0), Vector3(sg * 29.0, 62.0, -2.0), blk)
+		_bx(r, Vector3(7.0, 3.0, 28.0), Vector3(sg * 29.0, 76.0, 2.0), blk)
+	_bx(r, Vector3(1.2, 62.0, 0.6), Vector3(0, 86.0, -19.6), _accent_mat)                       # cyan piping
+
+
+func _ph_task_bar(r: Node3D, s: Vector3) -> void:
+	_bx(r, s, Vector3(0, s.y / 2.0, 0), _alu())
+	_noshadow(_bx(r, Vector3(s.x - 4.0, 0.6, s.z - 1.5), Vector3(0, -0.2, 0), _led_white))
+	for sx in [-1.0, 1.0]:
+		_bx(r, Vector3(0.6, 8.0, 0.6), Vector3(sx * (s.x / 2.0 - 8.0), s.y + 4.0, 0), _alu())
 
 
 func _ph_window(r: Node3D, s: Vector3) -> void:
-	# s = (96, 110, 6): wall mounted, glass pane emits the daylight colour
-	var cy := s.y * 0.5 + 8.0
-	_bx(r, Vector3(s.x - 4.0, s.y - 4.0, 0.6), Vector3(0, cy, 1.2), _window_mat)
-	var fr := _cream
-	_bx(r, Vector3(s.x, 4.0, 4.0), Vector3(0, cy + s.y / 2.0 - 2.0, 1.5), fr)
-	_bx(r, Vector3(s.x, 4.0, 4.0), Vector3(0, cy - s.y / 2.0 + 2.0, 1.5), fr)
-	for sgn in [-1.0, 1.0]:
-		_bx(r, Vector3(4.0, s.y, 4.0), Vector3(sgn * (s.x / 2.0 - 2.0), cy, 1.5), fr)
-	_bx(r, Vector3(3.0, s.y - 4.0, 3.0), Vector3(0, cy, 1.5), fr)                                 # mullions
-	_bx(r, Vector3(s.x - 4.0, 3.0, 3.0), Vector3(0, cy, 1.5), fr)
-	_bx(r, Vector3(s.x + 8.0, 3.0, 9.0), Vector3(0, cy - s.y / 2.0 - 1.0, 4.0), fr)               # sill
+	# s = (200, 120, 8): wall mounted, the pane glows with the atmosphere's daylight colour
+	var blk := _mat(Color(0.07, 0.07, 0.08), 0.5, 0.4)
+	_noshadow(_bx(r, Vector3(s.x - 6.0, s.y - 6.0, 0.6), Vector3(0, s.y / 2.0, 1.0), _window_mat))
+	_bx(r, Vector3(s.x, 3.0, 4.0), Vector3(0, s.y - 1.5, 1.5), blk)
+	_bx(r, Vector3(s.x, 3.0, 4.0), Vector3(0, 1.5, 1.5), blk)
+	for sg in [-1.0, 1.0]:
+		_bx(r, Vector3(3.0, s.y, 4.0), Vector3(sg * (s.x / 2.0 - 1.5), s.y / 2.0, 1.5), blk)
+	_bx(r, Vector3(2.4, s.y - 3.0, 3.0), Vector3(0, s.y / 2.0, 1.5), blk)
 
 
-func _ph_cabinet(r: Node3D, s: Vector3) -> void:
-	# s = (72, 120, 32). Open display shelves behind glass; ModelSlot markers for the future collection display
-	var wd := _wood
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.75, 0.85, 0.9, 0.16)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.roughness = 0.1
-	_bx(r, Vector3(s.x, s.y, 1.0), Vector3(0, s.y / 2.0, -s.z / 2.0 + 0.5), _mat(Color(0.42, 0.28, 0.2), 0.8))
-	for sgn in [-1.0, 1.0]:
-		_bx(r, Vector3(2.0, s.y, s.z), Vector3(sgn * (s.x / 2.0 - 1.0), s.y / 2.0, 0), wd)
-	for i in 5:
-		var y := 1.0 + i * (s.y - 2.0) / 4.0
-		_bx(r, Vector3(s.x, 2.0, s.z), Vector3(0, y, 0), wd)
-		if i < 4:
-			var m := Marker3D.new()
-			m.name = "ModelSlot_%d" % (i * 2 + 1)
-			m.position = Vector3(-s.x * 0.2, y + 1.0, 0)
-			r.add_child(m)
-			var m2 := Marker3D.new()
-			m2.name = "ModelSlot_%d" % (i * 2 + 2)
-			m2.position = Vector3(s.x * 0.2, y + 1.0, 0)
-			r.add_child(m2)
-	var g := _bx(r, Vector3(s.x - 4.0, s.y - 4.0, 0.4), Vector3(0, s.y / 2.0, s.z / 2.0 - 0.4), glass)
-	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# interior light strip
-	var strip := _bx(r, Vector3(s.x - 6.0, 0.8, 1.0), Vector3(0, s.y - 3.0, s.z / 2.0 - 3.0), _window_mat)
-	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _ph_drawers(r: Node3D, s: Vector3) -> void:
-	# s = (44, 96, 40)
-	var wd := _wood
-	_bx(r, Vector3(s.x, s.y, s.z), Vector3(0, s.y / 2.0, 0), _mat(Color(0.3, 0.3, 0.3), 0.7))
-	var n := 4
-	var dh := (s.y - 6.0) / n
-	for i in n:
-		_bx(r, Vector3(s.x - 3.0, dh - 1.2, 1.0), Vector3(0, 3.0 + dh * (i + 0.5), s.z / 2.0 + 0.3), wd)
-		_bx(r, Vector3(12.0, 1.2, 1.6), Vector3(0, 3.0 + dh * (i + 0.5) + dh * 0.2, s.z / 2.0 + 1.3), _metal)
-
-
-func _ph_shelf(r: Node3D, s: Vector3) -> void:
-	# s = (90, 4, 18): the board with two brackets; origin is the board's bottom centre
-	_bx(r, Vector3(s.x, s.y, s.z), Vector3(0, s.y / 2.0, 0), _wood)
-	for sgn in [-1.0, 1.0]:
-		_bx(r, Vector3(1.6, 7.0, s.z - 2.0), Vector3(sgn * s.x * 0.38, -3.5, 0), _metal)
+func _ph_booth(r: Node3D, s: Vector3) -> void:
+	# s = (60, 62, 45): open-front hood with a fan on the back and an LED strip under the roof
+	var g := _graphite()
+	_bx(r, Vector3(s.x, 2.0, s.z), Vector3(0, 1.0, 0), _mat(Color(0.30, 0.31, 0.33), 0.6))
+	_bx(r, Vector3(s.x, s.y - 2.0, 2.0), Vector3(0, s.y / 2.0 + 1.0, -s.z / 2.0 + 1.0), g)
+	_bx(r, Vector3(s.x, 3.0, s.z), Vector3(0, s.y - 1.5, 0), g)
+	_bx(r, Vector3(2.0, s.y - 2.0, s.z), Vector3(-s.x / 2.0 + 1.0, s.y / 2.0 + 1.0, 0), g)
+	_noshadow(_bx(r, Vector3(1.0, s.y - 8.0, s.z - 6.0), Vector3(s.x / 2.0 - 0.5, s.y / 2.0, 0), _glass))
+	var fan := _cy(r, 9.0, 3.0, Vector3(0, s.y * 0.55, -s.z / 2.0 - 2.0), _alu(), 18)
+	fan.rotation.x = PI / 2.0
+	fan.name = "Fan"
+	_noshadow(_bx(r, Vector3(s.x - 8.0, 0.8, 1.2), Vector3(0, s.y - 3.4, s.z / 2.0 - 4.0), _led_white))
 
 
 func _ph_paint_rack(r: Node3D, s: Vector3) -> void:
-	# s = (44, 30, 10): a tiered rack with a MultiMesh of bottles (one draw call)
+	# s = (90, 60, 10): clear acrylic tiers on graphite brackets; bottles are separate children named Bottle_nn
+	var cols := [Color(0.85, 0.2, 0.15), Color(0.2, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.9, 0.9, 0.9), Color(0.12, 0.12, 0.14), Color(0.2, 0.6, 0.35), Color(0.55, 0.3, 0.65), Color(0.9, 0.5, 0.15)]
+	var per := 9
+	var n := 0
 	for t in 3:
-		var y := 0.0 + t * 7.5
-		_bx(r, Vector3(s.x, 0.8, s.z), Vector3(0, y + 0.4 + 3.0, 0), _wood_dark)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.0
-	cyl.bottom_radius = 1.0
-	cyl.height = 3.2
-	cyl.radial_segments = 10
-	cyl.rings = 1
-	mm.mesh = cyl
-	var cols := [Color(0.8, 0.2, 0.15), Color(0.2, 0.42, 0.8), Color(0.95, 0.75, 0.15), Color(0.9, 0.9, 0.9), Color(0.15, 0.15, 0.17), Color(0.2, 0.55, 0.3), Color(0.55, 0.3, 0.6), Color(0.85, 0.5, 0.15)]
-	var per := 8
-	mm.instance_count = per * 3
-	for t in 3:
+		var y := 6.0 + t * 20.0
+		_bx(r, Vector3(s.x, 0.8, s.z), Vector3(0, y, 0), _mat(Color(0.8, 0.88, 0.95, 1.0), 0.2))
 		for i in per:
-			var idx := t * per + i
-			mm.set_instance_transform(idx, Transform3D(Basis(), Vector3(-s.x / 2.0 + 3.2 + i * (s.x - 6.4) / (per - 1), t * 7.5 + 0.8 + 3.0 + 1.6, 0)))
-			mm.set_instance_color(idx, cols[(i + t * 3) % cols.size()])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	var mat := Workshop.std(Color.WHITE, 0.4)
-	mat.vertex_color_use_as_albedo = true
-	mmi.material_override = mat
-	r.add_child(mmi)
+			n += 1
+			var b := _cy(r, 1.9, 7.0, Vector3(-s.x / 2.0 + 6.0 + i * (s.x - 12.0) / (per - 1), y + 4.2, 0), _mat(cols[(i + t * 3) % cols.size()], 0.4), 10)
+			b.name = "Bottle_%02d" % n
+	for sg in [-1.0, 1.0]:
+		_bx(r, Vector3(1.2, s.y, s.z), Vector3(sg * (s.x / 2.0 - 0.6), s.y / 2.0, 0), _graphite())
 
 
-func _ph_pegboard(r: Node3D, s: Vector3) -> void:
-	# s = (64, 46, 3): board + hanging hobby tools
-	_bx(r, Vector3(s.x, s.y, 1.2), Vector3(0, 0, 0), _mat(Color(0.82, 0.78, 0.68), 0.9))
-	var tools := [[-22.0, 12.0, Color(0.85, 0.2, 0.15)], [-14.0, 10.0, Color(0.15, 0.15, 0.17)], [-6.0, 13.0, Color(0.8, 0.8, 0.82)],
-		[2.0, 11.0, Color(0.9, 0.7, 0.2)], [10.0, 13.0, Color(0.2, 0.45, 0.8)], [18.0, 9.0, Color(0.15, 0.15, 0.17)]]
-	for t in tools:
-		_bx(r, Vector3(2.2, t[1], 1.6), Vector3(t[0], 6.0 - t[1] / 2.0 + 8.0, 1.4), _mat(t[2], 0.5, 0.2))
-	_bx(r, Vector3(s.x - 6.0, 1.0, 5.0), Vector3(0, -12.0, 3.0), _wood)                           # little shelf for tins
-	for i in 3:
-		_cy(r, 2.2, 3.5, Vector3(-14.0 + i * 11.0, -12.0 + 2.2, 3.0), _mat([Color(0.75, 0.72, 0.2), Color(0.3, 0.3, 0.32), Color(0.6, 0.2, 0.2)][i], 0.5, 0.3), 12)
+func _ph_cabinet(r: Node3D, s: Vector3) -> void:
+	# s = (90, 200, 40): graphite frame, tempered glass doors, LED shelves with an accent strip, ModelSlot markers on the shelf surfaces
+	var g := _graphite()
+	_bx(r, Vector3(s.x, s.y, 1.0), Vector3(0, s.y / 2.0, -s.z / 2.0 + 0.5), _mat(Color(0.12, 0.13, 0.14), 0.8))
+	for sg in [-1.0, 1.0]:
+		_bx(r, Vector3(2.0, s.y, s.z), Vector3(sg * (s.x / 2.0 - 1.0), s.y / 2.0, 0), g)
+	_bx(r, Vector3(s.x, 2.0, s.z), Vector3(0, 1.0, 0), g)
+	_bx(r, Vector3(s.x, 2.0, s.z), Vector3(0, s.y - 1.0, 0), g)
+	var shelves := 5
+	var k := 1
+	for i in shelves:
+		var y := 12.0 + i * (s.y - 24.0) / (shelves - 1)
+		_bx(r, Vector3(s.x - 4.0, 1.0, s.z - 2.0), Vector3(0, y, 0), _mat(Color(0.75, 0.82, 0.88, 1.0), 0.15))
+		_noshadow(_bx(r, Vector3(s.x - 6.0, 0.6, 0.6), Vector3(0, y + 0.8, s.z / 2.0 - 1.4), _accent_mat))
+		for px in [-0.22, 0.22]:
+			var m := Marker3D.new()
+			m.name = "ModelSlot_%d" % k
+			m.position = Vector3(s.x * px, y + 0.5, 0)
+			r.add_child(m)
+			k += 1
+	for sg in [-1.0, 1.0]:                                                                       # the two glass doors
+		var door := Node3D.new()
+		door.name = "Door_L" if sg < 0.0 else "Door_R"
+		door.position = Vector3(sg * (s.x / 2.0 - 1.0), 0, s.z / 2.0 - 0.3)
+		r.add_child(door)
+		_noshadow(_bx(door, Vector3(s.x / 2.0 - 2.0, s.y - 6.0, 0.4), Vector3(-sg * (s.x / 4.0 - 1.0), s.y / 2.0, 0), _glass))
 
 
-func _ph_photo(r: Node3D, s: Vector3) -> void:
-	# s = (70, 90, 60): small table, collapsible light tent (translucent), tripod with a camera
-	var tb := _bx(r, Vector3(s.x, 2.4, s.z * 0.7), Vector3(0, 52.0, 0), _wood)
+func _ph_kit_shelf(r: Node3D, s: Vector3) -> void:
+	# s = (120, 190, 40): open steel shelving; KitSlot markers on each level; placeholder kit boxes are separate children
+	var g := _graphite()
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_bx(r, Vector3(3.0, 52.0, 3.0), Vector3(sx * (s.x / 2.0 - 4.0), 26.0, sz * (s.z * 0.35 - 4.0)), _metal)
+			_bx(r, Vector3(3.0, s.y, 3.0), Vector3(sx * (s.x / 2.0 - 1.5), s.y / 2.0, sz * (s.z / 2.0 - 1.5)), g)
+	var levels := 5
+	var k := 1
+	for i in levels:
+		var y := 4.0 + i * (s.y - 8.0) / (levels - 1)
+		_bx(r, Vector3(s.x, 1.6, s.z), Vector3(0, y, 0), _laminate())
+		for px in [-0.27, 0.0, 0.27]:
+			var m := Marker3D.new()
+			m.name = "KitSlot_%d" % k
+			m.position = Vector3(s.x * px, y + 0.8, 0)
+			r.add_child(m)
+			k += 1
+			if i > 0 and i < levels - 1:                                                       # a few stand-in boxes, independent nodes
+				var b := _bx(r, Vector3(30.0, 6.0, 22.0), Vector3(s.x * px, y + 0.8 + 3.0, 0), _mat(Color(0.30, 0.34, 0.40).lerp(Color(0.8, 0.5, 0.2), float(k % 3) / 3.0), 0.8))
+				b.name = "PlaceholderKitBox_%d" % k
+				b.set_meta("placeholder", true)
+
+
+func _ph_tent(r: Node3D, s: Vector3) -> void:
 	var tent := StandardMaterial3D.new()
-	tent.albedo_color = Color(0.96, 0.95, 0.9, 0.55)
+	tent.albedo_color = Color(0.97, 0.97, 0.95, 0.5)
 	tent.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_bx(r, Vector3(30.0, 28.0, 30.0), Vector3(-8.0, 54.0 + 14.0, 0), tent).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tent.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_noshadow(_bx(r, Vector3(s.x, s.y, 0.4), Vector3(0, s.y / 2.0, -s.z / 2.0), tent))
+	_noshadow(_bx(r, Vector3(0.4, s.y, s.z), Vector3(-s.x / 2.0, s.y / 2.0, 0), tent))
+	_noshadow(_bx(r, Vector3(0.4, s.y, s.z), Vector3(s.x / 2.0, s.y / 2.0, 0), tent))
+	_noshadow(_bx(r, Vector3(s.x, 0.4, s.z), Vector3(0, s.y, 0), tent))
+	for sx in [-1.0, 1.0]:
+		_bx(r, Vector3(0.8, s.y, 0.8), Vector3(sx * s.x / 2.0, s.y / 2.0, s.z / 2.0), _alu())
+
+
+func _ph_softbox(r: Node3D, s: Vector3) -> void:
+	_cy(r, 1.2, s.y - 40.0, Vector3(0, (s.y - 40.0) / 2.0, 0), _graphite(), 8)
+	_bx(r, Vector3(26.0, 3.0, 26.0), Vector3(0, 1.5, 0), _graphite())
+	var head := _bx(r, Vector3(s.x, s.x * 0.8, 12.0), Vector3(0, s.y - 40.0 + 20.0, 0), _graphite())
+	for fz in [-6.2, 6.2]:
+		_noshadow(_bx(head, Vector3(s.x - 5.0, s.x * 0.8 - 5.0, 0.6), Vector3(0, 0, fz), _led_white))
+
+
+func _ph_tripod(r: Node3D, s: Vector3) -> void:
 	for i in 3:
 		var a := i * TAU / 3.0
-		var leg := _bx(r, Vector3(1.4, 46.0, 1.4), Vector3(22.0 + sin(a) * 4.0, 23.0, -6.0 + cos(a) * 4.0), _metal)
-		leg.rotation = Vector3(sin(a) * 0.12, 0, cos(a) * 0.12)
-	_bx(r, Vector3(7.0, 5.0, 4.0), Vector3(22.0, 48.0, -6.0), _mat(Color(0.12, 0.12, 0.13), 0.4, 0.4))
-	_cy(r, 1.6, 2.4, Vector3(22.0, 48.0, -3.0), _mat(Color(0.2, 0.25, 0.3), 0.2, 0.5)).rotation.x = PI / 2.0
-	tb.name = "Table"
+		var leg := _bx(r, Vector3(1.4, 110.0, 1.4), Vector3(sin(a) * 10.0, 55.0, cos(a) * 10.0), _graphite())
+		leg.rotation = Vector3(-sin(a) * 0.1, 0, cos(a) * 0.1)
+	_bx(r, Vector3(14.0, 9.0, 7.0), Vector3(0, 120.0, 0), _mat(Color(0.08, 0.08, 0.09), 0.5, 0.3))
+	_cy(r, 3.0, 5.0, Vector3(0, 120.0, 5.0), _mat(Color(0.12, 0.14, 0.18), 0.2, 0.6), 12).rotation.x = PI / 2.0
 
 
-# ------------------------------------------------------------------ atmosphere
+func _ph_monitor(r: Node3D, s: Vector3) -> void:
+	# s = (80, 50, 25)
+	_bx(r, Vector3(26.0, 1.5, 18.0), Vector3(0, 0.75, 0), _graphite())
+	_bx(r, Vector3(5.0, 14.0, 3.0), Vector3(0, 8.0, -2.0), _graphite())
+	_bx(r, Vector3(s.x, s.y - 14.0, 2.0), Vector3(0, 14.0 + (s.y - 14.0) / 2.0, 0), _mat(Color(0.05, 0.05, 0.06), 0.4, 0.3))
+	_noshadow(_bx(r, Vector3(s.x - 2.0, s.y - 16.0, 0.4), Vector3(0, 14.0 + (s.y - 14.0) / 2.0, 1.1), _mat(Color(0.03, 0.06, 0.10), 0.15, 0.1)))
 
-## Restyle the scene lights for "day", "evening" or "rain". Safe to call any time after the room is in the tree.
+
+func _ph_tower(r: Node3D, s: Vector3) -> void:
+	# s = (22, 48, 45): graphite case with a glass side and an accent strip
+	_bx(r, s, Vector3(0, s.y / 2.0, 0), _graphite())
+	_noshadow(_bx(r, Vector3(0.4, s.y - 6.0, s.z - 6.0), Vector3(s.x / 2.0 + 0.2, s.y / 2.0, 0), _glass))
+	_noshadow(_bx(r, Vector3(0.6, s.y - 10.0, 1.0), Vector3(s.x / 2.0 - 1.0, s.y / 2.0, s.z / 2.0 - 3.0), _accent_mat))
+
+
+func _ph_keyboard(r: Node3D, s: Vector3) -> void:
+	_bx(r, Vector3(s.x, 2.0, s.z), Vector3(0, 1.0, 0), _mat(Color(0.08, 0.08, 0.09), 0.5))
+	_bx(r, Vector3(6.0, 3.0, 10.0), Vector3(s.x / 2.0 + 14.0, 1.5, 0), _mat(Color(0.08, 0.08, 0.09), 0.5))
+
+
+# ------------------------------------------------------------------ atmosphere and accent
+
+## Restyle the scene lights for "day", "evening" or "rain". The bench's task light stays neutral white. Safe to call any time.
 func apply_preset(p: String, env: Environment = null, fill: OmniLight3D = null, spot: SpotLight3D = null) -> void:
 	if not PRESETS.has(p):
 		return
 	preset = p
 	var d: Dictionary = PRESETS[p]
-	_window_mat.albedo_color = (d["window"] as Color) * float(d["window_e"]) * 0.6
+	if _window_mat != null:
+		_window_mat.albedo_color = (d["window"] as Color) * float(d["window_e"]) * 0.6
+	if _task != null:
+		_task.light_energy = float(d["task_e"])
 	if env != null:
 		env.ambient_light_color = d["ambient"]
 		env.ambient_light_energy = d["ambient_e"]
@@ -417,14 +555,37 @@ func apply_preset(p: String, env: Environment = null, fill: OmniLight3D = null, 
 		fill.light_color = d["fill"]
 		fill.light_energy = d["fill_e"]
 	if spot != null:
+		spot.light_color = Color(1.0, 0.99, 0.96)
 		spot.light_energy = d["lamp_e"]
 
 
-## Free positions for completed models in the display cabinet (global transforms), for the collection phase.
+## The RGB accent: LED strips, cabinet and computer glow. Subtle by design.
+func set_accent(c: Color, save := true) -> void:
+	accent = c
+	if _accent_mat != null:
+		_accent_mat.emission = c
+		_accent_mat.albedo_color = c.darkened(0.7)
+	for o in _accent_lights:
+		o.light_color = c
+	if save:
+		save_settings()
+
+
+## Free positions for completed models in the display cabinets (ModelSlot markers), for the collection phase.
 func display_slots() -> Array:
 	var out := []
-	if placed.has("display_cabinet"):
-		for c in placed["display_cabinet"].get_children():
-			if c is Marker3D and String(c.name).begins_with("ModelSlot_"):
+	for k in placed:
+		if String(k).begins_with("display_cabinet"):
+			for c in placed[k].find_children("ModelSlot_*", "Marker3D", true, false):
+				out.append(c)
+	return out
+
+
+## Free positions for unopened kits on the kit shelf (KitSlot markers).
+func kit_slots() -> Array:
+	var out := []
+	for k in placed:
+		if String(k).begins_with("kit_shelf"):
+			for c in placed[k].find_children("KitSlot_*", "Marker3D", true, false):
 				out.append(c)
 	return out

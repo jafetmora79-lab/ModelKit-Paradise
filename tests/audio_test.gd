@@ -38,6 +38,8 @@ func _run() -> void:
 		check(AudioServer.get_bus_index(b) >= 0, "bus %s exists" % b)
 	var named := m.tracks().map(func(p): return p.get_file().get_basename())
 	check(named == AudioManager.WEB_TRACKS, "the music folder matches the web track list")
+	for k in ["cardboard", "paper", "rustle", "runner", "thud", "snip", "peg", "axle", "tab", "tick"]:
+		check(AudioManager.sample(k) != null, "recorded sound for " + k)
 	m._playlist.clear()   # the rest uses generated tones
 	m._reshuffle()
 	check(m._amb.playing and m._amb.stream is AudioStreamWAV, "procedural room tone plays")

@@ -1180,7 +1180,9 @@ func _build_sprue() -> void:
 	else:
 		_build_wire_runners(sprue, plastic, runner_of, rbox)
 	_snip_player = AudioStreamPlayer.new()
-	_snip_player.stream = _make_snip_sound()
+	_snip_player.stream = AudioManager.sample("snip")
+	if _snip_player.stream == null:
+		_snip_player.stream = _make_snip_sound()
 	_snip_player.volume_db = -4.0
 	add_child(_snip_player)
 	if workflow:
@@ -1480,7 +1482,8 @@ func _play_sfx(kind: String) -> void:
 		_sfx_player.volume_db = -2.0
 		_sfx_player.bus = "SFX"
 		add_child(_sfx_player)
-	_sfx_player.stream = _sfx[kind]
+	var rec := AudioManager.sample(kind)
+	_sfx_player.stream = rec if rec != null else _sfx[kind]
 	_sfx_player.play()
 
 

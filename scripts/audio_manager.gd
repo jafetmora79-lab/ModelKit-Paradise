@@ -335,6 +335,22 @@ func _start_ambience() -> void:
 	_amb.play()
 
 
+## The recorded effects assets/audio/sfx/<key>_<n>.ogg as one stream that picks a take on every play,
+## or null if there are none for this key.
+static var _samples := {}
+
+
+static func sample(key: String) -> AudioStream:
+	if not _samples.has(key):
+		var r := AudioStreamRandomizer.new()
+		for i in range(1, 9):
+			var path := "res://assets/audio/sfx/%s_%d.ogg" % [key, i]
+			if ResourceLoader.exists(path):
+				r.add_stream(-1, load(path))
+		_samples[key] = r if r.streams_count > 0 else null
+	return _samples[key]
+
+
 ## A 6 second seamless loop of soft low room noise (brown noise with a slow swell); no files needed.
 static func room_tone() -> AudioStreamWAV:
 	var rate := 16000

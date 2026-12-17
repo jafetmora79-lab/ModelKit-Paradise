@@ -508,3 +508,6 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 
 ## Music on the web (fixes stutter)
 - The browser plays assets/audio/music/*.mp3 itself (AudioManager, `_web`): no threads in the web build, so engine-mixed music stuttered. Files are excluded from the pck and copied to build/web/music by the Pages workflow; add new tracks to `WEB_TRACKS` (audio_test checks). Sound effects are still engine-mixed.
+
+## Recorded handling sounds
+- assets/audio/sfx/<key>_<n>.ogg (Kenney, CC0) via `AudioManager.sample(key)`; the procedural sound is the fallback. Picked by file name, not yet judged by ear by the owner.

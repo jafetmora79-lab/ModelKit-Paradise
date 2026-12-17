@@ -53,7 +53,8 @@ func play(key: String, volume_db := -4.0, pitch := 1.0) -> void:
 		return
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
-	p.stream = _bank[key]
+	var rec := AudioManager.sample(key)
+	p.stream = rec if rec != null else _bank[key]
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * randf_range(0.9, 1.1)
 	p.play()

@@ -742,7 +742,8 @@ func export_state() -> Dictionary:
 # ----------------------------------------------------------------------------- sound
 
 func _play(name: String) -> void:
-	_sfx.stream = _sounds[name]
+	var rec := AudioManager.sample({"box": "cardboard", "rustle": "rustle"}.get(name, name))
+	_sfx.stream = rec if rec != null else _sounds[name]
 	_sfx.play()
 
 

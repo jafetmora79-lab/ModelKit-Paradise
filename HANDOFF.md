@@ -2,7 +2,12 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
-## START HERE (for the next agent, updated 2026-12-16)
+## START HERE (for the next agent, updated 2026-12-17)
+Newest section: "Functional hobby studio" at the end of this file. Rules are in `CLAUDE.md`. The owner does the hands-on
+gameplay and visual testing; keep changes small, spend zero Meshy credits, commit and push `origin main` after each piece
+of work. The tutorial stays deferred. Older sections are history; the newest one wins where they differ.
+
+## Earlier notes (2026-12-16): code map, checks, publishing
 **Rules from the owner:** keep GitHub up to date (commit and push `origin main` after every piece of work); their usage
 allowance is tight (small changes, headless checks, few or no renders, no mouse automation); they do the gameplay,
 visual and physics-feel testing themselves; zero further Meshy credits; no new branches.
@@ -601,3 +606,34 @@ junctions and under furniture (flat quads, no real shadows added), daylight omni
 less flat ambient. Window view: `assets/shaders/window_view.gdshader` (sky, skyline, houses, trees with shader parallax,
 per preset in `HobbyRoom.VIEWS`), drops on the glass and a generated rain sound (`AudioManager.set_rain`) in "Rain".
 Not checked: how the rain sounds, and frame rate on a real browser.
+
+## Functional hobby studio (2026-12-17) - the room is the game hub
+The title's Start opens the room overview. Click furniture (or the bottom bar) to fly to a station; Esc goes back.
+The bench has a "Room" button. All station positions are room cm (world = cm / Workbench.KIT_SCALE).
+
+**Code:** `station_hub.gd` (camera, clicking, panel, keeping the world in step), `station.gd` (base) and
+`station_{cabinet,photo,paint,computer,shelves,tools}.gd`; `collection.gd` (`user://collection.json`: every finished model
+with id, paint, location, compartment; sealed boxes; LEDs; paints; tools; photographs), `paint_shop.gd`, `model_view.gd`
+(one finished model, drawn from its record everywhere). Test: `tests/stations_test.gd` (backs up and restores user data).
+
+**Works (headless test + windowed screenshots, desktop):** all eight stations; one identity per finished build, moved and
+never copied; 18 cabinet compartments with place/turn/nudge/move/remove, fit check and per-compartment LED (colour,
+brightness, apply to all); photograph in the real tent with softboxes, backdrops, rating, save/upload; per-part painting in
+the booth with save/discard/factory; HobbyHub (kit store, tools and paints, feed, collection with Locate, commissions
+marked unavailable); boxes on the shelves; owned paints on the rack and tools on the organizer and tool cabinet.
+
+**Limits / not done**
+- The brief says 36 compartments (A1-F6); the cabinet is the owner-approved 3 x 6 = 18 (A1-F3, A = top, 1 = left).
+- One open project per kit design. Bringing another kit to the bench reloads the scene (brief pause).
+- "Start over" is refused for a finished model (buy another box). Sealed boxes can go back to the shelf; opened projects
+  appear on the shelf only while another kit is on the bench.
+- Shelves stack two high and show "more in the back" past that. Rolling-cabinet tools lie on top, not in drawers.
+- Only the nippers are a working tool; files, tweezers, sanding sticks and spare nippers are display only.
+- Cabinet lights are glowing strips, a coloured wash and a tint on the model; one real lamp for the selected compartment.
+- Stickers on a stored model follow the build's state at completion; they are not editable in the booth.
+- HobbyHub has a "TEST: +50 followers, +$500" button in the kit store (as the old kit shop did) - remove before release.
+- The old abstract photo studio (`studio.gd`) is only used if there is no room.
+
+**Not tested:** real mouse play (clicking through every station by hand), a full build ending in "Display it in the
+cabinet", sound, browser frame rate, small or 4:3 windows (the panels scroll; layout there was not looked at).
+

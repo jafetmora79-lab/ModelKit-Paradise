@@ -33,6 +33,8 @@ var _manual_label: RichTextLabel
 var _probe := false          # ?probe=1: publish a small state snapshot to window.kbs for the browser playtest bot
 var _probe_t := 0.0
 var wf: Workbench
+var col: Collection
+var hub: StationHub          # the hobby room's stations (only with the room)
 var _hud_root: Control
 var _hud_margin: Control
 var _hud_manual_panel: Control
@@ -87,7 +89,10 @@ func _show_title() -> void:
 	t.start_game.connect(func():
 		get_tree().root.set_meta("title_seen", true)
 		t.queue_free()
-		_show_menu())
+		_start(Collection.open(economy).active_kit)
+		if hub != null:
+			hub.show_room())            # the room is the game's front door
+
 
 
 func _show_menu() -> void:
@@ -188,6 +193,12 @@ func _fill_shop() -> void:
 
 
 func _start(id: String) -> void:
+	col = Collection.open(economy)
+	if col.active_kit != id:
+		col.active_kit = id
+		col.bench_empty = false
+		col.save()
+	KitDefs.selected = id
 	def = KitDefs.get_def(id)
 	if def.get("workflow", false):
 		KitPlan.make(def)
@@ -211,6 +222,11 @@ func _start(id: String) -> void:
 	if def.get("workflow", false):
 		_setup_workflow()
 	_refresh_hud()
+	if wf != null and (bench_node as Workshop).room != null:
+		hub = StationHub.new()
+		add_child(hub)
+		hub.setup(self)
+		wf.add_tool_button("Room", hub.show_room)
 
 
 var _sound_panel: AudioPanel
@@ -227,6 +243,9 @@ func _toggle_sound() -> void:
 
 
 func _change_kit() -> void:
+	if hub != null:
+		hub.go("computer", "Kit store")
+		return
 	if wf != null:
 		wf.save()
 	KitDefs.selected = ""
@@ -380,8 +399,8 @@ func _fit_desk_to_room(bench: Workshop) -> void:
 	dress.call()
 	bench.visibility_changed.connect(func(): if bench.visible: dress.call())
 	bench.visibility_changed.connect(func(): pm.size = desk if bench.visible else Vector2(120, 120))
-	bench.room.populate(economy.owned, economy.posts)
-	bench.visibility_changed.connect(func(): if bench.visible: bench.room.populate(economy.owned, economy.posts))
+	bench.room.populate(economy.owned, economy.posts, col)
+	bench.visibility_changed.connect(func(): if bench.visible: bench.room.populate(economy.owned, economy.posts, col))
 	bench.room.apply_preset(bench.room.preset, _env, bench.fill_light, bench.lamp_spot)
 
 
@@ -403,6 +422,9 @@ func _setup_workflow() -> void:
 		_pause.attach_room(ws.room, _env, ws.fill_light, ws.lamp_spot)
 	_pause.kit_shop.connect(_change_kit)
 	_pause.start_over.connect(func():
+		if col.builds.has(def["id"]):
+			wf.say("This model is finished and in your collection. Buy another box to build a second one.")
+			return
 		wf.clear_save()
 		KitDefs.selected = def["id"]
 		get_tree().reload_current_scene())
@@ -486,6 +508,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hub != null and hub.away():
+		return
 	if kit == null or (studio != null and studio.active) or (feed != null and feed.visible):
 		return
 	if wf != null and wf.input(event):
@@ -1073,7 +1097,24 @@ func _on_hint() -> void:
 			kit.hide_hint()
 
 
+func on_display_model() -> void:
+	if hub == null:
+		return
+	var made := hub.bench_model()
+	if made.is_empty():
+		wf.say("Finish the paint first, then display it")
+		return
+	hub.go("cabinet", {"place": made["uid"]})
+
+
 func _on_photo() -> void:
+	if hub != null:                                   # photographs are taken in the real light tent
+		var made := hub.bench_model()
+		if made.is_empty():
+			_set_status("Finish the model first")
+		else:
+			hub.go("photo", made["uid"])
+		return
 	if wf != null:
 		wf.show_loose(false)
 	studio.open(kit.paint_enabled)

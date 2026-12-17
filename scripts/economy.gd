@@ -123,6 +123,7 @@ func reset_all() -> void:
 	owned = ["wolf"]
 	posts = []
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Collection.PATH))
 	for id in KitDefs.IDS:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://build_%s.json" % id))
 	_dirty = false

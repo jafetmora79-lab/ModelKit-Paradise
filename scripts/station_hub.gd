@@ -1,0 +1,484 @@
+class_name StationHub
+extends Node
+## The hobby room as the game's hub: pick a piece of furniture, the camera flies there and its station opens.
+## `current` is "" at the workbench (the ordinary building game), "room" for the overview, else a station id.
+
+## station id -> [button text, room slots that can be clicked to go there]
+const STATIONS := {
+	"bench": ["Workbench", ["workbench_body"]],
+	"computer": ["Computer", ["computer_desk", "monitor", "keyboard_mouse", "mouse", "pc_tower"]],
+	"paint": ["Painting", ["paint_desk", "spray_booth", "paint_rack"]],
+	"photo": ["Photography", ["photo_table", "light_tent", "softbox_light", "softbox_light_2", "tripod_camera"]],
+	"cabinet": ["Display", ["display_cabinet"]],
+	"shelves": ["Kit shelves", ["kit_shelf"]],
+	"organizer": ["Tools", ["tool_organizer"]],
+	"toolcart": ["Tool cabinet", ["tool_cabinet"]],
+}
+
+var main: Node3D
+var rig: OrbitCamera
+var room: HobbyRoom
+var eco: Economy
+var col: Collection
+var wf: Workbench
+var kit: Kit
+var current := ""
+var station: Station
+var nippers_away := false
+var message := ""
+
+var _stations := {}
+var _ui: CanvasLayer
+var _root: Control
+var _title: Label
+var _bar: HBoxContainer
+var _side: PanelContainer
+var _box: VBoxContainer
+var _msg: Label
+var _tags := {}                  # station id -> floating label over its furniture
+var _limits := [50.0, 600.0]
+var _settle := 0.0
+var _press := Vector2.INF
+var _hidden: Array[Node3D] = []  # furniture moved out of the camera's way while at a station
+var _away_parts := false
+var _bench_timer := 0.0
+
+
+func setup(m: Node3D) -> void:
+	main = m
+	rig = main.rig
+	eco = main.economy
+	col = main.col
+	wf = main.wf
+	kit = main.kit
+	room = (main.bench_node as Workshop).room
+	_stations = {"cabinet": StationCabinet.new(), "photo": StationPhoto.new(), "paint": StationPaint.new(),
+		"computer": StationComputer.new(), "shelves": StationShelves.new(), "organizer": StationTools.new(), "toolcart": StationTools.new()}
+	_stations["toolcart"].on_cart = true
+	for id in _stations:
+		(_stations[id] as Station).hub = self
+	_build_ui()
+	refresh_world()
+
+
+# ------------------------------------------------------------------ moving about
+
+func away() -> bool:
+	return current != ""
+
+
+func show_room() -> void:
+	_leave_station()
+	_leave_bench()
+	current = "room"
+	# a doll's-house view: the ceiling and the near wall are lifted away so that every station can be seen and clicked
+	_hide_shell(true)
+	_fly([Vector3(0, -55, -105), 500.0, PI, 1.02, 250.0, 640.0])
+	_ui.visible = true
+	_refresh()
+
+
+func go(id: String, arg: Variant = null) -> void:
+	if id == "room":
+		show_room()
+		return
+	if id == "bench":
+		to_bench()
+		return
+	if not _stations.has(id):
+		return
+	_leave_station()
+	_leave_bench()
+	_hide_shell(false)
+	current = id
+	station = _stations[id]
+	message = ""
+	_ui.visible = true
+	station.enter(arg)
+	_fly(station.view())
+	_refresh()
+
+
+func to_bench() -> void:
+	_leave_station()
+	_hide_shell(false)
+	current = ""
+	_ui.visible = false
+	rig.camera.h_offset = 0.0
+	rig.enabled = false
+	main._hud.visible = true
+	refresh_world()
+	var v := wf.home_view()
+	rig.go(v[0], v[1], Workbench.HOME[1], Workbench.HOME[2])
+
+
+func _leave_bench() -> void:
+	if wf.mode != "bench":
+		wf.leave_mode(false)
+	wf._close_panel()
+	wf.save()
+	main._hud.visible = false
+	rig.enabled = true
+
+
+func _leave_station() -> void:
+	if station != null:
+		station.exit()
+		station = null
+	for n in _hidden:
+		if is_instance_valid(n):
+			n.visible = true
+	_hidden.clear()
+	refresh_world()
+
+
+## Temporarily take a piece of furniture out of the view (it stands between the camera and the work).
+func hide_furniture(slot: String) -> void:
+	if room.placed.has(slot) and (room.placed[slot] as Node3D).visible:
+		(room.placed[slot] as Node3D).visible = false
+		_hidden.append(room.placed[slot])
+	var on_top := room.get_node_or_null("OwnedTools/CartTools") as Node3D
+	if slot == "tool_cabinet" and on_top != null:       # what lies on it goes with it
+		on_top.visible = false
+		_hidden.append(on_top)
+
+
+func _hide_shell(hide: bool) -> void:
+	for n in ["Ceiling", "NearWall"]:
+		var node := room.get_node_or_null(n) as Node3D
+		if node != null:
+			node.visible = not hide
+
+
+func _fly(v: Array) -> void:
+	_limits = [v[4], v[5]]
+	_settle = 0.7
+	rig.enabled = true
+	rig.go((v[0] as Vector3) / Workbench.KIT_SCALE, float(v[1]) / Workbench.KIT_SCALE, v[2], v[3])
+
+
+## Open another kit on the workbench (or resume it). The scene is rebuilt around the new kit; nothing is lost.
+func start_kit(id: String) -> String:
+	wf.save()
+	var why := col.can_start(id)
+	if why != "":
+		return why
+	wf._loading = true                        # the outgoing bench must not write over what `start` sets up
+	col.start(id)
+	KitDefs.selected = id
+	get_tree().root.set_meta("hub_open", "bench")
+	get_tree().reload_current_scene()
+	return ""
+
+
+# ------------------------------------------------------------------ the world follows the collection
+
+## Put every model where the collection says it is.
+func refresh_world() -> void:
+	room.populate(eco.owned, eco.posts, col)
+	_stations["photo"].stage()
+	_stations["paint"].stage()
+	_stations["shelves"].stock_shelves()
+	_stations["organizer"].lay_out_tools()
+	_apply_bench()
+
+
+## Send a model back to its compartment if it has one and it is free, else to storage.
+func send_home(uid: String) -> void:
+	var m := col.model(uid)
+	if m.is_empty():
+		return
+	if String(m["slot"]) != "" and col.move(uid, "cabinet"):
+		return
+	col.move(uid, "storage")
+
+
+## Only one model fits in the tent or the booth: whatever was there goes home.
+func claim(uid: String, loc: String) -> void:
+	for m in col.models:
+		if m["loc"] == loc and m["uid"] != uid:
+			send_home(m["uid"])
+	col.move(uid, loc)
+	refresh_world()
+
+
+## The model the bench build produced, registering it the first time the build is complete.
+func bench_model() -> Dictionary:
+	var id := String(kit.def["id"])
+	if (wf.done or wf._celebrated) and not kit.finish_pending():
+		var stickers := kit.stickers_enabled and kit.sticker_done > 0
+		var known := col.model(String(col.builds.get(id, "")))
+		if known.is_empty() or bool(known.get("stickers", false)) != stickers:
+			return col.register_build(id, wf.finish, stickers)
+	return col.model(String(col.builds.get(id, "")))
+
+
+## What stands on the workbench: hide the finished model while it is elsewhere, and the box once it went back to the shelf.
+func _apply_bench() -> void:
+	if wf == null or kit == null:
+		return
+	var m := col.model(String(col.builds.get(String(kit.def["id"]), "")))
+	var model_gone: bool = not m.is_empty() and m["loc"] != "bench"
+	if model_gone or _away_parts:
+		for k in kit.parts:
+			(kit.parts[k] as Node3D).visible = not model_gone
+		_away_parts = model_gone
+	for uid in wf._objs:
+		var o := wf._objs[uid] as PhysObj
+		var gone: bool = (col.bench_empty and uid != "nippers" and uid != "tray") \
+			or (model_gone and o.has_meta("members") and (o.get_meta("members") as Dictionary).size() == kit.parts.size()) \
+			or (uid == "nippers" and nippers_away)
+		if gone and not o.has_meta("away"):
+			o.set_meta("away", [o.collision_layer, o.freeze])
+			o.visible = false
+			o.collision_layer = 0
+			o.freeze = true
+		elif not gone and o.has_meta("away"):
+			var was: Array = o.get_meta("away")
+			o.remove_meta("away")
+			o.visible = true
+			o.collision_layer = was[0]
+			o.freeze = was[1]
+
+
+# ------------------------------------------------------------------ per frame and input
+
+func _process(dt: float) -> void:
+	if wf == null:
+		return
+	_bench_timer -= dt
+	if _bench_timer <= 0.0:
+		_bench_timer = 0.4
+		var id := String(kit.def["id"])
+		if not wf.lid_on and not col.bench_empty:
+			col.mark_opened(id)
+		bench_model()
+		if nippers_away and wf.mode == "cut":
+			nippers_away = false
+		_apply_bench()
+	if not away():
+		return
+	_settle = maxf(_settle - dt, 0.0)
+	if _settle == 0.0:
+		rig.distance = clampf(rig.distance, _limits[0] / Workbench.KIT_SCALE, _limits[1] / Workbench.KIT_SCALE)
+		rig.pitch = clampf(rig.pitch, -0.05, 1.35)
+		rig.target = rig.target.clamp(Vector3(-340, -76, -330) / Workbench.KIT_SCALE, Vector3(340, 120, 95) / Workbench.KIT_SCALE)
+	var vp := get_viewport().get_visible_rect().size
+	var free := station.panel_width() if station != null else 0.0
+	var wpp := 2.0 * rig.distance * tan(deg_to_rad(rig.camera.fov) * 0.5) / maxf(vp.y, 1.0)
+	rig.camera.h_offset = lerpf(rig.camera.h_offset, free * 0.5 * wpp, minf(dt * 6.0, 1.0))
+	if station != null:
+		station.process(dt)
+	_place_tags()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not away():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		back()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_press = event.position
+		elif _press.distance_to(event.position) < 8.0:
+			if current == "room":
+				var id := station_at(event.position)
+				if id != "":
+					go(id)
+			elif station != null:
+				station.click(event.position)
+		get_viewport().set_input_as_handled()
+
+
+func back() -> void:
+	if current == "room":
+		to_bench()
+	else:
+		show_room()
+
+
+## Which station's furniture is under the pointer in the overview.
+func station_at(pos: Vector2) -> String:
+	var cam := rig.camera
+	var from := cam.project_ray_origin(pos)
+	var dir := cam.project_ray_normal(pos)
+	var best := ""
+	var near := 1e18
+	for id in STATIONS:
+		for slot in STATIONS[id][1]:
+			var bb := bounds(slot)
+			if bb.size == Vector3.ZERO:
+				continue
+			var hit = bb.intersects_ray(from, dir)
+			if hit != null:
+				var d := from.distance_to(hit) - (1000.0 if id == "organizer" else 0.0)      # it stands on the bench: it wins
+				if d < near:
+					near = d
+					best = id
+	return best
+
+
+## World bounds (units) of a piece of furniture.
+func bounds(slot: String) -> AABB:
+	var out := AABB()
+	if not room.placed.has(slot):
+		return out
+	var first := true
+	for n in (room.placed[slot] as Node3D).find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var a: AABB = mi.global_transform * mi.get_aabb()
+		out = a if first else out.merge(a)
+		first = false
+	return out
+
+
+# ------------------------------------------------------------------ the panel
+
+func _build_ui() -> void:
+	_ui = CanvasLayer.new()
+	_ui.layer = 12
+	_ui.visible = false
+	add_child(_ui)
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = UiStyle.make_theme()
+	_ui.add_child(_root)
+	for id in STATIONS:
+		var tag := Label.new()
+		tag.text = STATIONS[id][0]
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.07, 0.09, 0.85)
+		sb.set_content_margin_all(5)
+		sb.set_corner_radius_all(5)
+		tag.add_theme_stylebox_override("normal", sb)
+		_root.add_child(tag)
+		_tags[id] = tag
+	_title = Label.new()
+	_title.theme_type_variation = "Heading"
+	_title.position = Vector2(16, 10)
+	_root.add_child(_title)
+	_msg = Label.new()
+	_msg.position = Vector2(16, 48)
+	_msg.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_root.add_child(_msg)
+	_side = PanelContainer.new()
+	_side.anchor_left = 1.0
+	_side.anchor_right = 1.0
+	_side.anchor_bottom = 1.0
+	_side.offset_left = -310
+	_side.offset_right = -10
+	_side.offset_top = 10
+	_side.offset_bottom = -56
+	_root.add_child(_side)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_side.add_child(scroll)
+	_box = VBoxContainer.new()
+	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_box.add_theme_constant_override("separation", 6)
+	scroll.add_child(_box)
+	var low := PanelContainer.new()
+	low.anchor_top = 1.0
+	low.anchor_bottom = 1.0
+	low.anchor_right = 1.0
+	low.offset_top = -46
+	_root.add_child(low)
+	_bar = HBoxContainer.new()
+	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_bar.add_theme_constant_override("separation", 6)
+	low.add_child(_bar)
+
+
+func ui_root() -> Control:
+	return _root
+
+
+func set_chrome(on: bool) -> void:            # off while a photograph is taken
+	_ui.visible = on
+
+
+func say(text: String) -> void:
+	message = text
+	_msg.text = text
+
+
+func _refresh() -> void:
+	refresh_panel()
+	for c in _bar.get_children():
+		c.queue_free()
+	if current != "room":
+		button(_bar, "< Room (Esc)", show_room)
+	for id in STATIONS:
+		if id != current:
+			button(_bar, STATIONS[id][0], go.bind(id))
+
+
+func refresh_panel() -> void:
+	_msg.text = message
+	_title.text = "Hobby room - click a station" if current == "room" else (station.title() if station != null else "")
+	for c in _box.get_children():
+		_box.remove_child(c)
+		c.queue_free()
+	_side.visible = station != null and station.panel_width() > 0.0
+	if station != null:
+		station.panel(_box)
+
+
+func _place_tags() -> void:
+	for id in _tags:
+		var tag := _tags[id] as Label
+		tag.visible = current == "room"
+		if tag.visible:
+			var bb := bounds(STATIONS[id][1][0])
+			var at := bb.get_center() + Vector3(0, bb.size.y * 0.5, 0)
+			tag.visible = not rig.camera.is_position_behind(at)
+			tag.position = rig.camera.unproject_position(at) - tag.size / 2.0
+
+
+# ------------------------------------------------------------------ small widgets the stations share
+
+static func label(parent: Control, text: String, muted := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(40, 0)
+	if muted:
+		l.theme_type_variation = "Muted"
+	parent.add_child(l)
+	return l
+
+
+static func button(parent: Control, text: String, cb: Callable, enabled := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.disabled = not enabled
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+
+static func row(parent: Control) -> HFlowContainer:
+	var r := HFlowContainer.new()
+	r.add_theme_constant_override("h_separation", 5)
+	r.add_theme_constant_override("v_separation", 5)
+	parent.add_child(r)
+	return r
+
+
+static func slider(parent: Control, text: String, value: float, lo: float, hi: float, cb: Callable) -> HSlider:
+	label(parent, text, true)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = (hi - lo) / 100.0
+	s.value = value
+	s.focus_mode = Control.FOCUS_NONE
+	s.custom_minimum_size = Vector2(200, 20)
+	s.value_changed.connect(cb)
+	parent.add_child(s)
+	return s

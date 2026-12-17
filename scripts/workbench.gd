@@ -1622,6 +1622,7 @@ func _show_panel() -> void:
 					say("Finish the paint first, then press Photo")
 				else:
 					main._on_photo()],
+			["Display it in the cabinet", func(): _close_panel(); main.on_display_model()],
 			["Continue at the bench", func(): _close_panel(); _home()]]:
 		var b := Button.new()
 		b.text = pair[0]

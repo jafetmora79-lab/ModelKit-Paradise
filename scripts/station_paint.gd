@@ -1,0 +1,215 @@
+class_name StationPaint
+extends Station
+## Painting in the real spray booth: pick a part, pick a paint, see it at once, save or discard. Paint is stored on
+## the model, so it shows in the cabinet and in photographs too.
+
+const CENTRE := Vector3(-285.0, 0.0, 52.0)
+const PICK_LAYER := 1 << 19
+
+var uid := ""
+var part := ""
+var colors := {}                 # working copy while at the booth
+var yaw := 0.0
+var _model: Node3D
+var _floor := 3.0
+
+
+func title() -> String:
+	return "Painting station"
+
+
+func view() -> Array:
+	return [CENTRE + Vector3(0, 13, 0), 58.0, PI, 0.3, 30.0, 120.0]
+
+
+func stage() -> void:
+	if is_instance_valid(_model):
+		_model.free()
+	_model = null
+	var rec := {}
+	for m in hub.col.models:
+		if m["loc"] == "paint":
+			rec = m
+	var was := uid
+	uid = String(rec.get("uid", ""))
+	if rec.is_empty():
+		return
+	if uid != was:
+		colors = (rec.get("colors", {}) as Dictionary).duplicate()
+		part = ""
+		yaw = 0.0
+	_floor = _tray_top()
+	_model = Node3D.new()
+	_model.name = "BoothModel"
+	hub.room.add_child(_model)
+	_model.scale = Vector3.ONE * Workbench.KIT_SCALE
+	_model.position = CENTRE + Vector3(0, _floor, 0)
+	_model.add_child(ModelView.build(rec))
+	ModelView.paint(_model.get_child(0), colors)
+	(_model.get_child(0) as Node3D).rotation.y = yaw + PI
+	_add_pickers()
+
+
+## Height of the booth's tray above the desk, cm.
+func _tray_top() -> float:
+	var booth := hub.room.placed.get("spray_booth") as Node3D
+	var tray := booth.find_child("Tray", true, false) as MeshInstance3D if booth != null else null
+	if tray == null:
+		return 3.0
+	var a: AABB = tray.global_transform * tray.get_aabb()
+	return clampf(a.end.y * Workbench.KIT_SCALE, 0.5, 12.0)
+
+
+func _add_pickers() -> void:
+	for mi in ModelView.parts(_model.get_child(0)):
+		var body := StaticBody3D.new()
+		body.collision_layer = PICK_LAYER
+		body.collision_mask = 0
+		body.set_meta("part", String((mi as Node).name))
+		var shape := CollisionShape3D.new()
+		shape.shape = (mi as MeshInstance3D).mesh.create_trimesh_shape()
+		body.add_child(shape)
+		(mi as Node).add_child(body)
+
+
+func enter(arg: Variant) -> void:
+	if arg is String and not hub.col.model(arg).is_empty():
+		uid = ""
+		hub.claim(arg, "paint")
+	else:
+		var rec := hub.col.model(uid)
+		if not rec.is_empty():
+			colors = (rec.get("colors", {}) as Dictionary).duplicate()
+			_repaint()
+
+
+func exit() -> void:
+	# anything not saved is dropped
+	var rec := hub.col.model(uid)
+	if not rec.is_empty():
+		colors = (rec.get("colors", {}) as Dictionary).duplicate()
+	select("")
+	_repaint()
+
+
+func _repaint() -> void:
+	if is_instance_valid(_model):
+		ModelView.paint(_model.get_child(0), colors)
+
+
+func select(name: String) -> void:
+	part = name
+	if is_instance_valid(_model):
+		ModelView.set_param(_model.get_child(0), "picked", 0.0)
+		if name != "":
+			ModelView.set_param(_model.get_child(0), "picked", 1.0, name)
+
+
+func click(pos: Vector2) -> void:
+	var cam := hub.rig.camera
+	var q := PhysicsRayQueryParameters3D.create(cam.project_ray_origin(pos), cam.project_ray_origin(pos) + cam.project_ray_normal(pos) * 500.0)
+	q.collision_mask = PICK_LAYER
+	var hit := hub.main.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		select(String((hit["collider"] as Node).get_meta("part")))
+		hub.refresh_panel()
+
+
+## Paint the selected part, or the whole model when `whole`. An empty id restores the factory colour.
+func apply(id: String, whole := false) -> void:
+	if not is_instance_valid(_model):
+		return
+	var names: Array = ModelView.parts(_model.get_child(0)).map(func(n): return String((n as Node).name)) if whole else [part]
+	for n in names:
+		if n == "":
+			hub.say("Click a part of the model first, or use Whole model")
+			return
+		if id == "":
+			colors.erase(n)
+		else:
+			colors[n] = id
+	_repaint()
+	hub.say("Preview - press Save paint to keep it")
+
+
+func save() -> void:
+	var rec := hub.col.model(uid)
+	if rec.is_empty():
+		return
+	rec["colors"] = colors.duplicate()
+	hub.col.save()
+	hub.say("Paint saved")
+
+
+var _whole := false
+
+
+func panel(box: VBoxContainer) -> void:
+	var rec := hub.col.model(uid)
+	if rec.is_empty():
+		StationHub.label(box, "The booth is empty. Put a model in it:", true)
+	else:
+		StationHub.label(box, hub.col.label(rec))
+	for m in hub.col.models:
+		if m["uid"] != uid:
+			StationHub.button(box, "Bring " + hub.col.label(m), func():
+				uid = ""
+				hub.claim(m["uid"], "paint")
+				hub.refresh_panel())
+	if hub.col.models.is_empty():
+		StationHub.label(box, "No finished model yet.", true)
+	if rec.is_empty():
+		return
+	var r := StationHub.row(box)
+	StationHub.button(r, "Turn <", func():
+		yaw -= PI / 8.0
+		(_model.get_child(0) as Node3D).rotation.y = yaw + PI)
+	StationHub.button(r, "Turn >", func():
+		yaw += PI / 8.0
+		(_model.get_child(0) as Node3D).rotation.y = yaw + PI)
+	var pick := OptionButton.new()
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.add_item("Click a part, or choose it here")
+	var names: Array = ModelView.parts(_model.get_child(0)).map(func(n): return String((n as Node).name))
+	for n in names:
+		pick.add_item(String(n).replace("_", " "))
+	pick.selected = names.find(part) + 1
+	pick.item_selected.connect(func(i): select(names[i - 1] if i > 0 else ""))
+	box.add_child(pick)
+	var w := StationHub.row(box)
+	StationHub.button(w, ("> " if not _whole else "") + "Selected part", func():
+		_whole = false
+		hub.refresh_panel())
+	StationHub.button(w, ("> " if _whole else "") + "Whole model", func():
+		_whole = true
+		hub.refresh_panel())
+	StationHub.label(box, "Your paints (more at the computer)", true)
+	var p := StationHub.row(box)
+	for id in PaintShop.PAINTS:
+		if hub.col.paints.has(id):
+			var b := StationHub.button(p, PaintShop.PAINTS[id][0], func(): apply(id, _whole))
+			var icon := Image.create(14, 14, false, Image.FORMAT_RGB8)
+			icon.fill(PaintShop.colour(id))
+			b.icon = ImageTexture.create_from_image(icon)
+	var f := StationHub.row(box)
+	StationHub.button(f, "Factory colour", func(): apply("", _whole))
+	StationHub.button(f, "Restore all factory", func(): apply("", true))
+	var s := StationHub.row(box)
+	StationHub.button(s, "Save paint", save)
+	StationHub.button(s, "Discard changes", func():
+		colors = (rec.get("colors", {}) as Dictionary).duplicate()
+		_repaint()
+		hub.say("Changes discarded"))
+	box.add_child(HSeparator.new())
+	var d := StationHub.row(box)
+	StationHub.button(d, "Display cabinet", func():
+		save()
+		hub.go("cabinet", {"place": uid}))
+	StationHub.button(d, "Photograph", func():
+		save()
+		hub.go("photo", uid))
+	StationHub.button(d, "Put away", func():
+		save()
+		hub.send_home(uid)
+		hub.refresh_world()
+		hub.refresh_panel())

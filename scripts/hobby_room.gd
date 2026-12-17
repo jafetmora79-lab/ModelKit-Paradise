@@ -417,7 +417,7 @@ func _architecture() -> void:
 	var cz := (Z0 + Z1) / 2.0
 	var cy := (FLOOR + CEIL) / 2.0
 	_bx(self, Vector3(w, 1.0, d), Vector3(cx, FLOOR - 0.5, cz), floor_m)
-	_bx(self, Vector3(w, 1.0, d), Vector3(cx, CEIL + 0.5, cz), ceil_m)
+	_bx(self, Vector3(w, 1.0, d), Vector3(cx, CEIL + 0.5, cz), ceil_m).name = "Ceiling"
 	# back wall in four pieces around the window opening, with the daylight card well behind it
 	for piece in [[X0, -WINDOW_HX, FLOOR, CEIL], [WINDOW_HX, X1, FLOOR, CEIL], [-WINDOW_HX, WINDOW_HX, FLOOR, WINDOW_Y0], [-WINDOW_HX, WINDOW_HX, WINDOW_Y1, CEIL]]:
 		_bx(self, Vector3(piece[1] - piece[0], piece[3] - piece[2], 1.0), Vector3((piece[0] + piece[1]) / 2.0, (piece[2] + piece[3]) / 2.0, Z1 + 0.5), back)
@@ -433,7 +433,7 @@ func _architecture() -> void:
 	_drops.position = Vector3(0, (WINDOW_Y0 + WINDOW_Y1) / 2.0, Z1 + 0.6)
 	_drops.rotation.y = PI
 	add_child(_noshadow(_drops))
-	_bx(self, Vector3(w, h, 1.0), Vector3(cx, cy, Z0 - 0.5), wall)
+	_bx(self, Vector3(w, h, 1.0), Vector3(cx, cy, Z0 - 0.5), wall).name = "NearWall"
 	_bx(self, Vector3(1.0, h, d), Vector3(X0 - 0.5, cy, cz), wall)
 	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, cy, cz), wall)
 	# slim skirting and an accent LED strip along the back wall and the left wall (the strip takes the accent colour)
@@ -865,8 +865,13 @@ func _softbox_setup(slot: Node3D) -> void:
 ## Both photography softboxes on or off (panel and light together).
 func set_softboxes(on: bool) -> void:
 	for k in placed:
-		if not String(k).begins_with("softbox_light"):
-			continue
+		if String(k).begins_with("softbox_light"):
+			set_softbox(String(k), on)
+
+
+## One softbox on its own.
+func set_softbox(k: String, on: bool) -> void:
+	if placed.has(k):
 		for l in placed[k].find_children("SoftboxLight", "SpotLight3D", true, false):
 			(l as SpotLight3D).visible = on
 		for n in placed[k].find_children("*", "MeshInstance3D", true, false):
@@ -879,7 +884,7 @@ func set_softboxes(on: bool) -> void:
 
 ## Fill the cabinet and the paint rack from what the save already records. A kit's finished model stands in the compartment with
 ## its kit number once it has been photographed and posted; each owned kit puts three bottles, in its own colours, on the rack.
-func populate(owned: Array, posts: Array) -> void:
+func populate(owned: Array, posts: Array, col: Collection = null) -> void:
 	var built := {}
 	for p in posts:
 		built[String((p as Dictionary).get("kit", ""))] = true
@@ -887,16 +892,30 @@ func populate(owned: Array, posts: Array) -> void:
 	for m in slots:
 		for c in (m as Node3D).get_children():
 			c.free()
-	for i in KitDefs.IDS.size():
-		var id: String = KitDefs.IDS[i]
-		if built.has(id) and i < slots.size():
-			_stand_model(slots[i] as Node3D, id)
+	if col != null:                                   # the game: every model stands where the collection says
+		for m in col.models:
+			var at := Collection.slot_index(String(m["slot"]))
+			if m["loc"] == "cabinet" and at >= 0 and at < slots.size():
+				stand_record(slots[at] as Node3D, m)
+		apply_leds(col)
+	else:                                             # furniture checks: one of every built kit
+		for i in KitDefs.IDS.size():
+			var id: String = KitDefs.IDS[i]
+			if built.has(id) and i < slots.size():
+				_stand_model(slots[i] as Node3D, id)
 	if not placed.has("paint_rack"):
 		return
 	var rack := placed["paint_rack"] as Node3D
 	var marks := rack.find_children("BottleSlot_*", "Node3D", true, false)
 	for c in rack.find_children("Bottle_*", "Node3D", true, false):
 		c.free()
+	if col != null:                                   # one bottle per paint the player owns
+		var n := 0
+		for id in PaintShop.PAINTS:
+			if col.paints.has(id) and n < marks.size():
+				_bottle(marks[n] as Node3D, n + 1, PaintShop.colour(id))
+				n += 1
+		return
 	for i in KitDefs.IDS.size():
 		var id: String = KitDefs.IDS[i]
 		if not owned.has(id):
@@ -973,6 +992,89 @@ func _stand_model(mark: Node3D, id: String) -> void:
 		first = false
 	model.position -= Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
 	holder.rotation_degrees.y = 8.0          # nearly square on, so the longest kit fits a 20 cm compartment
+
+
+## A collection model standing in a compartment at its saved turn and offset (or those in `pose`), at true size.
+func stand_record(mark: Node3D, rec: Dictionary, pose := {}) -> Node3D:
+	var p: Dictionary = pose if not pose.is_empty() else rec
+	var holder := Node3D.new()
+	holder.name = "Model_" + String(rec["kit"])
+	mark.add_child(holder)
+	holder.scale = Vector3.ONE * Workbench.KIT_SCALE
+	holder.position = Vector3(float(p["dx"]), 0, float(p["dz"]))
+	var model := ModelView.build(rec)
+	model.rotation.y = float(p["yaw"])
+	holder.add_child(model)
+	var slot := Collection.slot_id(display_slots().find(mark))
+	if _leds.has(slot):
+		ModelView.set_param(model, "led", _leds[slot])
+	return holder
+
+
+var _leds := {}                    # slot id -> the light that falls on what stands there
+
+
+## Show every compartment's saved LED strip: the strip glows, a soft wash climbs the back panel and the model picks up
+## the colour. No lights are created, so eighteen strips cost almost nothing.
+func apply_leds(col: Collection) -> void:
+	var slots := display_slots()
+	_leds.clear()
+	for i in slots.size():
+		var mark := slots[i] as Node3D
+		var id := Collection.slot_id(i)
+		var l := col.led(id)
+		var on := bool(l["on"])
+		var color := Color(String(l["color"]))
+		var level := float(l["level"])
+		var holder := mark.get_parent()
+		var strip := holder.get_node_or_null("CompartmentLight_%02d" % (i + 1)) as MeshInstance3D
+		var glow := holder.get_node_or_null("Glow_%02d" % (i + 1)) as MeshInstance3D
+		if on:
+			_leds[id] = Color(color.r, color.g, color.b) * level
+			if strip != null:
+				var m := Workshop.std(color.darkened(0.3), 0.5)
+				m.emission_enabled = true
+				m.emission = color
+				m.emission_energy_multiplier = 0.5 + 1.3 * level
+				strip.material_override = m
+			if glow == null:
+				glow = MeshInstance3D.new()
+				glow.name = "Glow_%02d" % (i + 1)
+				var q := QuadMesh.new()
+				q.size = Vector2(39.6, 20.6)
+				glow.mesh = q
+				glow.position = mark.position + Vector3(0, 10.6, -10.2)
+				_noshadow(glow)
+				holder.add_child(glow)
+			var gm := StandardMaterial3D.new()
+			gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gm.albedo_texture = _wash_texture()
+			gm.albedo_color = Color(color.r, color.g, color.b, 0.25 + level * 0.6)
+			glow.material_override = gm
+			glow.visible = true
+		else:
+			if strip != null:
+				strip.material_override = _mat(Color(0.62, 0.64, 0.68), 0.5)
+			if glow != null:
+				glow.visible = false
+		for c in mark.get_children():
+			if c.get_child_count() > 0 and (c.get_child(0) as Node).has_node("Parts"):
+				ModelView.set_param(c.get_child(0), "led", _leds.get(id, Color.BLACK))
+
+
+var _wash: ImageTexture
+
+
+func _wash_texture() -> ImageTexture:
+	if _wash == null:
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var across := 1.0 - pow(absf(x - 15.5) / 16.0, 3.0)
+				img.set_pixel(x, y, Color(1, 1, 1, pow(1.0 - y / 31.0, 1.6) * across))      # brightest under the strip
+		_wash = ImageTexture.create_from_image(img)
+	return _wash
 
 
 ## Free positions for completed models in the display cabinets (ModelSlot markers), for the collection phase.

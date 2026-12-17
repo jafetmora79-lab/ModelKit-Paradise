@@ -46,24 +46,14 @@ def plates(o):
         area = sum(f_.calc_area() for f_ in got)
         if area > 0.004:
             n = sum((f_.normal * f_.calc_area() for f_ in got), Vector()).normalized()
-            found.append((area, n, [v.co.copy() for v in {v for f_ in got for v in f_.verts}]))
+            vs = {v for f_ in got for v in f_.verts}; found.append((area, n, [v.co.copy() for v in vs] + [v.co + v.normal * 0.007 for v in vs]))
     nb.free(); return sorted(found, key=lambda x: -x[0])
 def cutter(n, pts):
-    u = n.orthogonal().normalized(); v = n.cross(u)
-    two = [(p.dot(u), p.dot(v)) for p in pts]; hgt = sorted(p.dot(n) for p in pts)
-    hull = [two[i] for i in convex_hull_2d([Vector(t) for t in two])]
-    while len(hull) > 10:                                       # straight, moulded-looking edges: drop the least useful corner
-        def a(k):
-            p0, p1, p2 = hull[k - 1], hull[k], hull[(k + 1) % len(hull)]
-            return abs((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]))
-        del hull[min(range(len(hull)), key=a)]
-    cx = sum(q[0] for q in hull) / len(hull); cy = sum(q[1] for q in hull) / len(hull)
-    hull = [(x + 0.012 * (x - cx) / max(math.hypot(x - cx, y - cy), 1e-9), y + 0.012 * (y - cy) / max(math.hypot(x - cx, y - cy), 1e-9)) for x, y in hull]
-    top = hgt[-1] + 0.006; seat = min(hgt[int(0.04 * (len(hgt) - 1))] - 0.003, top - 0.022)
     nb = bmesh.new()
-    lo = [nb.verts.new(u * x + v * y + n * seat) for x, y in hull]; hi = [nb.verts.new(u * x + v * y + n * top) for x, y in hull]
-    nb.faces.new(lo); nb.faces.new(hi)
-    for i in range(len(hull)): nb.faces.new([lo[i], lo[(i + 1) % len(hull)], hi[(i + 1) % len(hull)], hi[i]])
+    for q in pts: nb.verts.new(q + n * 0.004); nb.verts.new(q - n * 0.016)
+    got = bmesh.ops.convex_hull(nb, input=nb.verts)
+    bmesh.ops.delete(nb, geom=[v for v in nb.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.recalc_face_normals(nb, faces=nb.faces)
     return from_bm("cutter", nb)
 result = {}; report = []; seats = {}
 for part in ("Front_L_Upper", "Front_L_Lower"):
@@ -110,7 +100,7 @@ for name, (o, parent, n) in result.items():                    # pegs: on the fr
 metal = bpy.data.materials.new("metal"); metal.diffuse_color = (0.22, 0.24, 0.27, 1)
 J = {j["child"]: j for j in json.load(open("source/ironjaw/report.json"))["joints"]}
 P1 = Vector(J["Front_L_Upper"]["peg"]["point"]); P2 = Vector(J["Front_L_Lower"]["peg"]["point"]); P3 = Vector(J["Front_L_Foot"]["peg"]["point"])
-def rod(a, b, r, seg=8, mat=1):
+def rod(a, b, r, seg=32, mat=1):
     d = b - a; nb = bmesh.new()
     bmesh.ops.create_cone(nb, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=d.length, matrix=Matrix.Translation((a + b) / 2) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4())
     o = from_bm("rod", nb)
@@ -119,18 +109,18 @@ def rod(a, b, r, seg=8, mat=1):
         for p in o.data.polygons: p.material_index = 2
     return o
 def ball(c, r):
-    nb = bmesh.new(); bmesh.ops.create_icosphere(nb, subdivisions=3, radius=r, matrix=Matrix.Translation(c)); return from_bm("ball", nb)
+    nb = bmesh.new(); bmesh.ops.create_icosphere(nb, subdivisions=5, radius=r, matrix=Matrix.Translation(c)); return from_bm("ball", nb)
 def add(a, b):
     u = boolean(a, b, "UNION", "u"); drop(a); drop(b); return u
 def beam(a, b):
     d = (b - a).normalized(); side = d.cross(Vector((1, 0, 0))).normalized()
     o = rod(a, b, 0.021)
-    for t in (0.0, 1.0): o = add(o, rod(a.lerp(b, t) - d * 0.009, a.lerp(b, t) + d * 0.009, 0.029, 12))
-    o = add(o, rod(a.lerp(b, 0.45), a.lerp(b, 0.57), 0.026, 8))
+    for t in (0.0, 1.0): o = add(o, rod(a.lerp(b, t) - d * 0.009, a.lerp(b, t) + d * 0.009, 0.029, 32))
+    o = add(o, rod(a.lerp(b, 0.45), a.lerp(b, 0.57), 0.026, 32))
     for s_ in (-1, 1):                                          # twin pistons on lugs
         q0 = a.lerp(b, 0.14) + side * s_ * 0.030; q1 = a.lerp(b, 0.86) + side * s_ * 0.030; m = q0.lerp(q1, 0.55)
-        o = add(o, rod(q0, m, 0.0085, 12)); o = add(o, rod(m - d * 0.004, q1, 0.0052, 12, 2))
-        for q in (q0, q1): o = add(o, rod(q - side * s_ * 0.028, q + side * s_ * 0.008, 0.0075, 8))
+        o = add(o, rod(q0, m, 0.0085, 20)); o = add(o, rod(m - d * 0.004, q1, 0.0052, 20, 2))
+        for q in (q0, q1): o = add(o, rod(q - side * s_ * 0.028, q + side * s_ * 0.008, 0.0075, 20))
     return o, d
 segments = {"Front_L_Upper": (P1, P2), "Front_L_Lower": (P2, P3)}
 for part, (a, b) in segments.items():
@@ -141,14 +131,28 @@ for part, (a, b) in segments.items():
         if len(got.data.polygons): core = got if core is None else add(core, got)
         else: drop(got)
     new, d = beam(a, b)
-    if core is not None: new = add(new, core)
     mine = [(n_, v) for n_, v in seats.items() if v[0] == part + "_frame"]
+    channel = [(a, b, 0.043)]
     for n_, (_, q, nd, r, depth, anchor) in mine:             # a seat pad under each plate, on a strut from the beam
         foot = a + d * max(0.02, min((b - a).length - 0.02, (q - a).dot(d)))
-        pad = rod(q - nd * 0.011, q, max(0.02, r * 2.4), 8); new = add(new, pad)
-        new = add(new, rod(foot, q - nd * 0.006, 0.0115, 8))
-    for other in [result[n_][0] for n_, v in seats.items()] + [bpy.data.objects[n_] for n_ in ("Front_L_Hip", "Front_L_Foot")]:
+        pad = rod(q - nd * 0.011, q, max(0.02, r * 2.4), 32); new = add(new, pad)
+        new = add(new, rod(foot, q - nd * 0.006, 0.0115, 24)); channel.append((foot, q - nd * 0.006, 0.0135))
+    if core is not None:
+        for n_ in seats: x = boolean(core, result[n_][0], "DIFFERENCE", "x"); drop(core); core = x
+        new = add(new, core)
+    for other in [bpy.data.objects[n_] for n_ in ("Front_L_Hip", "Front_L_Foot")]:
         x = boolean(new, other, "DIFFERENCE", "x"); drop(new); new = x
+    for n_, (_, q, nd, r, depth, anchor) in mine:
+        plate, parent, pn = result[n_]
+        for c0, c1, rad in channel:
+            d_ = (c1 - c0).normalized(); u_ = d_.orthogonal().normalized(); v_ = d_.cross(u_); nb = bmesh.new()
+            for c_ in (c0, c1):
+                for i in range(24):
+                    q_ = c_ + (u_ * math.cos(i * math.pi / 12) + v_ * math.sin(i * math.pi / 12)) * rad
+                    nb.verts.new(q_); nb.verts.new(q_ - pn * 0.09)
+            bmesh.ops.convex_hull(nb, input=nb.verts); bmesh.ops.delete(nb, geom=[v for v in nb.verts if not v.link_faces], context="VERTS"); bmesh.ops.recalc_face_normals(nb, faces=nb.faces)
+            tool = from_bm("tool", nb); x = boolean(plate, tool, "DIFFERENCE", "x"); drop(tool); drop(plate); plate = x
+        x = boolean(plate, new, "DIFFERENCE", "x"); drop(plate); plate = x; plate.name = n_; result[n_] = (plate, parent, pn)
     if part.endswith("Lower"):
         x = boolean(new, result["Front_L_Upper_frame"][0], "DIFFERENCE", "x"); drop(new); new = x
     for n_, (_, q, nd, r, depth, anchor) in mine: new = add(new, cylinder(q, nd, r, -anchor, depth))
@@ -167,6 +171,25 @@ for name in list(result):
         drop(o); base_.name = name; result[name] = (base_, parent, n)
 for n_, v in seats.items():
     x = boolean(result[n_][0], result[v[0]][0], "INTERSECT", "x"); print("overlap", n_, "%.2g" % (abs(volume(x)) if len(x.data.polygons) else 0)); drop(x)
+for name, (o, parent, n) in result.items():
+    if parent is not None: continue
+    nb = bmesh.new(); nb.from_mesh(o.data); nb.normal_update()
+    for f in nb.faces:
+        if f.material_index: f.smooth = True
+    for e in nb.edges:
+        if len(e.link_faces) == 2 and all(f.material_index for f in e.link_faces) and e.calc_face_angle(0) > math.radians(35): e.smooth = False
+    nb.to_mesh(o.data); nb.free()
+for name, (o, parent, n) in result.items():
+    if parent is None: continue
+    others = [x for k, (x, _, _) in result.items() if k != name] + [bpy.data.objects[k] for k in ("Front_L_Hip", "Front_L_Foot")]
+    worst = 0.0
+    for dist in (0.006, 0.015, 0.03, 0.06):
+        o.location = n * dist; bpy.context.view_layer.update(); vol = 0.0
+        for other in others:
+            m = obj("m", o.data.copy()); m.data.transform(Matrix.Translation(n * dist))
+            x = boolean(m, other, "INTERSECT", "x"); vol += abs(volume(x)) if len(x.data.polygons) else 0; drop(x); drop(m)
+        worst = max(worst, vol)
+    o.location = Vector(); print("slide", name, "blocked volume %.2g" % worst)
 for name, (o, parent, n) in result.items():
     cs = components(o.data)
     if len(cs) > 1:

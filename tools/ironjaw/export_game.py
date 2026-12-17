@@ -1,5 +1,6 @@
 """Install the cut Ironjaw as a blueprint kit.  python -I tools/ironjaw/export_game.py
-Reads source/ironjaw/{ironjaw_parts.glb,report.json} (made by cut.py) and the texture of source/meshy/ironjaw.glb; writes
+Reads source/ironjaw/{ironjaw_parts.glb,report.json} (made by cut.py), source/ironjaw/legs/ (made by armor.py, one run per
+leg: armour plates and inner frames) and the texture of source/meshy/ironjaw.glb; writes
 assets/kits/ironjaw/ and scripts/ironjaw_kitdata.gd.  Geometry is copied as cut; cut faces point at one dark texel."""
 import json, struct, io, os, re, collections
 import numpy as np
@@ -21,19 +22,26 @@ a = np.asarray(tex, float); W = 16; h, w = a.shape[0]//W, a.shape[1]//W; t = a[:
 mean = t.mean((1, 3)); score = t.std((1, 3)).sum(-1)*4 + np.abs(mean - [34, 38, 48]).sum(-1)
 by, bx = np.unravel_index(score.argmin(), score.shape); CAP_UV = np.array([(bx + .5)*W/a.shape[1], (by + .5)*W/a.shape[0]])
 print("cut face texel colour", mean[by, bx].round())
+score = t.std((1, 3)).sum(-1)*4 + np.abs(mean - [105, 110, 118]).sum(-1)                        # piston rods
+my, mx = np.unravel_index(score.argmin(), score.shape); METAL_UV = np.array([(mx + .5)*W/a.shape[1], (my + .5)*W/a.shape[0]])
 # ---- parts in game space: nose +x, feet on y = 0
-pj, pb = load("source/ironjaw/ironjaw_parts.glb"); R = json.load(open("source/ironjaw/report.json"))
+R = json.load(open("source/ironjaw/report.json"))
 def rot(v): return np.stack([v[..., 2], v[..., 1], -v[..., 0]], -1)                  # source glTF -> game
 raw = {}
-for n in pj["nodes"]:
-    if "mesh" not in n: continue
+LEGS = ["Front_L", "Front_R", "Rear_L", "Rear_R"]
+def nodes_of():                                            # later files replace parts of the same name
+    for path in ["source/ironjaw/ironjaw_parts.glb"] + [f"source/ironjaw/legs/{l}.glb" for l in LEGS]:
+        pj, pb = load(path)
+        for n in pj["nodes"]:
+            if "mesh" in n: yield pj, pb, n
+for pj, pb, n in nodes_of():
     assert not any(k in n for k in ("translation", "rotation", "scale", "matrix")), n["name"]
     chunks = []
     for pr in pj["meshes"][n["mesh"]]["primitives"]:
         I = acc(pj, pb, pr["indices"]).ravel().astype(int); at = pr["attributes"]
         P = acc(pj, pb, at["POSITION"]).astype(float)[I].reshape(-1, 3, 3); N = acc(pj, pb, at["NORMAL"]).astype(float)[I].reshape(-1, 3, 3)
-        cap = pj["materials"][pr["material"]]["name"] == "cap"
-        U = np.tile(CAP_UV, (len(P), 3, 1)) if cap else acc(pj, pb, at["TEXCOORD_0"]).astype(float)[I].reshape(-1, 3, 2)
+        mat = pj["materials"][pr["material"]]["name"]
+        U = np.tile(CAP_UV if mat == "cap" else METAL_UV, (len(P), 3, 1)) if mat in ("cap", "metal") else acc(pj, pb, at["TEXCOORD_0"]).astype(float)[I].reshape(-1, 3, 2)
         chunks.append((P, N, U))
     raw[n["name"]] = tuple(np.concatenate([c[k] for c in chunks]) for k in range(3))
 ymin = min(rot(v[0])[..., 1].min() for v in raw.values())
@@ -42,7 +50,7 @@ def rename(n):
     if n.startswith(("Front_", "Rear_")): return "Leg_" + n
     return {"Armour_Front": "Chassis_Armour_Front", "Armour_Rear": "Chassis_Armour_Rear", "Flank_L": "Chassis_Flank_L", "Flank_R": "Chassis_Flank_R",
             "Cockpit": "Chassis_Cockpit", "Head": "Head_Skull", "Jaw": "Head_Jaw", "Neck": "Head_Neck"}.get(n, n)
-parts = {rename(n): (to_game(P), rot(N), U) for n, (P, N, U) in raw.items()}; assert len(parts) == 32
+parts = {rename(n.replace("_frame", "")).replace("_plate", "_Plate"): (to_game(P), rot(N), U) for n, (P, N, U) in raw.items()}; assert len(parts) == 46, sorted(parts)
 def module_of(p):
     t = p.split("_")
     if t[0] == "Leg": return f"{t[1]} Leg {t[2]}"
@@ -58,6 +66,13 @@ for j in R["joints"]:
     pt = to_game(from_blender(g["point"])); d = rot(from_blender(g["axis"])); tip = pt + d*g["depth"]*S
     markers.append(dict(a=rename(j["child"]), b=rename(j["parent"]), type="peg", valid=True, geometry=True, d=bl(d), r=round(g["radius"]*S, 3), p=bl(pt), tip=bl(tip), base=bl(pt)))
     parent_of[rename(j["child"])] = rename(j["parent"])
+plates = set()
+for l in LEGS:                                             # armour plates sit on a peg of their frame
+    for g in json.load(open(f"source/ironjaw/legs/{l}.json")):
+        pt = to_game(from_blender(g["point"])); d = -rot(from_blender(g["axis"])); tip = pt + d*g["depth"]*S
+        c, q = rename(g["child"]).replace("_plate", "_Plate"), rename(g["parent"].replace("_frame", ""))
+        markers.append(dict(a=c, b=q, type="peg", valid=True, geometry=True, d=bl(d), r=round(g["radius"]*S, 3), p=bl(pt), tip=bl(tip), base=bl(pt)))
+        parent_of[c] = q; plates.add(c)
 # ---- runners, numbers, steps
 BB = {p: (v[0].reshape(-1, 3).min(0), v[0].reshape(-1, 3).max(0)) for p, v in parts.items()}
 runner = {m: "ABCDEFGHIJ"[i] for i, m in enumerate(mods)}
@@ -82,7 +97,7 @@ for m in mods:
 def depth(p): return 0 if p not in parent_of else 1 + depth(parent_of[p])
 steps = []
 for m in mods:                                             # the side panels go on before the rear chassis (slide test)
-    ps = sorted([p for p in parts if module_of(p) == m], key=lambda p: (depth(p), p == "Chassis_Rear", numbers[p]))
+    ps = sorted([p for p in parts if module_of(p) == m], key=lambda p: (p in plates, depth(p), p == "Chassis_Rear", numbers[p]))
     if m == "Chassis": ps.sort(key=lambda p: 2 if p == "Chassis_Rear" or parent_of.get(p) == "Chassis_Rear" else 1 if depth(p) else 0)
     lines = [f"Clip {', '.join(sorted(numbers[p] for p in ps))} from runner {runner[m]}."]; modline = ""
     for p in ps:

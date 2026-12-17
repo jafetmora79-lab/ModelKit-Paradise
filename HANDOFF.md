@@ -494,3 +494,8 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - Cleanup pass on that leg: rounder smooth-shaded frame, wider armour envelopes, plates channelled for the beam. All four plates pull off along their normal with only sliver-level contact (max 1e-5). Left: jagged shards around the knee.
 - Second cleanup: clipped-surface shards replaced by modelled shapes; knee disc (original face, axis X) kept; paw has a round ankle deck and peg (4 mm lip of the cut shaved). Still open: two tiny tabs under the ankle block, dark slot behind the left shin plate.
 - All four legs now done in the trial: `armor.py -- <out> Front_L|Front_R|Rear_L|Rear_R`. Picture `docs/ironjaw/armor_all_legs.jpg`. Rear shins split on a straight line at z=-0.107 (ankle section stays on the frame); its top edge is still ragged under the plate. 14 plates (4 per front leg, 3 per rear leg; cutters mirrored from Front_L and Rear_R; rear ankle seat shaded flat), each pulls off with sliver-level contact only. Not in the game; needs export_game.py to use these parts, plus Godot tests.
+
+## Ironjaw with armour plates is IN THE GAME (46 parts)
+- Build order: `cut.py`, then `armor.py -- <dir> <leg>` for all four legs (writes source/ironjaw/legs/, untracked), then `export_game.py`, bake_bags, render_box_art. Run all of them again after any change.
+- Plates have the pin, frames the socket; each plate is pegged along its pull direction. Supersedes the "not in the game" notes above.
+- PASS: smoke wolf/rhino/ironjaw, connector, verified_graph, finish, ui (ironjaw). merge_test and regression_test (segfault) fail the same way on wolf; play/pair/bag tests fail as before. Not played by mouse.

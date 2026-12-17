@@ -43,15 +43,11 @@
   "min_u": 0.35,
   "min_faces": 100,
   "per_side": 3,
-  "cuts": [
-   0.34,
-   0.67
-  ],
+  "cuts": [],
   "names": [
-   "Hip",
-   "Thigh",
-   "Foot"
-  ]
+   "Leg"
+  ],
+  "note": "owner decision: each walking leg is ONE solid piece (was Hip/Thigh/Foot)"
  },
  "root_by": "distance"
 }

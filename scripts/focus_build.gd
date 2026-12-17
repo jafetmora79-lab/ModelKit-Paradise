@@ -293,24 +293,20 @@ func _judge(dt: float) -> void:
 	var apart := pa.distance_to(pb)
 	if best_d > 130.0 and apart > 2.5:
 		return
-	state = "green" if ang <= (12.0 if strict else 32.0) and best_d < (25.0 if strict else 55.0) and apart < (0.6 if strict else 1.8) else "yellow"
+	state = "green" if ang <= (12.0 if strict else 28.0) and best_d < (25.0 if strict else 50.0) and apart < (0.6 if strict else 1.5) else "yellow"
 	# gentle help only once it is already nearly right: turn about the connector, never from far off
 	if _drag or _spin_on != null:
 		_no_assist = false
 	if not strict and not _no_assist and _spin_on == null and ang < 45.0 and ang > 0.5 and best_d < 110.0:
 		var q := (fb.basis.orthonormalized() * fa.basis.orthonormalized().inverse()).get_rotation_quaternion()
 		spin(mover, Basis(Quaternion.IDENTITY.slerp(q, 1.0 - exp(-4.0 * dt))), pa)
-	# depth and a gentle sideways pull are solved for the player while dragging: screen aim is enough
+	# depth is solved for the player while dragging (screen aim is enough); there is NO sideways pull: the player has to
+	# bring the piece to the connector themselves (the sideways pull made pieces attach almost on their own)
 	if _drag and best_d < 90.0:
 		var fwd := -cam.global_basis.z
 		var depth := fwd * (pb - pa).dot(fwd) * (1.0 - exp(-8.0 * dt))
-		var side := (pb - pa) - fwd * (pb - pa).dot(fwd)
-		var lateral := Vector3.ZERO
-		if not strict and ang < 40.0 and best_d < 80.0:
-			lateral = side * (1.0 - exp(-3.0 * dt))
 		_plane += depth
-		_grab += lateral
-		wb.slide_move(mover, depth + lateral)
+		wb.slide_move(mover, depth)
 
 
 func _join() -> void:

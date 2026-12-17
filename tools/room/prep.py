@@ -186,21 +186,25 @@ export("workbench_body")
 
 # ---- chair: remove stray slivers in the base
 o = load("office_chair")
-lo, hi = bounds(o)
-bad = []
-for g in islands(o):
-    pts = np.array([o.data.vertices[i].co for f in g for i in o.data.polygons[f].vertices])
-    ext = pts.max(0) - pts.min(0)
-    c = pts.mean(0)
-    sv = np.linalg.svd(pts - c, compute_uv=False) / math.sqrt(len(pts))
-    if c[2] < lo.z + 0.25 * (hi.z - lo.z) and sv[1] < 0.004 and ext.max() > 0.05:
-        bad += g
-print("NOTE chair sliver faces removed", len(bad))
-if bad:
-    delete_faces(o, bad)
-low = lo.z + 0.2 * (hi.z - lo.z)
-print("NOTE chair bright base faces repainted", repaint(o, lambda c, n: c.z < low, lambda rgb: rgb.mean() > 0.4))
 fit(o, height=118.0)
+# spikes: faces that bridge two casters, outside the five spokes
+co = np.array([v.co for v in o.data.vertices])
+hub = np.median(co[(co[:, 2] > 20) & (co[:, 2] < 32)][:, :2], axis=0)
+
+
+def bridges(p):
+    t = co[list(p.vertices)]
+    if t[:, 2].max() > 18:
+        return False
+    d = t[:, :2] - hub
+    far = [math.atan2(y, x) for x, y in d if math.hypot(x, y) > 13]
+    return any(abs((a - b + math.pi) % math.tau - math.pi) > math.radians(35) for a in far for b in far)
+
+
+spikes = [p.index for p in o.data.polygons if bridges(p)]
+print("NOTE chair spike faces removed", len(spikes))
+if spikes:
+    delete_faces(o, spikes)
 finish_material(o)
 export("office_chair")
 

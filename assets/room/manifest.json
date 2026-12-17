@@ -30,12 +30,12 @@
     118
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Decor at the main desk, the paint desk and the computer desk (three instances).",
+   "function": "Decor at the main desk (one chair only, owner's choice).",
    "collision": "none",
    "movable": "optional: Seat_Swivel for future animation",
-   "used_in": "Main desk front-left; paint desk; computer desk",
+   "used_in": "Main desk front-left",
    "materials": "graphite fabric, aluminium base, subtle cyan piping allowed",
-   "instances": 3,
+   "instances": 1,
    "enabled": true
   },
   {

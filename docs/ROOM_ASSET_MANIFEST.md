@@ -29,12 +29,12 @@ No Meshy credits are used by the game; the placeholders are procedural.
 |---|---|
 | Size W x D x H (cm) | 69.2 x 70.5 x 118 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Decor at the main desk, the paint desk and the computer desk (three instances). |
+| Function | Decor at the main desk (one chair only, owner's choice). |
 | Collision | none |
 | Independently movable parts | optional: Seat_Swivel for future animation |
-| Used in the room | Main desk front-left; paint desk; computer desk |
+| Used in the room | Main desk front-left |
 | Materials | graphite fabric, aluminium base, subtle cyan piping allowed |
-| Instances | 3 |
+| Instances | 1 |
 
 ## `led_task_bar` - Ceiling-mounted LED task light bar over the workbench
 

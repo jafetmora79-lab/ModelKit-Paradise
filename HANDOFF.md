@@ -548,9 +548,9 @@ size), lettered tag above the frame, numbered tab under each part showing only t
 multicolour sections yet). `assets/bags/*.res` were rebaked. A save made before this has the old gate layout.
 
 ## Room assets, batch 01 (2026-12-17) - see docs/HOBBY_ROOM.md "Supplied models"
-- Real models for `workbench_body`, `office_chair` (x3), `spray_booth`, `desk_lamp`, `tripod_camera`. 75 Meshy credits (15 each, balance 1010). The owner said: do not generate further room assets after this batch.
+- Real models for `workbench_body`, `office_chair` (one only - owner: no extra chairs), `spray_booth`, `desk_lamp`, `tripod_camera`. 75 Meshy credits (15 each, balance 1010). The owner said: do not generate further room assets after this batch.
 - Fixed a loader bug: `HobbyRoom._fit` measured supplied models in world space, so any real GLB landed off its slot. `tests/room_test.gd` now checks this.
-- `Workshop` loads `assets/room/desk_lamp.glb` and puts the existing SpotLight3D at its `LightPoint` (fallback: `assets/props/lamp.glb`). Paint-station chair turned to face the desk.
+- `Workshop` loads `assets/room/desk_lamp.glb` and puts the existing SpotLight3D at its `LightPoint` (fallback: `assets/props/lamp.glb`).
 - `work/` now has a local `.gdignore` (scratch models were being packed into local exports).
 - Checked: smoke wolf/rhino/rex, workbench_test wolf/rex, ui_test, room_test, finish_test wolf, verified_graph_test, local web export, desktop screenshots. Not checked: hand play, phone.
 - Open: desktop surface stays grey laminate (reference shows satin white) - owner's call. The other 14 slots are placeholders.

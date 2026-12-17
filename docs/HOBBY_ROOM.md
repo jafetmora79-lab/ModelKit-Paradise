@@ -5,12 +5,12 @@ Replaces the earlier wooden room. Art direction: matte charcoal / graphite / lig
 ## Layout (1 unit = 1 cm; workbench top is y = 0, floor y = -76; room 680 x 425 x 250)
 | Station | Where | Slots |
 |---|---|---|
-| Main model-building | centre | `workbench_body` 240 x 110 x 76, `office_chair`, `led_task_bar`, `floor_rug`, `window` (back wall) |
-| Painting and customization | back left | `paint_desk`, `spray_booth`, `paint_rack`, chair |
+| Main model-building | centre | `workbench_body` 240 x 110 x 76, `office_chair` (the only one), `led_task_bar`, `floor_rug`, `window` (back wall) |
+| Painting and customization | back left | `paint_desk`, `spray_booth`, `paint_rack` |
 | Collection and display | back right | 2 x `display_cabinet` (glass, LED shelves, 20 `ModelSlot_n` markers) |
 | Unopened kit storage | right wall | `kit_shelf` (15 `KitSlot_n` markers) |
 | Photography | front right | `photo_table`, `light_tent`, 2 x `softbox_light`, `tripod_camera` |
-| Computer and community | left wall | `computer_desk`, `monitor`, `pc_tower`, `keyboard_mouse`, chair |
+| Computer and community | left wall | `computer_desk`, `monitor`, `pc_tower`, `keyboard_mouse` |
 Stations are 1-2 m apart with open floor between them.
 
 ## The workbench (dimensions checked against the game's objects)
@@ -31,7 +31,7 @@ Meshy image-to-3D (Smart Topology meshy-t2.5 + meshy-n1 texture, 15 credits each
 | Slot | Triangles | Size W x D x H (cm) | Notes |
 |---|---|---|---|
 | `workbench_body` | 7959 | 240 x 110 x 75.9 | Stretched per axis (about 15%) to the gameplay desk. Top flattened and 1 mm below the game's desktop plane, which stays the visible, playable surface. No new collision. |
-| `office_chair` | 15409 | 69 x 71 x 118 | Three instances. Stray sliver removed, bright texture marks in the base painted out. |
+| `office_chair` | 15409 | 69 x 71 x 118 | One instance (owner: one chair is enough). Triangles bridging the casters removed. |
 | `spray_booth` | 12740 | 60 x 66 x 76 | The duct hose did not generate: added in Blender as a separate `Duct` object. |
 | `desk_lamp` | 8757 | 37 x 11 x 33 | `Base > Arm_Lower > Arm_Upper > Head > LightPoint`, pivots at the joints (cut along face edges). Inside-out triangles on the head fixed. Loaded by `Workshop`. |
 | `tripod_camera` | 11985 | 61 x 75 x 128 | `Tripod` and `Camera` (with `Lens` marker). Decor: the photo studio uses its own virtual camera. |

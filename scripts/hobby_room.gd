@@ -305,7 +305,6 @@ func _stations() -> void:
 	_slot("paint_desk", Vector3(-250, FLOOR, 55), 180.0, _ph_desk.bind(false))
 	_slot("spray_booth", Vector3(-285, 0.0, 56), 180.0, _ph_booth)
 	_slot("paint_rack", Vector3(-215, 24.0, Z1 - 6.0), 180.0, _ph_paint_rack)
-	_slot("office_chair", Vector3(-250, FLOOR, -12), 10.0, _ph_chair)
 	# Model collection and display area (back right)
 	_slot("display_cabinet", Vector3(185, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
 	_slot("display_cabinet", Vector3(285, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
@@ -322,7 +321,6 @@ func _stations() -> void:
 	_slot("monitor", Vector3(X0 + 28.0, 0.0, -150), 90.0, _ph_monitor)
 	_slot("pc_tower", Vector3(X0 + 28.0, 0.0, -222.0), 90.0, _ph_tower)
 	_slot("keyboard_mouse", Vector3(X0 + 66.0, 0.0, -150), 90.0, _ph_keyboard)
-	_slot("office_chair", Vector3(X0 + 115.0, FLOOR, -150), -90.0, _ph_chair)
 
 
 # ------------------------------------------------------------------ lights (generated, never baked)

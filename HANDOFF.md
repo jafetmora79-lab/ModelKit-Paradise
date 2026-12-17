@@ -433,3 +433,9 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 ## Scorpion legs are ONE solid piece; pair assembly no longer pulls pieces in
 - Scorpion: `templates/arthropod_shells_blueprint.json` `leg` is `cuts: []`, `names: ["Leg"]`; re-run from the original Meshy source (zero credits), `blueprint_verify.py` PASS, connectivity 0 disconnected, re-exported (`blueprint_export.py ... scorpion 1`): 20 parts / 19 connectors (was 32 / 31). Smoke scorpion PASS, verified_graph_test scorpion PASS.
 - Pair assembly felt like pieces "attach on their own": cause was `focus_build._connection_test` from commit f4d4cbd (2026-12-16): sideways pull toward the connector while dragging plus looser green thresholds (angle 28->32, px 50->55, apart 1.5->1.8). Restored the earlier values and removed the sideways pull (the depth solve and the gentle turn about the connector stay, they existed in c327dfb). Nothing in the later hobby-room work touches this code. `pair_input_test -- wolf` PASS. NOT hands-on tested; if it is now too strict, relax `ang`/`best_d`/`apart` in `focus_build.gd` (search `state = "green"`).
+
+## Lobster/scorpion assembled like a flat sheet (fixed)
+- The V2 exporter baked each part's shelf offset into its vertices in `*_parts_flat.glb`, so parts at their assembled transforms stayed spread out. The offset is now a node translation (vertices copied from the blockout GLB; UVs, normals, textures untouched). `blueprint_export.py` changed the same way (exporter not re-run).
+- Checked headless: assembled bounds equal the model for both; smoke wolf/rhino/lobster/scorpion PASS; connector lobster PASS.
+- Still failing: `connector_test -- scorpion`, hole marker off the mesh on the two parts that receive Pincer_L_Arm / Pincer_R_Arm (1.03 and 0.46 units). Not investigated.
+- Not checked: on screen, or a save holding lobster/scorpion parts from before the fix (parts may load shifted; reset if so).

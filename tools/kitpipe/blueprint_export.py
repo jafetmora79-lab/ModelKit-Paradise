@@ -27,8 +27,8 @@ stub = Image.new("RGB", (8, 8), (180, 180, 180)); mat = trimesh.visual.material.
 def write(path, offs=None):
     s = trimesh.Scene()
     for n, g in sorted(parts.items()):
-        v = g.vertices + (offs or {}).get(n, 0)
-        s.add_geometry(trimesh.Trimesh(v, g.faces, vertex_normals=g.vertex_normals, visual=trimesh.visual.TextureVisuals(uv=g.visual.uv, material=mat), process=False), node_name=n, geom_name=n)
+        T = np.eye(4); T[:3, 3] = (offs or {}).get(n, 0)      # shelf offset goes on the node: vertices stay in model space
+        s.add_geometry(trimesh.Trimesh(g.vertices, g.faces, vertex_normals=g.vertex_normals, visual=trimesh.visual.TextureVisuals(uv=g.visual.uv, material=mat), process=False), node_name=n, geom_name=n, transform=T)
     s.export(path)
 # ---- modules, runners, numbers
 def module_of(p):

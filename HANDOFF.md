@@ -450,3 +450,9 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - `tools/kitpipe/paint_cut.py` (Blender 5.2) splits `tools/regions/scorpion_leg1.json` on the source model. The leg is separate closed shells, so whole shells go to the painted group; only pegs and sockets are new geometry.
 - Result: 3 pieces (tip, middle, upper) - `docs/scorpion/leg1_paint_trial.png`. Peg buried 89% / 85% / 99%; a little of the middle peg shows by the blue plate.
 - Next, after owner approval: paint the other legs, then export into the game (numbers, runner, markers) and replace the one-piece legs.
+
+## Painted leg split: all six scorpion legs (still not in the game)
+- `tools/regions/scorpion_legs.json` (owner paint) -> `paint_cut.py`: 18 leg pieces, picture in `docs/scorpion/legs_paint_trial.png`. Pieces are matched by name (bottom/middle/upper leg N).
+- Only real cut: leg 6 tip/middle were one fused shell (flat cut fitted to the paint boundary, both faces capped).
+- No fully hidden peg spot: middle leg 2, middle leg 3 (both into upper), Upper leg 4 (into body). Peg buried as low as 66% on some tips. Some receiving shells had open edges already in the source.
+- Next, after owner approval: export into the game (runner layout, part numbers, markers, 12 more parts), replacing the one-piece legs.

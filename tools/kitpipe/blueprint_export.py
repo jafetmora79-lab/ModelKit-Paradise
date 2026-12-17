@@ -66,7 +66,7 @@ img_src.save(os.path.join(out, f"{kit}_albedo.png"), optimize=True)
 markers = []; parent_of = {}
 for j in bp["joints"]:
     base = to_game(j["point"]); d = dir_game(j["axis"]); tip = base + d * j["length"] * S
-    markers.append(dict(a=j["child"], b=j["parent"], type="peg", valid=True, geometry=True, d=bdir(d), r=round(j["radius"] * S, 3), p=blender(base), tip=blender(tip), base=blender(base)))
+    markers.append(dict(a=j["child"], b=j["parent"], type="peg", valid=True, geometry=True, d=bdir(d), r=round(j["radius"] * S, 3), p=blender(to_game(j.get("socket", j["point"]))), tip=blender(tip), base=blender(base)))
     parent_of[j["child"]] = j["parent"]
 # ---- steps from the tree: per module, parts clipped, then each part plugged into its parent; the module root fits onto the rest
 def depth(p): return 0 if p not in parent_of else 1 + depth(parent_of[p])

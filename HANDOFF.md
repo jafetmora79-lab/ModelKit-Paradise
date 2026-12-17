@@ -437,5 +437,6 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 ## Lobster/scorpion assembled like a flat sheet (fixed)
 - The V2 exporter baked each part's shelf offset into its vertices in `*_parts_flat.glb`, so parts at their assembled transforms stayed spread out. The offset is now a node translation (vertices copied from the blockout GLB; UVs, normals, textures untouched). `blueprint_export.py` changed the same way (exporter not re-run).
 - Checked headless: assembled bounds equal the model for both; smoke wolf/rhino/lobster/scorpion PASS; connector lobster PASS.
-- Still failing: `connector_test -- scorpion`, hole marker off the mesh on the two parts that receive Pincer_L_Arm / Pincer_R_Arm (1.03 and 0.46 units). Not investigated.
+- Fixed: hole markers on long mount pins sat at the pin root, not the socket mouth (8 lobster, 14 scorpion joints; `p` = tip - 0.3 along the pin). Both connector tests PASS. Pipeline changed to match, not re-run.
+- Open, geometry: scorpion `Leg_3_R_Leg` has a 3.76-unit mount pin although chassis surface is 0.08 from its root (the pipeline ray most likely hit the far wall). Needs an owner look before changing the mesh.
 - Not checked: on screen, or a save holding lobster/scorpion parts from before the fix (parts may load shifted; reset if so).

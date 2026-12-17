@@ -518,7 +518,7 @@ class Kit:
             tube_len = tp["length"] + tp["clear"] * 2
             V2, F2 = tube_tris(skin, d_in, r + tp["clear"], r + tp["clear"] + tp["wall"], tube_len); self.extra.setdefault(parent, []).append((V2, F2))
             self.holes.setdefault(parent, []).append((skin, d_in, r + tp["clear"]))
-            self.joints.append(dict(parent=parent, child=child, type="peg", point=[float(x) for x in point], axis=[float(x) for x in d_in], radius=r, length=L, planar=False, source_gap=round(gap, 4)))
+            self.joints.append(dict(parent=parent, child=child, type="peg", point=[float(x) for x in point], socket=[float(x) for x in skin], axis=[float(x) for x in d_in], radius=r, length=L, planar=False, source_gap=round(gap, 4)))
             self.rep["mounts"].append(dict(child=child, parent=parent, source_gap=round(gap, 4), peg_length=round(L, 4), radius=round(r, 4), contact_pts=int(len(close))))
         # support stems for small floating detail
         for cl_ in self.clusters:

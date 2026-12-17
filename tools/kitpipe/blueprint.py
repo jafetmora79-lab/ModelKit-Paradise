@@ -509,6 +509,7 @@ class Kit:
                 if len(loc): hit = loc[0]
             except Exception: hit = None
             skin = hit if hit is not None else pb
+            if np.linalg.norm(skin - point) > 2 * np.linalg.norm(pb - point) + tp["length"]: skin = point      # ray crossed the body to the far wall
             L = float(np.linalg.norm(skin - point)) + tp["length"]
             m = self.lab == child
             mr = float(np.clip(tp["frac"] * 0.5 * min(np.ptp(self.M["V"][self.M["F"][m]].reshape(-1, 3), axis=0)), tp["min"], tp["max"]))

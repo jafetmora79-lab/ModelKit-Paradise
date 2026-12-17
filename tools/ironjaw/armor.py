@@ -123,13 +123,21 @@ def beam(a, b):
         for q in (q0, q1): o = add(o, rod(q - side * s_ * 0.028, q + side * s_ * 0.008, 0.0075, 20))
     return o, d
 segments = {"Front_L_Upper": (P1, P2), "Front_L_Lower": (P2, P3)}
+X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+AX1 = Vector(J["Front_L_Upper"]["peg"]["axis"]); AX2 = Vector(J["Front_L_Lower"]["peg"]["axis"]).normalized()
+DISC = Vector((0.43, -0.299, -0.022))                          # knee disc: round face towards +X, centred on the knee peg
+def peg(at, ax, r=0.014): return rod(at - ax * 0.012, at + ax * 0.026, r)
+# the paw: take off the ragged slab left by the joint cut, give it a round ankle collar and a clean peg
+paw = bpy.data.objects["Front_L_Foot"]
+# the paw: shave the ragged lip of the joint cut (4 mm), then a snug round ankle deck with a clean peg
+t = rod(Vector((0.447, -0.401, -0.1785)), Vector((0.447, -0.401, -0.12)), 0.112, 48)
+x = boolean(paw, t, "DIFFERENCE", "x"); drop(t); drop(paw); paw = x
+bits = sorted((subset(paw, cc, "v") for cc in components(paw.data)), key=lambda o: -abs(volume(o))); drop(paw); paw = bits[0]
+for o in bits[1:]: drop(o)
+paw = add(paw, rod(Vector((P3.x, -0.418, -0.190)), Vector((P3.x, -0.418, -0.171)), 0.056, 48))
+paw = add(paw, peg(Vector((P3.x, P3.y, -0.173)), Z)); paw.name = "Front_L_Foot"
 for part, (a, b) in segments.items():
     old = result[part + "_frame"][0]
-    core = None
-    for c_, rad in ((a, 0.048 if part.endswith("Upper") else 0.092), (b, 0.052 if part.endswith("Upper") else 0.040)):
-        k = obj("k", bpy.data.objects[part + "_orig"].data.copy()); sp = ball(c_, rad); got = boolean(k, sp, "INTERSECT", "core"); drop(k); drop(sp)
-        if len(got.data.polygons): core = got if core is None else add(core, got)
-        else: drop(got)
     new, d = beam(a, b)
     mine = [(n_, v) for n_, v in seats.items() if v[0] == part + "_frame"]
     channel = [(a, b, 0.043)]
@@ -137,11 +145,21 @@ for part, (a, b) in segments.items():
         foot = a + d * max(0.02, min((b - a).length - 0.02, (q - a).dot(d)))
         pad = rod(q - nd * 0.011, q, max(0.02, r * 2.4), 32); new = add(new, pad)
         new = add(new, rod(foot, q - nd * 0.006, 0.0115, 24)); channel.append((foot, q - nd * 0.006, 0.0135))
-    if core is not None:
-        for n_ in seats: x = boolean(core, result[n_][0], "DIFFERENCE", "x"); drop(core); core = x
-        new = add(new, core)
-    for other in [bpy.data.objects[n_] for n_ in ("Front_L_Hip", "Front_L_Foot")]:
-        x = boolean(new, other, "DIFFERENCE", "x"); drop(new); new = x
+    if part.endswith("Upper"):
+        new = add(new, rod(a - X * 0.020, a + X * 0.020, 0.044, 48)); new = add(new, peg(a, AX1))   # hip hub and peg
+        new = add(new, rod(b - Y * 0.026, b + Y * 0.020, 0.034, 48))                                  # knee clevis
+    else:
+        k = obj("k", bpy.data.objects[part + "_orig"].data.copy()); t = rod(DISC, DISC + X * 0.12, 0.056, 64)
+        disc = boolean(k, t, "INTERSECT", "disc"); drop(k); drop(t)
+        new = add(new, disc); new = add(new, rod(DISC - X * 0.025, DISC + X * 0.01, 0.040, 48)); new = add(new, peg(a, AX2))
+        ankle = rod(Vector((P3.x, P3.y, -0.171)), Vector((P3.x, P3.y, -0.130)), 0.034, 48)
+        ankle = add(ankle, rod(b - Y * 0.038, b + Y * 0.038, 0.016, 32)); new = add(new, ankle)
+        t = rod(Vector((P3.x, P3.y, -0.19)), Vector((P3.x, P3.y, -0.144)), 0.014 + CLEAR, 32); x = boolean(new, t, "DIFFERENCE", "x"); drop(t); drop(new); new = x
+    for t in [bpy.data.objects["Front_L_Hip"], paw] + ([result["Front_L_Upper_frame"][0]] if part.endswith("Lower") else []):
+        x = boolean(new, t, "DIFFERENCE", "x"); drop(new); new = x
+    if part.endswith("Upper"):                                   # room for the knee disc and the lower leg's peg
+        for t in (rod(DISC - X * 0.002, DISC + X * 0.13, 0.057, 64), rod(b - AX2 * 0.013, b + AX2 * 0.027, 0.014 + CLEAR)):
+            x = boolean(new, t, "DIFFERENCE", "x"); drop(t); drop(new); new = x
     for n_, (_, q, nd, r, depth, anchor) in mine:
         plate, parent, pn = result[n_]
         for c0, c1, rad in channel:
@@ -152,7 +170,8 @@ for part, (a, b) in segments.items():
                     nb.verts.new(q_); nb.verts.new(q_ - pn * 0.09)
             bmesh.ops.convex_hull(nb, input=nb.verts); bmesh.ops.delete(nb, geom=[v for v in nb.verts if not v.link_faces], context="VERTS"); bmesh.ops.recalc_face_normals(nb, faces=nb.faces)
             tool = from_bm("tool", nb); x = boolean(plate, tool, "DIFFERENCE", "x"); drop(tool); drop(plate); plate = x
-        x = boolean(plate, new, "DIFFERENCE", "x"); drop(plate); plate = x; plate.name = n_; result[n_] = (plate, parent, pn)
+        x = boolean(plate, new, "DIFFERENCE", "x"); drop(plate); plate = x
+        x = boolean(plate, paw, "DIFFERENCE", "x"); drop(plate); plate = x; plate.name = n_; result[n_] = (plate, parent, pn)
     if part.endswith("Lower"):
         x = boolean(new, result["Front_L_Upper_frame"][0], "DIFFERENCE", "x"); drop(new); new = x
     for n_, (_, q, nd, r, depth, anchor) in mine: new = add(new, cylinder(q, nd, r, -anchor, depth))

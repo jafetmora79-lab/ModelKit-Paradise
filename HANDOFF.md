@@ -549,6 +549,9 @@ multicolour sections yet). `assets/bags/*.res` were rebaked. A save made before 
 
 ## Room assets, batch 04
 
+Live page: if it shows the README after a push, the branch-based Pages publish beat the game publish; push again.
+Permanent fix (owner): Settings > Pages > Source: GitHub Actions.
+
 Added: light tent, two softboxes, computer desk, overhead task bar, floor rug. Fixed: the batch 03 keyboard had no
 visible legends (second UV layer). Still placeholder: window only.
 

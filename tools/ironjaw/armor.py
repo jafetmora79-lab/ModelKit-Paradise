@@ -56,10 +56,19 @@ def cutter(n, pts):
     bmesh.ops.recalc_face_normals(nb, faces=nb.faces)
     return from_bm("cutter", nb)
 result = {}; report = []; seats = {}
+# left and right split alike: one leg of each pair is the master, the other gets its cutting shapes mirrored
+# (only the cutters are mirrored, so every leg keeps its own surface and texture)
+MASTER = "Front_L" if FRONT else "Rear_R"
+JP = {j["child"]: Vector(j["peg"]["point"]) for j in json.load(open("source/ironjaw/report.json"))["joints"]}
+def plates_for(seg, base):
+    if LEG == MASTER: return plates(base)
+    a, b = JP[MASTER + "_" + seg], JP[LEG + "_" + seg]
+    return [(area, Vector((-n.x, n.y, n.z)), [Vector((b.x - (q.x - a.x), q.y + b.y - a.y, q.z + b.z - a.z)) for q in pts])
+            for area, n, pts in plates(bpy.data.objects[MASTER + "_" + seg])]
 for part in (LEG + "_Upper", LEG + "_Lower"):
     base = bpy.data.objects[part]; base.name = part + "_orig"
     rest = obj(part + "_frame", base.data.copy()); k = 0
-    for area, n, pts in plates(base):
+    for area, n, pts in plates_for(part.split("_")[-1], base):
         c = cutter(n, pts); pl = boolean(rest, c, "INTERSECT", "pl")
         if len(pl.data.polygons) == 0: drop(c); drop(pl); continue
         comps = components(pl.data); big = max((subset(pl, cc, "bit") for cc in comps), key=lambda o: abs(volume(o))); drop(pl)
@@ -207,9 +216,10 @@ for name, (o, parent, n) in result.items():
     if parent is not None: continue
     nb = bmesh.new(); nb.from_mesh(o.data); nb.normal_update()
     for f in nb.faces:
-        if f.material_index: f.smooth = True
+        # round parts shade smooth; flat faces (end caps, the ankle seat) stay flat or they streak
+        if f.material_index: f.smooth = not (len(f.verts) > 4 or all(abs(v.co.z + 0.108) < 0.001 for v in f.verts))
     for e in nb.edges:
-        if len(e.link_faces) == 2 and all(f.material_index for f in e.link_faces) and e.calc_face_angle(0) > math.radians(35): e.smooth = False
+        if len(e.link_faces) == 2 and any(f.material_index for f in e.link_faces) and e.calc_face_angle(0) > math.radians(35): e.smooth = False
     nb.to_mesh(o.data); nb.free()
 for name, (o, parent, n) in result.items():
     if parent is None: continue

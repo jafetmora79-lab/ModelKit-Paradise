@@ -40,18 +40,18 @@
   },
   {
    "id": "led_task_bar",
-   "name": "Ceiling-mounted LED task light bar over the workbench",
+   "name": "Overhead task bar",
    "size": [
-    150,
-    8,
-    5
+    180,
+    14,
+    24
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Visual fixture. Godot adds the neutral white light; the fixture's emissive strip uses material name 'LED'.",
+   "function": "Ceiling plates touch the ceiling; the bench task light sits just under the diffuser.",
    "collision": "none",
    "movable": "none",
    "used_in": "Ceiling above the workbench, 2.4 m above the floor",
-   "materials": "brushed aluminium body, emissive diffuser named 'LED'",
+   "materials": "graphite, silver end caps, Diffuser panel",
    "instances": 1,
    "enabled": true
   },
@@ -177,35 +177,35 @@
   },
   {
    "id": "light_tent",
-   "name": "Foldable photo light tent (white diffusion cube, open front)",
+   "name": "Photography light tent, open front",
    "size": [
-    60,
-    60,
-    60
+    65,
+    55,
+    51.4
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Sits on the photo table; the studio view remains the capture scene.",
+   "function": "Stands on the photo table; the table's own sweep is hidden while the tent is there.",
    "collision": "none",
-   "movable": "none",
+   "movable": "Backdrop (own mesh and material)",
    "used_in": "On the photo table",
-   "materials": "translucent white fabric (alpha), thin aluminium frame",
+   "materials": "graphite frame, white diffusion fabric, silver corners",
    "instances": 1,
-   "enabled": false
+   "enabled": true
   },
   {
    "id": "softbox_light",
-   "name": "Studio softbox light on a stand",
+   "name": "Softbox on a tripod",
    "size": [
-    45,
-    45,
-    190
+    48.25,
+    48.67,
+    147.77
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Two instances flank the table. The panel uses material name 'LED' (emissive white).",
+   "function": "Two instances. SoftboxLight (shadowless spot) is added in Godot; set_softboxes(on).",
    "collision": "none",
-   "movable": "optional head tilt",
+   "movable": "Head (tilt pivot)",
    "used_in": "Beside the photo table",
-   "materials": "graphite stand, diffuser panel",
+   "materials": "black fabric, Diffuser panel, graphite and silver stand",
    "instances": 2,
    "enabled": true
   },
@@ -228,18 +228,18 @@
   },
   {
    "id": "computer_desk",
-   "name": "Computer and community desk",
+   "name": "Computer desk with monitor shelf",
    "size": [
-    160,
-    75,
-    76
+    180.8,
+    80.42,
+    92
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Management / social station.",
+   "function": "Top at 76 cm (desk plane); shelf top 12 cm above it carries the monitor.",
    "collision": "none",
    "movable": "optional keyboard tray",
    "used_in": "Left wall, front half",
-   "materials": "graphite top, aluminium legs",
+   "materials": "satin white top, graphite legs, silver feet, cyan inlays",
    "instances": 1,
    "enabled": true
   },
@@ -313,18 +313,18 @@
   },
   {
    "id": "floor_rug",
-   "name": "Large low-pile rug",
+   "name": "Graphite gaming rug",
    "size": [
-    320,
-    220,
-    1
+    278,
+    230,
+    0.8
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Under the workbench area.",
+   "function": "Under the workbench and chair. No collision.",
    "collision": "none",
    "movable": "none",
    "used_in": "Floor, main station",
-   "materials": "charcoal / grey",
+   "materials": "woven fabric, printed pattern (source/room/rug_albedo.jpg), bound edge",
    "instances": 1,
    "enabled": true
   },

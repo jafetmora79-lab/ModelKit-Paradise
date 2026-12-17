@@ -49,9 +49,14 @@ def material(n):
 parts, pivots, anchors = {}, {}, []
 
 
+def uvl(tm):
+    """The one UV layer, by name: a differently named layer would be dropped beside it and the texture lost."""
+    return tm.loops.layers.uv.get("UVMap") or tm.loops.layers.uv.new("UVMap")
+
+
 def emit(part, tm, mat):
     """Append a temporary bmesh to a part, box-projected UVs, one material."""
-    uv = tm.loops.layers.uv.verify()
+    uv = uvl(tm)
     tm.normal_update()
     for f in tm.faces:
         f.material_index = ORDER.index(mat)
@@ -396,7 +401,7 @@ for key, (px, py, pw, ph) in zip(KEYS, packed()):
     bevel(tm, 0.12, 1)
     emit("Body", tm, "key_" + tone)
     tm = bmesh.new()
-    uv = tm.loops.layers.uv.verify()
+    uv = uvl(tm)
     q = [(tx0 + 0.1, ty0 + 0.1), (tx1 - 0.1, ty0 + 0.1), (tx1 - 0.1, ty1 - 0.1), (tx0 + 0.1, ty1 - 0.1)]
     f = tm.faces.new([tm.verts.new((x, y, z1 + 0.012)) for x, y in q])
     uvs = [(px, py + ph), (px + pw, py + ph), (px + pw, py), (px, py)]

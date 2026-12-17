@@ -44,6 +44,8 @@ var _window_mat: StandardMaterial3D
 var _accent_mat: StandardMaterial3D
 var _led_white: StandardMaterial3D
 var _glass: StandardMaterial3D
+var _diffuser: StandardMaterial3D       # white fabric and opal panels: lit from Godot, never baked
+var _diffuser_off: StandardMaterial3D
 var _accent_lights: Array[OmniLight3D] = []
 var _task: SpotLight3D
 var _mats := {}
@@ -108,6 +110,11 @@ func _materials() -> void:
 	_led_white.emission_enabled = true
 	_led_white.emission = Color(0.96, 0.97, 1.0)
 	_led_white.emission_energy_multiplier = 1.4
+	_diffuser = Workshop.std(Color(0.93, 0.94, 0.95), 0.85)
+	_diffuser.emission_enabled = true
+	_diffuser.emission = Color(0.97, 0.98, 1.0)
+	_diffuser.emission_energy_multiplier = 0.9
+	_diffuser_off = Workshop.std(Color(0.80, 0.81, 0.83), 0.9)
 	_glass = StandardMaterial3D.new()
 	_glass.albedo_color = Color(0.78, 0.88, 0.95, 0.14)
 	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -231,6 +238,9 @@ func _configure_asset(root: Node3D) -> void:
 			if mn.contains("glass"):
 				m.set_surface_override_material(s, _glass)
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif mn.contains("diffuser"):
+				m.set_surface_override_material(s, _diffuser)
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif mn.contains("led"):
 				m.set_surface_override_material(s, _led_white if root.name.begins_with("led_task") or root.name.begins_with("softbox") else _accent_mat)
 			elif mn.contains("screen"):
@@ -304,10 +314,10 @@ func _architecture() -> void:
 
 func _stations() -> void:
 	# Main model-building station (centre): the workbench with nothing built onto it, a chair pushed out to one side
-	_slot("floor_rug", Vector3(0, FLOOR + 0.05, -60), 0.0, _ph_rug)
+	_slot("floor_rug", Vector3(0, FLOOR, -45), 0.0, _ph_rug)
 	_slot("workbench_body", Vector3(0, FLOOR, 0), 180.0, _ph_desk.bind(true))
-	_slot("office_chair", Vector3(-60, FLOOR, -108), 18.0, _ph_chair)
-	_slot("led_task_bar", Vector3(0, CEIL - 5.0, 0), 0.0, _ph_task_bar)
+	_slot("office_chair", Vector3(-60, FLOOR + 0.55, -108), 18.0, _ph_chair)          # stands on the rug
+	_slot("led_task_bar", Vector3(0, CEIL - 24.0, 0), 0.0, _ph_task_bar)
 	_slot("window", Vector3(0, 14.0, Z1 - 4.0), 180.0, _ph_window)
 	# Painting and customization station (back left)
 	_slot("paint_desk", Vector3(-235, FLOOR, 55), 180.0, _ph_desk.bind(false))
@@ -327,17 +337,22 @@ func _stations() -> void:
 	# Unopened model kit storage (right wall)
 	_slot("kit_shelf", Vector3(X1 - 40.0, FLOOR, -70), -90.0, _ph_kit_shelf)
 	# the mobile tool cabinet, beside the main bench
-	_slot("tool_cabinet", Vector3(178, FLOOR, -42), 180.0, _ph_cabinet_cart)
+	_slot("tool_cabinet", Vector3(192, FLOOR, -42), 180.0, _ph_cabinet_cart)
 	# Photography station (front right)
 	_slot("photo_table", Vector3(225, FLOOR, -214), 180.0, _ph_desk.bind(false))
-	_slot("light_tent", Vector3(225, 0.0, -214), 180.0, _ph_tent)
-	_slot("softbox_light", Vector3(150, FLOOR, -214), 90.0, _ph_softbox)
-	_slot("softbox_light", Vector3(300, FLOOR, -214), -90.0, _ph_softbox)
+	var tent := _slot("light_tent", Vector3(225, 0.0, -214), 180.0, _ph_tent)
+	if tent != null and from_asset["light_tent"] and from_asset["photo_table"]:       # the tent brings its own sweep
+		var sweep := placed["photo_table"].find_child("Backdrop", true, false) as Node3D
+		if sweep != null:
+			sweep.visible = false
+	for side in [[150.0, 48.0], [300.0, -48.0]]:
+		var box_at := Vector3(side[0], FLOOR, -288)
+		_softbox_setup(_slot("softbox_light", box_at, side[1], _ph_softbox))
 	_slot("tripod_camera", Vector3(225, FLOOR, -291), 0.0, _ph_tripod)
 	# Computer and community station (left wall, front half)
 	_slot("computer_desk", Vector3(X0 + 40.0, FLOOR, -150), 90.0, _ph_desk.bind(false))
-	_slot("monitor", Vector3(X0 + 30.0, 0.0, -135), 90.0, _ph_monitor)
-	_slot("pc_tower", Vector3(X0 + 30.0, 0.0, -204.0), 90.0, _ph_tower)
+	_slot("monitor", Vector3(X0 + 23.0, 12.0, -135), 90.0, _ph_monitor)
+	_slot("pc_tower", Vector3(X0 + 45.0, 0.0, -204.0), 90.0, _ph_tower)
 	_slot("keyboard_mouse", Vector3(X0 + 62.0, 0.0, -135), 90.0, _ph_keyboard)
 	_slot("mouse", Vector3(X0 + 62.0, 0.0, -167), 90.0, _ph_mouse)
 
@@ -348,7 +363,7 @@ func _lights() -> void:
 	# neutral white wide task light over the bench (no shadows; the desk lamp spot makes the soft shadows)
 	_task = SpotLight3D.new()
 	_task.name = "TaskLight"
-	_task.position = Vector3(0, CEIL - 8.0, 0)
+	_task.position = Vector3(0, CEIL - 25.0, 0)          # just under the task bar's diffuser
 	_task.rotation_degrees = Vector3(-90, 0, 0)
 	_task.light_color = Color(1.0, 0.99, 0.97)
 	_task.spot_range = 280.0
@@ -576,6 +591,8 @@ func apply_preset(p: String, env: Environment = null, fill: OmniLight3D = null, 
 		_window_mat.albedo_color = (d["window"] as Color) * float(d["window_e"]) * 0.6
 	if _task != null:
 		_task.light_energy = float(d["task_e"])
+	if _diffuser != null:
+		_diffuser.emission_energy_multiplier = 0.55 + 2.0 * float(d["task_e"])
 	if env != null:
 		env.ambient_light_color = d["ambient"]
 		env.ambient_light_energy = d["ambient_e"]
@@ -640,6 +657,42 @@ func set_compartment_light(number: int, on: bool) -> void:
 		strip.add_child(lamp)
 	elif not on and lamp != null:
 		lamp.free()
+
+
+## A softbox's head tips a little towards the table and carries its own soft, shadowless light.
+func _softbox_setup(slot: Node3D) -> void:
+	if slot == null:
+		return
+	var head := slot.find_child("Head", true, false) as Node3D
+	if head == null:
+		return
+	head.rotation_degrees.x = 8.0
+	var lamp := SpotLight3D.new()
+	lamp.name = "SoftboxLight"
+	lamp.position = Vector3(0, 5.0, 21.0)
+	lamp.rotation_degrees.y = 180.0          # a spot shines along -Z; the diffuser faces +Z
+	lamp.spot_range = 150.0
+	lamp.spot_angle = 48.0
+	lamp.spot_attenuation = 0.8
+	lamp.light_energy = 0.5
+	lamp.light_color = Color(1.0, 0.98, 0.96)
+	lamp.shadow_enabled = false
+	head.add_child(lamp)
+
+
+## Both photography softboxes on or off (panel and light together).
+func set_softboxes(on: bool) -> void:
+	for k in placed:
+		if not String(k).begins_with("softbox_light"):
+			continue
+		for l in placed[k].find_children("SoftboxLight", "SpotLight3D", true, false):
+			(l as SpotLight3D).visible = on
+		for n in placed[k].find_children("*", "MeshInstance3D", true, false):
+			var m := n as MeshInstance3D
+			for i in m.mesh.get_surface_count():
+				var mat := m.mesh.surface_get_material(i)
+				if mat != null and mat.resource_name == "Diffuser":
+					m.set_surface_override_material(i, _diffuser if on else _diffuser_off)
 
 
 ## Fill the cabinet and the paint rack from what the save already records. A kit's finished model stands in the compartment with

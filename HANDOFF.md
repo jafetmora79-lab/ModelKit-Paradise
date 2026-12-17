@@ -547,6 +547,11 @@ in number order, never resized; rounded thick frame, thinner rails, a branch bar
 size), lettered tag above the frame, numbered tab under each part showing only the number. One colour per runner (no
 multicolour sections yet). `assets/bags/*.res` were rebaked. A save made before this has the old gate layout.
 
+## Room assets, batch 04
+
+Added: light tent, two softboxes, computer desk, overhead task bar, floor rug. Fixed: the batch 03 keyboard had no
+visible legends (second UV layer). Still placeholder: window only.
+
 ## Room assets, batch 03
 
 Added: glass display cabinet (36 compartments), painting desk with hutch, 45-bottle paint rack, photo table with backdrop,

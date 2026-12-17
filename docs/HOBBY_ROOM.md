@@ -78,3 +78,19 @@ compartment of its kit number; every owned kit adds three bottles in colours sam
 `set_door(name, open)` and `set_compartment_light(n, on)` exist; no button calls them yet. Lights start off.
 The keyboard was first generated in Meshy (15 credits, `source/meshy/room/keyboard.glb`); its legends were unreadable
 and the case jagged, so the game uses the Blender model.
+
+## Hand modelled furniture, batch 04
+
+    python -I tools/room/textures.py source/room
+    blender -b --factory-startup -P tools/room/build_studio.py -- assets/room source/room
+
+| Asset | W x D x H (cm) | Tris | Notes |
+|---|---|---|---|
+| light_tent | 65 x 55 x 51 | 3.1k | on the photo table (whose own sweep is then hidden); `Backdrop` separate |
+| softbox_light x2 | 48 x 49 x 148 | 6.5k | `Head` tilts; `Diffuser` material; light added in Godot |
+| computer_desk | 181 x 80 x 92 | 6.3k | top stays at 76; monitor on the 12 cm shelf deck |
+| led_task_bar | 180 x 14 x 24 | 3.9k | plates on the ceiling; bench task light just below |
+| floor_rug | 278 x 230 x 0.8 | 250 | 2048 x 1696 pattern plus weave normal map, no collision |
+
+A UV layer must be named `UVMap` in these scripts (`uvl()`): batch 03 shipped a keyboard with blank keys because a
+second layer was silently created. `tests/furniture_test.gd` now checks the texture coordinates.

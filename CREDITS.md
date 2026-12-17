@@ -57,3 +57,9 @@ in Blender (`tools/room/prep2.py`). Original designs, no third-party IP.
 Blender (`tools/room/build_furniture.py`) from reference images supplied by the project owner. Keycap legends are drawn
 with the system Arial Bold font into `source/room/keyboard_legends.png`. A Meshy keyboard draft is kept in
 `source/meshy/room/keyboard.glb` and not used in the game. Original designs, no third-party IP.
+
+## Room equipment, batch 04
+
+`light_tent`, `softbox_light`, `computer_desk`, `led_task_bar`, `floor_rug` in `assets/room/` and the textures
+`rug_albedo.jpg`, `rug_normal.jpg`, `fabric_normal.png` in `source/room/`: made by script (`tools/room/build_studio.py`,
+`tools/room/textures.py`) from reference images supplied by the project owner. No Meshy credits, no third-party assets.

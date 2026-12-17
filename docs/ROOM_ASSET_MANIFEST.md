@@ -36,17 +36,17 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | graphite fabric, aluminium base, subtle cyan piping allowed |
 | Instances | 1 |
 
-## `led_task_bar` - Ceiling-mounted LED task light bar over the workbench
+## `led_task_bar` - Overhead task bar
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 150 x 8 x 5 |
+| Size W x D x H (cm) | 180 x 14 x 24 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Visual fixture. Godot adds the neutral white light; the fixture's emissive strip uses material name 'LED'. |
+| Function | Ceiling plates touch the ceiling; the bench task light sits just under the diffuser. |
 | Collision | none |
 | Independently movable parts | none |
 | Used in the room | Ceiling above the workbench, 2.4 m above the floor |
-| Materials | brushed aluminium body, emissive diffuser named 'LED' |
+| Materials | graphite, silver end caps, Diffuser panel |
 | Instances | 1 |
 
 ## `desk_lamp` - Modern LED desk lamp (articulated arm, flat LED head)
@@ -140,30 +140,30 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | satin white top, graphite frame |
 | Instances | 1 |
 
-## `light_tent` - Foldable photo light tent (white diffusion cube, open front)
+## `light_tent` - Photography light tent, open front
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 60 x 60 x 60 |
+| Size W x D x H (cm) | 65 x 55 x 51.4 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Sits on the photo table; the studio view remains the capture scene. |
+| Function | Stands on the photo table; the table's own sweep is hidden while the tent is there. |
 | Collision | none |
-| Independently movable parts | none |
+| Independently movable parts | Backdrop (own mesh and material) |
 | Used in the room | On the photo table |
-| Materials | translucent white fabric (alpha), thin aluminium frame |
+| Materials | graphite frame, white diffusion fabric, silver corners |
 | Instances | 1 |
 
-## `softbox_light` - Studio softbox light on a stand
+## `softbox_light` - Softbox on a tripod
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 45 x 45 x 190 |
+| Size W x D x H (cm) | 48.25 x 48.67 x 147.77 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Two instances flank the table. The panel uses material name 'LED' (emissive white). |
+| Function | Two instances. SoftboxLight (shadowless spot) is added in Godot; set_softboxes(on). |
 | Collision | none |
-| Independently movable parts | optional head tilt |
+| Independently movable parts | Head (tilt pivot) |
 | Used in the room | Beside the photo table |
-| Materials | graphite stand, diffuser panel |
+| Materials | black fabric, Diffuser panel, graphite and silver stand |
 | Instances | 2 |
 
 ## `tripod_camera` - Tripod with mirrorless camera
@@ -179,17 +179,17 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | matte black |
 | Instances | 1 |
 
-## `computer_desk` - Computer and community desk
+## `computer_desk` - Computer desk with monitor shelf
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 160 x 75 x 76 |
+| Size W x D x H (cm) | 180.8 x 80.42 x 92 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Management / social station. |
+| Function | Top at 76 cm (desk plane); shelf top 12 cm above it carries the monitor. |
 | Collision | none |
 | Independently movable parts | optional keyboard tray |
 | Used in the room | Left wall, front half |
-| Materials | graphite top, aluminium legs |
+| Materials | satin white top, graphite legs, silver feet, cyan inlays |
 | Instances | 1 |
 
 ## `monitor` - Ultrawide monitor with stand
@@ -244,17 +244,17 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | black aluminium frame |
 | Instances | 1 |
 
-## `floor_rug` - Large low-pile rug
+## `floor_rug` - Graphite gaming rug
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 320 x 220 x 1 |
+| Size W x D x H (cm) | 278 x 230 x 0.8 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Under the workbench area. |
+| Function | Under the workbench and chair. No collision. |
 | Collision | none |
 | Independently movable parts | none |
 | Used in the room | Floor, main station |
-| Materials | charcoal / grey |
+| Materials | woven fabric, printed pattern (source/room/rug_albedo.jpg), bound edge |
 | Instances | 1 |
 
 ## `mouse` - Gaming mouse

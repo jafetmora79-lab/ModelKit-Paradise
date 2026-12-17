@@ -7,7 +7,8 @@ extends RefCounted
 
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const RUNNER_W := 9.0          # packing width of one runner, world units
-const GAP := 1.7
+const GAP_X := 1.0             # between parts in a row: a branch bar and two gates
+const GAP_Y := 1.45            # between rows: number tab, bar and gate
 
 
 ## Adds def["numbers"], ["runners"], ["steps"], ["bags"], ["layout"] (key -> Vector2 on the mat) and ["mat_size"].
@@ -95,33 +96,55 @@ static func make(def: Dictionary) -> void:
 				lines.append("Carry the finished %s to the model and press it on." % m)
 			steps.append({"module": m, "runner": runner_letter, "parts": [], "text": lines})
 		def["steps"] = steps
-	# shelf-pack each runner, then place the runners in a grid on the cutting mat
+	# Lay every part with its broadest (textured) face up, then pack each runner in number order: left to right,
+	# top to bottom. Parts are never resized; the gaps leave room for bars, gates and number tabs.
 	var sizes := {}
+	var orient := {}
 	for mi in meshes:
-		var bb := mi.get_aabb()
-		sizes[String(mi.name)] = bb
+		var k := String(mi.name)
+		var o := _best_face(mi)
+		orient[k] = o
+		sizes[k] = _tray_size(mi, o)
+	def["orient"] = orient
+	var plane := {}                      # one moulding plane per runner, high enough that no part dips into the mat
+	for rn in runners:
+		var tall := 0.0
+		for k in runners[rn]["parts"]:
+			tall = maxf(tall, (sizes[k] as Vector3).z)
+		for k in runners[rn]["parts"]:
+			plane[k] = tall / 2.0 + 0.1
+	def["parting"] = plane
 	var layout := {}
 	var rect: Dictionary = {}
 	for rn in runners:
 		var names: Array = (runners[rn]["parts"] as Array).duplicate()
-		names.sort_custom(func(a, b): return (sizes[a] as AABB).size.y > (sizes[b] as AABB).size.y)
-		var x := 0.0
-		var y := 0.0
-		var row_h := 0.0
-		var wmax := 0.0
-		var local := {}
-		for k in names:
-			var s: AABB = sizes[k]
-			if x > 0.0 and x + s.size.x > RUNNER_W:
-				x = 0.0
-				y += row_h + GAP
-				row_h = 0.0
-			local[k] = Vector2(x, y)
-			x += s.size.x + GAP
-			row_h = maxf(row_h, s.size.y)
-			wmax = maxf(wmax, x - GAP)
-		rect[rn] = Vector2(wmax, y + row_h)
-		layout[rn] = local
+		names.sort_custom(func(a, b): return String(numbers.get(a, a)) < String(numbers.get(b, b)))
+		var best := {}
+		var best_cost := INF
+		var width := 6.0
+		while width <= 11.0:                       # the frame width that wastes the least plastic
+			var x := 0.0
+			var y := 0.0
+			var row_h := 0.0
+			var wmax := 0.0
+			var local := {}
+			for k in names:
+				var s: Vector3 = sizes[k]
+				if x > 0.0 and x + s.x > width:
+					x = 0.0
+					y += row_h + GAP_Y
+					row_h = 0.0
+				local[k] = Vector2(x, y)
+				x += s.x + GAP_X
+				row_h = maxf(row_h, s.y)
+				wmax = maxf(wmax, x - GAP_X)
+			var cost := (wmax + 1.6) * (y + row_h + 2.2) + 2.0 * maxf(0.0, (y + row_h) - wmax * 1.1)
+			if cost < best_cost:
+				best_cost = cost
+				best = {"local": local, "size": Vector2(wmax, y + row_h)}
+			width += 0.5
+		layout[rn] = best["local"]
+		rect[rn] = best["size"]
 	var cols := 3
 	var cx := 0.0
 	var cy := 0.0
@@ -133,20 +156,57 @@ static func make(def: Dictionary) -> void:
 		var r: Vector2 = rect[rn]
 		if i > 0 and i % cols == 0:
 			cx = 0.0
-			cy += row_h2 + 2.2
+			cy += row_h2 + 3.4
 			row_h2 = 0.0
 		pos[rn] = Vector2(cx, cy)
-		cx += r.x + 2.2
+		cx += r.x + 3.0
 		mat_w = maxf(mat_w, cx)
 		row_h2 = maxf(row_h2, r.y)
 		i += 1
 	var final_layout := {}
 	for rn in runners:
 		for k in layout[rn]:
-			final_layout[k] = (pos[rn] as Vector2) + (layout[rn][k] as Vector2) + Vector2(0.6, 0.6)
+			final_layout[k] = (pos[rn] as Vector2) + (layout[rn][k] as Vector2) + Vector2(0.8, 1.6)
 	def["layout"] = final_layout
-	def["mat_size"] = Vector2(mat_w + 0.6, cy + row_h2 + 1.6)
+	def["mat_size"] = Vector2(mat_w + 1.0, cy + row_h2 + 3.6)
 	flat.queue_free()
+
+
+## Which way up a part should lie: of the six axis turns, the one showing the camera the most textured surface.
+## (Cut faces sample a single dark texel, so they count for little.) The tray view looks along the part's -z.
+static func _best_face(mi: MeshInstance3D) -> Basis:
+	var turns: Array = [Basis(), Basis(Vector3.UP, PI), Basis(Vector3.UP, PI / 2.0), Basis(Vector3.UP, -PI / 2.0),
+		Basis(Vector3.RIGHT, PI / 2.0), Basis(Vector3.RIGHT, -PI / 2.0)]
+	var score := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	for s in mi.mesh.get_surface_count():
+		var arr := mi.mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		var nor: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var n := idx.size() if idx.size() > 0 else v.size()
+		for t in range(0, n - 2, 3):
+			var a := idx[t] if idx.size() > 0 else t
+			var b := idx[t + 1] if idx.size() > 0 else t + 1
+			var c := idx[t + 2] if idx.size() > 0 else t + 2
+			var face := (v[b] - v[a]).cross(v[c] - v[a])
+			var area := face.length()
+			var out := (nor[a] + nor[b] + nor[c]).normalized()
+			var cap := uv.size() > 0 and uv[a].is_equal_approx(uv[b]) and uv[a].is_equal_approx(uv[c])
+			for i in turns.size():
+				var toward := -((turns[i] as Basis) * out).z
+				if toward > 0.0:
+					score[i] += toward * area * (0.25 if cap else 1.0)
+	var best := 0
+	for i in range(1, 6):
+		if score[i] > score[best] * 1.08:
+			best = i
+	return turns[best]
+
+
+## (width, depth on the mat, height) of a part turned by `o`.
+static func _tray_size(mi: MeshInstance3D, o: Basis) -> Vector3:
+	return (Transform3D(o, Vector3.ZERO) * mi.get_aabb()).size
 
 
 static func _collect(n: Node, out: Array[MeshInstance3D]) -> void:

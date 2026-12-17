@@ -534,3 +534,15 @@ so it builds); a few pieces overlap by a negligible volume. Fit and look have no
 - Open spread is two fixed pages with an empty gutter; each page shrinks to fit (`Manual._spread_pages`).
 - Body pages now list their real joints (they were looked up as "Body" while kit data says "Chassis"); a joint is listed
   on the sheet where its last part appears. Runner pictures drop ID bubbles above 7 parts (IDs are listed below them).
+
+## Connectors V2 (dinosaur kits) and Runner System V2 (all kits) - 2026-12-17
+**Pegs** (`tools/dino/cut.py`): sized from the mating face (median radius about doubled), placed near its centre, chamfered
+peg and socket, D-keyed for single mounts, round axles on limbs, round in the tail, rectangular tabs on long thin armour,
+a second smaller peg on wide faces, mirrored from the partner part where the meshes allow. The game snaps on the primary
+peg only (`marker_radius`). Per-kit checks are in `report.json` -> `connector_checks` (thin joints, mirror mismatches).
+No ball joints. The older approved kits were not regenerated.
+
+**Runners** (`runner_builder.gd`, `kit_plan.gd`): each part lies with its broad textured face up (`def["orient"]`), packed
+in number order, never resized; rounded thick frame, thinner rails, a branch bar between neighbours, tapered gates (1-4 by
+size), lettered tag above the frame, numbered tab under each part showing only the number. One colour per runner (no
+multicolour sections yet). `assets/bags/*.res` were rebaked. A save made before this has the old gate layout.

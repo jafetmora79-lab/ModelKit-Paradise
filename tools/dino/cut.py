@@ -172,14 +172,68 @@ def inside(t, q):
         if h[0] is None: break
         hits += 1; o = h[0] + d * 1e-6
     return hits % 2 == 1
-def room(ct, pt, q, n, r, depth, anchor):
+# Connector system V2: sized from the mating face, central on it, chamfered; D-keyed, rectangular tab, axle or double.
+def revolve(p, d, sec, profile):
+    """Solid swept along axis d: cross-section `sec` (unit points) scaled by each (t, scale) of `profile`."""
+    u = d.orthogonal().normalized(); v = d.cross(u); nb = bmesh.new()
+    rings = [[nb.verts.new(p + d * t + (u * x + v * y) * k) for x, y in sec] for t, k in profile]
+    n = len(sec); nb.faces.new(rings[0]); nb.faces.new(rings[-1])
+    for i in range(len(rings) - 1):
+        for j in range(n): nb.faces.new([rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]])
+    return from_bm("conn", nb)
+def section(shape, spin):
+    """(unit cross-section, half-diagonal) - radius 1 for round/axle/keyed, half-width 1 for a tab."""
+    if shape == "tab": pts = [(2.0, 1.0), (-2.0, 1.0), (-2.0, -1.0), (2.0, -1.0)]
+    else:
+        pts = [(math.cos(i * math.tau / 24), math.sin(i * math.tau / 24)) for i in range(24)]
+        if shape == "keyed": pts = [(min(x, 0.72), y) for x, y in pts]
+    c, s = math.cos(spin), math.sin(spin)
+    return [(x * c - y * s, x * s + y * c) for x, y in pts], (math.sqrt(5.0) if shape == "tab" else 1.0)
+def room(ct, pt, q, n, sec, r, depth, anchor):
+    """True if a socket fits with a wall all round and at its floor (nothing breaks the outside), and the peg has a root."""
+    u = n.orthogonal().normalized(); v = n.cross(u); wall = max(0.0032, 0.22 * r)
+    step = max(1, len(sec) // 8); ring = sec[::step]
+    if len(sec) == 4: ring = sec + [((sec[i][0] + sec[(i + 1) % 4][0]) / 2, (sec[i][1] + sec[(i + 1) % 4][1]) / 2) for i in range(4)]
+    for x, y in ring:
+        off = u * x + v * y; reach = off.length * r; off.normalize()
+        if not all(inside(pt, q + off * (reach + wall) + n * s) for s in (0.0015, depth * 0.55, depth + wall)): return False
+        if not inside(ct, q + off * (reach + 0.0007) - n * anchor): return False
+    return inside(pt, q + n * (depth + wall))
+def fit(ct, pt, q, n, shape, spin, want, small=False):
+    """Biggest connector of this shape at q, up to half-size `want`."""
+    sec, diag = section(shape, spin)
+    for k in (1.0, 0.85, 0.72, 0.6, 0.5, 0.42):
+        r = max(want * k, 0.0036 if small else 0.0045)
+        for f in (2.2, 1.7, 1.35, 1.12):
+            depth = min(max(r * diag * f, 0.007 if small else 0.012), 0.045); anchor = 0.003 if small else max(0.004, 0.3 * depth)
+            if depth < r * diag * 1.08: continue                    # never wider than it is long
+            if room(ct, pt, q, n, sec, r, depth, anchor): return (r, depth, anchor, diag)
+    return None
+def kind_of(name, parent, patch_long, patch_short):
+    if name.startswith(("Leg", "Arm")) and parent.startswith(("Leg", "Arm")) and "Armour" not in name and "Guard" not in name: return "axle"
+    if any(w in name for w in ("Armour", "Guard", "Plate", "Sail", "Canopy", "Frill")) and patch_long > 1.8 * patch_short: return "tab"
+    if name.startswith("Tail") and parent.startswith("Tail"): return "round"
+    return "keyed"
+def frame_of(o, patch):
+    """area centroid, long in-plane direction and half-extents of a flat patch"""
+    me = o.data; tot = sum(me.polygons[i].area for i in patch)
+    c = sum((me.polygons[i].center * me.polygons[i].area for i in patch), Vector()) / tot
+    n = sum((me.polygons[i].normal * me.polygons[i].area for i in patch), Vector()).normalized()
     u = n.orthogonal().normalized(); v = n.cross(u)
-    for k in range(8):
-        a = k * math.pi / 4; off = u * math.cos(a) + v * math.sin(a)
-        if not all(inside(pt, q + off * (r + 0.0035) + n * s) for s in (0.0015, depth + 0.003)): return False
-        if not inside(ct, q + off * (r + 0.0008) - n * anchor): return False
-    return inside(pt, q + n * (depth + 0.004))
-joints = []; order = {n: p for n, g, p, c in PARTS}
+    pts = [me.vertices[i].co - c for p in patch for i in me.polygons[p].vertices]
+    xy = [(d.dot(u), d.dot(v)) for d in pts]
+    def span(a):
+        s = [x * math.cos(a) + y * math.sin(a) for x, y in xy]; return max(s) - min(s)
+    ang = max((i * math.pi / 18 for i in range(18)), key=span)
+    return c, n, ang, span(ang) / 2, span(ang + math.pi / 2) / 2
+def mirror_name(n):
+    for a, b in (("_L_", "_R_"), ("_R_", "_L_")):
+        if a in n: return n.replace(a, b)
+    if n.endswith("_L"): return n[:-2] + "_R"
+    if n.endswith("_R"): return n[:-2] + "_L"
+    return None
+def mx(v): return Vector((-v.x, v.y, v.z))
+joints = []; order = {n: p for n, g, p, c in PARTS}; done = {}
 for name, group, parent, cells in PARTS:
     if parent is None: continue
     child = parts[name]; faces = interface(child, parts[parent]); wanted = parent
@@ -189,24 +243,61 @@ for name, group, parent, cells in PARTS:
         print("NOTE", name, "does not touch", wanted, "- joins", parent)
     area = sum(child.data.polygons[i].area for i in faces)
     j = dict(child=name, parent=parent, planned_parent=wanted, contact_area=area, peg=None); joints.append(j)
-    ct = tree(child); pt = tree(parts[parent]); found = None
-    for patch in patches(child, faces)[:4]:
-        n = sum((child.data.polygons[i].normal * child.data.polygons[i].area for i in patch), Vector()).normalized()
-        for clear, q in spots(child, patch)[:25]:
-            for r in (min(0.014, clear * 0.65), min(0.009, clear * 0.6), 0.005, 0.0038):
-                if r < 0.0036 or r > clear * 0.75: continue
-                for depth, anchor in ((0.026, 0.006), (0.018, 0.005), (0.012, 0.004), (0.008, 0.003)):
-                    if depth < r * 1.05: continue                  # a peg is never wider than it is long
-                    if room(ct, pt, q, n, r, depth, anchor): found = (q, n, r, depth, anchor); break
-                if found: break
-            if found: break
-        if found: break
-    if not found: print("no peg", name, "->", parent, "contact", round(area, 5)); continue
-    q, n, r, depth, anchor = found
-    c1 = cylinder(q, n, r + CLEAR, -0.001, depth + 0.0015); np_ = boolean(parts[parent], c1, "DIFFERENCE", parent); drop(parts[parent]); drop(c1); parts[parent] = np_; np_.name = parent
-    c2 = cylinder(q, n, r, -anchor, depth); nc = boolean(parts[name], c2, "UNION", name); drop(parts[name]); drop(c2); parts[name] = nc; nc.name = name
-    j["peg"] = dict(point=list(q), axis=list(n), radius=r, depth=depth, anchor=anchor)
-    print("peg", name, "->", parent, "r", round(r, 4), "depth", depth)
+    ct = tree(child); pt = tree(parts[parent]); best = None
+    twin = done.get(mirror_name(name))
+    pats = patches(child, faces)[:5]
+    biggest = max(sum(child.data.polygons[i].area for i in g) for g in pats)
+    for patch in pats:
+        parea = sum(child.data.polygons[i].area for i in patch)
+        if parea < 0.25 * biggest and best: break
+        c, n, ang, long_, short_ = frame_of(child, patch)
+        cand = spots(child, patch)
+        if not cand: continue
+        clear_max = cand[0][0]; shape = kind_of(name, parent, long_, short_)
+        want = min(0.032, max(0.0065, clear_max * 0.52))
+        if shape == "tab": want = min(0.016, max(0.005, clear_max * 0.45))
+        spin = ang if shape == "tab" else 0.0
+        # candidates: a mirrored copy of the twin's connector first, then the most central roomy points
+        ranked = sorted(cand, key=lambda x: -(min(x[0], want * 1.6) - 0.3 * (x[1] - c).length))[:14]
+        tries = [(x[1], n, shape, spin) for x in ranked]
+        if twin:
+            q0 = mx(Vector(twin["point"])); h = ct.find_nearest(q0, 0.006)
+            if h[0] is not None: tries.insert(0, (h[0], n, twin["shape"], math.pi - twin["spin"] if twin["shape"] == "tab" else spin)); want = twin["radius"]
+        for q, nn, sh, sp in tries:
+            got = fit(ct, pt, q, nn, sh, sp, want)
+            if not got: continue
+            off = (q - c).length / max(long_, 1e-6)
+            score = got[0] * got[3] - 0.012 * off + (0.02 if twin and q is tries[0][0] else 0.0)
+            if not best or score > best[0]: best = (score, q, nn, sh, sp, got, off, cand, c, clear_max)
+            if twin and q is tries[0][0]: break
+        if best and patch is pats[0]: break
+    if not best:                                            # thin joint: a short small key rather than nothing
+        for patch in patches(child, faces)[:12]:
+            c, n, ang, long_, short_ = frame_of(child, patch); cand = spots(child, patch)
+            for clear, q in cand[::max(1, len(cand) // 250)]:
+                got = fit(ct, pt, q, n, "keyed", 0.0, min(0.0065, max(0.0036, clear * 0.6)), small=True)
+                if got: best = (0, q, n, "keyed", 0.0, got, (q - c).length / max(long_, 1e-6), cand, c, cand[0][0]); break
+            if best: break
+    if not best: print("no peg", name, "->", parent, "contact", round(area, 5)); continue
+    score, q, n, shape, spin, (r, depth, anchor, diag), off, cand, c, clear_max = best
+    pegs = [q]
+    if shape in ("round", "keyed") and clear_max >= 0.010:      # wide face: a second peg stops the part turning
+        sec, _ = section("round", 0.0)
+        for clear, q2 in sorted(cand, key=lambda x: -(x[1] - q).length):
+            if (q2 - q).length < max(3.2 * r, 0.035) or abs((q2 - q).dot(n)) > 0.0008: continue
+            if clear >= r * 0.75 and room(ct, pt, q2, n, sec, r * 0.7, depth * 0.8, anchor): pegs.append(q2); break
+    for k, qq in enumerate(pegs):
+        sh, rr, dd = (shape, r, depth) if k == 0 else ("round", r * 0.7, depth * 0.8)
+        sec, dg = section(sh, spin); ch = 0.18 * rr
+        hole = revolve(qq, n, sec, [(-0.0012, rr + CLEAR + ch), (ch, rr + CLEAR), (dd + 0.0016, rr + CLEAR)])
+        np_ = boolean(parts[parent], hole, "DIFFERENCE", parent); drop(parts[parent]); drop(hole); parts[parent] = np_; np_.name = parent
+        pin = revolve(qq, n, sec, [(-anchor, rr), (dd - ch, rr), (dd, rr - ch)])
+        nc = boolean(parts[name], pin, "UNION", name); drop(parts[name]); drop(pin); parts[name] = nc; nc.name = name
+    wall_ok = True
+    j["peg"] = dict(point=list(q), axis=list(n), radius=r, depth=depth, anchor=anchor, shape=shape, spin=spin,
+                    marker_radius=r * diag, offset=round(off, 3), count=len(pegs), second=[list(x) for x in pegs[1:]])
+    done[name] = j["peg"]
+    print("peg", name, "->", parent, shape, "x%d" % len(pegs), "r", round(r, 4), "depth", round(depth, 4), "off", round(off, 2))
 # ---- validation of the finished parts
 for n in list(parts):                                   # zero-size specks left where a peg boolean touched a point
     comps = components(parts[n].data)
@@ -248,6 +339,14 @@ for o in parts.values():
             f = sF[h[2]]; w = poly_3d_calc([sV[i] for i in f], STREE.find_nearest(v, 0.002)[0] or h[0])
             nn = sum((sN[sL[h[2]][k]] * w[k] for k in range(len(f))), Vector()); ln[li] = nn.normalized() if nn.length else base[li]
     me.normals_split_custom_set(ln)
+G = [(j["child"], j["peg"]) for j in joints if j["peg"]]
+pm = {n: g for n, g in G}; twins = [(n, mirror_name(n)) for n, g in G if "_L" in n and mirror_name(n) in pm]
+report["connector_checks"] = dict(
+    pegs=len(G), extra_pegs=sum(g["count"] - 1 for n, g in G), shapes={s: sum(g["shape"] == s for n, g in G) for s in ("axle", "keyed", "round", "tab")},
+    thin=[n for n, g in G if g["marker_radius"] < 0.006], off_centre=[n for n, g in G if g["offset"] > 0.6],
+    median_radius=sorted(g["radius"] for n, g in G)[len(G) // 2], shallow=[n for n, g in G if g["depth"] < g["marker_radius"] * 1.05],
+    mirror_mismatch=[n for n, m in twins if (mx(Vector(pm[n]["point"])) - Vector(pm[m]["point"])).length > 0.02 or abs(pm[n]["radius"] - pm[m]["radius"]) > 0.25 * pm[n]["radius"]], mirror_pairs=len(twins))
+print("CHECKS", json.dumps(report["connector_checks"]))
 json.dump(report, open(os.path.join(out, "report.json"), "w"), indent=1)
 drop(ob); drop_list = [o for o in SC.collection.objects if o.name not in parts]
 for o in drop_list: bpy.data.objects.remove(o)

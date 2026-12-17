@@ -170,7 +170,7 @@ func setup(assembled_scene: PackedScene, flat_scene: PackedScene, tray_anchor: V
 			continue
 		mi.reparent(self, true)
 		if flat_layout:
-			mi.global_transform = _flat_pose(mi, tray_anchor, def["layout"][key])
+			mi.global_transform = _flat_pose(mi, tray_anchor, def["layout"][key], def.get("orient", {}).get(key, Basis()), float(def.get("parting", {}).get(key, 0.75)))
 		var kids := absorbed.keys().filter(func(c): return absorbed[c] == key and absorbed_mi.has(c) and targets.has(c))
 		if not kids.is_empty():
 			mi.mesh = _merged_mesh(mi.mesh, kids.map(func(c): return [(absorbed_mi[c] as MeshInstance3D).mesh, (targets[key] as Transform3D).affine_inverse() * (targets[c] as Transform3D)]))
@@ -1144,12 +1144,13 @@ func _refresh_locks() -> void:
 # ---------------------------------------------------------------- sprue + nippers
 
 ## A part lies flat on the cutting mat: its sheet plane becomes the table plane, front face up.
-static func _flat_pose(mi: MeshInstance3D, anchor: Vector3, uv: Vector2) -> Transform3D:
+static func _flat_pose(mi: MeshInstance3D, anchor: Vector3, uv: Vector2, turn := Basis(), plane := 0.75) -> Transform3D:
 	# anchor = the mat corner with the largest x and z; runners fill toward -x (screen right) and -z (screen down) so the
 	# first runner sits top-left in the overhead view and the letters read left to right.
-	var bb := mi.get_aabb()
-	var r := Basis(Vector3.RIGHT, PI / 2.0)
-	var o := Vector3(anchor.x - uv.x - bb.size.x - bb.position.x, anchor.y + 0.1 + bb.position.z + bb.size.z, anchor.z - uv.y - bb.size.y - bb.position.y)
+	var r := Basis(Vector3.RIGHT, PI / 2.0) * turn
+	var bb := Transform3D(r, Vector3.ZERO) * mi.get_aabb()
+	# every part is centred on the runner's parting plane
+	var o := Vector3(anchor.x - uv.x - bb.end.x, anchor.y + plane - bb.get_center().y, anchor.z - uv.y - bb.end.z)
 	return Transform3D(r, o)
 
 
@@ -1266,7 +1267,7 @@ func _texture_color(keys: Array, fallback: Color) -> Color:
 		var avg := (sum[key] as Vector3) / float(weight[key])
 		var hi := maxf(avg.x, maxf(avg.y, avg.z))
 		var chroma := hi - minf(avg.x, minf(avg.y, avg.z))
-		var score := float(weight[key]) * (0.55 + 1.0 * chroma) * (0.12 if hi < 0.3 else 1.0)   # near-black frame only wins if there is nothing else
+		var score := float(weight[key]) * (0.3 + 1.7 * chroma) * (0.12 if hi < 0.3 else 1.0)   # near-black frame only wins if there is nothing else
 		if score > best_score:
 			best_score = score
 			best = key

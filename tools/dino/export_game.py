@@ -60,7 +60,7 @@ markers = []; parent_of = {}
 for j in R["joints"]:
     g = j["peg"]; assert g, j
     pt = to_game(from_blender(g["point"])); d = rot(from_blender(g["axis"])); tip = pt + d*g["depth"]*S
-    markers.append(dict(a=j["child"], b=j["parent"], type="peg", valid=True, geometry=True, d=bl(d), r=round(g["radius"]*S, 3), p=bl(pt), tip=bl(tip), base=bl(pt)))
+    markers.append(dict(a=j["child"], b=j["parent"], type="peg", valid=True, geometry=True, d=bl(d), r=round(g["marker_radius"]*S, 3), p=bl(pt), tip=bl(tip), base=bl(pt)))
     parent_of[j["child"]] = j["parent"]
 # ---- runners, numbers, steps
 BB = {p: (v[0].reshape(-1, 3).min(0), v[0].reshape(-1, 3).max(0)) for p, v in parts.items()}

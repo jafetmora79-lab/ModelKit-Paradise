@@ -1,6 +1,26 @@
 # Workbench and kit scale
 
-## Applied correction (2026-12-17, owner approved)
+## Current: KIT_SCALE = 2.25 (2026-12-17, owner approved)
+
+Total factor against the original kits (not on top of the earlier 1.5). Kit numbers, physics, connectors and mat size in cm
+are unchanged; the room is drawn at 1 / 2.25. Rollback: tags `pre-scale-2.25` (1.5) and `pre-scale-1.5` (original).
+
+| Thing | cm |
+|---|---|
+| Completed models | wolf 26 x 11 x 6, rex 27 x 14 x 13; large ones 27, others about 23 |
+| Runners | up to about 27 wide |
+| Boxes | 40 (wolf) to 76 (scorpion); rex and ironcrest 68. Sizes come from the bags inside |
+| Nippers | 13 |
+| Mat / bench | 120 x 70 / 240 x 110 |
+
+- A box too deep for the space behind the mat stands beside it (screen left), turned lengthwise; the opening view widens.
+- Saves from 1.0 or 1.5: loose things keep their place on the desk, box / tray / nippers move off the mat if unmoved.
+- **Open:** finished models (23 - 27 cm) are longer than the display cabinet's 20 cm compartments and pass through the
+  dividers. They are not shrunk. Fix needs wider compartments (cabinet rebuild), owner's decision.
+- Photo tent (65 x 55 x 52) has room for every model. Painting station holds no models in the game today.
+- Over the 36 - 60 cm box target: scorpion 76, rex and ironcrest 68, rhino and ironjaw 65, lion and hellhorn 61.
+
+## Earlier step: 1.5 (2026-12-17, owner approved)
 
 `Workbench.KIT_SCALE = 1.5` is centimetres per bench unit. Kit geometry, pegs, connectors, runners, bags, boxes, physics
 values, snap and camera distances are **unchanged numbers**. The room (authored in cm) is drawn at 1 / 1.5 instead, so

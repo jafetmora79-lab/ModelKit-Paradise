@@ -60,8 +60,12 @@ func _run() -> void:
 		await wait(0.3)
 		var box: Node3D = wf._objs["box"]
 		var d: float = wf.box.box_d
-		var front := box.global_position.z - d / 2.0
-		check(front >= mat.end.y - 0.05 and box.global_position.z + d / 2.0 <= Workbench.HALF_Z, "%s box fits behind the mat (front %.1f, depth %.1f)" % [id, front, d])
+		var home := wf._box_home()
+		var turned := absf(home.basis.x.x) < 0.5
+		var size := Vector2(d if turned else wf.box.box_w, wf.box.box_w if turned else d)
+		var foot := Rect2(Vector2(box.global_position.x, box.global_position.z) - size / 2.0, size)
+		check(not foot.grow(-0.05).intersects(mat), "%s box is off the mat %s" % [id, str(foot)])
+		check(Rect2(-Workbench.HALF_X, -Workbench.HALF_Z, Workbench.HALF_X * 2, Workbench.HALF_Z * 2).grow(0.05).encloses(foot), "%s box is on the desk %s" % [id, str(foot)])
 		var nip: PhysObj = wf._objs["nippers"]
 		var tray: PhysObj = wf._objs["tray"]
 		for o in [nip, tray]:
@@ -88,13 +92,14 @@ func _run() -> void:
 	var p := "user://build_wolf.json"
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(p))
 	check(d.has("kit_scale"), "new saves are marked")
-	d.erase("kit_scale")
+	d["kit_scale"] = 1.5                              # as saved by the previous build
 	var objs: Dictionary = d["objs"]
-	objs["tray"][0] = -33.0
-	objs["tray"][2] = 8.0
-	objs["nippers"][0] = -28.0
-	objs["nippers"][2] = -9.0
-	objs["box"][0] = 100.0
+	objs["tray"][0] = -49.0
+	objs["tray"][2] = 9.0
+	objs["nippers"][0] = -47.0
+	objs["nippers"][2] = -13.0
+	objs["box"][0] = 0.0
+	objs["box"][2] = 19.3
 	await boot("wolf")                                # booting saves again, so write the old save after it and load directly
 	var f := FileAccess.open(p, FileAccess.WRITE)
 	f.store_string(JSON.stringify(d))
@@ -104,8 +109,8 @@ func _run() -> void:
 	var tray_at: Vector3 = wb._objs["tray"].global_position
 	var nip_at: Vector3 = wb._objs["nippers"].global_position
 	check(Vector2(tray_at.x, tray_at.z).distance_to(Workbench.TRAY_HOME) < 0.5, "old tray spot moves off the mat %s" % str(tray_at))
-	check(absf(nip_at.x - Workbench.NIPPER_HOME.x) < 0.5, "old nipper spot moves off the mat %s" % str(nip_at))
-	check(wb._objs["box"].global_position.x <= Workbench.HALF_X, "an object beyond the new bench is brought inside")
+	check(Vector2(nip_at.x, nip_at.z).distance_to(Vector2(Workbench.NIPPER_HOME.x, Workbench.NIPPER_HOME.z)) < 0.5, "old nipper spot moves off the mat %s" % str(nip_at))
+	check(wb._objs["box"].global_position.distance_to(wb._box_home().origin) < 0.5, "a box left on its old spot moves to the new one")
 	main.queue_free()
 	await process_frame
 	for id in KitDefs.IDS:

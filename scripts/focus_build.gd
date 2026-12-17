@@ -422,7 +422,7 @@ func leave(go_home := true, instant := false) -> void:
 		if was == "inspect" and not _view.is_empty():
 			wb.rig.go(_view[0], _view[1], _view[2], _view[3])
 		else:
-			wb.rig.go(Workbench.HOME_TARGET, Workbench.HOME[0], Workbench.HOME[1], Workbench.HOME[2])
+			wb.rig.go(wb.home_view()[0], wb.home_view()[1], Workbench.HOME[1], Workbench.HOME[2])
 		wb.refresh_coach()
 		wb._changed()
 

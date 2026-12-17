@@ -42,7 +42,7 @@ func _run() -> void:
 	room.apply_preset("day", main._env, bench.fill_light, bench.lamp_spot)
 	var pm := main._floor_mesh.mesh as PlaneMesh
 	check(is_equal_approx(pm.size.x * Workbench.KIT_SCALE, 240.0) and is_equal_approx(pm.size.y * Workbench.KIT_SCALE, 110.0), "desk top is 240 x 110 cm (%s units)" % str(pm.size))
-	check(Workbench.HALF_X * Workbench.KIT_SCALE >= 118.0 and Workbench.HALF_Z * Workbench.KIT_SCALE >= 53.0, "play area matches the desk")
+	check(Workbench.HALF_X * Workbench.KIT_SCALE >= 117.0 and Workbench.HALF_Z * Workbench.KIT_SCALE >= 52.0, "play area matches the desk")
 	# the whole central surface is free: nothing built into the room stands on the desktop except the lamp and the tool roll
 	var wb: Workbench = main.wf
 	var worst := 0.0

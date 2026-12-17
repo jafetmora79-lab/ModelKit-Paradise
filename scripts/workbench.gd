@@ -7,13 +7,14 @@ extends Node
 const FLOOR_Y := 0.07
 ## Centimetres per bench unit. Kits, runners, box and tools are built in bench units, so on screen they are this much larger than
 ## their numbers. The room is authored in centimetres and drawn at 1 / KIT_SCALE; nothing in the build code is rescaled.
-const KIT_SCALE := 1.5
+const KIT_SCALE := 2.25
 const HALF_X := 240.0 / KIT_SCALE / 2.0 - 1.0        # the 240 x 110 cm desk, play area inside a rim
 const HALF_Z := 110.0 / KIT_SCALE / 2.0 - 1.0
-const MAT := Rect2(-120.0 / KIT_SCALE / 2.0, -34.4, 120.0 / KIT_SCALE, 70.0 / KIT_SCALE)     # 120 x 70 cm, towards the player
-const NIPPER_SIZE := 4.0 / 3.0          # on top of KIT_SCALE: nippers 13 cm long
-const NIPPER_HOME := Vector3(-47.0, 0.55, -13.0)
-const TRAY_HOME := Vector2(-49.0, 9.0)
+const MAT := Rect2(-60.0 / KIT_SCALE, -51.6 / KIT_SCALE, 120.0 / KIT_SCALE, 70.0 / KIT_SCALE)     # 120 x 70 cm, towards the player
+const NIPPER_SIZE := 13.0 / (6.5 * KIT_SCALE)       # 13 cm long whatever the kit scale
+const NIPPER_HOME := Vector3(-75.0 / KIT_SCALE, 0.55, -25.0 / KIT_SCALE)
+const TRAY_HOME := Vector2(-85.0 / KIT_SCALE, 12.0 / KIT_SCALE)
+const ZOOM_MAX := 150.0 / KIT_SCALE                  # furthest the wheel goes: the same distance in the room
 const BOOK := Vector2(18.0, 9.8)        # the open booklet
 const BOOK_PX := Vector2i(1140, 620)
 ## Legacy drag-to-snap. Off: normal dragging never connects pieces (the code stays for a possible optional mode).
@@ -21,8 +22,8 @@ const FREE_ASSEMBLY := false
 const CUT_H := 2.2                          # runner height leaves room for pieces to drop
 const BUILD_AT := Vector3(7.5, 2.6, 5.5)
 const TRAY := Vector3(14.0, 1.2, 10.0)  # organizer: width, wall height, depth
-const HOME_TARGET := Vector3(0, 0, -3)
-const HOME := [49.0, PI, 1.1]          # distance, yaw, pitch
+const HOME_TARGET := Vector3(0, 0, -4.5 / KIT_SCALE)
+const HOME := [49.0 * 1.5 / KIT_SCALE, PI, 1.1]          # distance, yaw, pitch
 const TIP := Vector3(0, 0, 2.5 * NIPPER_SIZE)        # nipper cutting point, from the body centre
 
 var main: Node3D
@@ -148,7 +149,7 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	box.set_art(kit, KitPlan.meta(def, kit.total()))
 	box.fill_bags(kit)
 	var body := _make("box", "box", 6.0, 0.02, 0.9, "cardboard")
-	body.global_position = Vector3(0, FLOOR_Y, clampf(MAT.end.y + 1.0 + box.box_d / 2.0, MAT.end.y, HALF_Z - 0.2 - box.box_d / 2.0))         # the far (top) side of the desk, centred; left and right stay free
+	body.global_transform = _box_home()
 	box.reparent(body, false)
 	box.transform = Transform3D.IDENTITY
 	body.flat_only = true
@@ -1276,7 +1277,7 @@ func leave_mode(go_home := true) -> void:
 	_base = null
 	_hide_preview()
 	if go_home and was != "bench":
-		rig.go(HOME_TARGET, HOME[0], HOME[1], HOME[2])
+		rig.go(home_view()[0], home_view()[1], HOME[1], HOME[2])
 		refresh_coach()
 		_changed()
 
@@ -1705,14 +1706,22 @@ func toggle_manual() -> void:
 
 # ------------------------------------------------------------------ camera
 
+## The bench view. A kit whose box stands beside the mat is framed a little wider and towards it.
+func home_view() -> Array:
+	if box != null and _box_home().origin.x > 1.0:
+		return [HOME_TARGET + Vector3(22.0 / KIT_SCALE, 0, 2.0), HOME[0] * 1.24]
+	return [HOME_TARGET, HOME[0]]
+
+
 func _home(smooth := true) -> void:
 	leave_mode(false)
 	_view_before = []
+	var view := home_view()
 	if smooth:
-		rig.go(HOME_TARGET, HOME[0], HOME[1], HOME[2])
+		rig.go(view[0], view[1], HOME[1], HOME[2])
 	else:
-		rig.target = HOME_TARGET
-		rig.distance = HOME[0]
+		rig.target = view[0]
+		rig.distance = view[1]
 		rig.yaw = HOME[1]
 		rig.pitch = HOME[2]
 
@@ -1775,12 +1784,12 @@ func input(event: InputEvent) -> bool:
 							_zoom_back = [rig.target, rig.distance]
 						if up:
 							rig.target = rig.target.lerp(focus_build.center(_held), 0.3)
-						rig.distance = clampf(rig.distance * (0.85 if up else 1.18), 4.0, 100.0)
+						rig.distance = clampf(rig.distance * (0.85 if up else 1.18), 4.0, ZOOM_MAX)
 						_keep_held_in_place()
 					elif _held != null:
 						_hold_h = clampf(_hold_h + (0.6 if up else -0.6), (FLOOR_Y + 0.2) if _held.kind == "box" else 0.6, 16.0)
 					else:
-						rig.distance = clampf(rig.distance * (0.9 if up else 1.1), 6.0, 100.0)
+						rig.distance = clampf(rig.distance * (0.9 if up else 1.1), 6.0, ZOOM_MAX)
 		return true
 	if event is InputEventMouseMotion:
 		if _turning and _held != null:
@@ -2502,22 +2511,66 @@ func _place(o: PhysObj, a: Array) -> void:
 	o.rest()
 
 
-## A bench saved with the small mat: the tray and nippers still on their old spots move to the new ones (with whatever lies
-## in the tray), since the old spots are now on the cutting mat. Everything else stays where the player left it.
-func _migrate_layout(objs: Dictionary) -> void:
-	for moved in [["tray", Vector2(-33, 8), TRAY_HOME], ["nippers", Vector2(-28, -9), Vector2(NIPPER_HOME.x, NIPPER_HOME.z)]]:
-		if not objs.has(moved[0]):
-			continue
-		var was := Vector2(objs[moved[0]][0], objs[moved[0]][2])
-		if was.distance_to(moved[1]) > 1.5:
-			continue
-		var by: Vector2 = (moved[2] as Vector2) - was
-		for uid in objs:
-			var a: Array = objs[uid]
-			var at := Vector2(a[0], a[2])
-			if uid == moved[0] or (moved[0] == "tray" and absf(at.x - was.x) < TRAY.x / 2.0 and absf(at.y - was.y) < TRAY.z / 2.0):
-				a[0] = at.x + by.x
-				a[2] = at.y + by.y
+## A bench saved at another kit scale. Bench units changed size, so loose things keep their place on the desk (positions
+## scale), the box, tray and nippers move to their new spots if they were still on the old ones, and whatever is in the box
+## or tray goes with it. Heights and the insides of assemblies are untouched.
+func _migrate_layout(d: Dictionary) -> void:
+	var f := float(d.get("kit_scale", 1.0)) / KIT_SCALE
+	var objs: Dictionary = d.get("objs", {})
+	var inside: Array = (d.get("stored", []) as Array) + (d.get("stowed", []) as Array)
+	var box_move := Transform3D.IDENTITY
+	var box_was := Vector3.INF
+	if objs.has("box"):
+		var old := Kit._xf_from(objs["box"])
+		box_was = old.origin
+		var now := old
+		if absf(old.origin.x) < 1.5 and old.origin.z > 8.0:
+			now = _box_home()
+		else:
+			now.origin = Vector3(old.origin.x * f, old.origin.y, old.origin.z * f)
+		box_move = now * old.affine_inverse()
+	var tray_was := Vector2.INF
+	var tray_by := Vector2.ZERO
+	if objs.has("tray"):
+		tray_was = Vector2(objs["tray"][0], objs["tray"][2])
+		var home := tray_was.distance_to(Vector2(-33, 8)) < 1.5 or tray_was.distance_to(Vector2(-49, 9)) < 1.5
+		tray_by = (TRAY_HOME if home else tray_was * f) - tray_was
+	var move := func(a: Array, uid: String, with_box: bool) -> void:
+		if uid == "box" or with_box or (uid != "tray" and uid in inside):
+			var xf := box_move * Kit._xf_from(a)
+			var q := xf.basis.get_rotation_quaternion()
+			var v := [xf.origin.x, xf.origin.y, xf.origin.z, q.x, q.y, q.z, q.w]
+			for i in 7:
+				a[i] = v[i]
+			return
+		var at := Vector2(a[0], a[2])
+		var to := at * f
+		if uid == "tray" or (absf(at.x - tray_was.x) < TRAY.x / 2.0 and absf(at.y - tray_was.y) < TRAY.z / 2.0):
+			to = at + tray_by
+		elif uid == "nippers" and (at.distance_to(Vector2(-28, -9)) < 1.5 or at.distance_to(Vector2(-47, -13)) < 1.5):
+			to = Vector2(NIPPER_HOME.x, NIPPER_HOME.z)
+		a[0] = to.x
+		a[2] = to.y
+	for uid in objs:
+		move.call(objs[uid], uid, false)
+	for rn in d.get("runners", {}):
+		move.call(d["runners"][rn], "r:" + String(rn), false)
+	for c in d.get("clusters", []):
+		move.call(c["xf"], "", bool(c.get("boxed", false)))
+
+
+## Where the box stands on a fresh bench: behind the mat if it is shallow enough, otherwise beside it (screen left), turned
+## lengthwise when that is needed to stay on the desk.
+func _box_home() -> Transform3D:
+	var z := MAT.end.y + 0.3 + box.box_d / 2.0
+	if z + box.box_d / 2.0 <= HALF_Z:
+		return Transform3D(Basis.IDENTITY, Vector3(0, FLOOR_Y, z))
+	var turned := box.box_w > HALF_X - MAT.end.x - 0.5
+	var across := box.box_d if turned else box.box_w
+	var deep := box.box_w if turned else box.box_d
+	var x := minf(MAT.end.x + 0.5 + across / 2.0, HALF_X - across / 2.0)
+	z = HALF_Z - deep / 2.0          # at the back, where the view is widest
+	return Transform3D(Basis(Vector3.UP, PI / 2.0 if turned else 0.0), Vector3(x, FLOOR_Y, z))
 
 
 func load_save() -> bool:
@@ -2533,8 +2586,8 @@ func load_save() -> bool:
 		_loading = false
 		return false
 	var objs: Dictionary = d.get("objs", {})
-	if not d.has("kit_scale"):
-		_migrate_layout(objs)
+	if not is_equal_approx(float(d.get("kit_scale", 1.0)), KIT_SCALE):
+		_migrate_layout(d)
 	box.lid_yaw = float(d.get("lid_yaw", 0.0))
 	box._lid.rotation.y = box.lid_yaw
 	if objs.has("box"):

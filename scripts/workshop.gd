@@ -221,6 +221,9 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	# props on the bench, off to the front-right of the mat
 	var px := (mat_rect.end.x + 18.0) if desk != Rect2() else (around.end.x + 5.0)         # workflow: tools sit beside the mat, on the desk
 	var pz := mat_rect.position.y + 4.0
+	if desk != Rect2():                # behind the mat: the sides hold the box and the tray
+		px = -52.0 / Workbench.KIT_SCALE
+		pz = 42.0 / Workbench.KIT_SCALE - 7.0
 	Props.spawn(self, "toolroll", Vector3(px + 0.5, 0.0, pz + 7.0), 6.0)
 	if spare_nippers:                  # the physical bench has its own working pair
 		Props.spawn(self, "nippers", Vector3(px, 0.02, pz + 2.0), 12.0)
@@ -230,7 +233,7 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	blob_shadow(self, Vector3(px + 6.0, 0.02, pz + 1.0), Vector2(4.4, 4.4))
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
 	# desk lamp
-	var lamp_at := Vector3((mat_rect.end.x + 22.0) if desk != Rect2() else (around.end.x + 4.0), 0.0, c.y + 14.0)
+	var lamp_at := Vector3(40.0, 0.0, 46.0) / Workbench.KIT_SCALE if desk != Rect2() else Vector3(around.end.x + 4.0, 0.0, c.y + 14.0)   # back corner
 	var lamp_asset := desk != Rect2() and ResourceLoader.exists(LAMP_ASSET)
 	var lamp_node: Node3D
 	if lamp_asset:

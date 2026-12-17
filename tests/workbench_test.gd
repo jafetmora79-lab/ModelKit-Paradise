@@ -43,6 +43,7 @@ func _run() -> void:
 	var kit: Kit = main.kit
 	wb.choose_finish("prepainted")
 	wb.take_lid()
+	var box_start: Vector3 = wb._objs["box"].global_position
 	wb.take_manual()
 	for i in wb.box.bag_state.size():
 		wb.take_bag(i)
@@ -51,7 +52,7 @@ func _run() -> void:
 			wb.box.take_runner(i, j, true)
 		await wait(1.0)
 	await wait(1.0)
-	check(wb._objs["box"].global_position.distance_to(Vector3(0, 0.07, 22.0)) < 6.0, "taking runners out leaves the box where it is (%s)" % wb._objs["box"].global_position)
+	check(wb._objs["box"].global_position.distance_to(box_start) < 1.0, "taking runners out leaves the box where it is (%s)" % wb._objs["box"].global_position)
 	var runners: int = wb._objs.values().filter(func(o): return o.kind == "runner").size()
 	check(runners == kit.runner_nodes.size(), "runners out %d of %d" % [runners, kit.runner_nodes.size()])
 
@@ -209,7 +210,8 @@ func _run() -> void:
 	for i in 200:
 		p = wb._guide_lid(p, p.lerp(start + Vector3(-40, 0, 0), 0.2), 1.0 / 60.0)
 		if absf(p.x - start.x) > 0.01 and p.y < bx_at.y + wb.box.box_h + wb._lid_mid():
-			side_low = side_low or absf(p.x - bx_at.x) < wb.box.lid_size().x
+			var in_box: Vector3 = (wb._objs["box"] as Node3D).global_transform.affine_inverse() * p           # the box may stand turned
+			side_low = side_low or (absf(in_box.x) < wb.box.lid_size().x and absf(in_box.z) < wb.box.lid_size().z)
 	check(not side_low and p.x < start.x - 10.0, "cover clears the walls before moving sideways")
 	up.global_position = Vector3(-24, 6, 14)
 	await wait(0.6)

@@ -481,3 +481,9 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 
 ## Ironjaw manufacturing test (not in the game)
 - 32-part cut of the new mecha lizard with pegs; report and pictures in `docs/ironjaw/`, scripts in `tools/ironjaw/`. Waiting for the owner's review before any integration.
+
+## Ironjaw Komodo added as the 10th kit (2026-12-17)
+- Owner approved the cuts. `tools/ironjaw/export_game.py` -> blueprint kit `ironjaw` ($800, 120 followers), 32 parts, 31 joints, 7 runners. Box art and bags generated.
+- Full detail (214k triangles, no decimation): web pck grows from about 67 MB to 88 MB. A lighter source model would fix that.
+- Tests: smoke wolf/rhino/ironjaw, connector_test, verified_graph_test, ui_test, finish_test (ironjaw) PASS. play_test, pair_input_test and bag_input_test FAIL for ironjaw and also for wolf/lobster (old failures).
+- Local web build loads the kit with no console errors up to the box; opening, cutting and assembling by mouse NOT verified. README now links the live game.

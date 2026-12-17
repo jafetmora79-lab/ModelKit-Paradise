@@ -1,5 +1,7 @@
 # ModelKit Paradise (working title: Kit Builder)
 
+## [Play the game in your browser](https://jafetmora79-lab.github.io/ModelKit-Paradise/)
+
 Buy a model kit, build it from the sprue, paint it, shoot it in the photo studio, post it, gain followers, buy the next kit.
 Godot 4.5 (GDScript), web build. Models: Meshy AI + Blender.
 

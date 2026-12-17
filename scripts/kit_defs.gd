@@ -2,7 +2,7 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster"]
+const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw"]
 static var selected := ""
 
 
@@ -12,7 +12,7 @@ static var _pdata := {}
 static func pipeline_data(id: String) -> Dictionary:
 	if not _pdata.has(id):
 		_pdata[id] = JSON.parse_string({"rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
-			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT, "ironjaw": IronjawKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 		PartMerge.apply(id, _pdata[id])
 		VerifiedGraph.apply(id, _pdata[id])
 	return _pdata[id]
@@ -50,6 +50,10 @@ static func lobster_module(n: String) -> String:
 	return _pipeline_module("lobster", n)
 
 
+static func ironjaw_module(n: String) -> String:
+	return _pipeline_module("ironjaw", n)
+
+
 static func _pipeline_module(id: String, n: String) -> String:
 	var m: String = pipeline_data(id)["modules"].get(n, "Chassis")
 	return "Body" if m == "Chassis" else m
@@ -71,6 +75,7 @@ static func get_def(id: String) -> Dictionary:
 			"panther": ["Nightprowl Panther", 500, 65, "stealth panther with a top mount", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.0],
 			"bull": ["Ironhorn Bull", 600, 80, "heavy charging bull", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.2],
 			"lobster": ["Tidebreaker Lobster", 700, 100, "six legs, crusher claws and a fan tail", "Chassis", ["Leg_"], "Pincer", ["Tail"], 2.6],
+			"ironjaw": ["Ironjaw Komodo", 800, 120, "armoured komodo dragon with a cockpit and segmented tail", "Chassis", ["Leg_"], "Head", ["Tail"], 2.4],
 		}[id]
 		return {
 			"id": id, "price": meta[1], "need_followers": meta[2],

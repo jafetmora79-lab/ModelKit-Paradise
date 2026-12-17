@@ -21,7 +21,7 @@ textarea{width:100%;height:70px;background:#14171c;color:#9fb0c8;border:1px soli
 <div id="side">
 <h1>Kit Region Painter</h1><div class="hint">Paint which part each face belongs to, then export. Claude cuts the model along your regions.</div>
 <h2>1 · Model</h2>
-<div class="row"><button id="mRhino">Rhino</button><button id="mWolf">Wolf</button><button id="mLobster">Lobster</button><button id="mScorpion">Scorpion</button><button id="mFile">Open GLB…</button><input id="file" type="file" accept=".glb" hidden></div>
+<div class="row"><button id="mRhino">Rhino</button><button id="mWolf">Wolf</button><button id="mLobster">Lobster</button><button id="mScorpion">Scorpion</button><button id="mCheetah">Cheetah</button><button id="mFile">Open GLB…</button><input id="file" type="file" accept=".glb" hidden></div>
 <h2>2 · Groups (parts)</h2>
 <div id="groups"></div>
 <div class="row"><input id="newName" type="text" placeholder="new part name, e.g. Lower jaw" style="flex:1"><button id="addG">Add</button></div>
@@ -71,6 +71,7 @@ $('mRhino').onclick=async()=>open(await loadB64('rhino.glb.b64.txt'),'rhino');
 $('mWolf').onclick=async()=>open(await loadB64('wolf.glb.b64.txt'),'wolf');
 $('mLobster').onclick=async()=>open(await loadB64('lobster.glb.b64.txt'),'lobster');
 $('mScorpion').onclick=async()=>open(await loadB64('scorpion.glb.b64.txt'),'scorpion');
+$('mCheetah').onclick=async()=>open(await loadB64('cheetah.glb.b64.txt'),'cheetah');
 $('mFile').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];if(f)open(await f.arrayBuffer(),f.name.replace(/\.glb$/i,''))};
 

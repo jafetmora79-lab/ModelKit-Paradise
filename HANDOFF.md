@@ -463,3 +463,6 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - PASS: smoke wolf/rhino/scorpion, connector (31 joints), verified_graph, assembled bounds = model.
 - `play_test -- scorpion` FAILS ("snip failed: Chassis_Body"), identically on the previous commit dcfd937: not investigated, so scorpion cutting is unverified.
 - Not checked in game: cutting legs, pair assembly, peg fit; old saves with a scorpion in progress (reset it). `blueprint_export.py` would overwrite this with one-piece legs: do not re-run it for scorpion.
+
+## Region Painter: Cheetah button added
+- Owner is painting cheetah legs next. Cheetah is a legacy-pipeline kit (119 shells, one large 5611-face shell), so `paint_install.py` (scorpion only) needs a cheetah version and legs fused to the body will need real cuts.

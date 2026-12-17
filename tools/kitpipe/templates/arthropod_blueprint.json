@@ -37,15 +37,11 @@
  },
  "limbs": {
   "leg": {
-   "cuts": [
-    0.34,
-    0.67
-   ],
+   "cuts": [],
    "names": [
-    "Hip",
-    "Thigh",
-    "Foot"
-   ]
+    "Leg"
+   ],
+   "note": "owner decision: each walking leg is ONE solid piece (was Hip/Thigh/Foot with cuts 0.34/0.67)"
   },
   "claw": {
    "cuts": [

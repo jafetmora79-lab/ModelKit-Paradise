@@ -18,7 +18,7 @@ func _run() -> void:
 	kit.setup(load(def["assembled"]), load(def["flat"]), Vector3(9, 0.2, 4))
 	var total := kit.total()
 	print("parts loaded: ", total)
-	if total < 20:
+	if total < 12:
 		printerr("FAIL: expected ~200 parts"); ok = false
 
 	# every part starts away from its target
@@ -41,6 +41,8 @@ func _run() -> void:
 		if not names.has(want):
 			printerr("FAIL: missing module " + want); ok = false
 
+	var done_mod := [""]
+	kit.module_completed.connect(func(n): done_mod[0] = n)
 	# a part dropped far away must NOT snap, one dropped close to its pad spot must
 	var legs := kit.modules.filter(func(m): return m.name == "Front Leg L" or m.name == "Leg 1 L")
 	var leg := legs[0] as Kit.Mod
@@ -55,8 +57,6 @@ func _run() -> void:
 		printerr("FAIL: placed_count should be 1"); ok = false
 
 	# finishing a leg's parts turns it into a carryable unit (not yet attached)
-	var done_mod := [""]
-	kit.module_completed.connect(func(n): done_mod[0] = n)
 	for k in leg.part_names:
 		if not kit.placed[k]:
 			kit._place(k, false)

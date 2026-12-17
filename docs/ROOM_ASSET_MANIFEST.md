@@ -62,17 +62,17 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | matte graphite, emissive diffuser named 'LED' |
 | Instances | 1 |
 
-## `paint_desk` - Painting and customization desk
+## `paint_desk` - Painting workstation with hutch
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 150 x 70 x 76 |
+| Size W x D x H (cm) | 190 x 80.42 x 181 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Second work surface. Flat top, clamp-friendly front edge. |
+| Function | Top at 76 cm; upper shelf underside 82 cm above it, so the booth fits under. |
 | Collision | none |
-| Independently movable parts | optional drawers |
+| Independently movable parts | Drawer_L1..L4, Drawer_R1..R4 |
 | Used in the room | Painting station, back-left |
-| Materials | light laminate + graphite frame |
+| Materials | satin white top, graphite frame, perforated rear panel |
 | Instances | 1 |
 
 ## `spray_booth` - Compact airbrush spray booth with extraction fan and LED
@@ -88,31 +88,31 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | graphite plastic, tempered-glass side panel named 'Glass', emissive strip named 'LED' |
 | Instances | 1 |
 
-## `paint_rack` - Wall-mounted acrylic paint bottle rack (3 tiers)
+## `paint_rack` - Tiered paint rack, 45 recesses
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 90 x 10 x 60 |
+| Size W x D x H (cm) | 54.6 x 32.92 x 36.5 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Shows paint colours; bottles are separate meshes named Bottle_01..N so they can be coloured. |
+| Function | BottleSlot_01..45; three bottles per owned kit in its texture colours. |
 | Collision | none |
-| Independently movable parts | Bottle_01..N |
-| Used in the room | Wall above the paint desk |
-| Materials | clear acrylic / graphite brackets |
+| Independently movable parts | Bottle_01..45 (added by the game) |
+| Used in the room | On the paint desk |
+| Materials | graphite, satin silver trays, rubber feet |
 | Instances | 1 |
 
-## `display_cabinet` - Tempered-glass display cabinet with LED shelves
+## `display_cabinet` - Glass display cabinet, 6 x 6 compartments
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 90 x 40 x 200 |
+| Size W x D x H (cm) | 130 x 30.2 x 150 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Shows completed models. Needs shelf surfaces: add Marker3D children ModelSlot_1..N at the centre of each shelf surface (cm, Y up); the game falls back to evenly spaced slots if missing. Glass must be separate meshes with material name 'Glass'. |
+| Function | ModelSlot_01..36 (01 top left); each finished, photographed kit stands in the compartment of its kit number. CompartmentLight_01..36 are added in Godot, off. |
 | Collision | Shelf surfaces get thin colliders at each ModelSlot (built in code). Frame needs none. |
-| Independently movable parts | Door_L, Door_R (optional hinge animation) |
+| Independently movable parts | Door_L, Door_R (hinged on the outer edges) |
 | Used in the room | Collection area on the back wall, right (two instances; a larger cabinet is a career unlock) |
-| Materials | graphite metal frame, glass named 'Glass', emissive LED strips named 'LED' |
-| Instances | 2 |
+| Materials | graphite aluminium, clear glass, satin silver shelves |
+| Instances | 1 |
 
 ## `kit_shelf` - Open steel shelving unit for unopened kits (5 levels)
 
@@ -127,17 +127,17 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | powder-coated graphite uprights, light grey shelves, thin LED edge named 'LED' optional |
 | Instances | 1 |
 
-## `photo_table` - Photography table
+## `photo_table` - Product photography table with backdrop sweep
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 120 x 70 x 76 |
+| Size W x D x H (cm) | 130 x 71.42 x 152 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Stands under the light tent. |
+| Function | Decor station; photos are still taken by the Studio screen with its own backdrops. |
 | Collision | none |
-| Independently movable parts | none |
+| Independently movable parts | Backdrop (own mesh and material) |
 | Used in the room | Photography station, front-right |
-| Materials | white laminate top, graphite legs |
+| Materials | satin white top, graphite frame |
 | Instances | 1 |
 
 ## `light_tent` - Foldable photo light tent (white diffusion cube, open front)
@@ -218,17 +218,17 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | graphite case, glass named 'Glass' |
 | Instances | 1 |
 
-## `keyboard_mouse` - Keyboard (placeholder)
+## `keyboard_mouse` - Mechanical keyboard, full-size ANSI
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 45 x 15 x 3 |
+| Size W x D x H (cm) | 46.2 x 16.4 x 4.5 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Decor. The mouse has its own slot. |
+| Function | Decor. Built in tools/room/build_furniture.py with a drawn legend atlas. |
 | Collision | none |
 | Independently movable parts | none |
 | Used in the room | In front of the monitor |
-| Materials | matte black |
+| Materials | graphite case, silver and dark keycaps, cyan paint |
 | Instances | 1 |
 
 ## `window` - Large modern window (thin black frame, single mullion)

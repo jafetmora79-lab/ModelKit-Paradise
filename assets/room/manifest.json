@@ -75,18 +75,18 @@
   },
   {
    "id": "paint_desk",
-   "name": "Painting and customization desk",
+   "name": "Painting workstation with hutch",
    "size": [
-    150,
-    70,
-    76
+    190,
+    80.42,
+    181
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Second work surface. Flat top, clamp-friendly front edge.",
+   "function": "Top at 76 cm; upper shelf underside 82 cm above it, so the booth fits under.",
    "collision": "none",
-   "movable": "optional drawers",
+   "movable": "Drawer_L1..L4, Drawer_R1..R4",
    "used_in": "Painting station, back-left",
-   "materials": "light laminate + graphite frame",
+   "materials": "satin white top, graphite frame, perforated rear panel",
    "instances": 1,
    "enabled": true
   },
@@ -109,36 +109,36 @@
   },
   {
    "id": "paint_rack",
-   "name": "Wall-mounted acrylic paint bottle rack (3 tiers)",
+   "name": "Tiered paint rack, 45 recesses",
    "size": [
-    90,
-    10,
-    60
+    54.6,
+    32.92,
+    36.5
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Shows paint colours; bottles are separate meshes named Bottle_01..N so they can be coloured.",
+   "function": "BottleSlot_01..45; three bottles per owned kit in its texture colours.",
    "collision": "none",
-   "movable": "Bottle_01..N",
-   "used_in": "Wall above the paint desk",
-   "materials": "clear acrylic / graphite brackets",
+   "movable": "Bottle_01..45 (added by the game)",
+   "used_in": "On the paint desk",
+   "materials": "graphite, satin silver trays, rubber feet",
    "instances": 1,
    "enabled": true
   },
   {
    "id": "display_cabinet",
-   "name": "Tempered-glass display cabinet with LED shelves",
+   "name": "Glass display cabinet, 6 x 6 compartments",
    "size": [
-    90,
-    40,
-    200
+    130,
+    30.2,
+    150
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Shows completed models. Needs shelf surfaces: add Marker3D children ModelSlot_1..N at the centre of each shelf surface (cm, Y up); the game falls back to evenly spaced slots if missing. Glass must be separate meshes with material name 'Glass'.",
+   "function": "ModelSlot_01..36 (01 top left); each finished, photographed kit stands in the compartment of its kit number. CompartmentLight_01..36 are added in Godot, off.",
    "collision": "Shelf surfaces get thin colliders at each ModelSlot (built in code). Frame needs none.",
-   "movable": "Door_L, Door_R (optional hinge animation)",
+   "movable": "Door_L, Door_R (hinged on the outer edges)",
    "used_in": "Collection area on the back wall, right (two instances; a larger cabinet is a career unlock)",
-   "materials": "graphite metal frame, glass named 'Glass', emissive LED strips named 'LED'",
-   "instances": 2,
+   "materials": "graphite aluminium, clear glass, satin silver shelves",
+   "instances": 1,
    "enabled": true
   },
   {
@@ -160,18 +160,18 @@
   },
   {
    "id": "photo_table",
-   "name": "Photography table",
+   "name": "Product photography table with backdrop sweep",
    "size": [
-    120,
-    70,
-    76
+    130,
+    71.42,
+    152
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Stands under the light tent.",
+   "function": "Decor station; photos are still taken by the Studio screen with its own backdrops.",
    "collision": "none",
-   "movable": "none",
+   "movable": "Backdrop (own mesh and material)",
    "used_in": "Photography station, front-right",
-   "materials": "white laminate top, graphite legs",
+   "materials": "satin white top, graphite frame",
    "instances": 1,
    "enabled": true
   },
@@ -190,7 +190,7 @@
    "used_in": "On the photo table",
    "materials": "translucent white fabric (alpha), thin aluminium frame",
    "instances": 1,
-   "enabled": true
+   "enabled": false
   },
   {
    "id": "softbox_light",
@@ -279,18 +279,18 @@
   },
   {
    "id": "keyboard_mouse",
-   "name": "Keyboard (placeholder)",
+   "name": "Mechanical keyboard, full-size ANSI",
    "size": [
-    45,
-    15,
-    3
+    46.2,
+    16.4,
+    4.5
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Decor. The mouse has its own slot.",
+   "function": "Decor. Built in tools/room/build_furniture.py with a drawn legend atlas.",
    "collision": "none",
    "movable": "none",
    "used_in": "In front of the monitor",
-   "materials": "matte black",
+   "materials": "graphite case, silver and dark keycaps, cyan paint",
    "instances": 1,
    "enabled": true
   },

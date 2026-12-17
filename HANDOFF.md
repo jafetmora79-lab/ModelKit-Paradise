@@ -547,6 +547,14 @@ in number order, never resized; rounded thick frame, thinner rails, a branch bar
 size), lettered tag above the frame, numbered tab under each part showing only the number. One colour per runner (no
 multicolour sections yet). `assets/bags/*.res` were rebaked. A save made before this has the old gate layout.
 
+## Room assets, batch 03
+
+Added: glass display cabinet (36 compartments), painting desk with hutch, 45-bottle paint rack, photo table with backdrop,
+ANSI keyboard (see `docs/HOBBY_ROOM.md`). The light tent placeholder is off. Test: `tests/furniture_test.gd`.
+
+Open points: no in-game control for the cabinet doors and lights; the computer desk, window, task bar, softboxes and rug
+are still placeholders; photos still use the Studio screen's backdrops, not the room's photo table.
+
 ## Room assets, batch 02
 
 Added: PC tower, curved monitor, four-level kit shelf, mobile tool cabinet, mouse (`tools/room/prep2.py`,
@@ -564,4 +572,3 @@ monitor's `Screen` surface, keyboard model (still a placeholder).
 - `work/` now has a local `.gdignore` (scratch models were being packed into local exports).
 - Checked: smoke wolf/rhino/rex, workbench_test wolf/rex, ui_test, room_test, finish_test wolf, verified_graph_test, local web export, desktop screenshots. Not checked: hand play, phone.
 - Open: desktop surface stays grey laminate (reference shows satin white) - owner's call. The other 14 slots are placeholders.
-

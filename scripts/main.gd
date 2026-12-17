@@ -373,6 +373,8 @@ func _fit_desk_to_room(bench: Workshop) -> void:
 	_floor_mat.uv1_scale = Vector3(desk.x / 24.0, desk.y / 24.0, 1)
 	_floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	bench.visibility_changed.connect(func(): pm.size = desk if bench.visible else Vector2(120, 120))
+	bench.room.populate(economy.owned, economy.posts)
+	bench.visibility_changed.connect(func(): if bench.visible: bench.room.populate(economy.owned, economy.posts))
 	bench.room.apply_preset(bench.room.preset, _env, bench.fill_light, bench.lamp_spot)
 
 

@@ -57,3 +57,24 @@ Each kit box (largest 33.6 x 23.1 cm) fits a shelf position long side front-to-b
 The spray booth has a Godot `OmniLight3D` (`BoothLight`) in its chamber. The room has no separate painting
 camera or painting coordinates (painting happens on the bench), so none were changed.
 Not done: nothing fills the shelf yet, drawers have no interiors or interaction, the screen shows nothing.
+
+## Hand modelled furniture, batch 03
+
+`tools/room/build_furniture.py` builds these (Blender 5.2, units in cm, shared palette, no textures except the keycap legends):
+
+    python -I tools/room/keyboard_legends.py source/room/keyboard_legends.png
+    blender -b --factory-startup -P tools/room/build_furniture.py -- assets/room source/room/keyboard_legends.png
+
+| Asset | W x D x H (cm) | Tris | Notes |
+|---|---|---|---|
+| display_cabinet | 130 x 30 x 150 | 4.3k | `ModelSlot_01..36`, cells 19.8 x 21.4; `Door_L`, `Door_R` |
+| paint_desk | 190 x 80 x 181 | 18k | top at 76; shelf underside 82 above it; `Drawer_L1..R4` |
+| paint_rack | 55 x 33 x 37 | 9.7k | `BottleSlot_01..45`, real recesses 4.2 across (bottle 3.8) |
+| photo_table | 130 x 71 x 152 | 5.0k | `Backdrop` is its own mesh and material |
+| keyboard_mouse | 46 x 16 x 4.5 | 5.7k | 104-key ANSI, legends in an atlas |
+
+`HobbyRoom.populate(owned, posts)` (called from `main.gd`): a photographed (posted) kit's finished model stands in the
+compartment of its kit number; every owned kit adds three bottles in colours sampled from its texture. Nothing new is saved.
+`set_door(name, open)` and `set_compartment_light(n, on)` exist; no button calls them yet. Lights start off.
+The keyboard was first generated in Meshy (15 credits, `source/meshy/room/keyboard.glb`); its legends were unreadable
+and the case jagged, so the game uses the Blender model.

@@ -50,3 +50,10 @@ Rex Havoc, Ironcrest, Riftspine, Shatterback and Hellhorn: five mechanical dinos
 `pc_tower`, `monitor`, `kit_shelf`, `tool_cabinet`, `mouse` in `assets/room/`: generated with Meshy
 (image-to-3D, `meshy-t2.5` + `meshy-n1`) from reference images supplied by the project owner, then cleaned
 in Blender (`tools/room/prep2.py`). Original designs, no third-party IP.
+
+## Room furniture, batch 03
+
+`display_cabinet`, `paint_desk`, `paint_rack`, `photo_table`, `keyboard_mouse` in `assets/room/`: modelled by script in
+Blender (`tools/room/build_furniture.py`) from reference images supplied by the project owner. Keycap legends are drawn
+with the system Arial Bold font into `source/room/keyboard_legends.png`. A Meshy keyboard draft is kept in
+`source/meshy/room/keyboard.glb` and not used in the game. Original designs, no third-party IP.

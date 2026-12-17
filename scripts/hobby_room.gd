@@ -47,6 +47,7 @@ var _glass: StandardMaterial3D
 var _accent_lights: Array[OmniLight3D] = []
 var _task: SpotLight3D
 var _mats := {}
+var _colours := {}
 
 
 ## Build the whole room.
@@ -199,6 +200,10 @@ func _slot(id: String, pos: Vector3, yaw: float, builder: Callable) -> Node3D:
 	return root
 
 
+func from_asset_path(id: String) -> bool:
+	return ResourceLoader.exists("res://assets/room/%s.glb" % id)
+
+
 ## Scale a supplied asset uniformly to fit the slot, bottom centre on the origin.
 func _fit(n: Node3D, size: Vector3) -> void:
 	var bb := AABB()
@@ -249,7 +254,10 @@ func _surface_colliders(root: Node3D) -> void:
 	for m in marks:
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
-		sh.size = Vector3(30.0, 1.0, 60.0 if String((m as Node).name).begins_with("KitSlot_") else 30.0)
+		if root.name == "display_cabinet" and from_asset_path("display_cabinet"):
+			sh.size = Vector3(19.5, 1.0, 20.0)                                       # one compartment each
+		else:
+			sh.size = Vector3(30.0, 1.0, 60.0 if String((m as Node).name).begins_with("KitSlot_") else 30.0)
 		cs.shape = sh
 		cs.position = (m as Node3D).position - Vector3(0, 0.5, 0)
 		body.add_child(cs)
@@ -302,7 +310,7 @@ func _stations() -> void:
 	_slot("led_task_bar", Vector3(0, CEIL - 5.0, 0), 0.0, _ph_task_bar)
 	_slot("window", Vector3(0, 14.0, Z1 - 4.0), 180.0, _ph_window)
 	# Painting and customization station (back left)
-	_slot("paint_desk", Vector3(-250, FLOOR, 55), 180.0, _ph_desk.bind(false))
+	_slot("paint_desk", Vector3(-235, FLOOR, 55), 180.0, _ph_desk.bind(false))
 	var booth := _slot("spray_booth", Vector3(-285, 0.0, 56), 180.0, _ph_booth)
 	if booth != null and from_asset["spray_booth"]:
 		var lamp := OmniLight3D.new()              # the booth's chamber light (Godot, never baked into the model)
@@ -312,19 +320,19 @@ func _stations() -> void:
 		lamp.light_energy = 0.55
 		lamp.light_color = Color(0.97, 0.98, 1.0)
 		booth.add_child(lamp)
-	_slot("paint_rack", Vector3(-215, 24.0, Z1 - 6.0), 180.0, _ph_paint_rack)
+	_slot("paint_rack", Vector3(-180, 0.0, 62), 180.0, _ph_paint_rack)      # stands on the paint desk, beside the booth
 	# Model collection and display area (back right)
-	_slot("display_cabinet", Vector3(185, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
-	_slot("display_cabinet", Vector3(285, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
+	_slot("display_cabinet", Vector3(240, FLOOR, Z1 - 16.0), 180.0, _ph_cabinet)
+	_compartment_lights()
 	# Unopened model kit storage (right wall)
 	_slot("kit_shelf", Vector3(X1 - 40.0, FLOOR, -70), -90.0, _ph_kit_shelf)
 	# the mobile tool cabinet, beside the main bench
-	_slot("tool_cabinet", Vector3(178, FLOOR, -4), 180.0, _ph_cabinet_cart)
+	_slot("tool_cabinet", Vector3(178, FLOOR, -42), 180.0, _ph_cabinet_cart)
 	# Photography station (front right)
-	_slot("photo_table", Vector3(225, FLOOR, -235), 180.0, _ph_desk.bind(false))
-	_slot("light_tent", Vector3(225, 0.0, -235), 180.0, _ph_tent)
-	_slot("softbox_light", Vector3(150, FLOOR, -235), 90.0, _ph_softbox)
-	_slot("softbox_light", Vector3(300, FLOOR, -235), -90.0, _ph_softbox)
+	_slot("photo_table", Vector3(225, FLOOR, -214), 180.0, _ph_desk.bind(false))
+	_slot("light_tent", Vector3(225, 0.0, -214), 180.0, _ph_tent)
+	_slot("softbox_light", Vector3(150, FLOOR, -214), 90.0, _ph_softbox)
+	_slot("softbox_light", Vector3(300, FLOOR, -214), -90.0, _ph_softbox)
 	_slot("tripod_camera", Vector3(225, FLOOR, -291), 0.0, _ph_tripod)
 	# Computer and community station (left wall, front half)
 	_slot("computer_desk", Vector3(X0 + 40.0, FLOOR, -150), 90.0, _ph_desk.bind(false))
@@ -589,6 +597,146 @@ func set_accent(c: Color, save := true) -> void:
 		o.light_color = c
 	if save:
 		save_settings()
+
+
+# ------------------------------------------------------------------ cabinet doors and lights, collection, paints
+
+## Swing one glass door ("Door_L" or "Door_R") of the display cabinet. Nothing in the game calls this yet.
+func set_door(door: String, open: bool, seconds := 0.6) -> void:
+	for d in movables("display_cabinet"):
+		if String((d as Node).name) == door:
+			var a := (-100.0 if door == "Door_L" else 100.0) if open else 0.0
+			create_tween().tween_property(d, "rotation_degrees:y", a, seconds)
+
+
+## One small lamp per compartment (CompartmentLight_01..36), built dark: emissive strip and light only while switched on.
+func _compartment_lights() -> void:
+	for m in display_slots():
+		var strip := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(12.0, 0.4, 1.0)
+		strip.mesh = b
+		strip.name = "CompartmentLight_" + String((m as Node).name).get_slice("_", 1)
+		strip.material_override = _mat(Color(0.62, 0.64, 0.68), 0.5)
+		strip.position = (m as Node3D).position + Vector3(0, 21.0, 6.0)
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(m as Node3D).get_parent().add_child(strip)
+
+
+func set_compartment_light(number: int, on: bool) -> void:
+	if not placed.has("display_cabinet"):
+		return
+	var strip := placed["display_cabinet"].find_child("CompartmentLight_%02d" % number, true, false) as MeshInstance3D
+	if strip == null:
+		return
+	strip.material_override = _led_white if on else _mat(Color(0.62, 0.64, 0.68), 0.5)
+	var lamp := strip.get_node_or_null("Lamp") as OmniLight3D
+	if on and lamp == null:
+		lamp = OmniLight3D.new()
+		lamp.name = "Lamp"
+		lamp.position = Vector3(0, -2.0, 0)
+		lamp.omni_range = 22.0
+		lamp.light_energy = 0.5
+		strip.add_child(lamp)
+	elif not on and lamp != null:
+		lamp.free()
+
+
+## Fill the cabinet and the paint rack from what the save already records. A kit's finished model stands in the compartment with
+## its kit number once it has been photographed and posted; each owned kit puts three bottles, in its own colours, on the rack.
+func populate(owned: Array, posts: Array) -> void:
+	var built := {}
+	for p in posts:
+		built[String((p as Dictionary).get("kit", ""))] = true
+	var slots := display_slots()
+	for m in slots:
+		for c in (m as Node3D).get_children():
+			c.free()
+	for i in KitDefs.IDS.size():
+		var id: String = KitDefs.IDS[i]
+		if built.has(id) and i < slots.size():
+			_stand_model(slots[i] as Node3D, id)
+	if not placed.has("paint_rack"):
+		return
+	var rack := placed["paint_rack"] as Node3D
+	var marks := rack.find_children("BottleSlot_*", "Node3D", true, false)
+	for c in rack.find_children("Bottle_*", "Node3D", true, false):
+		c.free()
+	for i in KitDefs.IDS.size():
+		var id: String = KitDefs.IDS[i]
+		if not owned.has(id):
+			continue
+		var cols := _kit_colours(id)
+		for j in cols.size():
+			var n := i * 3 + j
+			if n < marks.size():
+				_bottle(marks[n] as Node3D, n + 1, cols[j])
+
+
+func _bottle(mark: Node3D, number: int, col: Color) -> void:
+	var b := Node3D.new()
+	b.name = "Bottle_%02d" % number
+	b.position = mark.position
+	mark.get_parent().add_child(b)
+	_cy(b, 1.9, 5.2, Vector3(0, 2.6, 0), _mat(col, 0.35), 16)
+	_cy(b, 1.2, 1.8, Vector3(0, 6.1, 0), _mat(Color(0.10, 0.10, 0.11), 0.5), 14)
+
+
+## The three colours that cover most of a kit's texture and differ from each other.
+func _kit_colours(id: String) -> Array:
+	if _colours.has(id):
+		return _colours[id]
+	var out := []
+	var tex := load("res://assets/kits/%s/%s_albedo.png" % [id, id]) as Texture2D
+	if tex != null:
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(64, 64, Image.INTERPOLATE_BILINEAR)
+		var count := {}
+		for y in 64:
+			for x in 64:
+				var c := img.get_pixel(x, y)
+				if c.v < 0.08:
+					continue
+				var key := Vector3i(int(c.r * 7.0), int(c.g * 7.0), int(c.b * 7.0))
+				count[key] = count.get(key, 0.0) + 0.15 + c.s * c.s * 3.0          # accent colours count for more than grey plastic
+		var keys := count.keys()
+		keys.sort_custom(func(a, b): return count[a] > count[b])
+		for k in keys:
+			var c := Color((k.x + 0.5) / 7.0, (k.y + 0.5) / 7.0, (k.z + 0.5) / 7.0).clamp()
+			if out.all(func(o): return absf(o.r - c.r) + absf(o.g - c.g) + absf(o.b - c.b) > 0.3):
+				out.append(c)
+			if out.size() == 3:
+				break
+	_colours[id] = out
+	return out
+
+
+## A finished kit, as modelled (never scaled or simplified), turned a little and standing on the compartment floor.
+func _stand_model(mark: Node3D, id: String) -> void:
+	var ps := load("res://assets/kits/%s/%s_blockout.glb" % [id, id]) as PackedScene
+	if ps == null:
+		return
+	var holder := Node3D.new()
+	holder.name = "Model_" + id
+	mark.add_child(holder)
+	var model := ps.instantiate() as Node3D
+	holder.add_child(model)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/kits/%s/%s_albedo.png" % [id, id])
+	mat.roughness = 0.85
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bb := AABB()
+	var first := true
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.material_override = mat
+		var a: AABB = holder.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		bb = a if first else bb.merge(a)
+		first = false
+	model.position -= Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
+	holder.rotation_degrees.y = 25.0
 
 
 ## Free positions for completed models in the display cabinets (ModelSlot markers), for the collection phase.

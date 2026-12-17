@@ -478,3 +478,6 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - `tools/kitpipe/paint_install_cheetah.py <out dir of paint_parts.py>` (run once, on the legacy cheetah). Kit is now 32 parts, 31 joints; new parts `Head_Upper_Jaw`, `Head_Lower_Jaw`, `Head_Cabin`, `Chassis_Front`, `Chassis_Rear`. Painted faces were removed from the old parts, near-empty leftovers folded into neighbours, orphaned parts re-hung on what they touch (surface fit). `PartMerge.MAP` is now empty. Bags re-baked. Picture: `docs/cheetah/installed.png`.
 - Tests: smoke wolf/rhino/cheetah PASS, connector_test cheetah PASS. `play_test -- cheetah` FAILS on snipping some parts, as it also did before this change (same as scorpion; not investigated).
 - Not checked: in the browser / real mouse, peg fit, `tests/lab.gd` comparison (compared with Blender renders), `workflow_kits_test.gd` (file not in repo). Old in-progress cheetah saves may need a restart. `Head_Group_04` / `Head_Block_01` are really shoulder armour.
+
+## Ironjaw manufacturing test (not in the game)
+- 32-part cut of the new mecha lizard with pegs; report and pictures in `docs/ironjaw/`, scripts in `tools/ironjaw/`. Waiting for the owner's review before any integration.

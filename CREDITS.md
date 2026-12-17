@@ -35,3 +35,6 @@ Original work made for this project: `assets/props/*.glb` (tools/blender/props.p
 
 ## Audio
 All sound effects and the room tone are generated procedurally at run time by this project's code (no third-party audio). No music files are included yet; any track added to `assets/audio/music/` must be listed here with author, source and licence.
+
+## Ironjaw test (Meshy-derived, not in the game)
+`source/meshy/ironjaw.glb`: owner's Meshy "Mecha Lizard" image-to-3D model. Check Meshy's plan terms (commercial use) before release.

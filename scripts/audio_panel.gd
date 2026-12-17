@@ -4,6 +4,7 @@ extends PanelContainer
 ## Opening it ducks the music (AudioManager.set_menu_open).
 
 var am: AudioManager
+var duck := true            # false when embedded in a menu that already ducks the music
 var _title: Label
 var _sliders := {}
 
@@ -90,5 +91,6 @@ func _refresh() -> void:
 
 func toggle() -> void:
 	visible = not visible
-	am.set_menu_open(visible)
+	if duck:
+		am.set_menu_open(visible)
 	_refresh()

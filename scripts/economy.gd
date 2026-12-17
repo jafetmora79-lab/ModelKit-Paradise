@@ -99,6 +99,39 @@ func tick(delta: float) -> bool:
 	return changed
 
 
+## Builder reputation and rank. PROVISIONAL (phase 10 owns the real career rules): reputation grows with finished kits and followers.
+const RANKS := [[0, "Beginner"], [30, "Hobbyist"], [100, "Experienced Builder"], [250, "Collector"], [600, "Master Builder"]]
+
+
+func reputation() -> int:
+	return kits_built * 10 + followers / 5
+
+
+func rank_name() -> String:
+	var name: String = RANKS[0][1]
+	for r in RANKS:
+		if reputation() >= int(r[0]):
+			name = r[1]
+	return name
+
+
+## Erase all progress (title screen "New game", after a confirmation).
+func reset_all() -> void:
+	money = 100
+	followers = 0
+	kits_built = 0
+	owned = ["wolf"]
+	posts = []
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	for id in KitDefs.IDS:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://build_%s.json" % id))
+	_dirty = false
+
+
+static func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
 func has_kit(id: String) -> bool:
 	return owned.has(id)
 

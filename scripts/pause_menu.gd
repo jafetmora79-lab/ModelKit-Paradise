@@ -1,0 +1,142 @@
+class_name PauseMenu
+extends CanvasLayer
+## Pause menu: pauses the tree, offers Resume, Sound settings, Kit shop, Start over (with confirmation) and Title screen.
+## Esc closes it. Built on the shared UiStyle theme.
+
+signal resumed
+signal kit_shop
+signal start_over
+signal title
+
+var _root: Control
+var _sound: AudioPanel
+var _confirm: Control
+var open := false
+
+
+static func make() -> PauseMenu:
+	var p := PauseMenu.new()
+	return p
+
+
+func _ready() -> void:      # built once in the tree (the audio manager needs it)
+	_build()
+
+
+func _build() -> void:
+	layer = 20
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.theme = UiStyle.make_theme()
+	_root.visible = false
+	add_child(_root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.04, 0.06, 0.05, 0.62)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(dim)
+	var pc := PanelContainer.new()
+	pc.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pc.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_root.add_child(pc)
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(260, 0)
+	v.add_theme_constant_override("separation", 8)
+	pc.add_child(v)
+	var h := Label.new()
+	h.text = "Paused"
+	h.theme_type_variation = "Heading"
+	v.add_child(h)
+	_add(v, "Resume", close)
+	_add(v, "Sound", func(): _sound.toggle())
+	_add(v, "Kit shop", func(): _leave(kit_shop))
+	_add(v, "Start this kit over", func(): _confirm.visible = true, "Danger")
+	_add(v, "Title screen", func(): _leave(title))
+	_sound = AudioPanel.make(AudioManager.get_or_create(get_tree()))
+	_sound.process_mode = Node.PROCESS_MODE_ALWAYS
+	_sound.duck = false
+	_sound.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	_root.add_child(_sound)
+	_confirm = _make_confirm()
+	_root.add_child(_confirm)
+
+
+func _add(parent: Node, text: String, cb: Callable, variation := "") -> void:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	if variation != "":
+		b.theme_type_variation = variation
+	b.pressed.connect(cb)
+	parent.add_child(b)
+
+
+func _make_confirm() -> Control:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.visible = false
+	var pc := PanelContainer.new()
+	pc.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pc.grow_vertical = Control.GROW_DIRECTION_BOTH
+	dim.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	pc.add_child(v)
+	var m := Label.new()
+	m.text = "Discard this build and begin the kit again?"
+	v.add_child(m)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	var no := Button.new()
+	no.text = "Cancel"
+	no.focus_mode = Control.FOCUS_NONE
+	no.pressed.connect(func(): dim.visible = false)
+	row.add_child(no)
+	var yes := Button.new()
+	yes.text = "Start over"
+	yes.theme_type_variation = "Danger"
+	yes.focus_mode = Control.FOCUS_NONE
+	yes.pressed.connect(func(): _leave(start_over))
+	row.add_child(yes)
+	return dim
+
+
+func _leave(sig: Signal) -> void:
+	close()
+	sig.emit()
+
+
+func toggle() -> void:
+	if open:
+		close()
+	else:
+		open_menu()
+
+
+func open_menu() -> void:
+	open = true
+	_root.visible = true
+	_confirm.visible = false
+	get_tree().paused = true
+	AudioManager.get_or_create(get_tree()).set_menu_open(true)
+
+
+func close() -> void:
+	if not open:
+		return
+	open = false
+	_root.visible = false
+	_sound.visible = false
+	get_tree().paused = false
+	AudioManager.get_or_create(get_tree()).set_menu_open(false)
+	resumed.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if open and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		close()
+		get_viewport().set_input_as_handled()

@@ -73,37 +73,65 @@ func _ready() -> void:
 					KitDefs.selected = id
 	_build_world()
 	if KitDefs.selected == "":
-		_show_menu()
+		if get_tree().root.has_meta("title_seen"):
+			_show_menu()
+		else:
+			_show_title()
 	else:
 		_start(KitDefs.selected)
+
+
+func _show_title() -> void:
+	var t := TitleScreen.make(economy)
+	add_child(t)
+	t.start_game.connect(func():
+		get_tree().root.set_meta("title_seen", true)
+		t.queue_free()
+		_show_menu())
 
 
 func _show_menu() -> void:
 	_menu = CanvasLayer.new()
 	add_child(_menu)
+	var ui := Control.new()
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.theme = UiStyle.make_theme()
+	_menu.add_child(ui)
 	var bg := ColorRect.new()
-	bg.color = Color(0.08, 0.09, 0.12, 0.92)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_menu.add_child(bg)
+	bg.color = Color(0.07, 0.10, 0.09, 0.95)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(bg)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(860, 0)
-	box.position = Vector2(-430, -300)
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	box.custom_minimum_size = Vector2(880, 0)
 	box.add_theme_constant_override("separation", 10)
-	_menu.add_child(box)
+	ui.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	box.add_child(head)
 	var t := Label.new()
-	t.text = "KIT BUILDER\nChoose a kit to build"
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 26)
-	box.add_child(t)
+	t.text = "Kit shop"
+	t.theme_type_variation = "Heading"
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	head.add_child(UiStyle.icon_rect("coin"))
 	_menu_stats = Label.new()
-	_menu_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_menu_stats.modulate = Color(1.0, 0.85, 0.4)
-	box.add_child(_menu_stats)
-	_menu_grid = GridContainer.new()      # the kit buttons, two columns so nine kits fit a 720p window
+	_menu_stats.theme_type_variation = "Money"
+	head.add_child(_menu_stats)
+	var back := Button.new()
+	back.text = "Title screen"
+	back.focus_mode = Control.FOCUS_NONE
+	back.pressed.connect(func():
+		get_tree().root.remove_meta("title_seen")
+		_menu.queue_free()
+		_show_title())
+	head.add_child(back)
+	_menu_grid = GridContainer.new()      # the kit cards, two columns so nine kits fit a 720p window
 	_menu_grid.columns = 2
-	_menu_grid.add_theme_constant_override("h_separation", 20)
-	_menu_grid.add_theme_constant_override("v_separation", 10)
+	_menu_grid.add_theme_constant_override("h_separation", 16)
+	_menu_grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(_menu_grid)
 	_menu_box = box
 	_fill_shop()
@@ -115,7 +143,7 @@ func _fill_shop() -> void:
 			c.queue_free()
 	for c in _menu_grid.get_children():
 		c.queue_free()
-	_menu_stats.text = "Followers: %d     Money: $%d" % [economy.followers, economy.money]
+	_menu_stats.text = "$%d      Followers: %d      %s" % [economy.money, economy.followers, economy.rank_name()]
 	for id in KitDefs.IDS:
 		var d := KitDefs.get_def(id)
 		var b := Button.new()
@@ -128,8 +156,11 @@ func _fill_shop() -> void:
 			b.text = "%s%s\n%s" % [d["title"], resume, d["blurb"]]
 		else:
 			b.text = "%s   -   BUY $%d%s\n%s" % [d["title"], price, ("  (needs %d followers)" % need) if economy.followers < need else "", d["blurb"]]
-			b.modulate = Color(1, 1, 1) if can else Color(1, 1, 1, 0.55)
-		b.custom_minimum_size = Vector2(420, 66)
+			b.theme_type_variation = "KitCard" if can else "KitCardLocked"
+		if owned:
+			b.theme_type_variation = "KitCardOwned"
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(432, 64)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func():
 			if not economy.has_kit(id):
@@ -166,11 +197,15 @@ func _start(id: String) -> void:
 	studio.bench = bench_node
 	studio.floor_tex = _floor_mat.albedo_texture
 	studio.setup(_env, _sun, _floor_mat, rig, kit, economy, def["stage_center"], def["finish_dist"], _hud, _tray_board, def["title"])
+	studio._ui.theme = UiStyle.make_theme()
 	studio.closed.connect(_on_studio_closed)
 	studio.posted.connect(_on_posted)
 	feed = FeedUI.new()
 	add_child(feed)
 	feed.setup(economy)
+	for c in feed.get_children():
+		if c is Control:
+			(c as Control).theme = UiStyle.make_theme()
 	feed.closed.connect(func(): _hud.visible = true)
 	if def.get("workflow", false):
 		_setup_workflow()
@@ -178,6 +213,8 @@ func _start(id: String) -> void:
 
 
 var _sound_panel: AudioPanel
+var _player_hud: PlayerHud
+var _pause: PauseMenu
 
 
 func _toggle_sound() -> void:
@@ -346,22 +383,27 @@ func _setup_workflow() -> void:
 	_hud_margin.visible = false
 	_hud_manual_panel.visible = false
 	_hud_help_bar.visible = false
-	# followers / money as a small pill, everything else lives in the manual, the runners and the model
-	var pill := PanelContainer.new()
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.position = Vector2(12, 10)
-	pill.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.07, 0.09, 0.8), 8, 8))
-	_hud_root.add_child(pill)
-	_stats_label.reparent(pill)
-	_stats_label.add_theme_font_size_override("font_size", 14)
-	wf.add_tool_button("Photo", func(): if kit.is_complete() and not kit.finish_pending(): _on_photo() else: _set_status("Finish the build and the paint first"))
-	wf.add_tool_button("Style (C)", _on_style_cycle)
-	wf.add_tool_button("Sound", _toggle_sound)
-	wf.add_tool_button("Menu", _change_kit)
-	wf.add_tool_button("Start over", func():
+	# money / followers / rank and the model's progress live in two slim pills along the top edge (PlayerHud)
+	_player_hud = PlayerHud.make(def["title"])
+	_hud_root.add_child(_player_hud)
+	_pause = PauseMenu.make()
+	add_child(_pause)
+	_pause.kit_shop.connect(_change_kit)
+	_pause.start_over.connect(func():
 		wf.clear_save()
 		KitDefs.selected = def["id"]
 		get_tree().reload_current_scene())
+	_pause.title.connect(func():
+		if wf != null:
+			wf.save()
+		KitDefs.selected = ""
+		get_tree().root.remove_meta("title_seen")
+		get_tree().reload_current_scene())
+	wf.pause_requested.connect(_pause.open_menu)
+	wf.add_tool_button("Photo", func(): if kit.is_complete() and not kit.finish_pending(): _on_photo() else: _set_status("Finish the build and the paint first"))
+	wf.add_tool_button("Style (C)", _on_style_cycle)
+	wf.add_tool_button("Sound", _toggle_sound)
+	wf.add_tool_button("Pause (Esc)", _pause.open_menu)
 	_status_timer = Timer.new()
 	_status_timer.one_shot = true
 	_status_timer.wait_time = 5.0
@@ -413,6 +455,8 @@ func _process(delta: float) -> void:
 	if _stats_timer > 0.5 and _stats_label != null:
 		_stats_timer = 0.0
 		_stats_label.text = _stats_text()
+		if _player_hud != null and kit != null:
+			_player_hud.update(economy, kit.placed_count(), kit.total())
 	if _probe and kit != null:
 		_probe_t += delta
 		if _probe_t > 0.25:
@@ -726,20 +770,7 @@ func _btn_style(c: Color, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
 
 
 func _make_theme() -> Theme:
-	var t := Theme.new()
-	t.set_stylebox("normal", "Button", _btn_style(Color(0.17, 0.2, 0.25), Color(0.3, 0.34, 0.4)))
-	t.set_stylebox("hover", "Button", _btn_style(Color(0.24, 0.29, 0.36), Color(0.95, 0.7, 0.2)))
-	t.set_stylebox("pressed", "Button", _btn_style(Color(0.9, 0.62, 0.15), Color(1, 0.85, 0.4)))
-	t.set_stylebox("disabled", "Button", _btn_style(Color(0.12, 0.13, 0.15), Color(0.2, 0.22, 0.25)))
-	t.set_color("font_color", "Button", Color(0.92, 0.94, 0.97))
-	t.set_color("font_hover_color", "Button", Color(1, 1, 1))
-	t.set_color("font_pressed_color", "Button", Color(0.1, 0.1, 0.1))
-	t.set_color("font_disabled_color", "Button", Color(0.45, 0.47, 0.5))
-	t.set_font_size("font_size", "Button", 13)
-	t.set_color("font_color", "Label", Color(0.93, 0.94, 0.96))
-	t.set_stylebox("background", "ProgressBar", _panel_style(Color(0.14, 0.15, 0.18), 5, 0))
-	t.set_stylebox("fill", "ProgressBar", _panel_style(Color(0.95, 0.65, 0.15), 5, 0))
-	return t
+	return UiStyle.make_theme()
 
 
 func _scr(p: Vector3) -> Array:
@@ -948,6 +979,8 @@ func _stats_text() -> String:
 
 func _refresh_hud() -> void:
 	_stats_label.text = _stats_text()
+	if _player_hud != null:
+		_player_hud.update(economy, kit.placed_count(), kit.total())
 	_progress_label.text = "Parts: %d / %d     Modules on the model: %d / %d" % [kit.placed_count(), kit.total(), kit.attached_count(), kit.module_total()]
 	_progress_bar.max_value = maxf(kit.total(), 1)
 	_progress_bar.value = kit.placed_count()

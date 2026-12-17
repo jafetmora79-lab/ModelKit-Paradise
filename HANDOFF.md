@@ -383,3 +383,7 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 ## Audio manager (phase 4) - see docs/AUDIO.md
 - Implemented: AudioManager (buses, persistent settings, playlist with cross-fade/shuffle, ducking, room tone, shutter cue), AudioPanel (opened by the "Sound" button), SFX players routed to the SFX bus. Verified headless (`tests/audio_test.gd`); nothing listened to.
 - No music files in the repo: the track list to supply is in docs/AUDIO.md. Next: phase 5 (UI design system; embed AudioPanel in the pause menu).
+
+## UI design system, part 1 (phase 5) - see docs/UI.md
+- Implemented: UiStyle theme, TitleScreen (New game/Continue), kit shop cards, PlayerHud, PauseMenu (Esc on the bare bench). Menu/Start over moved into the pause menu. Provisional reputation/rank in Economy.
+- Not done: manual, cutting/assembly/painting/photo/completion screens restyle, settings beyond sound. Next phase after that: 6 tutorial.

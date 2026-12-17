@@ -23,6 +23,8 @@ var main: Node3D
 var kit: Kit
 var rig: OrbitCamera
 var def: Dictionary
+signal pause_requested       # Esc on the bare bench: main opens the pause menu
+
 var box: BoxScene
 var manual: Manual
 var diagram: Diagram
@@ -1798,7 +1800,11 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE: _home()
-			KEY_ESCAPE: leave_mode()
+			KEY_ESCAPE:
+				if mode == "bench" and not manual.visible:
+					pause_requested.emit()          # nothing to back out of: the pause menu
+				else:
+					leave_mode()
 			KEY_M: toggle_manual()
 			KEY_X:
 				if manual.visible:

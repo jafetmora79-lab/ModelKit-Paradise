@@ -31,13 +31,19 @@ var current_title := ""
 var settings_path := SETTINGS_PATH
 
 
+static var _inst: AudioManager
+
+
 static func get_or_create(tree: SceneTree) -> AudioManager:
-	var r := tree.root
-	var m := r.get_node_or_null("AudioManager") as AudioManager
+	if is_instance_valid(_inst):
+		return _inst
+	var m := tree.root.get_node_or_null("AudioManager") as AudioManager
 	if m == null:
 		m = AudioManager.new()
 		m.name = "AudioManager"
-		r.add_child(m)
+		m.load_settings()                       # callers may read the settings before the node is in the tree
+		tree.root.add_child.call_deferred(m)     # the root can be busy setting up children when a scene calls this from _ready
+	_inst = m
 	return m
 
 

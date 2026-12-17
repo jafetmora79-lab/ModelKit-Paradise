@@ -30,6 +30,92 @@ func boot(id: String) -> void:
 	await wait(1.2)
 
 
+func neat(sh: StationShelves) -> bool:
+	for i in sh._boxes.size():
+		var a: AABB = sh._boxes[i]["box"]
+		var on := false
+		for l in StationShelves.LEVELS:
+			on = on or (a.position.y >= float(l[0]) - 0.01 and a.end.y <= float(l[0]) + float(l[1]))
+		if not on or a.position.z < StationShelves.Z_FROM - 0.01 or a.end.z > StationShelves.Z_TO + 0.01 or a.size.x > StationShelves.DEPTH:
+			print("bad box ", sh._boxes[i]["kit"], a)
+			return false
+		for j in range(i + 1, sh._boxes.size()):
+			if a.grow(-0.05).intersects(sh._boxes[j]["box"]):
+				print("overlap ", sh._boxes[i]["kit"], " ", sh._boxes[j]["kit"])
+				return false
+	return true
+
+
+## The real event path: the computer station takes input from the root viewport and forwards it to the screen.
+func _send(ev: InputEvent) -> void:
+	root.push_input(ev)
+
+
+func _window_pos(pc: StationComputer, at: Vector2) -> Vector2:
+	return pc._overlay.position + at * pc._overlay.size / Vector2(pc.screen.size_2d_override)
+
+
+func tap(pc: StationComputer, name: String) -> void:
+	await process_frame
+	await process_frame
+	var b := pc.os.find_child(name, true, false) as Control
+	if b == null:
+		check(false, "no control " + name)
+		return
+	var p: Node = b.get_parent()
+	while p != null and not p is ScrollContainer:
+		p = p.get_parent()
+	if p != null:
+		(p as ScrollContainer).ensure_control_visible(b)
+		await process_frame
+	var at := _window_pos(pc, b.get_global_rect().get_center())
+	var m := InputEventMouseMotion.new()
+	m.position = at
+	_send(m)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		_send(ev)
+	await process_frame
+
+
+func wheel(pc: StationComputer, over: Control, button: int) -> void:
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = button
+		ev.pressed = down
+		ev.factor = 1.0
+		ev.position = _window_pos(pc, over.get_global_rect().get_center())
+		_send(ev)
+	await process_frame
+
+
+func drag(button: int) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = true
+	ev.position = root.get_visible_rect().size / 2.0
+	_send(ev)
+	var m := InputEventMouseMotion.new()
+	m.position = ev.position + Vector2(80, 30)
+	m.relative = Vector2(80, 30)
+	_send(m)
+	var up := ev.duplicate()
+	up.pressed = false
+	_send(up)
+	await process_frame
+
+
+func key(code: int) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	_send(ev)
+	await process_frame
+
+
 func models_in_cabinet() -> int:
 	var n := 0
 	for m in main.hub.room.display_slots():
@@ -152,29 +238,110 @@ func _run() -> void:
 	hub.send_home(uid)
 	hub.refresh_world()
 
-	# ---- computer
+	# ---- computer: the real monitor, its own input, the store
+	hub.to_bench()
+	hub.show_room()
 	hub.go("computer")
-	await wait(0.9)
+	await wait(1.4)
 	var pc: StationComputer = hub.station
-	check(pc._window != null, "HobbyHub opens")
-	for t in StationComputer.TABS:
-		pc.tab = t
-		pc.fill()
+	var r := pc.screen_rect()
+	var vp := root.get_visible_rect().size
+	check(is_instance_valid(pc._overlay) and r.size.x / vp.x > 0.8 and r.size.x <= vp.x, "the screen fills the view (%d of %d px)" % [r.size.x, vp.x])
+	check(pc.screen.render_target_update_mode == SubViewport.UPDATE_ALWAYS and hub.room.get_node_or_null("HobbyScreen") != null, "desktop on the monitor")
+	var cam := [hub.rig.distance, hub.rig.yaw, hub.rig.pitch, hub.rig.target]
+	await tap(pc, "App_market")
+	check(pc.os.current == "market", "clicking the icon on the monitor opens KitMarket")
+	var sc: ScrollContainer = pc.os._find_scroll(pc.os._body)
+	for i in 4:
+		await wheel(pc, sc, MOUSE_BUTTON_WHEEL_DOWN)
+	check(sc.scroll_vertical > 0, "the wheel scrolls the store")
+	await drag(MOUSE_BUTTON_RIGHT)
+	await drag(MOUSE_BUTTON_MIDDLE)
+	check([hub.rig.distance, hub.rig.yaw, hub.rig.pitch, hub.rig.target] == cam, "the room camera does not move under the computer")
+	for id in HobbyOs.APPS:
+		await tap(pc, "Dock_" + id)
+		check(pc.os.current == id and pc.os._body.get_child_count() > 0, "app %s opens" % id)
 	main.economy.money = 0
 	check(pc.buy_kit("rex") != "", "no money, no kit")
 	main.economy.money = 5000
 	main.economy.followers = 500
-	check(pc.buy_kit("rex") == "" and int(col.stock.get("rex", 0)) == 1 and main.economy.has_kit("rex"), "rex bought, box in stock")
+	var market: AppMarket = pc.os.apps["market"]
+	pc.os.open("market")
+	market.detail = "rex"
+	pc.os.refresh()
+	await process_frame
+	await tap(pc, "Buy_rex")
+	check(int(col.stock.get("rex", 0)) == 1 and main.economy.has_kit("rex"), "rex bought with a click, box delivered")
+	await key(KEY_ESCAPE)
+	check(market.detail == "" and pc.os.current == "market", "Escape leaves the product page first")
+	await key(KEY_ESCAPE)
+	check(pc.os.current == "" and hub.current == "computer", "then closes the app")
 	check(PaintShop.buy_paint(col, main.economy, "gold") == "" and col.paints.has("gold"), "paint bought")
 	check(PaintShop.buy_tool(col, main.economy, "tweezers") == "", "tool bought")
 	hub.refresh_world()
 	check(hub.room.placed["paint_rack"].find_children("Bottle_*", "Node3D", true, false).size() == 7, "seven bottles on the rack")
+
+	# ---- Modelgram
+	var gram: AppModelgram = pc.os.apps["modelgram"]
+	check(gram.posts().size() >= AppModelgram.POSTS.size(), "the feed is not empty")
+	var shot: Dictionary = col.photos[0].duplicate()
+	shot["posted"] = false
+	var copy := col.add_photo(shot)
+	var had: int = main.economy.posts.size()
+	gram.chosen = copy["id"]
+	gram.caption = "Again"
+	gram.tags = ["#snapfit"]
+	pc.os.open("modelgram")
+	gram.publish()
+	var post: Dictionary = main.economy.posts[0]
+	check(main.economy.posts.size() == had + 1 and post["caption"] == "Again" and post["tags"] == "#snapfit", "published with caption and hashtag")
+	check(int(post["follow_final"]) == 0 and int(post["money_final"]) == 0, "the same shot again earns nothing")
+	gram.page = "feed"
+	pc.os.refresh()
+	await process_frame
+	await tap(pc, "Like_c0")
+	check(col.social["liked"].has("c0") and Collection.open(main.economy).social["liked"].has("c0"), "a like is saved")
+	gram.comment("c0", "Lovely")
+	check(Collection.open(main.economy).social["comments"]["c0"] == ["Lovely"], "a comment is saved")
+
+	# ---- MyCollection
+	var mine: AppCollection = pc.os.apps["collection"]
+	pc.os.open("collection")
+	mine.tab = "Display cabinet"
+	pc.os.refresh()
+	await process_frame
+	mine.moving = uid
+	mine.pick_slot("D2")
+	check(col.model(uid)["slot"] == "D2" and col.models.size() == 1, "moved from the computer, not copied")
+	mine.moving = uid
+	mine.pick_slot("C2")
+	for t in AppCollection.TABS:
+		mine.tab = t
+		pc.os.refresh()
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	await wait(0.8)
+	check(hub.current == "room" and absf(hub.rig.camera.fov - 75.0) < 0.5, "Escape on the desktop returns to the room camera (%s fov %.2f app %s moving %s)" % [hub.current, hub.rig.camera.fov, pc.os.current, mine.moving])
+	check(pc.screen.render_target_update_mode != SubViewport.UPDATE_ALWAYS, "the screen stops rendering")
 
 	# ---- shelves and tools
 	hub.go("shelves", "rex")
 	await process_frame
 	var shelves: StationShelves = hub.station
 	check(shelves.contents().any(func(e): return e["kit"] == "rex" and not e["project"]) and shelves.overflow == 0, "the rex box is on the shelves")
+	check(neat(shelves), "boxes rest on the boards, inside the uprights, none overlapping")
+	check(hub.room.get_node("ShelfStock").find_children("*", "Label3D", true, false).is_empty(), "no floating labels on the boxes")
+	var d: Array = shelves.describe(0)
+	check(d[1] == "Unopened", "hover card %s" % str(d))
+	for id in ["lion", "bull", "cheetah", "lobster", "panther"]:
+		col.add_box(id)
+	hub.refresh_world()
+	check(neat(shelves), "still neat with %d boxes (%d over)" % [shelves.contents().size(), shelves.overflow])
+	var wrong := []
+	for id in ["wolf", "rex"]:
+		if (BoxArt.inner(id) - Vector3(main.wf.box.box_w, main.wf.box.box_h, main.wf.box.box_d)).length() > 0.05 and id == main.kit.def["id"]:
+			wrong.append(id)
+	check(wrong.is_empty(), "stored box is the bench box's size")
 	hub.go("organizer")
 	await process_frame
 	hub.nippers_away = true

@@ -12,6 +12,7 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float painted = 0.0;
 uniform float metal = 0.0;
 uniform float picked = 0.0;
+uniform float rough = 0.55;
 uniform vec3 led : source_color = vec3(0.0);
 varying vec3 up_n;
 void vertex() {
@@ -24,7 +25,7 @@ void fragment() {
 	vec3 coat = tint * clamp(0.35 + l * 1.25, 0.0, 1.35);
 	vec3 col = mix(orig, coat, painted);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.85, mix(0.55, 0.30, metal), painted);
+	ROUGHNESS = mix(0.85, mix(rough, 0.30, metal), painted);
 	METALLIC = metal * painted * 0.7;
 	// the compartment's LED strip is above: surfaces facing up catch more of it
 	vec3 glow = col * led * (0.14 + 0.34 * clamp(up_n.y, 0.0, 1.0));
@@ -118,6 +119,7 @@ static func paint(model: Node3D, colors: Dictionary) -> void:
 		m.set_shader_parameter("painted", 1.0 if on else 0.0)
 		m.set_shader_parameter("tint", PaintShop.colour(id) if on else Color.WHITE)
 		m.set_shader_parameter("metal", PaintShop.PAINTS[id][2] if on else 0.0)
+		m.set_shader_parameter("rough", 0.92 if on and PaintShop.finish_of(id) == "Matte" else 0.38)
 
 
 ## Size of the model turned by `yaw`, in bench units (from the real part bounds, not the turned box).

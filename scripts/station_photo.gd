@@ -316,10 +316,11 @@ func keep(post: bool) -> Dictionary:
 	var rec := hub.col.model(uid)
 	var p := hub.col.add_photo({"model": uid, "kit": rec["kit"], "thumb": Marshalls.raw_to_base64(th.save_jpg_to_buffer(0.82)),
 		"stars": _score["stars"], "score": _score["total"], "breakdown": _score["rows"], "backdrop": backdrop, "angle": angle,
-		"painted": not (rec.get("colors", {}) as Dictionary).is_empty()})
+		"painted": not (rec.get("colors", {}) as Dictionary).is_empty(),
+		"sig": "%s|%s|%d|%d|%d|%d" % [uid, JSON.stringify(rec.get("colors", {})), backdrop, angle, frame, roundi(wrapf(yaw, -PI, PI) / (PI / 12.0))]})
 	if post:
 		hub.col.upload(p["id"], hub.eco)
-		hub.say("Posted to the HobbyHub feed")
+		hub.say("Posted on Modelgram")
 	else:
 		hub.say("Saved. Upload it from the computer whenever you like")
 	shot = null
@@ -354,7 +355,7 @@ func _show_review() -> void:
 	for line in _score["rows"]:
 		StationHub.label(v, "%s  %d / %d" % [line[0], line[1], line[2]], true)
 	StationHub.button(v, "Save photograph", keep.bind(false))
-	StationHub.button(v, "Upload to HobbyHub", keep.bind(true))
+	StationHub.button(v, "Post on Modelgram", keep.bind(true))
 	StationHub.button(v, "Retake", func():
 		_review.queue_free()
 		_review = null)

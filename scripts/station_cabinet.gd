@@ -248,7 +248,7 @@ func panel(box: VBoxContainer) -> void:
 	for i in _marks().size():
 		var id := Collection.slot_id(i)
 		var b := StationHub.button(grid, id + (" *" if not hub.col.in_slot(id).is_empty() else ""), pick.bind(id))
-		b.custom_minimum_size = Vector2(88, 26)
+		b.custom_minimum_size = Vector2(78, 24)
 		if id == slot:
 			b.add_theme_color_override("font_color", Color(1.0, 0.75, 0.3))
 	box.add_child(HSeparator.new())
@@ -322,10 +322,17 @@ func _led_panel(box: VBoxContainer) -> void:
 	StationHub.button(r, "Light: " + ("ON" if on else "OFF"), func():
 		set_led(not on, color, level)
 		hub.refresh_panel())
+	var sw := StationHub.row(box)
 	for p in LED_PRESETS:
-		StationHub.button(r, p[0], func():
+		var b := StationHub.button(sw, "", func():
 			set_led(true, Color(String(p[1])), level)
 			hub.refresh_panel())
+		b.name = "Led" + String(p[0]).replace(" ", "")
+		b.tooltip_text = p[0]
+		b.custom_minimum_size = Vector2(28, 26)
+		var now := color.is_equal_approx(Color(String(p[1])))
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, OsUi.sb(Color(String(p[1])), 7, 2, OsUi.TEXT if now else OsUi.LINE, 2 if now else 1))
 	var custom := ColorPickerButton.new()
 	custom.text = "Custom colour"
 	custom.color = color

@@ -185,6 +185,7 @@ func _fill_shop() -> void:
 	var tb := Button.new()
 	tb.text = "TEST: +50 followers, +$500"
 	tb.focus_mode = Control.FOCUS_NONE
+	tb.visible = OS.is_debug_build()          # never in the published game
 	tb.pressed.connect(func():
 		economy.followers += 50
 		economy.money += 500
@@ -244,7 +245,7 @@ func _toggle_sound() -> void:
 
 func _change_kit() -> void:
 	if hub != null:
-		hub.go("computer", "Kit store")
+		hub.go("computer", "market")
 		return
 	if wf != null:
 		wf.save()
@@ -502,7 +503,7 @@ func _process(delta: float) -> void:
 		if roll != 0.0:
 			kit.roll_held(rig.camera, roll * 2.2 * delta)
 	# airbrush: holding the left button over a glowing part sprays it
-	if kit != null and kit.is_complete() and kit.paint_pending() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if (hub == null or not hub.away()) and kit != null and kit.is_complete() and kit.paint_pending() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		kit.spray(kit.part_at(rig.camera, get_viewport().get_mouse_position()), delta)
 
 

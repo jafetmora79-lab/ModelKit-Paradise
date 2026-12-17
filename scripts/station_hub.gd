@@ -15,6 +15,9 @@ const STATIONS := {
 	"toolcart": ["Tool cabinet", ["tool_cabinet"]],
 }
 
+const ICONS := {"bench": "bench", "computer": "monitor", "paint": "brush", "photo": "camera", "cabinet": "cabinet",
+	"shelves": "shelves", "organizer": "tools", "toolcart": "tools"}
+
 var main: Node3D
 var rig: OrbitCamera
 var room: HobbyRoom
@@ -35,12 +38,15 @@ var _bar: HBoxContainer
 var _side: PanelContainer
 var _box: VBoxContainer
 var _msg: Label
+var _fold: Button                  # hide / show the station panel
+var _folded := false
 var _tags := {}                  # station id -> floating label over its furniture
 var _limits := [50.0, 600.0]
 var _settle := 0.0
 var _press := Vector2.INF
 var _hidden: Array[Node3D] = []  # furniture moved out of the camera's way while at a station
 var _away_parts := false
+var back_to := "room"             # where leaving the computer returns to
 var _bench_timer := 0.0
 
 
@@ -58,6 +64,7 @@ func setup(m: Node3D) -> void:
 	for id in _stations:
 		(_stations[id] as Station).hub = self
 	_build_ui()
+	_stations["computer"].build_screen()
 	refresh_world()
 
 
@@ -87,9 +94,12 @@ func go(id: String, arg: Variant = null) -> void:
 		return
 	if not _stations.has(id):
 		return
+	var from := current
 	_leave_station()
 	_leave_bench()
 	_hide_shell(false)
+	if id == "computer" and from != "computer":
+		back_to = "bench" if from == "" else "room"
 	current = id
 	station = _stations[id]
 	message = ""
@@ -246,6 +256,7 @@ func _apply_bench() -> void:
 func _process(dt: float) -> void:
 	if wf == null:
 		return
+	col.clock += dt
 	_bench_timer -= dt
 	if _bench_timer <= 0.0:
 		_bench_timer = 0.4
@@ -253,6 +264,8 @@ func _process(dt: float) -> void:
 		if not wf.lid_on and not col.bench_empty:
 			col.mark_opened(id)
 		bench_model()
+		if int(col.clock) % 30 == 0:
+			col.save()
 		if nippers_away and wf.mode == "cut":
 			nippers_away = false
 		_apply_bench()
@@ -270,6 +283,22 @@ func _process(dt: float) -> void:
 	if station != null:
 		station.process(dt)
 	_place_tags()
+
+
+## The computer takes every key and mouse event before anything else can see it.
+func _input(event: InputEvent) -> void:
+	if current != "computer" or station == null:
+		return
+	if event is InputEventMouse or event is InputEventKey:
+		(station as StationComputer).handle(event)
+		get_viewport().set_input_as_handled()
+
+
+func leave_computer() -> void:
+	if back_to == "bench":
+		to_bench()
+	else:
+		show_room()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -344,7 +373,7 @@ func _build_ui() -> void:
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.theme = UiStyle.make_theme()
+	_root.theme = OsUi.theme()
 	_ui.add_child(_root)
 	for id in STATIONS:
 		var tag := Label.new()
@@ -369,23 +398,36 @@ func _build_ui() -> void:
 	_side.anchor_left = 1.0
 	_side.anchor_right = 1.0
 	_side.anchor_bottom = 1.0
-	_side.offset_left = -310
+	_side.offset_left = -290
 	_side.offset_right = -10
-	_side.offset_top = 10
-	_side.offset_bottom = -56
+	_side.offset_top = 46
+	_side.offset_bottom = -58
+	_side.mouse_force_pass_scroll_events = false      # scrolling a panel must not zoom the room
 	_root.add_child(_side)
+	_fold = button(_root, "Hide panel", func():
+		_folded = not _folded
+		refresh_panel())
+	_fold.anchor_left = 1.0
+	_fold.anchor_right = 1.0
+	_fold.offset_left = -112
+	_fold.offset_right = -10
+	_fold.offset_top = 8
+	_fold.offset_bottom = 38
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.mouse_force_pass_scroll_events = false
 	_side.add_child(scroll)
 	_box = VBoxContainer.new()
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 6)
 	scroll.add_child(_box)
 	var low := PanelContainer.new()
+	low.mouse_force_pass_scroll_events = false
 	low.anchor_top = 1.0
 	low.anchor_bottom = 1.0
 	low.anchor_right = 1.0
-	low.offset_top = -46
+	low.offset_top = -48
+	low.add_theme_stylebox_override("panel", OsUi.sb(Color(OsUi.BG, 0.9), 0, 8))
 	_root.add_child(low)
 	_bar = HBoxContainer.new()
 	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -408,13 +450,17 @@ func say(text: String) -> void:
 
 func _refresh() -> void:
 	refresh_panel()
+	var on_pc := current == "computer"            # the computer has its own way out
+	(_bar.get_parent() as Control).visible = not on_pc
+	_title.visible = not on_pc
+	_msg.visible = not on_pc
 	for c in _bar.get_children():
 		c.queue_free()
 	if current != "room":
-		button(_bar, "< Room (Esc)", show_room)
+		button(_bar, "Room (Esc)", show_room).icon = OsIcon.texture("back", OsUi.ACCENT, 16)
 	for id in STATIONS:
 		if id != current:
-			button(_bar, STATIONS[id][0], go.bind(id))
+			button(_bar, STATIONS[id][0], go.bind(id)).icon = OsIcon.texture(ICONS[id], OsUi.ACCENT, 16)
 
 
 func refresh_panel() -> void:
@@ -423,7 +469,10 @@ func refresh_panel() -> void:
 	for c in _box.get_children():
 		_box.remove_child(c)
 		c.queue_free()
-	_side.visible = station != null and station.panel_width() > 0.0
+	var has_panel := station != null and station.panel_width() > 0.0
+	_side.visible = has_panel and not _folded
+	_fold.visible = has_panel
+	_fold.text = "Show panel" if _folded else "Hide panel"
 	if station != null:
 		station.panel(_box)
 

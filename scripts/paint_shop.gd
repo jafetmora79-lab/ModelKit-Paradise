@@ -20,6 +20,12 @@ const TOOLS := {
 }
 
 
+static func finish_of(id: String) -> String:
+	if float(PAINTS[id][2]) > 0.0:
+		return "Metallic"
+	return "Matte" if id in ["black", "grey", "green"] else "Gloss"
+
+
 static func colour(id: String) -> Color:
 	return PAINTS[id][1]
 

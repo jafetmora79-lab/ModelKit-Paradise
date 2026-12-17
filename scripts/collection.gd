@@ -22,6 +22,9 @@ var paints: Array = []        # owned paint ids
 var tools: Array = []         # owned extra tools
 var photos: Array = []        # newest first: {id, model, kit, thumb, stars, score, breakdown, backdrop, angle, painted, posted}
 var active_kit := "wolf"
+var clock := 0.0             # game minutes played (one real second is one game minute)
+var social := {"name": "Builder", "bio": "New to the hobby. Building one runner at a time.", "liked": {}, "saved": {},
+	"comments": {}, "following": [], "notes": [], "total": 0, "seen": 0}
 var bench_empty := false      # the sealed box was put back on the shelf
 
 
@@ -51,6 +54,10 @@ static func open(eco: Economy, file := PATH) -> Collection:
 			c.paints = d.get("paints", [])
 			c.tools = d.get("tools", [])
 			c.photos = d.get("photos", [])
+			c.clock = float(d.get("clock", 0.0))
+			var soc = d.get("social", {})
+			if soc is Dictionary:
+				c.social.merge(soc, true)
 			c.active_kit = String(d.get("active_kit", "wolf"))
 			c.bench_empty = bool(d.get("bench_empty", false))
 	else:
@@ -73,7 +80,7 @@ func save() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"v": 1, "next": next, "models": models, "stock": stock, "builds": builds, "opened": opened,
-			"leds": leds, "paints": paints, "tools": tools, "photos": photos, "active_kit": active_kit, "bench_empty": bench_empty}))
+			"leds": leds, "paints": paints, "tools": tools, "photos": photos, "active_kit": active_kit, "bench_empty": bench_empty, "clock": clock, "social": social}))
 
 
 ## Saves from before the collection existed: finished builds and posted kits become models, untouched owned kits
@@ -262,15 +269,37 @@ func add_photo(info: Dictionary) -> Dictionary:
 
 
 ## Send a saved photograph to the feed, once.
-func upload(photo_id: String, eco: Economy) -> bool:
+func upload(photo_id: String, eco: Economy, caption := "", tags := "") -> bool:
 	for p in photos:
 		if p["id"] == photo_id and not bool(p["posted"]):
 			var m := model(String(p["model"]))
 			var title := String(KitDefs.get_def(String(p["kit"]))["title"])
-			eco.add_post({"kit": title, "caption": "My %s!" % (label(m) if not m.is_empty() else title), "stars": p["stars"],
+			# the same shot again earns nothing; further shots of one model earn less each time
+			var earlier := photos.filter(func(o): return bool(o["posted"]) and o["model"] == p["model"]).size()
+			var reward := 0.0 if shared_before(p) else 1.0 / (1.0 + 0.5 * earlier)
+			eco.add_post({"kit": title, "caption": caption if caption.strip_edges() != "" else "My %s!" % (label(m) if not m.is_empty() else title),
+				"tags": tags, "gt": clock, "reward": reward, "stars": p["stars"],
 				"score": p["score"], "breakdown": p["breakdown"], "backdrop": p["backdrop"], "angle": p["angle"],
 				"thumb": p["thumb"], "painted": p["painted"]})
 			p["posted"] = true
 			save()
 			return true
 	return false
+
+
+## True when a photograph just like this one (model, paint, backdrop, angle, framing, turn) is already on the feed.
+func shared_before(photo: Dictionary) -> bool:
+	var sig := String(photo.get("sig", ""))
+	return sig != "" and photos.any(func(o): return bool(o["posted"]) and o["id"] != photo["id"] and String(o.get("sig", "")) == sig)
+
+
+func note(text: String) -> void:
+	social["notes"].push_front({"text": text, "t": clock})
+	if social["notes"].size() > 20:
+		social["notes"].resize(20)
+	social["total"] = int(social["total"]) + 1
+	save()
+
+
+func unread() -> int:
+	return maxi(int(social["total"]) - int(social["seen"]), 0)

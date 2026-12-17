@@ -74,7 +74,8 @@ void fragment() {
 ## Pictures come from the Blender renders assets/kits/<id>/<id>_cover.jpg and _side.jpg (tools/blender/render_box_art.py);
 ## all lettering is drawn here from kit data. A kit without renders gets a live render of its model instead.
 ## `meta`: title, designation, collection, scale, difficulty, parts. `models`: Array of {mesh: Mesh, xf: Transform3D, mats: Array}.
-static func make_art(host: Node, models: Array, meta: Dictionary, id := "") -> Dictionary:
+## `box`: outer size of the closed box; the side and end panels are drawn at its proportions so nothing is stretched.
+static func make_art(host: Node, models: Array, meta: Dictionary, id := "", box := Vector3.ZERO) -> Dictionary:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(COVER_W, COVER_H)
 	vp.own_world_3d = true
@@ -89,7 +90,9 @@ static func make_art(host: Node, models: Array, meta: Dictionary, id := "") -> D
 	_cover_text(vp, meta)
 	var side_path := "res://assets/kits/%s/%s_side.jpg" % [id, id]
 	var profile: Texture2D = load(side_path) if ResourceLoader.exists(side_path) else null
-	return {"cover": vp.get_texture(), "side": _strip(host, 1280, profile, meta), "end": _strip(host, 892, profile, meta)}
+	var side_w := 1280 if box.y <= 0.0 else clampi(roundi(408.0 * box.x / box.y), 700, 3000)
+	var end_w := 892 if box.y <= 0.0 else clampi(roundi(408.0 * box.z / box.y), 640, 2200)
+	return {"cover": vp.get_texture(), "side": _strip(host, side_w, profile, meta), "end": _strip(host, end_w, profile, meta)}
 
 
 ## The booklet's front cover (same proportions as the booklet). The booklet on the bench and page 1 of the manual

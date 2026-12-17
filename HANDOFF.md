@@ -3,7 +3,7 @@
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
 ## START HERE (for the next agent, updated 2026-12-17)
-Newest section: "Functional hobby studio" at the end of this file. Rules are in `CLAUDE.md`. The owner does the hands-on
+Newest section: "HobbyOS computer, shelves and station HUD" at the end of this file. Rules are in `CLAUDE.md`. The owner does the hands-on
 gameplay and visual testing; keep changes small, spend zero Meshy credits, commit and push `origin main` after each piece
 of work. The tutorial stays deferred. Older sections are history; the newest one wins where they differ.
 
@@ -638,3 +638,26 @@ marked unavailable); boxes on the shelves; owned paints on the rack and tools on
 cabinet", sound, browser frame rate. Live build e31bb31 checked at 800 x 600: title, New game, room, HobbyHub store, display
 cabinet, no console errors (other stations not opened in the browser).
 
+## HobbyOS computer, shelves and station HUD (2026-12-17) - replaces the HobbyHub overlay described above
+**Computer:** the desktop is drawn in a SubViewport on the room monitor's curved screen; using it moves the camera in
+front of the monitor (FOV 24) and lays the same viewport over the screen area for sharp text and exact clicks.
+`station_computer.gd` takes all mouse and key input while there (via `station_hub._input`); Esc closes a page, then the
+app, then leaves. Apps are in `scripts/os/`: KitMarket, HobbySupply, Modelgram, MyCollection, CommissionDesk (coming
+soon), Settings. Shared look: `os_ui.gd`, `os_icon.gd`. Saved extras in `collection.json`: `clock`, `social`.
+A photograph identical to one already posted (model, paint, backdrop, angle, framing, turn) earns nothing; further
+shots of one model earn less each time.
+**Shelves:** boxes are the bench's two-piece box and art (`box_art.gd`) at true size, packed on measured boards, long
+side to the room, stacked two high; end-on if that holds more. Hover shows an outline and a card; no floating labels.
+**Checks:** `tests/stations_test.gd` passes (real clicks, wheel and drag through the monitor, apps, purchases,
+publishing, saved likes/comments, cabinet moves, shelf boxes not overlapping).
+**Limitations**
+- The monitor is a 2.5:1 ultrawide: about 92% of the width but only 60% of the height at 16:9. Small 4:3 windows work
+  but show little of a page at once. The monitor model was not resized.
+- The cabinet has 18 compartments (3 x 6, approved earlier), not the 6 x 6 in the brief.
+- CommissionDesk is a coming-soon screen. No accessories for sale; new tools are decorative.
+- Community posts are fixed (8 posts, 6 hobbyists) and do not add new ones over time.
+- The shelves hold a limited number of large boxes; the rest are listed as overflow and stay owned.
+- Not tested: hand mouse play, sound, frame rate.
+
+- `tests/workbench_test.gd -- rex` failed once on "cover slid on and stows the contents" and passed on rerun; it looks
+  timing-dependent.

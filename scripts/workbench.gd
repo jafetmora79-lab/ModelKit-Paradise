@@ -146,8 +146,8 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	main.add_child(box)
 	box.kit_id = KitDefs.selected
 	box.build(def["title"], def.get("bags", []))
-	box.set_art(kit, KitPlan.meta(def, kit.total()))
 	box.fill_bags(kit)
+	box.set_art(kit, KitPlan.meta(def, kit.total()))
 	var body := _make("box", "box", 6.0, 0.02, 0.9, "cardboard")
 	body.global_transform = _box_home()
 	box.reparent(body, false)

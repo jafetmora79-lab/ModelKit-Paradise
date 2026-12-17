@@ -30,18 +30,23 @@ func add_post(info: Dictionary) -> Dictionary:
 	var likes := int(round((15.0 + followers * 0.35) * mult * randf_range(0.8, 1.25)))
 	var follow := int(round(likes * 0.18)) + (3 if stars >= 4 else 0)
 	var cash := stars * 15 + int(likes * 0.4)
+	var reward := float(info.get("reward", 1.0))           # 0 for a repeat of a picture already on the feed
+	likes = int(round(likes * maxf(reward, 0.1)))
+	follow = int(round(follow * reward))
+	cash = int(round(cash * reward))
 	var post := {
 		"id": Time.get_ticks_usec(), "t": Time.get_unix_time_from_system(),
 		"kit": info.get("kit", ""), "caption": info.get("caption", ""), "stars": stars, "score": info.get("score", 0),
 		"breakdown": info.get("breakdown", []), "backdrop": info.get("backdrop", 0), "angle": info.get("angle", 0),
-		"thumb": info.get("thumb", ""),
+		"thumb": info.get("thumb", ""), "tags": info.get("tags", ""), "gt": info.get("gt", 0.0),
 		"likes_final": likes, "follow_final": follow, "money_final": cash,
 		"credited_f": 0, "credited_m": 0, "comments": _make_comments(stars, bool(info.get("painted", false))),
 	}
 	posts.push_front(post)
 	if posts.size() > MAX_POSTS:
 		posts.resize(MAX_POSTS)
-	kits_built += 1
+	if reward > 0.0:
+		kits_built += 1
 	_dirty = true
 	save()
 	return post

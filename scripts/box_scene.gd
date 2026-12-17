@@ -441,12 +441,12 @@ func _auto_tear(i: int, animate: bool) -> void:
 
 
 ## Generated box artwork from the real model; `meta` from KitPlan.meta().
-func set_art(kit: Kit, meta: Dictionary) -> void:
+func set_art(kit: Kit, meta: Dictionary) -> void:          # after fill_bags: the box has its real size by then
 	var models: Array = []
 	for k in kit.parts:
 		if kit.targets.has(k):
 			models.append({"mesh": (kit.parts[k] as MeshInstance3D).mesh, "xf": kit.targets[k], "mat": kit.get("_albedo_mat")})
-	var art := RetailPackage.make_art(self, models, meta, KitDefs.selected)
+	var art := RetailPackage.make_art(self, models, meta, KitDefs.selected, Vector3(lid_size().x, box_h, lid_size().z))
 	var cover := _book_face.material_override as StandardMaterial3D
 	cover.albedo_texture = RetailPackage.make_manual_cover(self, meta, KitDefs.selected)
 	cover.albedo_color = Color.WHITE
@@ -648,7 +648,7 @@ func _shape_shells() -> void:
 	var x := o.x / 2
 	var z := o.z / 2
 	var y := box_h + t
-	var e := 0.004
+	var e := 0.012
 	_wrap("top", [Vector3(x, y + e, z), Vector3(-x, y + e, z), Vector3(-x, y + e, -z), Vector3(x, y + e, -z)], Vector3.UP)
 	_wrap("front", [Vector3(x, y, -z - e), Vector3(-x, y, -z - e), Vector3(-x, low, -z - e), Vector3(x, low, -z - e)], Vector3.FORWARD)
 	_wrap("back", [Vector3(-x, y, z + e), Vector3(x, y, z + e), Vector3(x, low, z + e), Vector3(-x, low, z + e)], Vector3.BACK)

@@ -1,19 +1,20 @@
 class_name UiStyle
 extends RefCounted
-## ModelKit Paradise visual identity: muted greens, warm cream, charcoal and brass. One Theme for every screen, plus small
+## ModelKit Paradise visual identity, shared with HobbyOS: graphite and navy, satin white, a cyan accent (the constant
+## names are from the first palette: MOSS is the surface, BRASS the accent). One Theme for every screen, plus small
 ## procedural icons (no emoji, no font glyph dependence, ASCII text only). Apply with `control.theme = UiStyle.make_theme()`.
 ## Button states: normal / hover / pressed (also toggled-on) / disabled. Variations: KitCard, KitCardOwned, KitCardLocked,
 ## TitleButton, Danger; Label variations: Title, Heading, Muted, Money.
 
-const MOSS := Color(0.17, 0.27, 0.22)
-const MOSS_LIGHT := Color(0.23, 0.36, 0.29)
-const SAGE := Color(0.50, 0.64, 0.54)
-const CREAM := Color(0.95, 0.92, 0.84)
-const CREAM_DIM := Color(0.78, 0.76, 0.68)
-const CHARCOAL := Color(0.10, 0.11, 0.11)
-const CHAR_LIGHT := Color(0.16, 0.17, 0.17)
-const BRASS := Color(0.80, 0.64, 0.32)
-const BRASS_DARK := Color(0.52, 0.40, 0.18)
+const MOSS := Color(0.12, 0.17, 0.25)
+const MOSS_LIGHT := Color(0.16, 0.22, 0.32)
+const SAGE := Color(0.35, 0.56, 0.66)
+const CREAM := Color(0.93, 0.945, 0.955)
+const CREAM_DIM := Color(0.62, 0.68, 0.76)
+const CHARCOAL := Color(0.062, 0.088, 0.135)
+const CHAR_LIGHT := Color(0.11, 0.14, 0.20)
+const BRASS := Color(0.22, 0.775, 0.85)
+const BRASS_DARK := Color(0.11, 0.42, 0.47)
 const DANGER := Color(0.72, 0.28, 0.22)
 
 static var _theme: Theme

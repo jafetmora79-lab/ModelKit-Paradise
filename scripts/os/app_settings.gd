@@ -1,0 +1,35 @@
+class_name AppSettings
+extends OsApp
+
+
+func title() -> String:
+	return "Settings"
+
+
+func build(root: VBoxContainer) -> void:
+	var head := OsUi.hbox(root)
+	head.add_child(OsIcon.make("gear", 30, HobbyOs.APPS["settings"][3]))
+	OsUi.label(head, "Settings", "Heading")
+	var body := OsUi.scroll(root)
+	var c := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(c, "Profile name", "Muted")
+	var name := LineEdit.new()
+	name.name = "ProfileName"
+	name.text = col().social["name"]
+	name.max_length = 18
+	c.add_child(name)
+	OsUi.label(c, "Profile bio", "Muted")
+	var bio := LineEdit.new()
+	bio.text = col().social["bio"]
+	bio.max_length = 90
+	c.add_child(bio)
+	OsUi.button(c, "Save profile", func():
+		if name.text.strip_edges() != "":
+			col().social["name"] = name.text.strip_edges()
+		col().social["bio"] = bio.text.strip_edges()
+		col().save()
+		os.notify("Profile saved", false)
+		os.refresh(), "Primary")
+	var s := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(s, "Sound", "Muted")
+	OsUi.label(s, "Volumes are in the pause menu at the workbench (Esc).", "", true)

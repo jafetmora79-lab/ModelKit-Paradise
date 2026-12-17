@@ -324,6 +324,16 @@ func _run() -> void:
 	check(hub.current == "room" and absf(hub.rig.camera.fov - 75.0) < 0.5, "Escape on the desktop returns to the room camera (%s fov %.2f app %s moving %s)" % [hub.current, hub.rig.camera.fov, pc.os.current, mine.moving])
 	check(pc.screen.render_target_update_mode != SubViewport.UPDATE_ALWAYS, "the screen stops rendering")
 
+	# ---- the bottom bar fits a small window
+	var was := root.size
+	root.size = Vector2i(800, 600)
+	hub.go("paint")
+	await wait(0.3)
+	check(hub._bar.get_combined_minimum_size().x <= 800.0, "bottom bar fits 800 px (%d)" % hub._bar.get_combined_minimum_size().x)
+	root.size = was
+	hub.show_room()
+	await wait(0.3)
+
 	# ---- shelves and tools
 	hub.go("shelves", "rex")
 	await process_frame

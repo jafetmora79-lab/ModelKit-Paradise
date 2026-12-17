@@ -374,6 +374,7 @@ func _build_ui() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = OsUi.theme()
+	get_viewport().size_changed.connect(func(): _refresh())
 	_ui.add_child(_root)
 	for id in STATIONS:
 		var tag := Label.new()
@@ -456,11 +457,19 @@ func _refresh() -> void:
 	_msg.visible = not on_pc
 	for c in _bar.get_children():
 		c.queue_free()
-	if current != "room":
-		button(_bar, "Room (Esc)", show_room).icon = OsIcon.texture("back", OsUi.ACCENT, 16)
+	# narrow windows: text only and smaller, or the last buttons fall off the edge
+	var narrow := _root.get_viewport_rect().size.x < 1000.0
+	var items := [] if current == "room" else [["Room (Esc)", "back", show_room]]
 	for id in STATIONS:
 		if id != current:
-			button(_bar, STATIONS[id][0], go.bind(id)).icon = OsIcon.texture(ICONS[id], OsUi.ACCENT, 16)
+			items.append([STATIONS[id][0], ICONS[id], go.bind(id)])
+	_bar.add_theme_constant_override("separation", 3 if narrow else 6)
+	for it in items:
+		var btn := button(_bar, it[0], it[2])
+		if narrow:
+			btn.add_theme_font_size_override("font_size", 12)
+		else:
+			btn.icon = OsIcon.texture(it[1], OsUi.ACCENT, 16)
 
 
 func refresh_panel() -> void:

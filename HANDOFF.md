@@ -466,3 +466,8 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 
 ## Region Painter: Cheetah button added
 - Owner is painting cheetah legs next. Cheetah is a legacy-pipeline kit (119 shells, one large 5611-face shell), so `paint_install.py` (scorpion only) needs a cheetah version and legs fused to the body will need real cuts.
+
+## Cheetah head/body paint trial (not installed in the game)
+- User paint: `tools/regions/cheetah_paint.json` (lower jaw, Upper jaw, Head Cabin, Body 1, Body 2). Legs not painted.
+- `tools/kitpipe/paint_parts.py` cuts the fused head surface along the paint, caps it, adds peg + socket. Picture: `docs/cheetah/head_body_trial.png`.
+- Rough: lower jaw has 17 open edges, Body 1 160 and the Body 2 joint 129-134 (not watertight). Peg fit not checked. Installing needs a cheetah-specific install step (legacy kit).

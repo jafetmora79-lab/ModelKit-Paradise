@@ -12,7 +12,7 @@ R = json.load(open(regions)); names = [g["name"] for g in R["groups"]]; BODY = l
 lab = [g for g, n in R["rle"] for _ in range(n)]
 ORDER = {"bottom": 0, "middle": 1, "upper": 2}
 chain = {}
-for i, nm in enumerate(names): chain.setdefault(int(nm.split()[-1]), [None] * 3)[ORDER[nm.split()[0].lower()]] = i
+for i, nm in enumerate(names if all(' leg ' in n for n in names) else []): chain.setdefault(int(nm.split()[-1]), [None] * 3)[ORDER[nm.split()[0].lower()]] = i
 PARENT = {c[k]: (c[k + 1] if k < 2 else BODY) for c in chain.values() for k in range(3)}
 CHILDREN_FIRST = [c[k] for k in range(3) for _, c in sorted(chain.items())]
 
@@ -67,6 +67,17 @@ if look:
     ob.hide_render = True
     shot(os.path.join(out, "painted_top.png"), [lo], (0, -0.05, 1), "MATERIAL")
     shot(os.path.join(out, "painted_side.png"), [lo], (-0.25, -1, 0.35), "MATERIAL")
+    seen = set()
+    for f0 in bm.faces:
+        if f0 in seen: continue
+        st = [f0]; seen.add(f0); sh = []
+        while st:
+            g = st.pop(); sh.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h not in seen: seen.add(h); st.append(h)
+        cnt = [sum(1 for f in sh if f[L] == i) for i in range(BODY)]
+        if sum(cnt) > 20: print("shell", len(sh), {names[i]: c for i, c in enumerate(cnt) if c}, "centre", [round(sum(v.co[d] for f in sh for v in f.verts) / (3 * len(sh)), 2) for d in range(3)])
     for i in range(BODY):
         fs = [f for f in bm.faces if f[L] == i]; seen = set(); comps = []
         for f in fs:

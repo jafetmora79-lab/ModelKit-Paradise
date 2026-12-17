@@ -456,3 +456,10 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - Only real cut: leg 6 tip/middle were one fused shell (flat cut fitted to the paint boundary, both faces capped).
 - No fully hidden peg spot: middle leg 2, middle leg 3 (both into upper), Upper leg 4 (into body). Peg buried as low as 66% on some tips. Some receiving shells had open edges already in the source.
 - Next, after owner approval: export into the game (runner layout, part numbers, markers, 12 more parts), replacing the one-piece legs.
+
+## Scorpion with painted three-piece legs is IN THE GAME (32 parts; replaces "legs one solid piece")
+- `paint_cut.py ... export` + `paint_install.py` (run once; needs the old one-piece-leg files from git to redo). Parts `Leg_<n>_<L|R>_{Tip,Middle,Upper}`.
+- Body, tail, claws, palms unchanged. Upper legs keep the old mount pins. The unpainted pincer shoulder shells that had been filed under the front legs moved to `Pincer_*_Arm`. Bag re-baked.
+- PASS: smoke wolf/rhino/scorpion, connector (31 joints), verified_graph, assembled bounds = model.
+- `play_test -- scorpion` FAILS ("snip failed: Chassis_Body"), identically on the previous commit dcfd937: not investigated, so scorpion cutting is unverified.
+- Not checked in game: cutting legs, pair assembly, peg fit; old saves with a scorpion in progress (reset it). `blueprint_export.py` would overwrite this with one-piece legs: do not re-run it for scorpion.

@@ -1,7 +1,7 @@
 """Split painted regions (Region Painter export) into parts along the source mesh's closed shells, with a peg/socket per joint.
   blender -b --factory-startup -P tools/kitpipe/paint_cut.py -- <regions.json> <source.glb> <out dir> [look]
 Groups are named '<bottom|middle|upper> leg <n>': each leg chains bottom -> middle -> upper -> unpainted body.
-'look' only renders what was painted. Source units are kept; the source file is never modified."""
+'look' only renders what was painted; 'export' writes parts.json for paint_install.py (no body joints) instead of rendering. Source units are kept; the source file is never modified."""
 import bpy, bmesh, json, sys, os, math
 from mathutils import Vector, Matrix, kdtree, geometry
 
@@ -159,6 +159,7 @@ for i in range(BODY):
 joints = []; pegs = [[] for _ in range(BODY + 1)]; placed = {}
 for i in CHILDREN_FIRST:
     up = PARENT[i]
+    if "export" in args[3:] and up == BODY: continue          # the game reuses the body's existing sockets
     def gap(c, p_):
         t = tree_of(p_); return min(((v.co - t.find_nearest(v.co)[0]).length, v.co.copy(), t.find_nearest(v.co)[0]) for v in c.data.vertices)
     cands = [(-len(overlap(c, p_)), gap(c, p_)[0], ci, pi) for ci, c in enumerate(segs[i]) for pi, p_ in enumerate(segs[up]) if near(c, p_)]
@@ -205,6 +206,16 @@ for i in CHILDREN_FIRST:
     print("joint", names[i], "->", joints[-1]["parent"], "r", round(r, 4), "contact", n_, "mouth", round(mouth, 3), "tip", round(tip, 3), "open edges before/after", before, open_edges(p_))
 json.dump(joints, open(os.path.join(out, "joints.json"), "w"), indent=1)
 
+if "export" in args[3:]:
+    dump = {}
+    for i in range(BODY):
+        tris = []
+        for o in segs[i] + pegs[i]:
+            m = o.data; m.calc_loop_triangles(); u_ = m.uv_layers.active.data
+            for t in m.loop_triangles: tris.append([[list(m.vertices[m.loops[l].vertex_index].co), list(u_[l].uv)] for l in t.loops])
+        dump[names[i]] = tris
+    json.dump(dump, open(os.path.join(out, "parts.json"), "w"))
+    sys.exit(0)
 # ---- join each part, render the whole model assembled and with the legs pulled apart
 ob.hide_render = True
 parts = {}

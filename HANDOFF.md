@@ -399,3 +399,6 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 
 ## GitHub Pages hosting (2026-12-17)
 - The claude.ai artifact page is an iframe and the owner heard no audio there. `.github/workflows/pages.yml` builds the normal Godot web export in CI (container barichello/godot-ci:4.5) on every push to main and deploys it to GitHub Pages: https://jafetmora79-lab.github.io/ModelKit-Paradise/ once the owner enables Settings -> Pages -> Source: GitHub Actions. The workflow was NOT run or verified from this session (the Pages API is blocked here); check the Actions tab after the first push. The artifact remains as a secondary copy.
+
+### Web audio fix (2026-12-17)
+- Cause of the silent web build: Godot 4.5 web defaults to "Sample" playback, which did not play the procedural AudioStreamWAV sounds (browser output measured at exactly 0 in headless Chromium, GitHub Pages and artifact alike). Fix: `[audio] general/default_playback_type.web=0` (Stream) in project.godot. Verified by tapping the AudioContext output of a local web build in Chromium (non-zero with the fix, zero without). Not verified on the owner's real speakers.

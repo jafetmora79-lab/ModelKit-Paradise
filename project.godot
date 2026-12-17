@@ -15,3 +15,7 @@ window/size/viewport_height=900
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2
+
+[audio]
+
+general/default_playback_type.web=0

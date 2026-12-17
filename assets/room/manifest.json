@@ -1,0 +1,198 @@
+{
+ "units": "1 unit = 1 cm, Y up, game desktop plane at y=0, room floor at y=-75",
+ "slots": [
+  {
+   "id": "workbench_body",
+   "name": "Hobby workbench (carcass, top edge, drawer pedestals, knee shelf)",
+   "size": [
+    128,
+    88,
+    75
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre; the top surface is at the height given (75) and the game's desk plane sits exactly on it",
+   "function": "Carries the playable desktop. Two 3-drawer pedestals plus a centre knee shelf. Drawers may stay closed models.",
+   "collision": "none (the desktop collision is built in code, Workbench.HALF_X/HALF_Z)",
+   "movable": "optional: 6 drawers as separate nodes named Drawer_1..6 (pull along +Z)",
+   "used_in": "Under the desk plane; room centre",
+   "reference": "supplied desk image",
+   "enabled": true
+  },
+  {
+   "id": "workbench_hutch",
+   "name": "Desk hutch (rear organiser with cubbies and small drawers)",
+   "size": [
+    124,
+    16,
+    24
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre; stands on the rear ledge of the desk",
+   "function": "Back-edge organiser. Disable this slot (enabled:false) if the workbench GLB already includes its hutch.",
+   "collision": "none",
+   "movable": "optional: small drawers Drawer_a..",
+   "used_in": "Rear edge of the desktop, z 36..52",
+   "reference": "supplied desk image",
+   "enabled": true
+  },
+  {
+   "id": "desk_lamp",
+   "name": "Adjustable desk lamp (articulated, spring arm, dome shade)",
+   "size": [
+    30,
+    50,
+    55
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre; base disc on the desk",
+   "function": "Warm bulb glow; the game keeps a SpotLight3D aimed at the mat",
+   "collision": "three boxes (base, post, head), already built in code from the mesh",
+   "movable": "optional: Arm_Lower, Arm_Upper, Shade as separate nodes for future posing",
+   "used_in": "Right of the mat on the desk. NOT yet wired to this slot: the game still uses assets/props/lamp.glb",
+   "reference": "supplied lamp image",
+   "enabled": true,
+   "wired": false
+  },
+  {
+   "id": "office_chair",
+   "name": "Leather office chair (headrest, armrests, five-star base)",
+   "size": [
+    66,
+    66,
+    112
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre; seat faces the desk",
+   "function": "Decor; seen when the camera looks from the side",
+   "collision": "none",
+   "movable": "none",
+   "used_in": "Left front of the desk, pushed slightly out",
+   "reference": "supplied chair image",
+   "enabled": true
+  },
+  {
+   "id": "wall_shelf",
+   "name": "Wall shelf with brackets (two instances)",
+   "size": [
+    90,
+    18,
+    4
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre",
+   "function": "Holds paint jars, reference books, small display items",
+   "collision": "none",
+   "movable": "none",
+   "used_in": "Back wall above the desk at 40 cm and 64 cm",
+   "reference": "",
+   "enabled": true
+  },
+  {
+   "id": "paint_rack",
+   "name": "Paint bottle rack (tiered, 24 bottles)",
+   "size": [
+    44,
+    10,
+    30
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre",
+   "function": "Shows the paint colours; later the paint choice can highlight the bottle",
+   "collision": "none",
+   "movable": "optional: bottles as Bottle_01..24",
+   "used_in": "On the upper wall shelf",
+   "reference": "",
+   "enabled": true
+  },
+  {
+   "id": "tool_pegboard",
+   "name": "Tool pegboard with organiser (nippers, tweezers, knives, files, brushes)",
+   "size": [
+    64,
+    3,
+    46
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre",
+   "function": "Tool storage backdrop",
+   "collision": "none",
+   "movable": "none",
+   "used_in": "Back wall, right of the shelves",
+   "reference": "",
+   "enabled": true
+  },
+  {
+   "id": "display_cabinet",
+   "name": "Glass-front display cabinet, 4 shelves, interior light strip",
+   "size": [
+    72,
+    32,
+    120
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre; glass doors in front",
+   "function": "Shows completed models. Needs 4 shelf surfaces with Marker3D children named ModelSlot_1..N at shelf centres (cm, Y up)",
+   "collision": "none",
+   "movable": "doors (Door_L, Door_R) optional",
+   "used_in": "Back wall, left of the desk. Larger cabinet is a career unlock",
+   "reference": "",
+   "enabled": true
+  },
+  {
+   "id": "storage_drawers",
+   "name": "Tall storage drawer unit (3-5 drawers)",
+   "size": [
+    44,
+    40,
+    96
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre",
+   "function": "Kit and supplies storage (visual; boxes still use the desk)",
+   "collision": "none",
+   "movable": "optional drawers",
+   "used_in": "Right of the desk against the back wall",
+   "reference": "",
+   "enabled": true
+  },
+  {
+   "id": "photo_corner",
+   "name": "Photography corner (small table, light tent, tripod with camera)",
+   "size": [
+    70,
+    60,
+    90
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre",
+   "function": "Where photography happens; the studio view stays the capture scene",
+   "collision": "none",
+   "movable": "none",
+   "used_in": "Right side of the room",
+   "reference": "",
+   "enabled": true
+  },
+  {
+   "id": "window",
+   "name": "Window with frame and sill",
+   "size": [
+    96,
+    6,
+    110
+   ],
+   "orientation": "Front faces +Z, Y up, origin at bottom centre; looks into the room (+Z faces the room interior along +X wall normal after yaw)",
+   "function": "Daylight source; the glass pane takes its colour from the atmosphere preset (day / evening / rain)",
+   "collision": "none",
+   "movable": "none",
+   "used_in": "Left wall",
+   "reference": "",
+   "enabled": true
+  },
+  {
+   "id": "floor_rug",
+   "name": "Floor rug",
+   "size": [
+    220,
+    150,
+    1
+   ],
+   "orientation": "Flat on the floor, Y up",
+   "function": "Decor",
+   "collision": "none",
+   "movable": "none",
+   "used_in": "Under the desk and chair",
+   "reference": "",
+   "enabled": true
+  }
+ ]
+}

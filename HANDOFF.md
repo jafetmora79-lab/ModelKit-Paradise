@@ -374,3 +374,8 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 - Lobster 28 parts / scorpion 32 parts now come from `tools/kitpipe/blueprint*.py` (see docs/BLUEPRINT_V2.md section 6). Their kitdata has `"blueprint": true`; connectors are peg markers = the verified tree; no PartMerge/VerifiedGraph data for them; Assembly adds no guessed joints for blueprint kits.
 - Tests adapted: `verified_graph_test` treats markers as the verified contacts for blueprint kits; `pair_input_test` red case now uses centres. `merge_test` only applies to cheetah now.
 - Not done: bag drape re-bake, human playtest, other kits (wolf, rhino, lion, cheetah, hyena, panther, bull still legacy; regenerate only after owner approval).
+
+## Hobby room update 1 (phases 1-3 of the 2026-12-17 brief) - see docs/HOBBY_ROOM.md
+- Implemented: `HobbyRoom` (slot system + placeholders + presets), `assets/room/manifest.json` + generated `docs/ROOM_ASSET_MANIFEST.md`, pro cutting mat texture, warmer lighting. Verified headless only (room_test, smoke wolf/rhino); screenshots looked at, no hands-on play.
+- Next, in order: audio manager (phase 4), shared UI theme + menus/HUD (5), tutorial (6), collection (7), photo/social (8), commissions (9), career (10), economy/save (11). Furniture GLBs: owner supplies them into `assets/room/<id>.glb` (names in the manifest).
+- After running Godot, `git clean -fdq docs assets` deletes `.import` files; run `godot --headless --path . --import` again before the next test run.

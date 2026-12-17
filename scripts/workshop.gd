@@ -3,6 +3,11 @@ extends Node3D
 ## The hobby bench: wooden table top, green self-healing cutting mat, back wall, desk lamp and a few tools.
 ## Props are small untextured GLBs (Props) plus generated textures; works in the Compatibility (web) renderer.
 
+var room: HobbyRoom
+var fill_light: OmniLight3D
+var lamp_spot: SpotLight3D
+
+
 static func wood_texture() -> ImageTexture:
 	# 8 planks of different widths, tones and grain; butt joints at different places, a few knots: far less repetitive than a stripe
 	var w := 512
@@ -60,6 +65,72 @@ static func mat_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## The professional hobby cutting mat: muted green rubber, 1 cm grid with 5 and 10 cm emphasis, white border with a 45-degree
+## corner, angle guides (protractor arcs and 15 degree rays from the lower-left corner), fine rubber speckle. 32 px per cm.
+static func mat_texture_pro(size: Vector2) -> ImageTexture:
+	var ppc := 32
+	var w := int(size.x * ppc)
+	var h := int(size.y * ppc)
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var base := Color(0.17, 0.33, 0.27)
+	img.fill(base)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for _i in int(w * h / 90.0):                       # rubber speckle: tiny lighter and darker flecks
+		var x := rng.randi_range(0, w - 1)
+		var y := rng.randi_range(0, h - 1)
+		var k := rng.randf_range(0.88, 1.12)
+		img.set_pixel(x, y, Color(base.r * k, base.g * k, base.b * k))
+	var fine := Color(0.27, 0.45, 0.38)
+	var mid := Color(0.50, 0.68, 0.60)
+	var bold := Color(0.86, 0.93, 0.88)
+	for i in range(0, int(size.x) + 1):                # vertical lines (x), every cm
+		var px := mini(i * ppc, w - 1)
+		var col := bold if i % 10 == 0 else (mid if i % 5 == 0 else fine)
+		var tw := 2 if i % 10 == 0 else 1
+		img.fill_rect(Rect2i(px, 0, tw, h), col)
+		for q in 1:                                    # half-cm ticks between cm lines
+			img.fill_rect(Rect2i(px + ppc / 2, 0, 1, h), Color(0.2, 0.38, 0.31))
+	for j in range(0, int(size.y) + 1):
+		var py := mini(j * ppc, h - 1)
+		var col2 := bold if j % 10 == 0 else (mid if j % 5 == 0 else fine)
+		var th := 2 if j % 10 == 0 else 1
+		img.fill_rect(Rect2i(0, py, w, th), col2)
+		img.fill_rect(Rect2i(0, py + ppc / 2, w, 1), Color(0.2, 0.38, 0.31))
+	# angle guides from the lower-left corner (image y grows downwards): rays every 15 degrees and arcs at 6, 10, 14 cm
+	var o := Vector2(0, h - 1)
+	for a in range(15, 90, 15):
+		var dir := Vector2(cos(deg_to_rad(a)), -sin(deg_to_rad(a)))
+		var len := minf(size.x, size.y) * ppc * 0.6
+		var step := 0
+		while step < len:
+			var pnt := o + dir * step
+			if pnt.x >= 0 and pnt.y >= 0 and pnt.x < w - 1 and pnt.y < h - 1:
+				var ix := int(pnt.x)
+				var iy := int(pnt.y)
+				img.fill_rect(Rect2i(ix, iy, 2, 2), Color(0.95, 0.85, 0.45) if a == 45 else Color(0.78, 0.88, 0.8))
+			step += 2
+	for rad in [6, 10, 14]:
+		var rpx: int = rad * ppc
+		for a2 in range(0, 900):                       # 0.1 degree steps over 90 degrees
+			var ang := deg_to_rad(a2 * 0.1)
+			var pnt2: Vector2 = Vector2(cos(ang), -sin(ang)) * float(rpx) + o
+			if pnt2.x >= 0 and pnt2.y >= 0 and pnt2.x < w - 1 and pnt2.y < h - 1:
+				img.fill_rect(Rect2i(int(pnt2.x), int(pnt2.y), 2, 2), Color(0.78, 0.88, 0.8))
+	# border: white frame 0.6 cm from the edge, thick corner marks, and a 45 degree chamfer mark in the top-right corner
+	var inset := int(0.6 * ppc)
+	var bw := 3
+	var white := Color(0.94, 0.96, 0.92)
+	img.fill_rect(Rect2i(inset, inset, w - inset * 2, bw), white)
+	img.fill_rect(Rect2i(inset, h - inset - bw, w - inset * 2, bw), white)
+	img.fill_rect(Rect2i(inset, inset, bw, h - inset * 2), white)
+	img.fill_rect(Rect2i(w - inset - bw, inset, bw, h - inset * 2), white)
+	for c in [Vector2i(inset, inset), Vector2i(w - inset, inset), Vector2i(inset, h - inset), Vector2i(w - inset, h - inset)]:
+		img.fill_rect(Rect2i(c.x - 6, c.y - 6, 12, 12), Color(0.95, 0.85, 0.45))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 static func std(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
@@ -99,10 +170,12 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	name = "Workshop"
 	var c := mat_rect.get_center()
 	# cutting mat (slightly raised, with a darker edge)
-	var tex := mat_texture()
-	var mm := std(Color.WHITE, 0.85)
-	mm.albedo_texture = tex
-	mm.uv1_scale = Vector3(mat_rect.size.x / 16.0, mat_rect.size.y / 16.0, 1)
+	var mm := std(Color.WHITE, 0.82)
+	if desk != Rect2():
+		mm.albedo_texture = mat_texture_pro(mat_rect.size)       # one unique 32 px/cm texture for the whole mat
+	else:
+		mm.albedo_texture = mat_texture()
+		mm.uv1_scale = Vector3(mat_rect.size.x / 16.0, mat_rect.size.y / 16.0, 1)
 	mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var slab := MeshInstance3D.new()
 	slab.mesh = Props.stretched_mat(mat_rect.size.x + 1.0, mat_rect.size.y + 1.0)
@@ -119,10 +192,11 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	# back wall with a pegboard feel
 	var around := desk if desk.size != Vector2.ZERO else mat_rect      # keep scenery outside the usable desk
 	var wall_z := around.end.y + 14.0
-	_box(Vector3(260, 70, 0.5), Vector3(c.x, 35, wall_z), std(Color(0.30, 0.34, 0.38), 0.95))
-	_box(Vector3(260, 1.0, 1.2), Vector3(c.x, 17, wall_z - 0.5), std(Color(0.35, 0.24, 0.14), 0.7))   # shelf
+	if desk == Rect2():
+		_box(Vector3(260, 70, 0.5), Vector3(c.x, 35, wall_z), std(Color(0.30, 0.34, 0.38), 0.95))
+		_box(Vector3(260, 1.0, 1.2), Vector3(c.x, 17, wall_z - 0.5), std(Color(0.35, 0.24, 0.14), 0.7))   # shelf
 	var jar_cols := [Color(0.85, 0.2, 0.15), Color(0.2, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.9, 0.9, 0.9), Color(0.2, 0.2, 0.22)]
-	for i in range(jar_cols.size()):
+	for i in range(jar_cols.size() if desk == Rect2() else 0):
 		var x: float = c.x - 14.0 + i * 3.2
 		_cyl(1.0, 2.2, Vector3(x, 18.6, wall_z - 0.6), std(Color(0.85, 0.85, 0.88), 0.3, 0.2))
 		_cyl(1.02, 1.1, Vector3(x, 19.3, wall_z - 0.6), std(jar_cols[i], 0.5))
@@ -147,6 +221,7 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	fill.position = Vector3(c.x - mat_rect.size.x / 2.0, 20.0, c.y - 8.0)
 	fill.light_color = Color(0.75, 0.83, 1.0)
 	fill.light_energy = 0.18
+	fill_light = fill
 	fill.omni_range = 110.0
 	add_child(fill)
 	# the desk lamp itself: a warm spot with real soft shadows (the sun casts none)
@@ -161,6 +236,11 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	spot.shadow_enabled = true
 	spot.shadow_blur = 2.0
 	add_child(spot)
+	lamp_spot = spot
+	if desk != Rect2():
+		room = HobbyRoom.new()
+		add_child(room)
+		room.build()
 
 
 ## Simple solid boxes for the lamp, tool roll, back wall and shelf, on the bench's collision layer (held pieces are checked against them).

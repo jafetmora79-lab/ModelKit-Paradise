@@ -24,6 +24,7 @@ var _photo_button: Button
 var _env: Environment
 var _sun: DirectionalLight3D
 var _floor_mat: StandardMaterial3D
+var _floor_mesh: MeshInstance3D
 var studio: Studio
 var feed: FeedUI
 var _tray_board: MeshInstance3D
@@ -226,6 +227,7 @@ func _build_world() -> void:
 	add_child(sun)
 
 	var floor_mesh := MeshInstance3D.new()
+	_floor_mesh = floor_mesh
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(120, 120)
 	floor_mesh.mesh = plane
@@ -307,8 +309,22 @@ func _build_bench(_b: AABB) -> void:
 	add_child(bench)
 	bench_node = bench
 	bench.build(Workbench.MAT, false, Rect2(-Workbench.HALF_X, -Workbench.HALF_Z, Workbench.HALF_X * 2.0, Workbench.HALF_Z * 2.0))
+	_fit_desk_to_room(bench)
 	rig.target = Vector3(0, 0, 0)
 	rig.distance = 30.0
+
+
+## The wood plane is the desktop: with the hobby room it shrinks to the desk's size (the studio hides the room and wants the big plane back).
+func _fit_desk_to_room(bench: Workshop) -> void:
+	if bench.room == null:
+		return
+	var pm := _floor_mesh.mesh as PlaneMesh
+	var desk := Vector2(HobbyRoom.DESK_HX * 2.0, 72.0)
+	pm.size = desk
+	_floor_mat.uv1_scale = Vector3(desk.x / 24.0, desk.y / 24.0, 1)
+	_floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	bench.visibility_changed.connect(func(): pm.size = desk if bench.visible else Vector2(120, 120))
+	bench.room.apply_preset("day", _env, bench.fill_light, bench.lamp_spot)
 
 
 func _setup_workflow() -> void:

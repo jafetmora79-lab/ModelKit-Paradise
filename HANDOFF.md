@@ -487,3 +487,6 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - Full detail (214k triangles, no decimation): web pck grows from about 67 MB to 88 MB. A lighter source model would fix that.
 - Tests: smoke wolf/rhino/ironjaw, connector_test, verified_graph_test, ui_test, finish_test (ironjaw) PASS. play_test, pair_input_test and bag_input_test FAIL for ironjaw and also for wolf/lobster (old failures).
 - Local web build loads the kit with no console errors up to the box; opening, cutting and assembling by mouse NOT verified. README now links the live game.
+
+## Ironjaw armour/frame trial (front left leg only, not in the game)
+- `tools/ironjaw/armor.py`: 4 armour plates cut off the frame by texture colour, one peg each; picture `docs/ironjaw/armor_trial_leg.jpg`. Frame underneath is flat with ragged edges; a few near-zero slivers and one tiny chip stay loose. Waiting for the owner.

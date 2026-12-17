@@ -441,3 +441,7 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - Fixed: scorpion `Leg_3_R_Leg` mount pin 3.76 -> 0.3 (its ray had crossed the hollow body). Only the pin's 25 end vertices moved, in both GLBs; joint data updated; `blueprint.py` now rejects such far hits (not re-run).
 - Left as is: the old socket tube on the far side of `Chassis_Body` is now unused; it covers the opening cut there, so do not just delete it. No new socket was added at the short pin. Owner to check both spots on screen.
 - Not checked: on screen, or a save holding lobster/scorpion parts from before the fix (parts may load shifted; reset if so).
+
+## Region Painter: Lobster and Scorpion buttons
+- Run `make_models.sh` in `tools/region_painter`, serve the folder, paint one colour per wanted part, export. Owner plans to paint leg splits (start: one scorpion leg).
+- Not built yet: feeding painted regions into the `blueprint.py` pipeline (flat cut fitted to the painted boundary, caps, peg/socket).

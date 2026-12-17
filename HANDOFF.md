@@ -471,3 +471,4 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - User paint: `tools/regions/cheetah_paint.json` (lower jaw, Upper jaw, Head Cabin, Body 1, Body 2). Legs not painted.
 - `tools/kitpipe/paint_parts.py` cuts the fused head surface along the paint, caps it, adds peg + socket. Picture: `docs/cheetah/head_body_trial.png`.
 - Rough: lower jaw has 17 open edges, Body 1 160 and the Body 2 joint 129-134 (not watertight). Peg fit not checked. Installing needs a cheetah-specific install step (legacy kit).
+- Update: joints are now true flat plane cuts (lower jaw, head cabin, waist at x=-0.07; the spine's rear end goes to Body 2) with flat dark plates, peg on the child, socket tube built into the parent plate (no booleans). Upper jaw -> Body 1 has a peg only. Picture: `docs/cheetah/head_body_flat_joints.png`. Still open edges on lower jaw, upper jaw, head cabin, Body 1; lower jaw and the back of Body 1 still look faceted.

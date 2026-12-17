@@ -67,7 +67,68 @@ def comps(faces, same):
                     if h in left and same(g, h): left.remove(h); st.append(h); c.append(h)
         out_.append(c)
     return out_
+import numpy as np
 pieces = [[] for _ in range(REST + 1)]; bounds = {}
+planes = []                                                               # (point, unit normal) of every flat cut made
+def bisect(faces, co, no):
+    fs = set(faces)
+    geom = list({v for f in fs for v in f.verts}) + list({e for f in fs for e in f.edges}) + list(fs)
+    seeds = [f for f in fs]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, dist=1e-6)
+def whole_shell(f0):
+    seen = {f0}; st = [f0]
+    while st:
+        g = st.pop()
+        for e in g.edges:
+            for h in e.link_faces:
+                if h not in seen: seen.add(h); st.append(h)
+    return list(seen)
+def flat_cuts(sh):
+    anchor = max(sh, key=lambda f: -f.calc_center_median().x).verts[0]        # a nose vertex, survives every cut
+    mean = lambda fs: sum((f.calc_center_median() for f in fs), Vector()) / len(fs)
+    for child in ("lower jaw", "Head Cabin"):
+        c = names.index(child); own = [f for f in sh if f[L] == c]
+        edge = [(e.verts[0].co + e.verts[1].co) / 2 for f in own for e in f.edges for h in e.link_faces if h[L] not in (c, REST)]
+        if len(edge) < 6: continue
+        co = sum(edge, Vector()) / len(edge)
+        no = Vector(np.linalg.svd(np.array([tuple(v - co) for v in edge]))[2][2].tolist()).normalized()
+        if (mean(own) - co).dot(no) < 0: no = -no                              # normal points into the child
+        lo = [min(v.co[d] for f in own for v in f.verts) - 0.012 for d in range(3)]
+        hi = [max(v.co[d] for f in own for v in f.verts) + 0.012 for d in range(3)]
+        near = [f for f in sh if all(lo[d] <= f.calc_center_median()[d] <= hi[d] for d in range(3))]
+        bisect(near, co, no); sh = whole_shell(anchor.link_faces[0]); planes.append((co.copy(), no.copy()))
+        side = lambda f: (f.calc_center_median() - co).dot(no) > 0
+        inbox = lambda f: all(lo[d] <= f.calc_center_median()[d] <= hi[d] for d in range(3))
+        st = [f for f in sh if f[L] == c and side(f)]; got = set(st)
+        while st:
+            g = st.pop()
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h not in got and side(h) and inbox(h): got.add(h); st.append(h)
+        other = names.index(PARENT[child])
+        stolen = sum(1 for f in got if f[L] != c); given = sum(1 for f in sh if f[L] == c and not side(f))
+        for f in sh:
+            if f in got: f[L] = c
+            elif f[L] == c and not side(f): f[L] = other
+        print("flat cut", child, "faces", len(got), "taken from neighbours", stolen, "handed back", given)
+    # waist: the spine runs through from the neck to the hips; cut it where it is thinnest
+    best = None
+    for k in range(17):
+        x = -0.15 + k * 0.005
+        pts = [e.verts[0].co.lerp(e.verts[1].co, (x - e.verts[0].co.x) / (e.verts[1].co.x - e.verts[0].co.x))
+               for e in {e for f in sh for e in f.edges} if (e.verts[0].co.x - x) * (e.verts[1].co.x - x) < 0]
+        if len(pts) < 3: continue
+        area = (max(q.y for q in pts) - min(q.y for q in pts)) * (max(q.z for q in pts) - min(q.z for q in pts))
+        if best is None or area < best[0]: best = (area, x, sum(pts, Vector()) / len(pts))
+    if best:
+        _, x, mid = best; co, no = Vector((x, mid.y, mid.z)), Vector((1, 0, 0))
+        bisect(sh, co, no); sh = whole_shell(anchor.link_faces[0]); planes.append((co.copy(), no.copy()))
+        rear = names.index("Body 2"); front = names.index("Body 1"); n_ = 0
+        for f in sh:
+            if f.calc_center_median().x > x and f[L] in (front, rear): f[L] = rear; n_ += 1
+            elif f[L] == rear: f[L] = front
+        print("waist cut at x", round(x, 3), "spine faces to Body 2", n_)
+    return sh
 for sh in comps(list(bm.faces), lambda a, b_: True):
     cnt = [sum(1 for f in sh if f[L] == i) for i in range(REST)]
     if sum(1 for c in cnt if c >= 150) < 2:                              # a separate shell goes whole to whoever painted most of it
@@ -89,6 +150,7 @@ for sh in comps(list(bm.faces), lambda a, b_: True):
             if n_:
                 i = max(set(n_), key=n_.count)
                 for f in c: f[L] = i
+    sh = flat_cuts(sh)
     for f in sh:
         for e in f.edges:
             for h in e.link_faces:
@@ -97,6 +159,19 @@ for sh in comps(list(bm.faces), lambda a, b_: True):
         part = [f for f in sh if f[L] == i]
         if part: pieces[i].append(part); print("cut piece", names[i], len(part), "faces from a fused surface of", len(sh))
 
+def plain_uv():
+    img = next(n.image for n in me.materials[0].node_tree.nodes if n.type == "TEX_IMAGE" and n.image)
+    w, h = img.size; px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[:, :, :3]
+    at = lambda uv: px[int(uv.y % 1 * (h - 1)), int(uv.x % 1 * (w - 1))]
+    best = None
+    for poly in me.polygons:
+        uvs = [me.uv_layers.active.data[i].uv for i in poly.loop_indices]
+        m = sum(uvs, Vector((0, 0))) / len(uvs)
+        cols = [at(m.lerp(u, 0.6)) for u in uvs] + [at(m)]
+        score = sum(float(np.abs(c - 0.22).sum() + 2 * (c.max() - c.min())) for c in cols)
+        if best is None or score < best[0]: best = (score, m.copy())
+    return best[1]
+PLAIN = plain_uv()
 def open_edges(o):
     nb = bmesh.new(); nb.from_mesh(o.data); n_ = sum(1 for e in nb.edges if len(e.link_faces) != 2); nb.free(); return n_
 def obj(name, nb):
@@ -107,12 +182,28 @@ def make(name, faces):
     for f in faces:
         nf = nb.faces.new([vm.get(v) or vm.setdefault(v, nb.verts.new(v.co)) for v in f.verts])
         for a, c in zip(f.loops, nf.loops): c[nu].uv = a[uvl].uv
+    old = set(nb.faces)
+    for co, no in planes:
+        edges = [e for e in nb.edges if len(e.link_faces) == 1 and all(abs((v.co - co).dot(no)) < 2e-5 for v in e.verts)]
+        if edges: bmesh.ops.triangle_fill(nb, edges=edges, use_beauty=True, normal=no)
     edges = [e for e in nb.edges if len(e.link_faces) == 1]
-    if edges:
-        cap = bmesh.ops.holes_fill(nb, edges=edges, sides=0)["faces"]
-        uv = nb.faces.ensure_lookup_table() or nb.faces[0].loops[0][nu].uv.copy()
-        for f in cap:
-            for l in f.loops: l[nu].uv = uv
+    from mathutils.geometry import tessellate_polygon
+    left = set(edges)                                                     # whatever is still open: close loop by loop
+    while left:
+        e = left.pop(); chain = [e.verts[0], e.verts[1]]
+        while chain[-1] != chain[0]:
+            nxt = next((g for g in chain[-1].link_edges if g in left), None)
+            if not nxt: break
+            left.remove(nxt); chain.append(nxt.other_vert(chain[-1]))
+        if chain[0] == chain[-1]: chain.pop()
+        if len(chain) < 3: continue
+        for tri in tessellate_polygon([[x.co for x in chain]]):
+            try: nb.faces.new([chain[k] for k in tri])
+            except ValueError: pass
+    for f in nb.faces:
+        if f not in old:
+            f.smooth = False
+            for l in f.loops: l[nu].uv = PLAIN
     bmesh.ops.recalc_face_normals(nb, faces=nb.faces)
     return obj(name, nb)
 def cylinder(a, b_, r, uv):
@@ -126,6 +217,82 @@ def tree_of(o): return BVHTree.FromPolygons([v.co.copy() for v in o.data.vertice
 from mathutils.bvhtree import BVHTree
 def uv_of(o): pts = sorted(tuple(x.uv) for x in o.data.uv_layers.active.data); return pts[len(pts) // 2]
 
+def flat_socket(child, parent, co, no, toward, uv):
+    from mathutils.geometry import tessellate_polygon
+    n = no.normalized(); n = n if n.dot(toward) >= 0 else -n               # from the child into the parent
+    u = n.orthogonal().normalized(); v = n.cross(u)
+    to2 = lambda q: ((q - co).dot(u), (q - co).dot(v))
+    def loops(o):
+        nb = bmesh.new(); nb.from_mesh(o.data)
+        nu = nb.loops.layers.uv.verify(); nb.normal_update()
+        caps = [f for f in nb.faces if all((l[nu].uv - PLAIN).length < 1e-6 for l in f.loops) and abs(f.normal.dot(n)) > 0.7 and abs((f.calc_center_median() - co).dot(n)) < 0.006]
+        cs = set(caps)
+        rim = [e for e in nb.edges if sum(f in cs for f in e.link_faces) == 1]
+        left = set(rim); out_ = []
+        while left:
+            e = left.pop(); chain = [e.verts[0], e.verts[1]]
+            while True:
+                nxt = next((g for g in chain[-1].link_edges if g in left), None)
+                if not nxt: break
+                left.remove(nxt); chain.append(nxt.other_vert(chain[-1]))
+            if chain[0] == chain[-1]: chain.pop()
+            if len(chain) > 2: out_.append(chain)
+        return nb, caps, out_
+    def inside(q, poly):
+        c = False
+        for a_, b_ in zip(poly, poly[1:] + poly[:1]):
+            if (a_[1] > q[1]) != (b_[1] > q[1]) and q[0] < (b_[0] - a_[0]) * (q[1] - a_[1]) / (b_[1] - a_[1]) + a_[0]: c = not c
+        return c
+    def dist(q, poly):
+        best = 9.0
+        for a_, b_ in zip(poly, poly[1:] + poly[:1]):
+            ex, ey = b_[0] - a_[0], b_[1] - a_[1]; L2 = ex * ex + ey * ey or 1e-12
+            t = max(0, min(1, ((q[0] - a_[0]) * ex + (q[1] - a_[1]) * ey) / L2))
+            best = min(best, ((q[0] - a_[0] - t * ex) ** 2 + (q[1] - a_[1] - t * ey) ** 2) ** 0.5)
+        return best
+    C, P = loops(child), loops(parent)
+    polys = [[[to2(x.co) for x in l] for l in side[2]] for side in (C, P)]
+    if not polys[0] or not polys[1]: print("  no cap loops", len(polys[0]), len(polys[1])); return None
+    allp = [q for side in polys for l in side for q in l]
+    best = (0, None)
+    xs, ys = [q[0] for q in allp], [q[1] for q in allp]
+    for a_ in range(61):
+        for b_ in range(61):
+            q = (min(xs) + (max(xs) - min(xs)) * a_ / 60, min(ys) + (max(ys) - min(ys)) * b_ / 60)
+            if not all(sum(inside(q, l) for l in side) % 2 for side in polys): continue
+            m = min(dist(q, l) for side in polys for l in side)
+            if m > best[0]: best = (m, q)
+    if best[0] < 0.0035: print("  clearance only", round(best[0], 4)); return None
+    q = best[1]; r = min(0.012, best[0] * 0.6); pt = co + u * q[0] + v * q[1]
+    nb, caps, chains = P
+    mine = [l for l in chains if inside(q, [to2(x.co) for x in l])]
+    outer = min(mine, key=lambda l: (max(to2(x.co)[0] for x in l) - min(to2(x.co)[0] for x in l)))
+    op = [to2(x.co) for x in outer]
+    holes = [l for l in chains if l is not outer and inside(to2(l[0].co), op)]
+    bmesh.ops.delete(nb, geom=[f for f in caps if inside(to2(f.calc_center_median()), op)], context="FACES_ONLY")
+    nu = nb.loops.layers.uv.verify()
+    R_, depth, N = r + 0.0015, 0.031, 16
+    ang = [2 * 3.14159265358979 * k / N for k in range(N)]
+    ring = [nb.verts.new(pt + (u * np.cos(t) + v * np.sin(t)) * R_) for t in ang]
+    deep = [nb.verts.new(x.co + n * depth) for x in ring]
+    flat = [outer] + holes + [ring]; verts = [x for l in flat for x in l]
+    made = []
+    for tri in tessellate_polygon([[x.co for x in l] for l in flat]):
+        try: made.append(nb.faces.new([verts[k] for k in tri]))
+        except ValueError: pass
+    for f in made:
+        f.normal_update()
+        if f.normal.dot(n) > 0: f.normal_flip()                             # plate faces the child
+    for k in range(N):
+        j = (k + 1) % N
+        made.append(nb.faces.new([ring[k], ring[j], deep[j], deep[k]]))
+    made.append(nb.faces.new(deep))
+    for f in made:
+        f.smooth = False
+        for l in f.loops: l[nu].uv = PLAIN
+    nb.to_mesh(parent.data); nb.free(); C[0].free()
+    return pt, n, r
+
 objs = [[make("p%d_%d" % (i, k), fs) for k, fs in enumerate(pieces[i])] for i in range(REST + 1)]
 for i in range(REST): print("group", names[i], "objects", sorted((len(o.data.polygons) for o in objs[i]), reverse=True)[:6], "open edges", sum(open_edges(o) for o in objs[i]))
 centre = lambda os_: sum((v.co for o in os_ for v in o.data.vertices), Vector()) / sum(len(o.data.vertices) for o in os_)
@@ -134,6 +301,7 @@ pegs = [[] for _ in range(REST)]; axis = {}
 for i in [names.index(n) for n in PARENT]:
     up = PAR[i]
     mid = bounds.get((i, up), [])
+    if names[i] == "Body 2" and planes: mid = [v.co.copy() for o in objs[up] for v in o.data.vertices if abs((v.co - planes[-1][0]).dot(planes[-1][1])) < 2e-5]
     if len(mid) >= 4:                                                     # cut joint: middle of the cut, square to it
         pt = sum(mid, Vector()) / len(mid)
         d = Vector(np.linalg.svd(np.array([tuple(v - pt) for v in mid]))[2][2].tolist()).normalized()
@@ -150,13 +318,16 @@ for i in [names.index(n) for n in PARENT]:
         _, target, pt, c, ov = best
         if ov: pt = sum((c.data.polygons[a].center for a, _ in ov), Vector()) / len(ov)
         d = (centre(objs[up]) - centre(objs[i])).normalized(); how = "contact gap %.4f" % (0 if ov else best[0][1])
-    r = 0.014
-    cut = cylinder(pt - d * 0.004, pt + d * 0.031, r + 0.002, uv_of(target))
-    before = open_edges(target)
-    mod = target.modifiers.new("s", "BOOLEAN"); mod.operation = "DIFFERENCE"; mod.object = cut; mod.solver = "EXACT"
-    bpy.context.view_layer.objects.active = target; bpy.ops.object.modifier_apply(modifier=mod.name); bpy.data.objects.remove(cut)
+    r = 0.012
+    if names[i] in ("lower jaw", "Head Cabin", "Body 2"):
+        on = lambda o, P: sum(1 for x in o.data.vertices if abs((x.co - P[0]).dot(P[1])) < 2e-5)
+        co_, no_ = planes[-1] if names[i] == "Body 2" else max(planes[:-1], key=lambda P: sum(on(o, P) for o in objs[i]))
+        kid = max(objs[i], key=lambda o: on(o, (co_, no_))); mum = max(objs[up], key=lambda o: on(o, (co_, no_)))
+        found = flat_socket(kid, mum, co_, no_, (centre(objs[up]) - centre(objs[i])), uv_of(big[up]))
+        if found: pt, d, r = found; how += ", flat socket r %.4f" % r
+        else: how += ", NO SOCKET (no room on the flat faces)"
     pegs[i].append(cylinder(pt - d * 0.014, pt + d * 0.028, r, uv_of(big[i]))); axis[i] = d
-    print("joint", names[i], "->", names[up], how, "open edges", before, open_edges(target), "faces left in parent", len(target.data.polygons))
+    print("joint", names[i], "->", names[up], how, "faces in parent", len(target.data.polygons))
 
 ob.hide_render = True
 parts = {}
@@ -180,8 +351,9 @@ rest = objs[REST]
 shot(os.path.join(out, "assembled.png"), list(parts.values()) + rest, (-0.55, -1, 0.35), "TEXTURE")
 for o in rest: o.hide_render = True
 head = names.index("Upper jaw")
-for n, v in (("lower jaw", (-0.05, 0, -0.09)), ("Head Cabin", (-0.02, 0, 0.11)), ("Upper jaw", (-0.13, 0, 0.02)), ("Body 2", (0.24, 0, 0))):
+for n, v in (("lower jaw", (-0.05, 0, -0.09)), ("Head Cabin", (-0.02, 0, 0.11)), ("Upper jaw", (-0.13, 0, 0.02)), ("Body 2", (0.16, 0, 0))):
     i = names.index(n); off = Vector(v)
     if n in ("lower jaw", "Head Cabin"): off += Vector((-0.13, 0, 0.02))
     parts[i].data.transform(Matrix.Translation(off))
 shot(os.path.join(out, "apart.png"), list(parts.values()), (-0.25, -1, 0.3), "TEXTURE")
+shot(os.path.join(out, "faces.png"), list(parts.values()), (0.75, -0.6, 0.55), "TEXTURE")

@@ -1,11 +1,11 @@
-"""Trial: split the front left leg into inner frame + armour plates (white / yellow areas of the texture), with pegs.
-  blender -b source/ironjaw/ironjaw.blend -P tools/ironjaw/armor.py -- <out dir>        (run cut.py first; nothing else changes)"""
+"""Trial: split one leg (Front_L, Front_R, Rear_L, Rear_R) into inner frame + armour plates (white / yellow areas of the texture), with pegs.
+  blender -b source/ironjaw/ironjaw.blend -P tools/ironjaw/armor.py -- <out dir> [leg]        (run cut.py first; nothing else changes)"""
 import bpy, bmesh, sys, os, math, json, colorsys
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import convex_hull_2d
-out = sys.argv[sys.argv.index("--") + 1]; os.makedirs(out, exist_ok=True); SC = bpy.context.scene; CLEAR = 0.0008
+args = sys.argv[sys.argv.index("--") + 1:]; out = args[0]; LEG = args[1] if len(args) > 1 else "Front_L"; FRONT = LEG.startswith("Front"); SIDE = 1 if LEG.endswith("L") else -1; os.makedirs(out, exist_ok=True); SC = bpy.context.scene; CLEAR = 0.0008
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cut.py")).read()
 sm = bpy.data.objects["Front_L_Upper"].data; tex = sm.materials[0]; cap = sm.materials[1]
 exec(src[src.index("def obj(name"):src.index("SOURCE_VOLUME =")])          # prism helpers and booleans
@@ -56,7 +56,7 @@ def cutter(n, pts):
     bmesh.ops.recalc_face_normals(nb, faces=nb.faces)
     return from_bm("cutter", nb)
 result = {}; report = []; seats = {}
-for part in ("Front_L_Upper", "Front_L_Lower"):
+for part in (LEG + "_Upper", LEG + "_Lower"):
     base = bpy.data.objects[part]; base.name = part + "_orig"
     rest = obj(part + "_frame", base.data.copy()); k = 0
     for area, n, pts in plates(base):
@@ -99,7 +99,7 @@ for name, (o, parent, n) in result.items():                    # pegs: on the fr
 # ---- a real inner frame: original joints kept, everything between them new
 metal = bpy.data.materials.new("metal"); metal.diffuse_color = (0.22, 0.24, 0.27, 1)
 J = {j["child"]: j for j in json.load(open("source/ironjaw/report.json"))["joints"]}
-P1 = Vector(J["Front_L_Upper"]["peg"]["point"]); P2 = Vector(J["Front_L_Lower"]["peg"]["point"]); P3 = Vector(J["Front_L_Foot"]["peg"]["point"])
+P1 = Vector(J[LEG + "_Upper"]["peg"]["point"]); P2 = Vector(J[LEG + "_Lower"]["peg"]["point"]); P3 = Vector(J[LEG + "_Foot"]["peg"]["point"])
 def rod(a, b, r, seg=32, mat=1):
     d = b - a; nb = bmesh.new()
     bmesh.ops.create_cone(nb, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=d.length, matrix=Matrix.Translation((a + b) / 2) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4())
@@ -122,20 +122,26 @@ def beam(a, b):
         o = add(o, rod(q0, m, 0.0085, 20)); o = add(o, rod(m - d * 0.004, q1, 0.0052, 20, 2))
         for q in (q0, q1): o = add(o, rod(q - side * s_ * 0.028, q + side * s_ * 0.008, 0.0075, 20))
     return o, d
-segments = {"Front_L_Upper": (P1, P2), "Front_L_Lower": (P2, P3)}
+segments = {LEG + "_Upper": (P1, P2), LEG + "_Lower": (P2, P3)}
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
-AX1 = Vector(J["Front_L_Upper"]["peg"]["axis"]); AX2 = Vector(J["Front_L_Lower"]["peg"]["axis"]).normalized()
-DISC = Vector((0.43, -0.299, -0.022))                          # knee disc: round face towards +X, centred on the knee peg
+AX1 = Vector(J[LEG + "_Upper"]["peg"]["axis"]); AX2 = Vector(J[LEG + "_Lower"]["peg"]["axis"]).normalized()
+X = X * SIDE                                                                  # from here X points outwards from the body
+if LEG == "Front_L": DISC, DISC_R = Vector((0.43, -0.299, -0.022)), 0.056     # knee disc: round face outwards, centred on the knee peg
+elif FRONT: DISC, DISC_R = Vector((-0.364, -0.289, -0.019)), 0.056
+else: DISC, DISC_R = Vector((P2.x + SIDE * 0.028, 0.240, -0.133)), 0.031      # rear legs: a small round cap low on the shin
 def peg(at, ax, r=0.014): return rod(at - ax * 0.012, at + ax * 0.026, r)
 # the paw: take off the ragged slab left by the joint cut, give it a round ankle collar and a clean peg
-paw = bpy.data.objects["Front_L_Foot"]
+paw = bpy.data.objects[LEG + "_Foot"]
+paw0 = obj("paw_original", paw.data.copy()); paw0.hide_render = True
 # the paw: shave the ragged lip of the joint cut (4 mm), then a snug round ankle deck with a clean peg
-t = rod(Vector((0.447, -0.401, -0.1785)), Vector((0.447, -0.401, -0.12)), 0.112, 48)
+top = [paw.data.vertices[i].co for p in paw.data.polygons if p.material_index == 1 and p.center.z > -0.19 for i in p.vertices]
+lo = [min(v[i] for v in top) for i in (0, 1)]; hi = [max(v[i] for v in top) for i in (0, 1)]; cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
+t = rod(Vector((cx, cy, -0.1785)), Vector((cx, cy, -0.12)), math.hypot(hi[0] - lo[0], hi[1] - lo[1]) / 2 + 0.015, 48)
 x = boolean(paw, t, "DIFFERENCE", "x"); drop(t); drop(paw); paw = x
 bits = sorted((subset(paw, cc, "v") for cc in components(paw.data)), key=lambda o: -abs(volume(o))); drop(paw); paw = bits[0]
 for o in bits[1:]: drop(o)
-paw = add(paw, rod(Vector((P3.x, -0.418, -0.190)), Vector((P3.x, -0.418, -0.171)), 0.056, 48))
-paw = add(paw, peg(Vector((P3.x, P3.y, -0.173)), Z)); paw.name = "Front_L_Foot"
+paw = add(paw, rod(Vector((P3.x, (P3.y + cy) / 2, -0.190)), Vector((P3.x, (P3.y + cy) / 2, -0.171)), 0.056, 48))
+paw = add(paw, peg(Vector((P3.x, P3.y, -0.173)), Z)); paw.name = LEG + "_Foot"
 for part, (a, b) in segments.items():
     old = result[part + "_frame"][0]
     new, d = beam(a, b)
@@ -147,18 +153,22 @@ for part, (a, b) in segments.items():
         new = add(new, rod(foot, q - nd * 0.006, 0.0115, 24)); channel.append((foot, q - nd * 0.006, 0.0135))
     if part.endswith("Upper"):
         new = add(new, rod(a - X * 0.020, a + X * 0.020, 0.044, 48)); new = add(new, peg(a, AX1))   # hip hub and peg
-        new = add(new, rod(b - Y * 0.026, b + Y * 0.020, 0.034, 48))                                  # knee clevis
+        new = add(new, rod(b - Y * 0.026, b + Y * 0.020, 0.034, 48) if FRONT else rod(b - X * 0.028, b + X * 0.028, 0.038, 48))                                  # knee clevis
     else:
-        k = obj("k", bpy.data.objects[part + "_orig"].data.copy()); t = rod(DISC, DISC + X * 0.12, 0.056, 64)
+        k = obj("k", bpy.data.objects[part + "_orig"].data.copy())
+        # rear shin: the armour wraps round the ankle, so everything below a straight line stays on the frame
+        t = rod(DISC, DISC + X * 0.12, DISC_R, 64) if FRONT else rod(Vector((P3.x, P3.y, -0.40)), Vector((P3.x, P3.y, -0.108)), 0.3, 4)
         disc = boolean(k, t, "INTERSECT", "disc"); drop(k); drop(t)
-        new = add(new, disc); new = add(new, rod(DISC - X * 0.025, DISC + X * 0.01, 0.040, 48)); new = add(new, peg(a, AX2))
+        new = add(new, disc); new = add(new, rod(DISC - X * 0.025, DISC + X * 0.01, 0.040, 48) if FRONT else rod(a - X * 0.030, a + X * 0.030, 0.040, 48))
+        if not FRONT: new = add(new, rod(a.lerp(b, max(0.0, min(1.0, (DISC - a).dot(d) / (b - a).length))), DISC + X * 0.008, 0.018, 24))
+        new = add(new, peg(a, AX2))
         ankle = rod(Vector((P3.x, P3.y, -0.171)), Vector((P3.x, P3.y, -0.130)), 0.034, 48)
         ankle = add(ankle, rod(b - Y * 0.038, b + Y * 0.038, 0.016, 32)); new = add(new, ankle)
         t = rod(Vector((P3.x, P3.y, -0.19)), Vector((P3.x, P3.y, -0.144)), 0.014 + CLEAR, 32); x = boolean(new, t, "DIFFERENCE", "x"); drop(t); drop(new); new = x
-    for t in [bpy.data.objects["Front_L_Hip"], paw] + ([result["Front_L_Upper_frame"][0]] if part.endswith("Lower") else []):
+    for t in [bpy.data.objects[LEG + "_Hip"], paw] + ([result[LEG + "_Upper_frame"][0]] if part.endswith("Lower") else []):
         x = boolean(new, t, "DIFFERENCE", "x"); drop(new); new = x
     if part.endswith("Upper"):                                   # room for the knee disc and the lower leg's peg
-        for t in (rod(DISC - X * 0.002, DISC + X * 0.13, 0.057, 64), rod(b - AX2 * 0.013, b + AX2 * 0.027, 0.014 + CLEAR)):
+        for t in (rod(DISC - X * 0.002, DISC + X * 0.13, DISC_R + 0.001, 64), rod(b - AX2 * 0.013, b + AX2 * 0.027, 0.014 + CLEAR)):
             x = boolean(new, t, "DIFFERENCE", "x"); drop(t); drop(new); new = x
     for n_, (_, q, nd, r, depth, anchor) in mine:
         plate, parent, pn = result[n_]
@@ -171,9 +181,12 @@ for part, (a, b) in segments.items():
             bmesh.ops.convex_hull(nb, input=nb.verts); bmesh.ops.delete(nb, geom=[v for v in nb.verts if not v.link_faces], context="VERTS"); bmesh.ops.recalc_face_normals(nb, faces=nb.faces)
             tool = from_bm("tool", nb); x = boolean(plate, tool, "DIFFERENCE", "x"); drop(tool); drop(plate); plate = x
         x = boolean(plate, new, "DIFFERENCE", "x"); drop(plate); plate = x
-        x = boolean(plate, paw, "DIFFERENCE", "x"); drop(plate); plate = x; plate.name = n_; result[n_] = (plate, parent, pn)
+        x = boolean(plate, paw, "DIFFERENCE", "x"); drop(plate); plate = x
+        if not FRONT and part.endswith("Lower"):              # one straight edge between shin plate and ankle
+            t = rod(Vector((P3.x, P3.y, -0.40)), Vector((P3.x, P3.y, -0.106)), 0.3, 4); x = boolean(plate, t, "DIFFERENCE", "x"); drop(t); drop(plate); plate = x
+        plate.name = n_; result[n_] = (plate, parent, pn)
     if part.endswith("Lower"):
-        x = boolean(new, result["Front_L_Upper_frame"][0], "DIFFERENCE", "x"); drop(new); new = x
+        x = boolean(new, result[LEG + "_Upper_frame"][0], "DIFFERENCE", "x"); drop(new); new = x
     for n_, (_, q, nd, r, depth, anchor) in mine: new = add(new, cylinder(q, nd, r, -anchor, depth))
     comps = components(new.data); bits = sorted((subset(new, cc, "v") for cc in comps), key=lambda o: -abs(volume(o))); drop(new)
     print(part, "frame pieces", len(bits), "dropped volumes", ["%.1g" % abs(volume(o)) for o in bits[1:]])
@@ -182,7 +195,7 @@ for part, (a, b) in segments.items():
 for name in list(result):
     o, parent, n = result[name]; cs = components(o.data)
     if len(cs) > 1:
-        bits = sorted((subset(o, cc, "v") for cc in cs), key=lambda x: -abs(volume(x))); keep = [x for x in bits if abs(volume(x)) > 1e-7]
+        bits = sorted((subset(o, cc, "v") for cc in cs), key=lambda x: -abs(volume(x))); keep = [x for x in bits if abs(volume(x)) > 2e-6]
         for x in bits:
             if x not in keep: drop(x)
         base_ = keep[0]
@@ -200,7 +213,7 @@ for name, (o, parent, n) in result.items():
     nb.to_mesh(o.data); nb.free()
 for name, (o, parent, n) in result.items():
     if parent is None: continue
-    others = [x for k, (x, _, _) in result.items() if k != name] + [bpy.data.objects[k] for k in ("Front_L_Hip", "Front_L_Foot")]
+    others = [x for k, (x, _, _) in result.items() if k != name] + [bpy.data.objects[k] for k in (LEG + "_Hip", LEG + "_Foot")]
     worst = 0.0
     for dist in (0.006, 0.015, 0.03, 0.06):
         o.location = n * dist; bpy.context.view_layer.update(); vol = 0.0
@@ -219,7 +232,7 @@ for name, (o, parent, n) in result.items():
     print(name, "pieces", len(components(o.data)), "open", open_edges(o), "tris", len(o.data.polygons))
 print(report)
 # ---- pictures: assembled leg, then pulled apart
-keep = ["Front_L_Hip", "Front_L_Foot"] + list(result)
+keep = [LEG + "_Hip", LEG + "_Foot"] + list(result)
 for o in SC.collection.objects:
     if o.type == "MESH": o.hide_render = o.name not in keep
 SC.render.engine = "BLENDER_WORKBENCH"; sh = SC.display.shading; sh.light = "STUDIO"; sh.show_cavity = True
@@ -232,21 +245,23 @@ def shot(path, view):
     co = bpy.data.objects.new("c", cam); SC.collection.objects.link(co); SC.camera = co; v = Vector(view).normalized()
     co.location = c + v * 8; co.rotation_euler = v.to_track_quat("Z", "Y").to_euler()
     SC.render.resolution_x = 1000; SC.render.resolution_y = 850; SC.render.filepath = os.path.abspath(path); bpy.ops.render.render(write_still=True); bpy.data.objects.remove(co)
-VIEW = (0.75, -0.75, 0.5)
+VIEW = (0.75 * SIDE, -0.75, 0.5)
 sh.color_type = "TEXTURE"; shot(os.path.join(out, "1.png"), VIEW)
 for o in SC.collection.objects:
-    if o.name in ("Front_L_Upper_orig", "Front_L_Lower_orig"): o.location = Vector()
+    if o.name in (LEG + "_Upper_orig", LEG + "_Lower_orig"): o.location = Vector()
 hid = [o for o in SC.collection.objects if o.type == "MESH" and not o.hide_render]
 for o in hid:
     if o.name in result: o.hide_render = True
-for n_ in ("Front_L_Upper_orig", "Front_L_Lower_orig"): bpy.data.objects[n_].hide_render = False
+for n_ in (LEG + "_Upper_orig", LEG + "_Lower_orig"): bpy.data.objects[n_].hide_render = False
+paw0.hide_render = False; bpy.data.objects[LEG + "_Foot"].hide_render = True
 shot(os.path.join(out, "0.png"), VIEW)
-for n_ in ("Front_L_Upper_orig", "Front_L_Lower_orig"): bpy.data.objects[n_].hide_render = True; bpy.data.objects[n_].location = Vector((9, 9, 9))
+paw0.hide_render = True
+for n_ in (LEG + "_Upper_orig", LEG + "_Lower_orig"): bpy.data.objects[n_].hide_render = True; bpy.data.objects[n_].location = Vector((9, 9, 9))
 for o in hid: o.hide_render = False
 for name, (o, parent, n) in result.items():
-    lower = Vector((0.03, -0.03, -0.09)) if "Lower" in name else Vector()
+    lower = Vector((0.03 * SIDE, -0.03, -0.09)) if "Lower" in name else Vector()
     o.location = lower + (n * 0.1 if parent else Vector())
-bpy.data.objects["Front_L_Foot"].location = Vector((0.05, -0.05, -0.17))
+bpy.data.objects[LEG + "_Foot"].location = Vector((0.05 * SIDE, -0.05, -0.17))
 shot(os.path.join(out, "2.png"), VIEW)
 for name in result:
     if "plate" in name: bpy.data.objects[name].hide_render = True

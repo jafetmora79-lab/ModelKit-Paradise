@@ -44,7 +44,7 @@ func _run() -> void:
 	var done_mod := [""]
 	kit.module_completed.connect(func(n): done_mod[0] = n)
 	# a part dropped far away must NOT snap, one dropped close to its pad spot must
-	var legs := kit.modules.filter(func(m): return m.name == "Front Leg L" or m.name == "Leg 1 L")
+	var legs := kit.modules.filter(func(m): return m.name == "Front Leg L" or m.name == "Leg 1 L" or m.name == "Leg L")
 	var leg := legs[0] as Kit.Mod
 	var name1: String = leg.part_names[0]
 	var mi := kit.parts[name1] as MeshInstance3D

@@ -38,3 +38,6 @@ Handling sounds in `assets/audio/sfx/` are from Kenney (kenney.nl) packs "RPG Au
 
 ## Ironjaw Komodo kit (Meshy-derived)
 `source/meshy/ironjaw.glb`: owner's Meshy "Mecha Lizard" image-to-3D model. Check Meshy's plan terms (commercial use) before release.
+
+## Prehistoric Assault Series - PX-01 to PX-05 (Meshy-derived)
+Rex Havoc, Ironcrest, Riftspine, Shatterback and Hellhorn: five mechanical dinosaur GLBs generated with Meshy AI and supplied by the project owner (`source/meshy/{rex,ironcrest,riftspine,shatterback,hellhorn}.glb`), cut with `tools/dino/`. Kit names are original. Check Meshy's plan terms (commercial use) before release.

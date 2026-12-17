@@ -31,6 +31,9 @@ var _fold: TextureRect
 var _flip: ColorRect
 var _cover_mode := false
 
+const GUTTER := 64.0              # empty strip over the fold: nothing is ever drawn across it
+const HALF_W := 508.0             # one page of the open spread
+
 
 func setup(k: Kit, d: Diagram, workflow: Node) -> void:
 	kit = k
@@ -189,7 +192,7 @@ func _layout() -> void:
 		_sheet.anchor_top = 0.5
 		_sheet.anchor_bottom = 0.5
 		# a closed booklet shows only its cover; opened it is a two-page spread with a fold in the middle
-		var hw := 300 if _cover_mode else 560
+		var hw := 192 if _cover_mode else 560
 		_sheet.offset_left = -hw
 		_sheet.offset_right = hw
 		_sheet.offset_top = -300
@@ -203,6 +206,8 @@ func _layout() -> void:
 		_fold.offset_right = 26
 		_fold.offset_top = -296
 		_fold.offset_bottom = 240
+	_prev.visible = not _cover_mode
+	_nav_label.visible = not _cover_mode
 	_paper_rect.modulate = Color(1, 1, 1, 0.0 if _cover_mode else 0.9)
 	var sb := _sheet.get_theme_stylebox("panel") as StyleBoxFlat
 	if sb:
@@ -300,6 +305,44 @@ func _lbl(parent: Control, text: String, size := 14, col := INK, bold := false) 
 	return l
 
 
+## The two pages of the open spread. Each shrinks its own content if it would run off the paper.
+## The narrow docked reading stand has a single column instead.
+func _spread_pages(parent: Control) -> Array:
+	if docked:
+		var one := HBoxContainer.new()
+		one.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		parent.add_child(one)
+		var a := VBoxContainer.new()
+		var b := VBoxContainer.new()
+		one.add_child(a)
+		one.add_child(b)
+		return [a, b]
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", int(GUTTER))
+	parent.add_child(row)
+	var out: Array = []
+	for side in 2:
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(HALF_W, 0)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(holder)
+		var box := VBoxContainer.new()
+		box.name = "page%d" % side
+		holder.add_child(box)
+		var fit := func():
+			if not is_instance_valid(box) or not is_instance_valid(holder) or holder.size.y <= 0.0:
+				return
+			var need := box.get_combined_minimum_size()
+			var s := minf(1.0, minf(holder.size.x / maxf(need.x, 1.0), holder.size.y / maxf(need.y, 1.0)))
+			box.scale = Vector2(s, s)
+			box.size = holder.size / s
+		box.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
+		holder.resized.connect(fit, CONNECT_DEFERRED)
+		out.append(box)
+	return out
+
+
 func _band(text: String, sub := "") -> Control:
 	var pc := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -361,6 +404,15 @@ func _fill(i: int, tok: int) -> void:
 func _cover() -> void:
 	var def := kit.def
 	if _cover_mode:
+		var art: Texture2D = RetailPackage.manual_covers.get(KitDefs.selected)
+		if art != null:
+			var tr := TextureRect.new()
+			tr.texture = art
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			_content.add_child(tr)
+			return
 		var meta := KitPlan.meta(def, kit.total())
 		var v := VBoxContainer.new()
 		v.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -380,16 +432,10 @@ func _cover() -> void:
 		var op := _lbl(v, "Open the booklet: press Next page.", 14, Color(0.95, 0.6, 0.2))
 		op.autowrap_mode = TextServer.AUTOWRAP_OFF
 		return
-	var h := HBoxContainer.new()
-	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_content.add_child(h)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(left)
+	var halves := _spread_pages(_content)
+	var left: VBoxContainer = halves[0]
+	var right: VBoxContainer = halves[1]
 	_pic(left, {"kind": "whole", "view": "q"}, Vector2(430, 420) if not docked else Vector2(200, 200))
-	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(330 if not docked else 190, 0)
-	h.add_child(right)
 	var brand := _lbl(right, "MODELKIT PARADISE", 13, ORANGE)
 	brand.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_lbl(right, "MECHANICAL ANIMAL SERIES", 12, Color(0.4, 0.4, 0.45))
@@ -413,12 +459,8 @@ func difficulty() -> String:
 
 func _info() -> void:
 	_content.add_child(_band("BEFORE YOU START", "kit information"))
-	var h := HBoxContainer.new()
-	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_content.add_child(h)
-	var a := VBoxContainer.new()
-	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(a)
+	var halves := _spread_pages(_content)
+	var a: VBoxContainer = halves[0]
 	_lbl(a, "Kit: %s" % kit.def["title"], 16)
 	_lbl(a, "Difficulty: %s" % difficulty(), 14)
 	_lbl(a, "Parts: %d    Assembly steps: %d" % [kit.total(), kit.steps().size()], 14)
@@ -426,9 +468,7 @@ func _info() -> void:
 	_lbl(a, "- Side cutters / nippers (on the bench)\n- Hobby knife (optional, to tidy gate marks)\n- Paints and decals (optional)", 13)
 	_lbl(a, "\nHOW TO READ THE PAGES", 13, ORANGE)
 	_lbl(a, "Blue parts are the ones you handle on this page; grey parts are already built. Dashed lines with an arrowhead show where each piece is pushed in. The small picture top right shows where the finished module is installed on the model. Part IDs (A01, B04...) are moulded next to every part on its runner.", 13)
-	var b := VBoxContainer.new()
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(b)
+	var b: VBoxContainer = halves[1]
 	_lbl(b, "BAGS AND RUNNERS", 13, ORANGE)
 	var bags: Array = kit.def.get("bags", [])
 	for bi in bags.size():
@@ -447,10 +487,12 @@ func _side_title(n: String) -> String:
 
 func _runners() -> void:
 	_content.add_child(_band("RUNNER INVENTORY", "check the parts before you start"))
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_content.add_child(grid)
+	var grids: Array = []
+	for page_box in _spread_pages(_content):
+		var g := GridContainer.new()
+		g.columns = 2
+		(page_box as Control).add_child(g)
+		grids.append(g)
 	var bags: Array = kit.def.get("bags", [])
 	var rkeys: Array = kit.runner_parts.keys()
 	rkeys.sort_custom(func(a, b): return KitPlan.runner_letter_of(kit.def, (kit.runner_parts[a] as Array)[0]) < KitPlan.runner_letter_of(kit.def, (kit.runner_parts[b] as Array)[0]))
@@ -458,13 +500,13 @@ func _runners() -> void:
 		var letter: String = KitPlan.runner_letter_of(kit.def, (kit.runner_parts[rn] as Array)[0])
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(v)
+		(grids[0 if rkeys.find(rn) < ceili(rkeys.size() / 2.0) else 1] as GridContainer).add_child(v)
 		var ids: Array = []
 		for k in kit.runner_parts[rn]:
 			ids.append(String(kit.def["numbers"][k]))
 		ids.sort()
-		_pic(v, {"kind": "runner", "parts": (kit.runner_parts[rn] as Array).duplicate(), "labels": true}, Vector2(270, 120) if not docked else Vector2(130, 70))
-		_lbl(v, "RUNNER %s   (%s)   %d parts\n%s" % [letter, bags[KitPlan.bag_of_runner(kit.def, letter)]["name"] if bags.size() > 0 else "", ids.size(), " ".join(ids)], 11 if not docked else 9)
+		_pic(v, {"kind": "runner", "parts": (kit.runner_parts[rn] as Array).duplicate(), "labels": (kit.runner_parts[rn] as Array).size() <= 7}, Vector2(246, 108) if not docked else Vector2(130, 70))
+		_lbl(v, "RUNNER %s   (%s)   %d parts\n%s" % [letter, bags[KitPlan.bag_of_runner(kit.def, letter)]["name"] if bags.size() > 0 else "", ids.size(), " ".join(ids)], 11 if not docked else 9).custom_minimum_size.x = 246.0 if not docked else 130.0
 
 
 func _step(pg: Dictionary) -> void:
@@ -477,12 +519,8 @@ func _step(pg: Dictionary) -> void:
 	var done: bool = st.get("done", false)
 	var bag: String = st.get("bag", "")
 	_content.add_child(_band("STEP %d / %d    %s" % [si + 1, kit.steps().size(), _side_title(String(m.name))], "%s  -  runners %s%s" % [bag, st.get("runners", ""), "" if subs == 1 else "   (sheet %d of %d)" % [subi + 1, subs]]))
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_content.add_child(body)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(left)
+	var halves := _spread_pages(_content)
+	var left: VBoxContainer = halves[0]
 	var big := Vector2(500, 300) if not docked else Vector2(250, 150)
 	var espec := {"kind": "explode", "module": m.name, "labels": true}
 	if subs > 1:
@@ -511,12 +549,9 @@ func _step(pg: Dictionary) -> void:
 		chip.add_theme_stylebox_override("panel", csb)
 		tl.add_child(chip)
 		_lbl(chip, "%s  %s" % [id, s], 13 if not docked else 10).autowrap_mode = TextServer.AUTOWRAP_OFF
-	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(170 if docked else 0, 0)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(right)
-	if not docked:
-		body.add_theme_constant_override("separation", 40)
+	var right: VBoxContainer = halves[1]
+	if docked:
+		right.custom_minimum_size = Vector2(170, 0)
 	if last_sub:
 		_pic(right, {"kind": "attach", "module": m.name}, Vector2(430, 200) if not docked else Vector2(170, 110))
 	var sub := HBoxContainer.new()
@@ -534,19 +569,26 @@ func _step(pg: Dictionary) -> void:
 	var lines: Array = []
 	if subs == 1:
 		for stp in kit.def.get("steps", []):
-			if String(stp["module"]).replace(" ", "_") == m.name.replace(" ", "_") or (m.in_place and stp["module"] == "Chassis"):
+			if _is_step_of(stp, m):
 				lines.append_array(stp["text"])
 	else:
 		lines.append("Clip %s from runner %s." % [", ".join(ids), "/".join(runner_ids.keys())])
+		# a joint is described on the sheet where its last part turns up, never before
+		var seen: Array = []
+		for k in (pg["before"] as Array) + (pg["parts"] as Array):
+			seen.append(k)
+		var later: Array = []
+		for k in m.part_names:
+			if not seen.has(k):
+				later.append(String(kit.def["numbers"].get(k, k)))
 		for stp in kit.def.get("steps", []):
-			if String(stp["module"]).replace(" ", "_") == m.name.replace(" ", "_") or (m.in_place and stp["module"] == "Chassis"):
+			if _is_step_of(stp, m):
 				for line in stp["text"]:
-					if String(line).begins_with("Clip"):
+					var txt := String(line)
+					if txt.begins_with("Clip") or (txt.begins_with("Fit the finished") and not last_sub):
 						continue
-					for id in ids:
-						if String(line).contains(id):
-							lines.append(line)
-							break
+					if _mentions(txt, ids) and not _mentions(txt, later):
+						lines.append(line)
 		if lines.size() == 1 and ids.size() > 1:
 			lines.append("Plug %s together in number order." % " -> ".join(ids))
 		elif lines.size() == 1:
@@ -573,6 +615,18 @@ func _step(pg: Dictionary) -> void:
 		_next.modulate = Color(0.6, 1.0, 0.6)
 
 
+func _is_step_of(stp: Dictionary, m: Kit.Mod) -> bool:
+	var name := String(stp["module"]).replace(" ", "_")
+	return name == m.name.replace(" ", "_") or (name == "Chassis" and (m.in_place or m.name == "Body"))
+
+
+func _mentions(line: String, ids: Array) -> bool:
+	for id in ids:
+		if line.contains(id):
+			return true
+	return false
+
+
 ## Framed close-ups under the exploded view, one per real pin-and-socket joint on this sheet.
 func _joint_panels(parent: Control, joints: Array) -> void:
 	var row := HBoxContainer.new()
@@ -597,16 +651,10 @@ func _joint_panels(parent: Control, joints: Array) -> void:
 
 func _paint() -> void:
 	_content.add_child(_band("PAINT AND DECALS", "optional finishing"))
-	var h := HBoxContainer.new()
-	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_content.add_child(h)
-	var l := VBoxContainer.new()
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
+	var halves := _spread_pages(_content)
+	var l: VBoxContainer = halves[0]
 	_pic(l, {"kind": "paint", "view": "q", "decals": kit.sticker_total() > 0}, Vector2(470, 330) if not docked else Vector2(230, 160))
-	var r := VBoxContainer.new()
-	r.custom_minimum_size = Vector2(340 if not docked else 190, 0)
-	h.add_child(r)
+	var r: VBoxContainer = halves[1]
 	_lbl(r, "PAINT ZONES (colours match the diagram)", 13, ORANGE)
 	var pal := ["F58C40", "59A6F2", "80CC73", "D973BF", "F2D94D"]
 	var gi := 0

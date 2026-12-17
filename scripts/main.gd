@@ -128,9 +128,9 @@ func _show_menu() -> void:
 		_menu.queue_free()
 		_show_title())
 	head.add_child(back)
-	_menu_grid = GridContainer.new()      # the kit cards, two columns so nine kits fit a 720p window
-	_menu_grid.columns = 2
-	_menu_grid.add_theme_constant_override("h_separation", 16)
+	_menu_grid = GridContainer.new()      # the kit cards, three columns so fifteen kits fit a 720p window
+	_menu_grid.columns = 3
+	_menu_grid.add_theme_constant_override("h_separation", 12)
 	_menu_grid.add_theme_constant_override("v_separation", 8)
 	box.add_child(_menu_grid)
 	_menu_box = box
@@ -160,7 +160,8 @@ func _fill_shop() -> void:
 		if owned:
 			b.theme_type_variation = "KitCardOwned"
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(432, 64)
+		b.custom_minimum_size = Vector2(392, 64)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func():
 			if not economy.has_kit(id):

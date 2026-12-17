@@ -92,6 +92,36 @@ static func make_art(host: Node, models: Array, meta: Dictionary, id := "") -> D
 	return {"cover": vp.get_texture(), "side": _strip(host, 1280, profile, meta), "end": _strip(host, 892, profile, meta)}
 
 
+## The booklet's front cover (same proportions as the booklet). The booklet on the bench and page 1 of the manual
+## both show this one texture, kept per kit id.
+static var manual_covers := {}
+
+
+static func make_manual_cover(host: Node, meta: Dictionary, id: String) -> Texture2D:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(740, 1000)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	host.add_child(vp)
+	var ui := Control.new()
+	vp.add_child(ui)
+	var orange := Color(0.95, 0.5, 0.1)
+	_rect(ui, Rect2(0, 0, 740, 1000), Color(0.06, 0.08, 0.14))
+	var hero := "res://assets/kits/%s/%s_cover.jpg" % [id, id]
+	if ResourceLoader.exists(hero):
+		_picture(ui, load(hero), Rect2(0, 250, 740, 518))
+	_rect(ui, Rect2(0, 0, 740, 14), orange)
+	_label(ui, "MODELKIT PARADISE", Vector2(40, 40), 34, orange)
+	_label(ui, String(meta.get("collection", "")), Vector2(40, 86), 24, Color(0.8, 0.85, 0.95))
+	var title := String(meta.get("title", "")).to_upper()
+	_label(ui, title, Vector2(40, 134), _fit_size(title, 82, 660.0), Color.WHITE)
+	_label(ui, "%s  |  %s SCALE  |  %s PARTS" % [meta.get("designation", ""), meta.get("scale", ""), meta.get("parts", "")], Vector2(40, 796), 30, Color(0.95, 0.75, 0.4))
+	_rect(ui, Rect2(40, 846, 660, 6), orange)
+	_label(ui, "ASSEMBLY MANUAL", Vector2(40, 866), 58, Color.WHITE)
+	_label(ui, "%s   |   Snap-fit, no glue" % meta.get("difficulty", ""), Vector2(40, 946), 26, Color(0.7, 0.74, 0.85))
+	manual_covers[id] = vp.get_texture()
+	return manual_covers[id]
+
+
 static func _picture(parent: Node, tex: Texture2D, r: Rect2) -> void:
 	var t := TextureRect.new()
 	t.texture = tex

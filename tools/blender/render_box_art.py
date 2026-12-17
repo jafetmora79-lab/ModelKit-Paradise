@@ -10,13 +10,15 @@ import bpy
 from mathutils import Vector
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-KITS = ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw"]
+KITS = ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn"]
 # direction the model's nose points in Blender after import
-FORWARD = {"lobster": (0, -1, 0), "wolf": (0, -1, 0), "ironjaw": (0, -1, 0)}
+FORWARD = {"lobster": (0, -1, 0), "wolf": (0, -1, 0), "ironjaw": (0, -1, 0), "rex": (0, -1, 0), "ironcrest": (0, -1, 0), "riftspine": (0, -1, 0), "shatterback": (0, -1, 0), "hellhorn": (0, -1, 0)}
 ACCENT = {"wolf": (0.95, 0.45, 0.08), "rhino": (0.55, 0.62, 0.72), "lion": (0.95, 0.66, 0.10),
           "scorpion": (0.45, 0.75, 0.20), "cheetah": (0.98, 0.56, 0.10), "hyena": (0.82, 0.22, 0.14),
           "panther": (0.48, 0.30, 0.85), "bull": (0.80, 0.14, 0.16), "lobster": (0.90, 0.30, 0.12),
-          "ironjaw": (0.20, 0.62, 0.66)}
+          "ironjaw": (0.20, 0.62, 0.66),
+          "rex": (0.10, 0.62, 0.50), "ironcrest": (0.20, 0.45, 0.85), "riftspine": (0.95, 0.62, 0.10),
+          "shatterback": (0.92, 0.42, 0.08), "hellhorn": (0.55, 0.25, 0.75)}
 NAVY = (0.06, 0.08, 0.14)
 
 

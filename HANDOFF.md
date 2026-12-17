@@ -511,3 +511,26 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 
 ## Recorded handling sounds
 - assets/audio/sfx/<key>_<n>.ogg (Kenney, CC0) via `AudioManager.sample(key)`; the procedural sound is the fallback. Picked by file name, not yet judged by ear by the owner.
+
+## Prehistoric Assault Series, PX-01 to PX-05 (2026-12-17)
+Five new kits: `rex`, `ironcrest`, `riftspine`, `shatterback`, `hellhorn`. Blueprints in `tools/dino/bp_<kit>.py`;
+rebuild with `sh tools/dino/build.sh <kit>` (cut.py -> order.py -> export_game.py, output in `source/dino/`, not committed),
+then `render_box_art.py` and `tools/bake_bags.gd -- <kit>`. All joints are round pegs, one per part except the root.
+
+| Kit | Parts | Structure | Armour/dino parts | Round pegs | Joints that only part through a little plastic |
+|---|---|---|---|---|---|
+| PX-01 Rex Havoc | 53 | 33 | 20 | 52 | 8 |
+| PX-02 Ironcrest | 50 | 28 | 22 | 49 | 12 |
+| PX-03 Riftspine | 55 | 32 | 23 | 54 | 4 |
+| PX-04 Shatterback | 55 | 27 | 28 | 54 | 7 |
+| PX-05 Hellhorn | 52 | 31 | 21 | 51 | 9 |
+
+Limitations: parts are prism cuts of one fused Meshy shell, so inner faces are flat dark plastic, not a modelled frame;
+the "blocked" joints (see `source/dino/<kit>/report.json`) overlap a neighbour slightly along the peg axis (the game snaps,
+so it builds); a few pieces overlap by a negligible volume. Fit and look have not been judged by hand: the owner will test.
+
+## Manual booklet (2026-12-17)
+- One cover: `RetailPackage.make_manual_cover` draws it; the booklet in the box and page 1 both show that texture.
+- Open spread is two fixed pages with an empty gutter; each page shrinks to fit (`Manual._spread_pages`).
+- Body pages now list their real joints (they were looked up as "Body" while kit data says "Chassis"); a joint is listed
+  on the sheet where its last part appears. Runner pictures drop ID bubbles above 7 parts (IDs are listed below them).

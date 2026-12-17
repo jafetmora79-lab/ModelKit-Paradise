@@ -49,6 +49,7 @@ var _bag_w: Array[float] = []
 var _bag_proxies: Array = []      # per bag: Array of Node3D runner copies inside the bag
 var _proxy_parts: Array = []      # [[copy, part key]] so the copies can follow the chosen finish
 var _booklet: Node3D
+var _book_face: MeshInstance3D
 var _bags: Array[Node3D] = []
 var _sfx: AudioStreamPlayer
 var _sounds: Dictionary = {}
@@ -90,10 +91,15 @@ func build(k_title: String, bags: Array) -> void:
 	_booklet.position = Vector3(0, 3.1, 0)
 	add_child(_booklet)
 	_slab(_booklet, _std(Color(0.97, 0.95, 0.89), 0.8), Vector3(0, 0, 0), Vector3(7.4, 0.22, 10.0))
-	_slab(_booklet, _std(Color(0.93, 0.45, 0.12), 0.8), Vector3(0, 0.12, -4.4), Vector3(7.4, 0.04, 1.2))
-	var bt := _text("ASSEMBLY\nMANUAL", Vector3(0, 0.15, 0.3), 0.022, Color(0.1, 0.11, 0.14))
-	bt.rotation_degrees = Vector3(-90, 180, 0)
-	_booklet.add_child(bt)
+	_book_face = MeshInstance3D.new()          # the printed front cover, set in set_art
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(7.4, 10.0)
+	_book_face.mesh = plane
+	_book_face.position = Vector3(0, 0.115, 0)
+	_book_face.rotation.y = PI
+	var face_mat := _std(Color(0.06, 0.08, 0.14), 0.7)
+	_book_face.material_override = face_mat
+	_booklet.add_child(_book_face)
 	_add_click(_booklet, Vector3(0, 0, 0), Vector3(7.4, 0.6, 10.0), {"act": "booklet"})
 	# one sealed poly bag (BagPack) per bag of runners
 	var n := bags.size()
@@ -441,6 +447,10 @@ func set_art(kit: Kit, meta: Dictionary) -> void:
 		if kit.targets.has(k):
 			models.append({"mesh": (kit.parts[k] as MeshInstance3D).mesh, "xf": kit.targets[k], "mat": kit.get("_albedo_mat")})
 	var art := RetailPackage.make_art(self, models, meta, KitDefs.selected)
+	var cover := _book_face.material_override as StandardMaterial3D
+	cover.albedo_texture = RetailPackage.make_manual_cover(self, meta, KitDefs.selected)
+	cover.albedo_color = Color.WHITE
+	cover.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var by_face := {"top": art["cover"], "front": art["side"], "back": art["side"], "left": art["end"], "right": art["end"]}
 	for face in by_face:
 		var m := (_prints[face] as MeshInstance3D).material_override as StandardMaterial3D

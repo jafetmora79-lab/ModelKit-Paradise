@@ -387,3 +387,8 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 ## UI design system, part 1 (phase 5) - see docs/UI.md
 - Implemented: UiStyle theme, TitleScreen (New game/Continue), kit shop cards, PlayerHud, PauseMenu (Esc on the bare bench). Menu/Start over moved into the pause menu. Provisional reputation/rank in Economy.
 - Not done: manual, cutting/assembly/painting/photo/completion screens restyle, settings beyond sound. Next phase after that: 6 tutorial.
+
+## Tutorial (phase 6): DEFERRED by the owner (intentional, not a blocker)
+- Not started on purpose. The owner will expand the physical building mechanics and interactions first, and integrate the final Meshy environment assets. The tutorial gets built once core gameplay, controls, building stages, painting, photography and progression are final, because it teaches those exact actions.
+- When it is picked up again, use the 18-step sequence in the 2026-12-17 brief (actions detected automatically, optional hints, skip/replay/reset, persisted completion, existing starter kit). Nothing in the current code depends on it.
+- Order of the remaining brief phases is the owner's call; implemented so far: 1-3 (room, mat, lighting), 4 (audio), 5 part 1 (UI). See docs/HOBBY_ROOM.md, docs/AUDIO.md, docs/UI.md.

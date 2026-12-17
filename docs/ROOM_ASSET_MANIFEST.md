@@ -231,17 +231,17 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Materials | graphite case, silver and dark keycaps, cyan paint |
 | Instances | 1 |
 
-## `window` - Large modern window (thin black frame, single mullion)
+## `window` - Sliding window, two sashes
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 200 x 8 x 120 |
+| Size W x D x H (cm) | 200 x 11.6 x 120 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Daylight source; the pane material named 'Glass' is replaced by the room's emissive daylight pane, colour from the atmosphere preset (day / evening / rain). |
+| Function | Sits in a real opening in the back wall; a daylight card behind it takes the preset colour. SashLeft / SashRight slide along X (no interaction yet). |
 | Collision | none |
-| Independently movable parts | none |
+| Independently movable parts | SashLeft, SashRight |
 | Used in the room | Back wall centre, sill 90 cm above the floor |
-| Materials | black aluminium frame |
+| Materials | graphite aluminium, silver corners and handles, cyan inlays, Glass |
 | Instances | 1 |
 
 ## `floor_rug` - Graphite gaming rug
@@ -281,4 +281,17 @@ No Meshy credits are used by the game; the placeholders are procedural.
 | Independently movable parts | Drawer_1..5, Door |
 | Used in the room | Beside the main bench |
 | Materials | graphite steel, satin silver top and handles |
+| Instances | 1 |
+
+## `tool_organizer` - Precision tool organizer
+
+| | |
+|---|---|
+| Size W x D x H (cm) | 31 x 18.6 x 13.4 |
+| Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
+| Function | Empty. Anchors Anchor_{nipper,file,tweezer,round,sanding,bin,tray}_N for purchased tools. |
+| Collision | triangle mesh (added in code) |
+| Independently movable parts | none |
+| Used in the room | Main workbench, back right of the player view |
+| Materials | graphite, brushed silver, rubber, cyan inlays |
 | Instances | 1 |

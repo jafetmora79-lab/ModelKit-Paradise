@@ -144,5 +144,36 @@ func _run() -> void:
 					hi = hi.max(u)
 				span = maxf(span, minf(hi.x - lo.x, hi.y - lo.y))
 		check(span > 0.5, "%s texture is mapped across the image (%.2f)" % [id, span])
+	# ---- final batch
+	for id in ["window", "tool_organizer"]:
+		check(room.from_asset.get(id, false), "%s uses its model" % id)
+	var win: Node3D = room.placed["window"]
+	for part in ["SashLeft", "SashRight", "Body"]:
+		check(win.find_child(part, true, false) != null, "window has %s" % part)
+	var blocked := false
+	for n in room.find_children("*", "MeshInstance3D", false, false):
+		var a: AABB = (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
+		if n.name != "Sky" and a.position.z <= HobbyRoom.Z1 + 2.0 and a.end.z >= HobbyRoom.Z1 and a.intersects(AABB(Vector3(-90, 25, 94), Vector3(180, 98, 4))):
+			blocked = true
+	check(not blocked, "no wall behind the glass")
+	var org := box_of(room.placed["tool_organizer"])
+	check(absf(org.position.y) < 0.3, "organizer sits on the desk")
+	check(not org.intersects(AABB(Vector3(Workbench.MAT.position.x, -1, Workbench.MAT.position.y), Vector3(Workbench.MAT.size.x, 30, Workbench.MAT.size.y))), "organizer is off the cutting mat %s %s" % [str(org.position), str(org.end)])
+	var bench: Workbench = main.wf
+	for k in bench._objs:
+		var o := bench._objs[k] as Node3D
+		for n in o.find_children("*", "MeshInstance3D", true, false):
+			var a: AABB = (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
+			if a.intersects(org):
+				check(false, "organizer clear of %s" % str(k))
+				break
+	check(not org.grow(1.0).has_point(Workbench.BIN_AT), "organizer clear of the bin")
+	for kind in [["nipper", 5], ["file", 4], ["tweezer", 16], ["round", 15], ["sanding", 5], ["bin", 6], ["tray", 2]]:
+		check(room.tool_anchors(kind[0]).size() == kind[1], "%d %s anchors (%d)" % [kind[1], kind[0], room.tool_anchors(kind[0]).size()])
+	for a in room.tool_anchors("nipper") + room.tool_anchors("sanding") + room.tool_anchors("bin"):
+		var q := PhysicsRayQueryParameters3D.create((a as Node3D).global_position + Vector3(0, 0.5, 0), (a as Node3D).global_position - Vector3(0, 0.6, 0), PhysObj.LAYER_FLOOR)
+		var hit := room.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			check(false, "%s has a floor under it" % a.name)
 	print("PASS" if ok else "FAILED")
 	quit()

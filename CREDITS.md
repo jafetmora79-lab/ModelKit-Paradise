@@ -63,3 +63,8 @@ with the system Arial Bold font into `source/room/keyboard_legends.png`. A Meshy
 `light_tent`, `softbox_light`, `computer_desk`, `led_task_bar`, `floor_rug` in `assets/room/` and the textures
 `rug_albedo.jpg`, `rug_normal.jpg`, `fabric_normal.png` in `source/room/`: made by script (`tools/room/build_studio.py`,
 `tools/room/textures.py`) from reference images supplied by the project owner. No Meshy credits, no third-party assets.
+
+## Window and tool organizer
+
+`window.glb`, `tool_organizer.glb`: made by script (`tools/room/build_final.py`) from reference images supplied by the
+project owner. No Meshy credits, no third-party assets.

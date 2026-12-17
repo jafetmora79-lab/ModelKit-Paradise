@@ -296,18 +296,18 @@
   },
   {
    "id": "window",
-   "name": "Large modern window (thin black frame, single mullion)",
+   "name": "Sliding window, two sashes",
    "size": [
     200,
-    8,
+    11.6,
     120
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "Daylight source; the pane material named 'Glass' is replaced by the room's emissive daylight pane, colour from the atmosphere preset (day / evening / rain).",
+   "function": "Sits in a real opening in the back wall; a daylight card behind it takes the preset colour. SashLeft / SashRight slide along X (no interaction yet).",
    "collision": "none",
-   "movable": "none",
+   "movable": "SashLeft, SashRight",
    "used_in": "Back wall centre, sill 90 cm above the floor",
-   "materials": "black aluminium frame",
+   "materials": "graphite aluminium, silver corners and handles, cyan inlays, Glass",
    "instances": 1,
    "enabled": true
   },
@@ -359,6 +359,23 @@
    "movable": "Drawer_1..5, Door",
    "used_in": "Beside the main bench",
    "materials": "graphite steel, satin silver top and handles",
+   "instances": 1,
+   "enabled": true
+  },
+  {
+   "id": "tool_organizer",
+   "name": "Precision tool organizer",
+   "size": [
+    31,
+    18.6,
+    13.4
+   ],
+   "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
+   "function": "Empty. Anchors Anchor_{nipper,file,tweezer,round,sanding,bin,tray}_N for purchased tools.",
+   "collision": "triangle mesh (added in code)",
+   "movable": "none",
+   "used_in": "Main workbench, back right of the player view",
+   "materials": "graphite, brushed silver, rubber, cyan inlays",
    "instances": 1,
    "enabled": true
   }

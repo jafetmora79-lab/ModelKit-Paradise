@@ -53,9 +53,9 @@ func _run() -> void:
 	var blockers := []
 	for k in room.placed:
 		var n: Node3D = room.placed[k]
-		if absf(n.global_position.x) < Workbench.HALF_X and absf(n.global_position.z) < Workbench.HALF_Z and n.global_position.y > -1.0 and n.global_position.y < 60.0 and not String(k).begins_with("workbench_body"):
+		if absf(n.global_position.x) < Workbench.HALF_X and absf(n.global_position.z) < Workbench.HALF_Z and n.global_position.y > -1.0 and n.global_position.y < 60.0 and not String(k).begins_with("workbench_body") and k != "tool_organizer":
 			blockers.append(k)
-	check(blockers.is_empty(), "no room furniture stands on the desktop (%s)" % str(blockers))
+	check(blockers.is_empty(), "only the tool organizer stands on the desktop (%s)" % str(blockers))
 	for k in room.placed:                                 # a supplied model must stand on its own slot
 		if not room.from_asset[k]:
 			continue

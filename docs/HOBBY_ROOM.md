@@ -94,3 +94,8 @@ and the case jagged, so the game uses the Blender model.
 
 A UV layer must be named `UVMap` in these scripts (`uvl()`): batch 03 shipped a keyboard with blank keys because a
 second layer was silently created. `tests/furniture_test.gd` now checks the texture coordinates.
+
+## Window and tool organizer
+
+`window`: 200 x 120 x 11.6 in an opening of the back wall; `SashLeft` / `SashRight` slide along X. `tool_organizer`:
+31 x 18.6 x 13.4 on the workbench at `ORGANIZER_AT`, triangle-mesh collision, anchors `Anchor_<kind>_<n>`.

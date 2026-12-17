@@ -547,6 +547,12 @@ in number order, never resized; rounded thick frame, thinner rails, a branch bar
 size), lettered tag above the frame, numbered tab under each part showing only the number. One colour per runner (no
 multicolour sections yet). `assets/bags/*.res` were rebaked. A save made before this has the old gate layout.
 
+## Room assets, final batch
+
+Sliding window (real wall opening, daylight card behind; sashes not interactive) and tool organizer (empty, 53 anchors,
+`HobbyRoom.tool_anchors(kind)`). No placeholders left. Waiting for the owner's decision on `docs/SCALE_AUDIT.md`.
+Build: `blender -b --factory-startup -P tools/room/build_final.py -- assets/room source/room/keyboard_legends.png`
+
 ## Room assets, batch 04
 
 Live page: if it shows the README after a push, the branch-based Pages publish beat the game publish; push again.

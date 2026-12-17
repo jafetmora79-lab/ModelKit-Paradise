@@ -19,6 +19,10 @@ const Z1 := 95.0
 ## The furniture adapts to the gameplay, never the other way round: the desk top is the play area of Workbench (its own
 ## bench-local rectangle, HALF_X x HALF_Z around the origin) plus a 1 cm rim. Replacing the desk model changes none of the physics,
 ## camera or input code, which only know Workbench's constants.
+const WINDOW_HX := 96.0                      # the opening in the back wall, behind the 200 x 120 frame
+const WINDOW_Y0 := 18.0
+const WINDOW_Y1 := 130.0
+const ORGANIZER_AT := Vector3(-40.0, 0.0, 26.0)
 const DESK_HX := Workbench.HALF_X + 1.0      # workbench top: 240 x 110 cm
 const DESK_HZ := Workbench.HALF_Z + 1.0
 
@@ -299,7 +303,12 @@ func _architecture() -> void:
 	var cy := (FLOOR + CEIL) / 2.0
 	_bx(self, Vector3(w, 1.0, d), Vector3(cx, FLOOR - 0.5, cz), floor_m)
 	_bx(self, Vector3(w, 1.0, d), Vector3(cx, CEIL + 0.5, cz), ceil_m)
-	_bx(self, Vector3(w, h, 1.0), Vector3(cx, cy, Z1 + 0.5), back)
+	# back wall in four pieces around the window opening, with the daylight card well behind it
+	for piece in [[X0, -WINDOW_HX, FLOOR, CEIL], [WINDOW_HX, X1, FLOOR, CEIL], [-WINDOW_HX, WINDOW_HX, FLOOR, WINDOW_Y0], [-WINDOW_HX, WINDOW_HX, WINDOW_Y1, CEIL]]:
+		_bx(self, Vector3(piece[1] - piece[0], piece[3] - piece[2], 1.0), Vector3((piece[0] + piece[1]) / 2.0, (piece[2] + piece[3]) / 2.0, Z1 + 0.5), back)
+	var sky := _bx(self, Vector3(WINDOW_HX * 2.0 + 60.0, WINDOW_Y1 - WINDOW_Y0 + 50.0, 0.5), Vector3(0, (WINDOW_Y0 + WINDOW_Y1) / 2.0, Z1 + 14.0), _window_mat)
+	sky.name = "Sky"
+	_noshadow(sky)
 	_bx(self, Vector3(w, h, 1.0), Vector3(cx, cy, Z0 - 0.5), wall)
 	_bx(self, Vector3(1.0, h, d), Vector3(X0 - 0.5, cy, cz), wall)
 	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, cy, cz), wall)
@@ -318,7 +327,8 @@ func _stations() -> void:
 	_slot("workbench_body", Vector3(0, FLOOR, 0), 180.0, _ph_desk.bind(true))
 	_slot("office_chair", Vector3(-60, FLOOR + 0.55, -108), 18.0, _ph_chair)          # stands on the rug
 	_slot("led_task_bar", Vector3(0, CEIL - 24.0, 0), 0.0, _ph_task_bar)
-	_slot("window", Vector3(0, 14.0, Z1 - 4.0), 180.0, _ph_window)
+	_slot("window", Vector3(0, 14.0, Z1 - 2.0), 180.0, _ph_window)
+	_solid_mesh(_slot("tool_organizer", ORGANIZER_AT, 180.0, _ph_organizer))         # on the workbench, clear of the play area
 	# Painting and customization station (back left)
 	_slot("paint_desk", Vector3(-235, FLOOR, 55), 180.0, _ph_desk.bind(false))
 	var booth := _slot("spray_booth", Vector3(-285, 0.0, 56), 180.0, _ph_booth)
@@ -430,10 +440,39 @@ func _ph_task_bar(r: Node3D, s: Vector3) -> void:
 		_bx(r, Vector3(0.6, 8.0, 0.6), Vector3(sx * (s.x / 2.0 - 8.0), s.y + 4.0, 0), _alu())
 
 
+func _ph_organizer(r: Node3D, s: Vector3) -> void:
+	_bx(r, Vector3(s.x, 2.0, s.z), Vector3(0, 1.0, 0), _graphite())
+
+
+## Loose pieces rest on and inside the model's real surfaces.
+func _solid_mesh(slot: Node3D) -> void:
+	if slot == null:
+		return
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_layer = PhysObj.LAYER_FLOOR
+	body.collision_mask = 0
+	slot.add_child(body)
+	for n in slot.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		var cs := CollisionShape3D.new()
+		cs.shape = m.mesh.create_trimesh_shape()
+		body.add_child(cs)
+		cs.global_transform = m.global_transform
+
+
+## Where a tool of this kind sits ("nipper", "file", "tweezer", "round", "sanding", "bin", "tray"), for future equipment.
+func tool_anchors(kind: String) -> Array:
+	var out := []
+	if placed.has("tool_organizer"):
+		for n in placed["tool_organizer"].find_children("Anchor_%s_*" % kind, "Node3D", true, false):
+			out.append(n)
+	return out
+
+
 func _ph_window(r: Node3D, s: Vector3) -> void:
 	# s = (200, 120, 8): wall mounted, the pane glows with the atmosphere's daylight colour
 	var blk := _mat(Color(0.07, 0.07, 0.08), 0.5, 0.4)
-	_noshadow(_bx(r, Vector3(s.x - 6.0, s.y - 6.0, 0.6), Vector3(0, s.y / 2.0, 1.0), _window_mat))
 	_bx(r, Vector3(s.x, 3.0, 4.0), Vector3(0, s.y - 1.5, 1.5), blk)
 	_bx(r, Vector3(s.x, 3.0, 4.0), Vector3(0, 1.5, 1.5), blk)
 	for sg in [-1.0, 1.0]:

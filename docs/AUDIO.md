@@ -22,7 +22,7 @@
 All effects are procedural (generated at start-up): no third-party audio, no licence needed. They are simple; recorded replacements can be dropped in later.
 
 ## Music
-Two original tracks ship, made by `tools/audio/make_music.py` (rerun it to change them). More can be added as below.
+Four original tracks ship, made by `tools/audio/make_music.py` (rerun it to change them). More can be added as below.
 No music files were added: nothing with a verified commercial licence was available to this session, and nothing was downloaded. Supply about 8-12 loopable or fade-friendly tracks, 2-4 minutes each, OGG Vorbis (about 128-160 kbps to keep the web package small; budget a few MB per track), original or licensed for commercial use:
 1. Mellow piano (3-4 tracks), 2. Relaxing instrumental jazz (3 tracks), 3. Acoustic guitar (2-3 tracks), 4. Soft lo-fi (3 tracks).
 Name files `assets/audio/music/<title>.ogg`; the file name (underscores to spaces) is the displayed title. Record each track's author, source URL and licence in `CREDITS.md` before committing it. Optional ambience: a quiet room tone / light rain loop in `assets/audio/ambience/`.

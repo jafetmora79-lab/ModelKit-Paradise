@@ -504,4 +504,4 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - `tools/ironjaw/body.py` (after cut.py, before export_game.py) sinks pockets with drums and pistons into the flat faces of Chassis_Front/Rear; no textured surface changes, sockets unmoved. Still 46 parts. Rear side faces stay solid (pockets would cut skin). Some thin original slivers remain on the chassis blocks when seen alone.
 
 ## Music
-- Two original lo-fi tracks in assets/audio/music, made by `tools/audio/make_music.py` (Blender). Owner has not yet said whether they like them. This replaces the older "no music files" notes.
+- Four original lo-fi tracks (owner found the first mix too busy with keys and off-beat notes for long sessions; calmed) in assets/audio/music, made by `tools/audio/make_music.py` (Blender). Owner has not yet said whether they like them. This replaces the older "no music files" notes.

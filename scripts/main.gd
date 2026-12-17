@@ -370,7 +370,7 @@ func _fit_desk_to_room(bench: Workshop) -> void:
 	var pm := _floor_mesh.mesh as PlaneMesh
 	var desk := Vector2(HobbyRoom.DESK_HX * 2.0, HobbyRoom.DESK_HZ * 2.0)
 	pm.size = desk
-	_floor_mat.uv1_scale = Vector3(desk.x / 24.0, desk.y / 24.0, 1)
+	_floor_mat.uv1_scale = Vector3(desk.x / 24.0, desk.y / 24.0, 1) * Vector3(Workbench.KIT_SCALE, Workbench.KIT_SCALE, 1)
 	_floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	bench.visibility_changed.connect(func(): pm.size = desk if bench.visible else Vector2(120, 120))
 	bench.room.populate(economy.owned, economy.posts)

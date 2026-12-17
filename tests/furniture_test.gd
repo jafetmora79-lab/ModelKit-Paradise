@@ -10,6 +10,11 @@ func check(c: bool, what: String) -> void:
 		ok = false
 
 
+## The room is drawn at 1 / KIT_SCALE; every measurement here is in its own centimetres.
+func cm(a: AABB) -> AABB:
+	return AABB(a.position * Workbench.KIT_SCALE, a.size * Workbench.KIT_SCALE)
+
+
 func box_of(n: Node3D) -> AABB:
 	var bb := AABB()
 	var first := true
@@ -17,7 +22,7 @@ func box_of(n: Node3D) -> AABB:
 		var a: AABB = (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
 		bb = a if first else bb.merge(a)
 		first = false
-	return bb
+	return cm(bb)
 
 
 func _initialize() -> void:
@@ -53,7 +58,7 @@ func _run() -> void:
 			continue
 		models += 1
 		var bb := box_of(slot.get_child(0))
-		var at := slot.global_position
+		var at := slot.global_position * Workbench.KIT_SCALE
 		if absf(bb.get_center().x - at.x) > 1.2 or bb.size.x > 19.0 or bb.size.z > 20.0 or bb.size.y > 21.0 or absf(bb.position.y - at.y) > 0.2:
 			bad.append("%s %s" % [slot.get_child(0).name, str(bb.size.round())])
 	check(models == KitDefs.IDS.size() and bad.is_empty(), "%d finished models stand inside their compartments %s" % [models, str(bad)])
@@ -75,10 +80,10 @@ func _run() -> void:
 	check(room.movables("display_cabinet").size() == 2 and room.movables("paint_desk").size() == 8, "two doors and eight drawers move")
 	var door: Node3D = room.movables("display_cabinet").filter(func(d): return d.name == "Door_L")[0]
 	var leaf := door as MeshInstance3D
-	var shut: AABB = leaf.global_transform * leaf.get_aabb()
+	var shut: AABB = cm(leaf.global_transform * leaf.get_aabb())
 	room.set_door("Door_L", true, 0.05)
 	await create_timer(0.3).timeout
-	check((leaf.global_transform * leaf.get_aabb()).position.z < shut.position.z - 30.0, "the left door swings out towards the room")
+	check(cm(leaf.global_transform * leaf.get_aabb()).position.z < shut.position.z - 30.0, "the left door swings out towards the room")
 	room.set_door("Door_L", false, 0.05)
 	var cart := box_of(room.placed["tool_cabinet"])
 	var clear := true
@@ -152,22 +157,22 @@ func _run() -> void:
 		check(win.find_child(part, true, false) != null, "window has %s" % part)
 	var blocked := false
 	for n in room.find_children("*", "MeshInstance3D", false, false):
-		var a: AABB = (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
+		var a: AABB = cm((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb())
 		if n.name != "Sky" and a.position.z <= HobbyRoom.Z1 + 2.0 and a.end.z >= HobbyRoom.Z1 and a.intersects(AABB(Vector3(-90, 25, 94), Vector3(180, 98, 4))):
 			blocked = true
 	check(not blocked, "no wall behind the glass")
 	var org := box_of(room.placed["tool_organizer"])
 	check(absf(org.position.y) < 0.3, "organizer sits on the desk")
-	check(not org.intersects(AABB(Vector3(Workbench.MAT.position.x, -1, Workbench.MAT.position.y), Vector3(Workbench.MAT.size.x, 30, Workbench.MAT.size.y))), "organizer is off the cutting mat %s %s" % [str(org.position), str(org.end)])
+	check(not org.intersects(cm(AABB(Vector3(Workbench.MAT.position.x, -1, Workbench.MAT.position.y), Vector3(Workbench.MAT.size.x, 20, Workbench.MAT.size.y)))), "organizer is off the cutting mat %s %s" % [str(org.position), str(org.end)])
 	var bench: Workbench = main.wf
 	for k in bench._objs:
 		var o := bench._objs[k] as Node3D
 		for n in o.find_children("*", "MeshInstance3D", true, false):
-			var a: AABB = (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
+			var a: AABB = cm((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb())
 			if a.intersects(org):
 				check(false, "organizer clear of %s" % str(k))
 				break
-	check(not org.grow(1.0).has_point(Workbench.BIN_AT), "organizer clear of the bin")
+	check(not org.grow(1.0).has_point(Workbench.BIN_AT * Workbench.KIT_SCALE), "organizer clear of the bin")
 	for kind in [["nipper", 5], ["file", 4], ["tweezer", 16], ["round", 15], ["sanding", 5], ["bin", 6], ["tray", 2]]:
 		check(room.tool_anchors(kind[0]).size() == kind[1], "%d %s anchors (%d)" % [kind[1], kind[0], room.tool_anchors(kind[0]).size()])
 	for a in room.tool_anchors("nipper") + room.tool_anchors("sanding") + room.tool_anchors("bin"):

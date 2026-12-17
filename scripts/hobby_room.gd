@@ -22,8 +22,8 @@ const Z1 := 95.0
 const WINDOW_HX := 96.0                      # the opening in the back wall, behind the 200 x 120 frame
 const WINDOW_Y0 := 18.0
 const WINDOW_Y1 := 130.0
-const ORGANIZER_AT := Vector3(-40.0, 0.0, 26.0)
-const DESK_HX := Workbench.HALF_X + 1.0      # workbench top: 240 x 110 cm
+const ORGANIZER_AT := Vector3(-82.0, 0.0, 37.0)   # centimetres, like everything in the room
+const DESK_HX := Workbench.HALF_X + 1.0      # workbench top: 240 x 110 cm, in bench units (the room itself is in cm)
 const DESK_HZ := Workbench.HALF_Z + 1.0
 
 ## Atmosphere presets. The task light over the bench stays neutral white in every preset (plastic colours must stay accurate).
@@ -336,7 +336,7 @@ func _stations() -> void:
 		var lamp := OmniLight3D.new()              # the booth's chamber light (Godot, never baked into the model)
 		lamp.name = "BoothLight"
 		lamp.position = Vector3(0, 30.0, 12.0)
-		lamp.omni_range = 34.0
+		lamp.omni_range = 34.0 / Workbench.KIT_SCALE
 		lamp.light_energy = 0.55
 		lamp.light_color = Color(0.97, 0.98, 1.0)
 		booth.add_child(lamp)
@@ -376,7 +376,7 @@ func _lights() -> void:
 	_task.position = Vector3(0, CEIL - 25.0, 0)          # just under the task bar's diffuser
 	_task.rotation_degrees = Vector3(-90, 0, 0)
 	_task.light_color = Color(1.0, 0.99, 0.97)
-	_task.spot_range = 280.0
+	_task.spot_range = 280.0 / Workbench.KIT_SCALE
 	_task.spot_angle = 62.0
 	_task.spot_attenuation = 0.5
 	_task.shadow_enabled = false
@@ -385,7 +385,7 @@ func _lights() -> void:
 	for p in [Vector3(235, 60, 40), Vector3(X0 + 50.0, 40, -150), Vector3(X1 - 60.0, 60, -70), Vector3(-250, 60, 40)]:
 		var o := OmniLight3D.new()
 		o.position = p
-		o.omni_range = 120.0
+		o.omni_range = 120.0 / Workbench.KIT_SCALE
 		o.light_energy = 0.28
 		o.shadow_enabled = false
 		add_child(o)
@@ -691,7 +691,7 @@ func set_compartment_light(number: int, on: bool) -> void:
 		lamp = OmniLight3D.new()
 		lamp.name = "Lamp"
 		lamp.position = Vector3(0, -2.0, 0)
-		lamp.omni_range = 22.0
+		lamp.omni_range = 22.0 / Workbench.KIT_SCALE
 		lamp.light_energy = 0.5
 		strip.add_child(lamp)
 	elif not on and lamp != null:
@@ -710,7 +710,7 @@ func _softbox_setup(slot: Node3D) -> void:
 	lamp.name = "SoftboxLight"
 	lamp.position = Vector3(0, 5.0, 21.0)
 	lamp.rotation_degrees.y = 180.0          # a spot shines along -Z; the diffuser faces +Z
-	lamp.spot_range = 150.0
+	lamp.spot_range = 150.0 / Workbench.KIT_SCALE
 	lamp.spot_angle = 48.0
 	lamp.spot_attenuation = 0.8
 	lamp.light_energy = 0.5
@@ -813,6 +813,7 @@ func _stand_model(mark: Node3D, id: String) -> void:
 	var holder := Node3D.new()
 	holder.name = "Model_" + id
 	mark.add_child(holder)
+	holder.scale = Vector3.ONE * Workbench.KIT_SCALE          # true size: the room is in cm, kits are in bench units
 	var model := ps.instantiate() as Node3D
 	holder.add_child(model)
 	var mat := StandardMaterial3D.new()
@@ -828,7 +829,7 @@ func _stand_model(mark: Node3D, id: String) -> void:
 		bb = a if first else bb.merge(a)
 		first = false
 	model.position -= Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
-	holder.rotation_degrees.y = 25.0
+	holder.rotation_degrees.y = 8.0          # nearly square on, so the longest kit fits a 20 cm compartment
 
 
 ## Free positions for completed models in the display cabinets (ModelSlot markers), for the collection phase.

@@ -1,6 +1,30 @@
-# Workbench and kit scale audit (2026-12-17)
+# Workbench and kit scale
 
-Nothing here is applied yet; the owner approves scale changes first. Room and furniture: 1 unit = 1 cm.
+## Applied correction (2026-12-17, owner approved)
+
+`Workbench.KIT_SCALE = 1.5` is centimetres per bench unit. Kit geometry, pegs, connectors, runners, bags, boxes, physics
+values, snap and camera distances are **unchanged numbers**. The room (authored in cm) is drawn at 1 / 1.5 instead, so
+every bench object is 1.5x larger against the furniture. Rollback: git tag `pre-scale-1.5`.
+
+| Thing | Before (cm) | After (cm) |
+|---|---|---|
+| Workbench | 240 x 110 | 240 x 110 (160 x 73 units) |
+| Cutting mat | 40 x 28 | 120 x 70, 1 cm grid redrawn, towards the player |
+| Kit boxes (wide) | 18 - 33 | 26 - 50 (from bag contents) |
+| Runners, models | x1 | x1.5; finished models up to 18 x 11 x 15 |
+| Nippers | 6.5 | 13 (1.5 plus their own 4/3) |
+| Parts tray | 14 x 10 | 21 x 15 |
+| Booklet | 7 x 10 | 11 x 15 |
+| Tool organizer, room, furniture | | unchanged |
+
+Also changed: desk lamp and room drawn at 1 / 1.5 (light ranges with them), cabinet models at true size and turned 8
+degrees, new spots for tray, nippers, bin, organizer and lamp. Camera home distance stays 49: it already frames the mat.
+Saves without `kit_scale`: tray and nippers on their old spots move off the mat, objects beyond the smaller bench are
+brought inside. Scorpion's box (50 cm) and rex / ironcrest (46) exceed the 27 - 45 target; their bags need that room.
+
+## Audit before the correction (2026-12-17)
+
+Room and furniture: 1 unit = 1 cm.
 
 | Thing | In game (units) | Typical real size | Game / real |
 |---|---|---|---|

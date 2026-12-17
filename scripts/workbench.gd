@@ -5,9 +5,15 @@ extends Node
 ## Kit keeps the part/gate/paint data; BoxScene + BagHandling keep the packaging; this owns input, objects and the save.
 
 const FLOOR_Y := 0.07
-const HALF_X := 119.0                   # the whole desk: 240 x 110 cm top, play area inside a 1 cm rim; the cutting mat is only the middle of it
-const HALF_Z := 54.0
-const MAT := Rect2(-20.0, -15.0, 40.0, 28.0)
+## Centimetres per bench unit. Kits, runners, box and tools are built in bench units, so on screen they are this much larger than
+## their numbers. The room is authored in centimetres and drawn at 1 / KIT_SCALE; nothing in the build code is rescaled.
+const KIT_SCALE := 1.5
+const HALF_X := 240.0 / KIT_SCALE / 2.0 - 1.0        # the 240 x 110 cm desk, play area inside a rim
+const HALF_Z := 110.0 / KIT_SCALE / 2.0 - 1.0
+const MAT := Rect2(-120.0 / KIT_SCALE / 2.0, -34.4, 120.0 / KIT_SCALE, 70.0 / KIT_SCALE)     # 120 x 70 cm, towards the player
+const NIPPER_SIZE := 4.0 / 3.0          # on top of KIT_SCALE: nippers 13 cm long
+const NIPPER_HOME := Vector3(-47.0, 0.55, -13.0)
+const TRAY_HOME := Vector2(-49.0, 9.0)
 const BOOK := Vector2(18.0, 9.8)        # the open booklet
 const BOOK_PX := Vector2i(1140, 620)
 ## Legacy drag-to-snap. Off: normal dragging never connects pieces (the code stays for a possible optional mode).
@@ -15,9 +21,9 @@ const FREE_ASSEMBLY := false
 const CUT_H := 2.2                          # runner height leaves room for pieces to drop
 const BUILD_AT := Vector3(7.5, 2.6, 5.5)
 const TRAY := Vector3(14.0, 1.2, 10.0)  # organizer: width, wall height, depth
-const HOME_TARGET := Vector3(0, 0, 1)
+const HOME_TARGET := Vector3(0, 0, -3)
 const HOME := [49.0, PI, 1.1]          # distance, yaw, pitch
-const TIP := Vector3(0, 0, 2.5)        # nipper cutting point, from the body centre
+const TIP := Vector3(0, 0, 2.5 * NIPPER_SIZE)        # nipper cutting point, from the body centre
 
 var main: Node3D
 var kit: Kit
@@ -45,7 +51,7 @@ var _ask: Control
 var _display_btn: Button
 var _ghost_btn: Button
 var _nippers: Nippers
-const BIN_AT := Vector3(-27.0, 0.07, -2.0)
+const BIN_AT := Vector3(-48.0, 0.07, -3.0)
 const BIN_R := 3.0
 
 var focus_build: FocusBuild
@@ -157,10 +163,10 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	var nb := _make("nippers", "nippers", 1.0, 0.05, 0.8, "runner")
 	_nippers = Nippers.new()
 	_nippers.position = TIP
-	_nippers.scale = Vector3.ONE * 2.0
+	_nippers.scale = Vector3.ONE * 2.0 * NIPPER_SIZE
 	nb.add_child(_nippers)
-	nb.add_box(Vector3(0, 0, 0), Vector3(2.6, 0.6, 5.2))
-	nb.global_position = Vector3(-28, 0.4, -9)
+	nb.add_box(Vector3(0, 0, 0), Vector3(2.6, 0.6, 5.2) * NIPPER_SIZE)
+	nb.global_position = NIPPER_HOME
 	nb.rotation.y = 0.5
 
 	_make_tray()
@@ -846,7 +852,7 @@ func _make_tray() -> void:
 		mi.position = p[0]
 		o.add_child(mi)
 		o.add_box(p[0], p[1])
-	o.global_position = Vector3(-33, FLOOR_Y, 8)
+	o.global_position = Vector3(TRAY_HOME.x, FLOOR_Y, TRAY_HOME.y)
 
 
 
@@ -1248,7 +1254,7 @@ func leave_mode(go_home := true) -> void:
 			_ghost_through(runner, false)
 			runner.set_held(false))
 		var nb := _objs["nippers"] as PhysObj
-		_nippers.scale = Vector3.ONE * 2.0
+		_nippers.scale = Vector3.ONE * 2.0 * NIPPER_SIZE
 		_nippers.opening = 1.0
 		_nip_tw = create_tween()
 		_nip_tw.tween_property(nb, "global_transform", _nip_home, 0.35).set_trans(Tween.TRANS_CUBIC)
@@ -2451,7 +2457,7 @@ func _xf(o: Node3D) -> Array:
 
 
 func export_state() -> Dictionary:
-	var d := {"v": 3, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "time": _build_time, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
+	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "time": _build_time, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	d["stored"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stored"))
@@ -2489,8 +2495,29 @@ func save() -> void:
 
 
 func _place(o: PhysObj, a: Array) -> void:
-	o.global_transform = Kit._xf_from(a)
+	var xf := Kit._xf_from(a)
+	xf.origin.x = clampf(xf.origin.x, -HALF_X + 1.0, HALF_X - 1.0)      # saves from the wider bench
+	xf.origin.z = clampf(xf.origin.z, -HALF_Z + 1.0, HALF_Z - 1.0)
+	o.global_transform = xf
 	o.rest()
+
+
+## A bench saved with the small mat: the tray and nippers still on their old spots move to the new ones (with whatever lies
+## in the tray), since the old spots are now on the cutting mat. Everything else stays where the player left it.
+func _migrate_layout(objs: Dictionary) -> void:
+	for moved in [["tray", Vector2(-33, 8), TRAY_HOME], ["nippers", Vector2(-28, -9), Vector2(NIPPER_HOME.x, NIPPER_HOME.z)]]:
+		if not objs.has(moved[0]):
+			continue
+		var was := Vector2(objs[moved[0]][0], objs[moved[0]][2])
+		if was.distance_to(moved[1]) > 1.5:
+			continue
+		var by: Vector2 = (moved[2] as Vector2) - was
+		for uid in objs:
+			var a: Array = objs[uid]
+			var at := Vector2(a[0], a[2])
+			if uid == moved[0] or (moved[0] == "tray" and absf(at.x - was.x) < TRAY.x / 2.0 and absf(at.y - was.y) < TRAY.z / 2.0):
+				a[0] = at.x + by.x
+				a[2] = at.y + by.y
 
 
 func load_save() -> bool:
@@ -2506,6 +2533,8 @@ func load_save() -> bool:
 		_loading = false
 		return false
 	var objs: Dictionary = d.get("objs", {})
+	if not d.has("kit_scale"):
+		_migrate_layout(objs)
 	box.lid_yaw = float(d.get("lid_yaw", 0.0))
 	box._lid.rotation.y = box.lid_yaw
 	if objs.has("box"):

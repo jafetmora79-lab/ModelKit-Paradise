@@ -84,9 +84,9 @@ static func mat_texture() -> ImageTexture:
 
 
 ## The professional hobby cutting mat: muted green rubber, 1 cm grid with 5 and 10 cm emphasis, white border with a 45-degree
-## corner, angle guides (protractor arcs and 15 degree rays from the lower-left corner), fine rubber speckle. 32 px per cm.
+## corner, angle guides (protractor arcs and 15 degree rays from the lower-left corner), fine rubber speckle. 20 px per cm.
 static func mat_texture_pro(size: Vector2) -> ImageTexture:
-	var ppc := 32
+	var ppc := 20
 	var w := int(size.x * ppc)
 	var h := int(size.y * ppc)
 	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
@@ -128,7 +128,7 @@ static func mat_texture_pro(size: Vector2) -> ImageTexture:
 				var iy := int(pnt.y)
 				img.fill_rect(Rect2i(ix, iy, 2, 2), Color(0.95, 0.85, 0.45) if a == 45 else Color(0.78, 0.88, 0.8))
 			step += 2
-	for rad in [6, 10, 14]:
+	for rad in [10, 20, 30]:
 		var rpx: int = rad * ppc
 		for a2 in range(0, 900):                       # 0.1 degree steps over 90 degrees
 			var ang := deg_to_rad(a2 * 0.1)
@@ -190,7 +190,7 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	# cutting mat (slightly raised, with a darker edge)
 	var mm := std(Color.WHITE, 0.82)
 	if desk != Rect2():
-		mm.albedo_texture = mat_texture_pro(mat_rect.size)       # one unique 32 px/cm texture for the whole mat
+		mm.albedo_texture = mat_texture_pro(mat_rect.size * Workbench.KIT_SCALE)       # drawn in real cm, so the grid stays true
 	else:
 		mm.albedo_texture = mat_texture()
 		mm.uv1_scale = Vector3(mat_rect.size.x / 16.0, mat_rect.size.y / 16.0, 1)
@@ -209,7 +209,7 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	_rulers(mat_rect)
 	# back wall with a pegboard feel
 	var around := desk if desk.size != Vector2.ZERO else mat_rect      # keep scenery outside the usable desk
-	var wall_z := around.end.y + 14.0
+	var wall_z := around.end.y + 14.0 if desk == Rect2() else HobbyRoom.Z1 / Workbench.KIT_SCALE - 1.0
 	if desk == Rect2():
 		_box(Vector3(260, 70, 0.5), Vector3(c.x, 35, wall_z), std(Color(0.30, 0.34, 0.38), 0.95))
 		_box(Vector3(260, 1.0, 1.2), Vector3(c.x, 17, wall_z - 0.5), std(Color(0.35, 0.24, 0.14), 0.7))   # shelf
@@ -230,18 +230,19 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	blob_shadow(self, Vector3(px + 6.0, 0.02, pz + 1.0), Vector2(4.4, 4.4))
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
 	# desk lamp
-	var lamp_at := Vector3((mat_rect.end.x + 36.0) if desk != Rect2() else (around.end.x + 4.0), 0.0, c.y + 14.0)
+	var lamp_at := Vector3((mat_rect.end.x + 22.0) if desk != Rect2() else (around.end.x + 4.0), 0.0, c.y + 14.0)
 	var lamp_asset := desk != Rect2() and ResourceLoader.exists(LAMP_ASSET)
 	var lamp_node: Node3D
 	if lamp_asset:
 		lamp_node = (load(LAMP_ASSET) as PackedScene).instantiate() as Node3D
+		lamp_node.scale = Vector3.ONE / Workbench.KIT_SCALE
 		add_child(lamp_node)
 		lamp_node.position = lamp_at
 	else:
 		lamp_node = Props.spawn(self, "lamp", lamp_at)
 	set_meta("lamp_at", lamp_at)
 	_solids(lamp_node, wall_z, c.x)
-	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(14, 12) if lamp_asset else Vector2(5.5, 5.5))
+	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(14, 12) / Workbench.KIT_SCALE if lamp_asset else Vector2(5.5, 5.5))
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(c.x - mat_rect.size.x / 2.0, 20.0, c.y - 8.0)
 	fill.light_color = Color(0.95, 0.97, 1.0)
@@ -267,6 +268,7 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 		room = HobbyRoom.new()
 		add_child(room)
 		room.build()
+		room.scale = Vector3.ONE / Workbench.KIT_SCALE
 
 
 ## Simple solid boxes for the lamp, tool roll, back wall and shelf, on the bench's collision layer (held pieces are checked against them).
@@ -348,7 +350,7 @@ func _rulers(r: Rect2) -> void:
 		q.size = Vector2(len - 1.0, 0.5)
 		m.mesh = q
 		var mm := mat.duplicate() as StandardMaterial3D
-		mm.uv1_scale = Vector3((len - 1.0) / 16.0, 1, 1)
+		mm.uv1_scale = Vector3((len - 1.0) * Workbench.KIT_SCALE / 32.0, 1, 1)        # a tick every cm
 		m.material_override = mm
 		if side == 0:
 			m.position = Vector3(r.get_center().x, 0.055, r.position.y + 0.45)

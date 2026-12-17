@@ -285,7 +285,7 @@ func _start_ambience() -> void:
 	if s == null:
 		s = room_tone()
 	_amb.stream = s
-	_amb.volume_db = -22.0
+	_amb.volume_db = -14.0
 	_amb.play()
 
 
@@ -337,6 +337,8 @@ func cue(key: String, volume_db := -4.0) -> void:
 
 
 func _make_cue(key: String) -> AudioStreamWAV:
+	if key == "test":
+		return _make_chime()
 	if key != "shutter":
 		return null
 	var rate := 22050
@@ -360,3 +362,27 @@ func _make_cue(key: String) -> AudioStreamWAV:
 	w.mix_rate = rate
 	w.data = data
 	return w
+
+
+## A clear two-note chime for the "Play test sound" button.
+func _make_chime() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * 0.7)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var v := sin(TAU * 660.0 * t) * 0.5 * exp(-t / 0.18)
+		if t > 0.18:
+			v += sin(TAU * 880.0 * (t - 0.18)) * 0.5 * exp(-(t - 0.18) / 0.2)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 26000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
+
+
+## One line for the sound panel: what the engine reports, so "no sound" can be diagnosed.
+func status_text() -> String:
+	return "Output: %s, %d Hz. Music files: %d. Ambience: %s" % [AudioServer.get_driver_name(), int(AudioServer.get_mix_rate()), _playlist.size(), "playing" if (_amb != null and _amb.playing) else "off"]

@@ -6,6 +6,7 @@ extends PanelContainer
 var am: AudioManager
 var duck := true            # false when embedded in a menu that already ducks the music
 var _title: Label
+var _status: Label
 var _sliders := {}
 
 
@@ -73,6 +74,17 @@ func _build() -> void:
 	_title.add_theme_font_size_override("font_size", 13)
 	tr.add_child(_title)
 	v.add_child(tr)
+	var test := Button.new()
+	test.text = "Play test sound"
+	test.focus_mode = Control.FOCUS_NONE
+	test.pressed.connect(func(): am.cue("test", 0.0))
+	v.add_child(test)
+	var st := Label.new()
+	st.theme_type_variation = "Muted"
+	st.add_theme_font_size_override("font_size", 11)
+	st.text = am.status_text()
+	_status = st
+	v.add_child(st)
 	var close := Button.new()
 	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
@@ -91,6 +103,8 @@ func _refresh() -> void:
 
 func toggle() -> void:
 	visible = not visible
+	if visible and _status != null:
+		_status.text = am.status_text()
 	if duck:
 		am.set_menu_open(visible)
 	_refresh()

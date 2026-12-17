@@ -38,6 +38,8 @@ jobs:
           godot --headless --import || true
           godot --headless --export-release "Web" build/web/index.html
           rm -f export_presets.cfg
+          mkdir -p build/web/music
+          cp assets/audio/music/*.mp3 build/web/music/
           touch build/web/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

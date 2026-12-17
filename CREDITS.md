@@ -34,7 +34,7 @@ Meshy "Mecha Cheetah / Hyena / Panther / Bull / Lobster" 20k GLBs supplied by th
 Original work made for this project: `assets/props/*.glb` (tools/blender/props.py) and `assets/kits/<kit>/<kit>_cover.jpg` / `_side.jpg`, rendered from the kit models listed above (tools/blender/render_box_art.py). No third-party assets added.
 
 ## Audio
-All sound effects and the room tone are generated procedurally at run time by this project's code (no third-party audio). The music (`assets/audio/music/Sprue_Bounce.ogg`, `Late_Night_Build.ogg`, `Sunny_Sprue.ogg`, `Glue_Drying.ogg`) is original, synthesised by `tools/audio/make_music.py` for this project (no samples). Any other track added to `assets/audio/music/` must be listed here with author, source and licence.
+All sound effects and the room tone are generated procedurally at run time by this project's code (no third-party audio). The music (`assets/audio/music/Sprue_Bounce.mp3`, `Late_Night_Build.mp3`, `Sunny_Sprue.mp3`, `Glue_Drying.mp3`) is original, synthesised by `tools/audio/make_music.py` for this project (no samples). Any other track added to `assets/audio/music/` must be listed here with author, source and licence.
 
 ## Ironjaw Komodo kit (Meshy-derived)
 `source/meshy/ironjaw.glb`: owner's Meshy "Mecha Lizard" image-to-3D model. Check Meshy's plan terms (commercial use) before release.

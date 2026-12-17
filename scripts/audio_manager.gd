@@ -5,6 +5,9 @@ extends Node
 ## - Buses Music / Ambience / SFX (children of Master) are created at run time; volumes are linear 0..1 and saved to user://audio.json.
 ## - Music: every audio file in res://assets/audio/music/ (ogg, mp3, wav) joins the playlist; sequential or shuffled (never the same track
 ##   twice in a row), cross-faded. With no files the manager stays silent and `tracks()` is empty (see docs/AUDIO.md for the track list).
+##   On the web the browser plays these files itself (an <audio> element): Godot mixes on the drawing thread there (no
+##   threads), so music played by the engine stutters. The files are copied next to index.html by the Pages workflow and
+##   left out of the pck, so WEB_TRACKS must name them.
 ## - Ambience: res://assets/audio/ambience/* if present, otherwise a soft procedural room tone.
 ## - Effects: WbSounds, the box, connectors and the shutter cue all play on the SFX bus.
 
@@ -16,6 +19,15 @@ const AMBIENCE_DIR := "res://assets/audio/ambience"
 const FADE := 2.5                     # seconds of cross-fade between tracks
 const BUSES := ["Music", "Ambience", "SFX"]
 const AUDIO_EXT := ["ogg", "mp3", "wav"]
+const WEB_TRACKS := ["Glue_Drying", "Late_Night_Build", "Sprue_Bounce", "Sunny_Sprue"]
+const WEB_PLAYER := """window.mkMusic = window.mkMusic || (function () {
+  var a = new Audio(), m = {a: a, want: false};
+  m.go = function () { if (m.want) a.play().catch(function () {}); };
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (e) { window.addEventListener(e, function () { if (a.paused) m.go(); }, true); });
+  return m;
+})();"""
+var _web := OS.has_feature("web")
+var _web_wait := 0.0
 
 var settings := {"master": 0.9, "music": 0.55, "ambience": 0.5, "sfx": 0.85, "music_on": true, "shuffle": true}
 var _playlist: Array[String] = []
@@ -55,6 +67,8 @@ func _ready() -> void:
 	_cur = _new_player("Music")
 	_next = _new_player("Music")
 	_amb = _new_player("Ambience")
+	if _web:
+		JavaScriptBridge.eval(WEB_PLAYER, true)
 	scan_music()
 	_start_ambience()
 	if bool(settings["music_on"]) and not _playlist.is_empty():
@@ -83,12 +97,15 @@ func _new_player(bus: String) -> AudioStreamPlayer:
 func set_volume(key: String, v: float) -> void:
 	settings[key] = clampf(v, 0.0, 1.0)
 	_apply_all()
+	_web_volume()
 	save_settings()
 
 
 func set_flag(key: String, v: bool) -> void:
 	settings[key] = v
-	if key == "music_on":
+	if key == "music_on" and _web and _current_path.begins_with(MUSIC_DIR):
+		JavaScriptBridge.eval("window.mkMusic.want = %s; window.mkMusic.want ? window.mkMusic.go() : window.mkMusic.a.pause();" % str(v), true)
+	elif key == "music_on":
 		if v:
 			if _cur != null and not _cur.playing and not _playlist.is_empty():
 				next_track()
@@ -134,6 +151,11 @@ func load_settings() -> void:
 ## Files in the music folder. Exported builds list "x.ogg.import" or "x.ogg.remap": the suffix is stripped.
 func scan_music() -> void:
 	_playlist.clear()
+	if _web:
+		for n in WEB_TRACKS:
+			_playlist.append(MUSIC_DIR + "/" + n + ".mp3")
+		_reshuffle()
+		return
 	var d := DirAccess.open(MUSIC_DIR)
 	if d != null:
 		var names := d.get_files()
@@ -220,6 +242,13 @@ func _load_stream(path: String) -> AudioStream:
 
 
 func _play_path(path: String) -> void:
+	if _web and path.begins_with(MUSIC_DIR):
+		_current_path = path
+		current_title = path.get_file().get_basename().replace("_", " ")
+		_web_volume()
+		JavaScriptBridge.eval("window.mkMusic.a.src = 'music/%s'; window.mkMusic.want = true; window.mkMusic.go();" % path.get_file(), true)
+		track_changed.emit(current_title)
+		return
 	var s := _load_stream(path)
 	if s == null:
 		return
@@ -248,6 +277,22 @@ func _play_path(path: String) -> void:
 	track_changed.emit(current_title)
 
 
+func _web_volume() -> void:
+	if _web:
+		var v := float(settings["master"]) * float(settings["music"]) * (0.25 if _paused else 1.0)
+		JavaScriptBridge.eval("window.mkMusic && (window.mkMusic.a.volume = %f);" % clampf(v, 0.0, 1.0), true)
+
+
+func _process(delta: float) -> void:
+	if not _web:
+		return
+	_web_wait -= delta
+	if _web_wait <= 0.0:
+		_web_wait = 0.5
+		if bool(settings["music_on"]) and bool(JavaScriptBridge.eval("!!(window.mkMusic && window.mkMusic.a.ended)", true)):
+			next_track()
+
+
 func _on_finished() -> void:
 	if bool(settings["music_on"]):
 		next_track()
@@ -261,6 +306,7 @@ func _fade(p: AudioStreamPlayer, target_lin: float, t: float) -> void:
 ## Pause menu integration: music and ambience duck (softer, not stopped) while a menu is open.
 func set_menu_open(open: bool) -> void:
 	_paused = open
+	_web_volume()
 	if _cur != null and _cur.playing:
 		_fade(_cur, 0.25 if open else 1.0, 0.4)
 

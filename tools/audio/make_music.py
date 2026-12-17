@@ -1,6 +1,6 @@
 """Compose the game's two original lo-fi electro-pop tracks (no samples, everything synthesised here).
   blender -b --factory-startup -P tools/audio/make_music.py
-Writes assets/audio/music/*.ogg (Blender is used only for its numpy and Vorbis encoder)."""
+Writes assets/audio/music/*.mp3 (Blender is used only for its numpy and MP3 encoder)."""
 import numpy as np, aud, os
 SR = 44100
 rng = np.random.default_rng(7)
@@ -106,6 +106,6 @@ d = song(74, [[53, 57, 60, 64], [57, 58, 62, 65], [57, 60, 64, 65], [55, 57, 60,
          [[(0, 72, 2), (2.5, 69, 1)], [(0, 71, 1), (1, 72, 2.5)]])
 os.makedirs("assets/audio/music", exist_ok=True)
 for name, x in (("Sprue_Bounce", a), ("Late_Night_Build", b), ("Sunny_Sprue", c), ("Glue_Drying", d)):
-    p = os.path.abspath("assets/audio/music/%s.ogg" % name)
-    aud.Sound.buffer(np.ascontiguousarray(x), SR).write(p, SR, 2, format=aud.FORMAT_S16, container=aud.CONTAINER_OGG, codec=aud.CODEC_VORBIS, bitrate=96000)
+    p = os.path.abspath("assets/audio/music/%s.mp3" % name)
+    aud.Sound.buffer(np.ascontiguousarray(x), SR).write(p, SR, 2, format=aud.FORMAT_S16, container=aud.CONTAINER_MP3, codec=aud.CODEC_MP3, bitrate=112000)
     print("TRACK %s %.0fs peak %.2f rms %.3f %d KB" % (name, len(x) / SR, np.abs(x).max(), np.sqrt(np.mean(x ** 2)), os.path.getsize(p) // 1024))

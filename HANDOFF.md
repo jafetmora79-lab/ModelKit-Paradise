@@ -505,3 +505,6 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 
 ## Music
 - Four original lo-fi tracks (owner found the first mix too busy with keys and off-beat notes for long sessions; calmed) in assets/audio/music, made by `tools/audio/make_music.py` (Blender). Owner has not yet said whether they like them. This replaces the older "no music files" notes.
+
+## Music on the web (fixes stutter)
+- The browser plays assets/audio/music/*.mp3 itself (AudioManager, `_web`): no threads in the web build, so engine-mixed music stuttered. Files are excluded from the pck and copied to build/web/music by the Pages workflow; add new tracks to `WEB_TRACKS` (audio_test checks). Sound effects are still engine-mixed.

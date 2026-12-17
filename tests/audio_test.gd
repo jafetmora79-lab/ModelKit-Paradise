@@ -36,7 +36,8 @@ func _run() -> void:
 	await process_frame
 	for b in AudioManager.BUSES:
 		check(AudioServer.get_bus_index(b) >= 0, "bus %s exists" % b)
-	check(m.tracks().size() >= 2, "the game's own music tracks are found")
+	var named := m.tracks().map(func(p): return p.get_file().get_basename())
+	check(named == AudioManager.WEB_TRACKS, "the music folder matches the web track list")
 	m._playlist.clear()   # the rest uses generated tones
 	m._reshuffle()
 	check(m._amb.playing and m._amb.stream is AudioStreamWAV, "procedural room tone plays")

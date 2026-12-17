@@ -68,7 +68,42 @@ func add_hull(mesh: Mesh, xf: Transform3D) -> CollisionShape3D:
 	cs.shape = shape
 	cs.transform = xf
 	add_child(cs)
+	_add_com(xf * _hull_centre(shape), maxf(_hull_volume(shape), 1e-6))
 	return cs
+
+
+## The engine's automatic centre of mass ignores where a hull sits inside its shape node, so a piece whose mesh origin is far from
+## its geometry (every V2 leg piece) got its mass centre far outside itself and crept across the mat on its own. The centre of
+## mass is set explicitly from the hulls instead (volume-weighted over a cluster's members).
+var _com_sum := Vector3.ZERO
+var _com_w := 0.0
+
+
+func _add_com(local_centre: Vector3, w: float) -> void:
+	_com_sum += local_centre * w
+	_com_w += w
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = _com_sum / _com_w
+
+
+static func _hull_centre(shape: ConvexPolygonShape3D) -> Vector3:
+	var pts := shape.points
+	if pts.is_empty():
+		return Vector3.ZERO
+	var b := AABB(pts[0], Vector3.ZERO)
+	for v in pts:
+		b = b.expand(v)
+	return b.get_center()
+
+
+static func _hull_volume(shape: ConvexPolygonShape3D) -> float:
+	var pts := shape.points
+	if pts.is_empty():
+		return 0.0
+	var b := AABB(pts[0], Vector3.ZERO)
+	for v in pts:
+		b = b.expand(v)
+	return b.size.x * b.size.y * b.size.z
 
 
 func set_held(on: bool) -> void:

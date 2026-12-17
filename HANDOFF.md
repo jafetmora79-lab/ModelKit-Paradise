@@ -396,3 +396,6 @@ Root causes written up; a draft top-down construction stage is in kitpipe.py (of
 ## Modern hobby studio redesign (2026-12-17) - see docs/HOBBY_ROOM.md
 - The wooden room was replaced by a modern gaming/collector studio with six stations; workbench desk is now 240 x 110 cm (`Workbench.HALF_X/HALF_Z` = 119/54; gameplay objects unscaled, saves still valid). Manifest rewritten (19 slots) for the supplied Meshy GLBs; drop `assets/room/<id>.glb` to replace a placeholder. Lighting: neutral task light, accent RGB and presets in the pause menu, saved in `user://room.json`.
 - Implemented and tested headless: room test, smoke wolf/rhino, UI, audio, pair input. Not seen on real hardware or with real assets. `desk_lamp` slot not yet wired.
+
+## GitHub Pages hosting (2026-12-17)
+- The claude.ai artifact page is an iframe and the owner heard no audio there. `.github/workflows/pages.yml` builds the normal Godot web export in CI (container barichello/godot-ci:4.5) on every push to main and deploys it to GitHub Pages: https://jafetmora79-lab.github.io/ModelKit-Paradise/ once the owner enables Settings -> Pages -> Source: GitHub Actions. The workflow was NOT run or verified from this session (the Pages API is blocked here); check the Actions tab after the first push. The artifact remains as a secondary copy.

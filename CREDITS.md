@@ -41,3 +41,6 @@ Handling sounds in `assets/audio/sfx/` are from Kenney (kenney.nl) packs "RPG Au
 
 ## Prehistoric Assault Series - PX-01 to PX-05 (Meshy-derived)
 Rex Havoc, Ironcrest, Riftspine, Shatterback and Hellhorn: five mechanical dinosaur GLBs generated with Meshy AI and supplied by the project owner (`source/meshy/{rex,ironcrest,riftspine,shatterback,hellhorn}.glb`), cut with `tools/dino/`. Kit names are original. Check Meshy's plan terms (commercial use) before release.
+
+## Room furniture, batch 01 (Meshy-derived)
+`assets/room/{workbench_body,office_chair,spray_booth,desk_lamp,tripod_camera}.glb`: generated 2026-12-17 with Meshy AI image-to-3D on the project owner's account from reference images supplied by the owner (made with ChatGPT). Raw files in `source/meshy/room/`, prepared with `tools/room/prep.py`; the booth's duct hose is original geometry. Check Meshy's plan terms (commercial use) before release.

@@ -3,6 +3,8 @@ extends Node3D
 ## The hobby bench: wooden table top, green self-healing cutting mat, back wall, desk lamp and a few tools.
 ## Props are small untextured GLBs (Props) plus generated textures; works in the Compatibility (web) renderer.
 
+const LAMP_ASSET := "res://assets/room/desk_lamp.glb"
+
 var room: HobbyRoom
 var fill_light: OmniLight3D
 var lamp_spot: SpotLight3D
@@ -229,10 +231,17 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
 	# desk lamp
 	var lamp_at := Vector3((mat_rect.end.x + 36.0) if desk != Rect2() else (around.end.x + 4.0), 0.0, c.y + 14.0)
-	var lamp_node := Props.spawn(self, "lamp", lamp_at)
+	var lamp_asset := desk != Rect2() and ResourceLoader.exists(LAMP_ASSET)
+	var lamp_node: Node3D
+	if lamp_asset:
+		lamp_node = (load(LAMP_ASSET) as PackedScene).instantiate() as Node3D
+		add_child(lamp_node)
+		lamp_node.position = lamp_at
+	else:
+		lamp_node = Props.spawn(self, "lamp", lamp_at)
 	set_meta("lamp_at", lamp_at)
 	_solids(lamp_node, wall_z, c.x)
-	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(5.5, 5.5))
+	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(14, 12) if lamp_asset else Vector2(5.5, 5.5))
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(c.x - mat_rect.size.x / 2.0, 20.0, c.y - 8.0)
 	fill.light_color = Color(0.95, 0.97, 1.0)
@@ -242,7 +251,8 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	add_child(fill)
 	# the desk lamp itself: a warm spot with real soft shadows (the sun casts none)
 	var spot := SpotLight3D.new()
-	spot.position = lamp_at + Vector3(-5.0, 20.0, 0)
+	var head := lamp_node.find_child("LightPoint", true, false) as Node3D      # under the model's own lamp head
+	spot.position = lamp_node.position + head.global_position - lamp_node.global_position if head != null else lamp_at + Vector3(-5.0, 20.0, 0)
 	spot.look_at_from_position(spot.position, Vector3(c.x - 4.0, 0.0, c.y), Vector3.UP)
 	spot.light_color = Color(1.0, 0.99, 0.96)          # neutral white task light: plastic colours stay accurate
 	spot.light_energy = 0.55
@@ -273,7 +283,11 @@ func _solids(lamp: Node3D, wall_z: float, cx: float) -> void:
 		var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
 		bb = a if first else bb.merge(a)
 		first = false
-	if not first:
+	if lamp.find_child("LightPoint", true, false) != null:      # the articulated lamp: one box per part, so the space under the arm stays free
+		for mi in lamp.find_children("*", "MeshInstance3D", true, false):
+			var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			boxes.append([a.get_center(), a.size])
+	elif not first:
 		var h := bb.size.y
 		var cen := bb.get_center()
 		# base slab, upright post and the head: three boxes instead of one that would wall off the space under the arm

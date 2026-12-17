@@ -203,8 +203,9 @@ func _slot(id: String, pos: Vector3, yaw: float, builder: Callable) -> Node3D:
 func _fit(n: Node3D, size: Vector3) -> void:
 	var bb := AABB()
 	var first := true
+	var to_slot := (n.get_parent() as Node3D).global_transform.affine_inverse()      # measure in the slot's own space, wherever it stands
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		var a: AABB = to_slot * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
 		bb = a if first else bb.merge(a)
 		first = false
 	if first or bb.size.x < 0.0001 or bb.size.y < 0.0001 or bb.size.z < 0.0001:
@@ -304,7 +305,7 @@ func _stations() -> void:
 	_slot("paint_desk", Vector3(-250, FLOOR, 55), 180.0, _ph_desk.bind(false))
 	_slot("spray_booth", Vector3(-285, 0.0, 56), 180.0, _ph_booth)
 	_slot("paint_rack", Vector3(-215, 24.0, Z1 - 6.0), 180.0, _ph_paint_rack)
-	_slot("office_chair", Vector3(-250, FLOOR, -12), 190.0, _ph_chair)
+	_slot("office_chair", Vector3(-250, FLOOR, -12), 10.0, _ph_chair)
 	# Model collection and display area (back right)
 	_slot("display_cabinet", Vector3(185, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
 	_slot("display_cabinet", Vector3(285, FLOOR, Z1 - 21.0), 180.0, _ph_cabinet)
@@ -315,7 +316,7 @@ func _stations() -> void:
 	_slot("light_tent", Vector3(225, 0.0, -235), 180.0, _ph_tent)
 	_slot("softbox_light", Vector3(150, FLOOR, -235), 90.0, _ph_softbox)
 	_slot("softbox_light", Vector3(300, FLOOR, -235), -90.0, _ph_softbox)
-	_slot("tripod_camera", Vector3(225, FLOOR, -295), 0.0, _ph_tripod)
+	_slot("tripod_camera", Vector3(225, FLOOR, -291), 0.0, _ph_tripod)
 	# Computer and community station (left wall, front half)
 	_slot("computer_desk", Vector3(X0 + 40.0, FLOOR, -150), 90.0, _ph_desk.bind(false))
 	_slot("monitor", Vector3(X0 + 28.0, 0.0, -150), 90.0, _ph_monitor)

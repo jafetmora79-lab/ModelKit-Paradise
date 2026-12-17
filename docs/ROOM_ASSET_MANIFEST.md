@@ -27,7 +27,7 @@ No Meshy credits are used by the game; the placeholders are procedural.
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 68 x 68 x 122 |
+| Size W x D x H (cm) | 69.2 x 70.5 x 118 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
 | Function | Decor at the main desk, the paint desk and the computer desk (three instances). |
 | Collision | none |
@@ -53,11 +53,11 @@ No Meshy credits are used by the game; the placeholders are procedural.
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 30 x 50 x 55 |
+| Size W x D x H (cm) | 36.8 x 11.3 x 33 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
-| Function | Neutral white task light; the game keeps its SpotLight3D. NOT yet wired to this slot: the game still uses assets/props/lamp.glb. |
+| Function | Neutral white task light. Loaded by Workshop (not by HobbyRoom): assets/room/desk_lamp.glb, nodes Base > Arm_Lower > Arm_Upper > Head > LightPoint; the game's SpotLight3D sits at LightPoint. Falls back to assets/props/lamp.glb. |
 | Collision | three boxes (base, post, head) built in code from the mesh |
-| Independently movable parts | optional: Arm_Lower, Arm_Upper, Head |
+| Independently movable parts | Arm_Lower, Arm_Upper, Head (pivots at the joints) |
 | Used in the room | Right of the mat on the workbench |
 | Materials | matte graphite, emissive diffuser named 'LED' |
 | Instances | 1 |
@@ -79,7 +79,7 @@ No Meshy credits are used by the game; the placeholders are procedural.
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 60 x 45 x 62 |
+| Size W x D x H (cm) | 60 x 65.8 x 76.1 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
 | Function | Stands on the paint desk; the hood is where painting takes place. |
 | Collision | none |
@@ -170,7 +170,7 @@ No Meshy credits are used by the game; the placeholders are procedural.
 
 | | |
 |---|---|
-| Size W x D x H (cm) | 60 x 60 x 150 |
+| Size W x D x H (cm) | 61.4 x 75.1 x 128 |
 | Orientation | glTF front (+Z) towards the user/player side, Y up, origin at bottom centre |
 | Function | Decor. |
 | Collision | none |

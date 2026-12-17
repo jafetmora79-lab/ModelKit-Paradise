@@ -56,6 +56,18 @@ func _run() -> void:
 		if absf(n.global_position.x) < Workbench.HALF_X and absf(n.global_position.z) < Workbench.HALF_Z and n.global_position.y > -1.0 and n.global_position.y < 60.0 and not String(k).begins_with("workbench_body"):
 			blockers.append(k)
 	check(blockers.is_empty(), "no room furniture stands on the desktop (%s)" % str(blockers))
+	for k in room.placed:                                 # a supplied model must stand on its own slot
+		if not room.from_asset[k]:
+			continue
+		var slot: Node3D = room.placed[k]
+		var bb := AABB()
+		var any := false
+		for mi in slot.find_children("*", "MeshInstance3D", true, false):
+			var box: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			bb = box if not any else bb.merge(box)
+			any = true
+		var off := Vector2(bb.get_center().x - slot.global_position.x, bb.get_center().z - slot.global_position.z).length()
+		check(off < 2.0 and absf(bb.position.y - slot.global_position.y) < 0.5, "%s stands on its slot (off %.1f cm, base %.1f, size %s)" % [k, off, bb.position.y - slot.global_position.y, str(bb.size.round())])
 	bench.visible = false
 	check(pm.size.x >= 120.0, "studio gets the big plane back while the room is hidden")
 	bench.visible = true

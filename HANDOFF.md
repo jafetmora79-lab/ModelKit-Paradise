@@ -635,5 +635,6 @@ marked unavailable); boxes on the shelves; owned paints on the rack and tools on
 - The old abstract photo studio (`studio.gd`) is only used if there is no room.
 
 **Not tested:** real mouse play (clicking through every station by hand), a full build ending in "Display it in the
-cabinet", sound, browser frame rate, small or 4:3 windows (the panels scroll; layout there was not looked at).
+cabinet", sound, browser frame rate. Live build e31bb31 checked at 800 x 600: title, New game, room, HobbyHub store, display
+cabinet, no console errors (other stations not opened in the browser).
 

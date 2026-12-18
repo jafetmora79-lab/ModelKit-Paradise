@@ -438,7 +438,7 @@ func _cover() -> void:
 	_pic(left, {"kind": "whole", "view": "q"}, Vector2(430, 420) if not docked else Vector2(200, 200))
 	var brand := _lbl(right, "MODELKIT PARADISE", 13, ORANGE)
 	brand.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_lbl(right, "MECHANICAL ANIMAL SERIES", 12, Color(0.4, 0.4, 0.45))
+	_lbl(right, "NEURAL FRAME SERIES" if KitDefs.MECHAS.has(String(def["id"])) else "MECHANICAL ANIMAL SERIES", 12, Color(0.4, 0.4, 0.45))
 	_lbl(right, String(def["title"]).to_upper(), 34 if not docked else 20, INK)
 	var bar := ColorRect.new()
 	bar.color = ORANGE

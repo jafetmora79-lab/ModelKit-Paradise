@@ -2,7 +2,7 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn"]
+const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom"]
 ## Prehistoric Assault Series: [title, designation, price, followers needed, blurb]
 const DINOS := {
 	"rex": ["Rex Havoc", "PX-01", 900, 150, "mechanical tyrannosaurus with a cockpit and segmented tail"],
@@ -10,6 +10,10 @@ const DINOS := {
 	"riftspine": ["Riftspine", "PX-03", 1000, 210, "spinosaurus with seven dorsal radiator panels"],
 	"shatterback": ["Shatterback", "PX-04", 1050, 240, "stegosaurus with mounted back plates and tail spikes"],
 	"hellhorn": ["Hellhorn", "PX-05", 1100, 270, "horned carnotaurus, light and fast"],
+}
+## Neural Frame Series (humanoid mechas): [title, designation, price, followers needed, blurb]
+const MECHAS := {
+	"phantom": ["Phantom", "NF-01", 1200, 300, "black and tan humanoid frame with T-pin armour and posable joints"],
 }
 static var selected := ""
 
@@ -21,7 +25,8 @@ static func pipeline_data(id: String) -> Dictionary:
 	if not _pdata.has(id):
 		_pdata[id] = JSON.parse_string({"rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
 			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT, "ironjaw": IronjawKitData.JSON_TEXT, "rex": RexKitData.JSON_TEXT,
-			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT,
+			"phantom": PhantomKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 		PartMerge.apply(id, _pdata[id])
 		VerifiedGraph.apply(id, _pdata[id])
 	return _pdata[id]
@@ -83,6 +88,10 @@ static func hellhorn_module(n: String) -> String:
 	return _pipeline_module("hellhorn", n)
 
 
+static func phantom_module(n: String) -> String:
+	return _pipeline_module("phantom", n)
+
+
 static func _pipeline_module(id: String, n: String) -> String:
 	var m: String = pipeline_data(id)["modules"].get(n, "Chassis")
 	return "Body" if m == "Chassis" else m
@@ -95,7 +104,8 @@ static func get_def(id: String) -> Dictionary:
 		for m in kd["assembly_order"]:
 			if m != "Chassis":
 				order.append(m)
-		var dino: Array = DINOS.get(id, [])
+		var mecha: bool = MECHAS.has(id)
+		var dino: Array = DINOS.get(id, MECHAS.get(id, []))
 		var meta: Array = [dino[0], dino[2], dino[3], dino[4], "", [], "", [], 2.8] if not dino.is_empty() else {
 			"lion": ["Sabertooth Lion", 150, 5, "cannon-backed lion with a fused mane", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.0],
 			"rhino": ["Rhino Mech", 250, 20, "heavy armoured rhino", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.2],
@@ -113,7 +123,10 @@ static func get_def(id: String) -> Dictionary:
 			{"name": "Head / claws", "prefix": [meta[6]]},
 			{"name": "Tail & extras", "prefix": meta[7]},
 		]
-		if not dino.is_empty():
+		if mecha:
+			paint = [{"name": "Chassis", "prefix": ["Torso", "Pelvis"]}, {"name": "Arms", "prefix": ["Arm_"]},
+				{"name": "Legs", "prefix": ["Leg_"]}, {"name": "Head", "prefix": ["Head"]}]
+		elif not dino.is_empty():
 			paint = [{"name": "Skeleton", "prefix": ["Torso", "Pelvis"]}, {"name": "Limbs", "prefix": ["Leg_", "Arm_"]},
 				{"name": "Head", "prefix": ["Head", "Neck", "Frill"]}, {"name": "Armour and tail", "prefix": ["Armour", "Tail"]}]
 		var def := {
@@ -132,7 +145,7 @@ static func get_def(id: String) -> Dictionary:
 		}
 		if not dino.is_empty():
 			def["designation"] = dino[1]
-			def["collection"] = "PREHISTORIC ASSAULT SERIES"
+			def["collection"] = "NEURAL FRAME SERIES" if mecha else "PREHISTORIC ASSAULT SERIES"
 			def["difficulty"] = "LEVEL 3 - ADVANCED"
 		return def
 	return {

@@ -155,9 +155,14 @@ static func _strip(host: Node, w: int, profile: Texture2D, meta: Dictionary) -> 
 	_label(ui, "%s  |  %s SCALE  |  %s PARTS" % [meta.get("designation", ""), meta.get("scale", ""), meta.get("parts", "")], Vector2(34, 106), 24, Color(0.95, 0.7, 0.3))
 	_label(ui, "AGES 8+", Vector2(w - 170, 36), 34, Color.WHITE)
 	if wide:
-		_label(ui, "MECHANICAL ANIMAL\nPLASTIC MODEL KIT\n\nSNAP-FIT / NO GLUE\n%s" % meta.get("difficulty", ""), Vector2(34, 160), 28, Color(0.8, 0.85, 0.95))
+		_label(ui, "%s\nPLASTIC MODEL KIT\n\nSNAP-FIT / NO GLUE\n%s" % [_kind(meta), meta.get("difficulty", "")], Vector2(34, 160), 28, Color(0.8, 0.85, 0.95))
 	_label(ui, "MODELKIT PARADISE", Vector2(30, 374), 24, Color(0.06, 0.08, 0.14))
 	return sp.get_texture()
+
+
+## "MECHANICAL ANIMAL", or "HUMANOID MECHA" for the Neural Frame series.
+static func _kind(meta: Dictionary) -> String:
+	return "HUMANOID MECHA" if String(meta.get("collection", "")).begins_with("NEURAL FRAME") else "MECHANICAL ANIMAL"
 
 
 static func _render_cover(vp: SubViewport, models: Array, meta: Dictionary) -> void:
@@ -229,7 +234,7 @@ static func _cover_text(vp: SubViewport, meta: Dictionary) -> void:
 	_label(ui, String(meta.get("designation", "")), Vector2(38, COVER_H - 178), 34, Color(0.95, 0.7, 0.3))
 	var title := String(meta.get("title", "")).to_upper()
 	_label(ui, title, Vector2(34, COVER_H - 148), _fit_size(title, 92, COVER_W - 390), white, 8, Color(0.02, 0.03, 0.06))
-	_label(ui, "MECHANICAL ANIMAL PLASTIC MODEL KIT", Vector2(38, COVER_H - 46), 26, Color(0.8, 0.85, 0.95))
+	_label(ui, "%s PLASTIC MODEL KIT" % _kind(meta), Vector2(38, COVER_H - 46), 26, Color(0.8, 0.85, 0.95))
 	var bx := COVER_W - 330
 	for i in 3:
 		var txt: Array = [String(meta.get("scale", "")) + " SCALE", String(meta.get("parts", "")) + " PARTS", "SNAP-FIT / NO GLUE"]

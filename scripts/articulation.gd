@@ -144,6 +144,8 @@ static func _preset_angles(name: String, j: Dictionary) -> Array:
 	var sgn := 1.0 if left else -1.0
 	var front := m.begins_with("Front") or m.begins_with("Arm") or m.begins_with("Leg 1")
 	var hind := m.begins_with("Hind") or m.begins_with("Rear") or m.begins_with("Leg 3")
+	if kind in ["waist", "h_neck", "h_shoulder", "h_elbow", "wrist", "h_hip", "h_knee", "h_ankle"]:
+		return _humanoid_angles(name, kind, left)
 	match name:
 		"Showcase":                         # proud stance: one fore leg stepping, head turned a little, tail lifted
 			match kind:
@@ -190,6 +192,42 @@ static func _preset_angles(name: String, j: Dictionary) -> Array:
 				"turret": return [0.0]
 				"pod": return [-14.0]
 				"spider_hip": return [0.0, -8.0 * sgn]
+	return []
+
+
+## Humanoid kits (Neural Frame): positive angles mean the same movement on both sides.
+static func _humanoid_angles(name: String, kind: String, left: bool) -> Array:
+	match name:
+		"Showcase":                         # hero stance: left arm raised forward, weight on the right leg, head turned
+			match kind:
+				"waist": return [8.0, 0.0]
+				"h_neck": return [14.0, 4.0]
+				"h_shoulder": return [70.0, 18.0] if left else [-8.0, 12.0]
+				"h_elbow": return [40.0, 0.0] if left else [18.0, 0.0]
+				"wrist": return [-10.0, 0.0]
+				"h_hip": return [14.0, 8.0] if left else [-6.0, 6.0]
+				"h_knee": return [14.0] if left else [4.0]
+				"h_ankle": return [-4.0, 0.0]
+		"Combat":                           # guard up, knees bent, leaning in
+			match kind:
+				"waist": return [-12.0, 12.0]
+				"h_neck": return [10.0, -12.0]
+				"h_shoulder": return [40.0, 16.0]
+				"h_elbow": return [95.0, 0.0]
+				"wrist": return [10.0, 0.0]
+				"h_hip": return [24.0, 10.0]
+				"h_knee": return [40.0]
+				"h_ankle": return [16.0, 0.0]
+		"Resting":                          # at ease: arms loose, head down a little
+			match kind:
+				"waist": return [0.0, 4.0]
+				"h_neck": return [0.0, -18.0]
+				"h_shoulder": return [6.0, 6.0]
+				"h_elbow": return [16.0, 0.0]
+				"wrist": return [0.0, 0.0]
+				"h_hip": return [0.0, 4.0]
+				"h_knee": return [4.0]
+				"h_ankle": return [0.0, 0.0]
 	return []
 
 

@@ -30,7 +30,8 @@ def stats(o):
     nn = (n * (a * orig)[:, None]).sum(0); nn /= max(np.linalg.norm(nn), 1e-9)
     return v.mean(0), nn, v
 info = {p.name: stats(p) for p in pieces}
-mod = {p.name: p.name.split("_", 1)[1] for p in pieces}
+import re                                                     # "38_shin_R" (cut) or "Leg_R_Shin_Armour_2" (connected)
+mod = {p.name: p.name.split("_", 1)[1] if p.name[0].isdigit() else re.sub(r"_(Armour|Frame)_\d+$", "", p.name) for p in pieces}
 allv = np.concatenate([info[p.name][2] for p in pieces]); H = np.ptp(allv[:, 2]); zmid = (allv[:, 2].min() + allv[:, 2].max()) / 2
 C0 = np.array([0, 0, np.percentile(allv[:, 2], 50)])
 mc = {}

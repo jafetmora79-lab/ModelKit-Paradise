@@ -85,7 +85,7 @@ static func _rewrite_steps(id: String, kd: Dictionary) -> void:
 	for m in kd["markers"]:
 		mk[String(m["a"]) + "|" + String(m["b"])] = m["type"]
 		mk[String(m["b"]) + "|" + String(m["a"])] = m["type"]
-	var kinds := {"peg": "round peg", "axle": "axle", "keyed": "keyed fit", "tabs": "tabs"}
+	var kinds := {"peg": "round peg", "axle": "axle", "keyed": "keyed fit", "tabs": "tabs", "tpin": "T-pin"}
 	var steps := []
 	for i in plan.size():
 		var order: Array = plan[i]["order"]

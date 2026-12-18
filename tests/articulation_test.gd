@@ -50,7 +50,9 @@ func _run() -> void:
 				for i in (j["axes"] as Array).size():
 					check(absf(float(pose[jid][i])) <= maxf(absf(float(j["axes"][i]["min"])), float(j["axes"][i]["max"])) + 0.01, "%s: %s %s inside limits" % [id, pre, jid])
 			var shift := Articulation.max_shift(model.get_node("Parts"), id, pose)
-			check(shift < maxf(size.x, size.z) * 0.6, "%s: %s moves parts at most %.2f (model %.1f)" % [id, pre, shift, maxf(size.x, size.z)])
+			# a standing humanoid's hand can travel twice the arm length (about 0.76 of the height)
+			var span := maxf(size.x, size.z) * 0.6 if not KitDefs.MECHAS.has(id) else size.y * 0.8
+			check(shift < span, "%s: %s moves parts at most %.2f (model %.1f)" % [id, pre, shift, span])
 			ModelView.set_pose(model, pose)
 			var b: AABB = model.get_meta("box")
 			var low := 1e9

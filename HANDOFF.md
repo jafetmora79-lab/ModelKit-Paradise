@@ -794,3 +794,10 @@ Checks: articulation_test (15 kits, 243 joints), stations_test, smoke wolf/rhino
 - `scripts/nippers.gd` rebuilt after a single-blade hobby nipper: slim jaws (blade + anvil), crossed neck, graphite grips with cyan band and ribs, domed pivot screw, stopper pin. Same API (`opening`, tip at origin, extends -z).
 - Photo props are now Blender GLBs `assets/props/photo_*.glb` (12 props: added Barrier, Pallet, Tyres, Jerry cans; `MAX_PROPS` 10), built by `tools/blender/photo_props.py`; `PhotoSet.build_prop` loads them and falls back to the old code props. `tests/prop_preview.gd` renders nippers and props (windowed, isolated copy only).
 - Tested: stations_test, smoke wolf+rhino. Not tested: web (Compatibility) look of the props, nippers in the live bench camera beyond the preview.
+
+
+## Nippers rebuilt from scratch in Blender (2026-12-18)
+- `tools/blender/nippers.py` builds three variants from ONE procedural system: basic (double blade, red), precision (double blade, slim jaws, blue grooved grips), pro (single blade + anvil, black/cyan). Output `assets/props/nippers_<variant>.glb` (~260-280 KB each, ~13k tris).
+- Construction: 120 mm tool, 22 mm tip-to-pivot, lap-jointed forged plates (half thickness inside the R9 shoulder, so both halves share the same pivot axis), each plate = jaw + shoulder + crossing tang, riveted pivot, superellipse rubber grips, bowed leaf V-spring (each leg fixed to one handle, both ends on one hinge, re-aimed and length-scaled per opening). One animation clip "cut" (open, approach, close on the gate, closed, return).
+- `scripts/nippers.gd` loads the GLB (`Nippers.variant`, default "basic"; `Nippers.new("pro")` also works), same API as before (`opening` 0 closed .. 1 open, tip at origin, extends -z). The in-game cutting system is untouched. No in-game UI to choose the variant yet.
+- Checked: Blender (hinge mismatch 0.0000 mm at 5 openings, edges meet on x=0, no unparented mesh), Godot (hinge mismatch ~1e-7 units), stations_test, smoke wolf+rhino, cutting_test, workbench_test PASS. Not checked: appearance on the live bench camera and in the web build.

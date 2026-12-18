@@ -46,14 +46,27 @@ func _run() -> void:
 	var a := _scene(Color(0.16, 0.17, 0.2))
 	var holder: Node3D = a[0]
 	var cam: Camera3D = a[1]
-	for i in 2:
-		var n := Nippers.new()
-		n.position = Vector3(float(i) * 4.2 - 2.1, 0, 2.2)
-		n.opening = 1.0 if i == 0 else 0.0
-		n.rotation_degrees = Vector3(0, 0, 0)
+	var kits := []
+	for i in 3:
+		var n := Nippers.new(String(Nippers.VARIANTS[i]))
+		n.position = Vector3(float(i) * 2.2 - 2.2, 0, 1.7)
 		holder.add_child(n)
+		kits.append(n)
+	var worst := 0.0
+	for o in [0.0, 0.3, 0.62, 1.0]:
+		for n in kits:
+			n.opening = o
+			for i in 2:
+				var tip: Vector3 = n._halves[i].transform * (n._legs[i].transform * Vector3(0, 0, n._len0[i]))
+				worst = maxf(worst, tip.distance_to(n._apex))
+	print("NIPPER spring hinge mismatch (worst, game units): ", worst)
+	for n in kits:
+		n.opening = 1.0
 	cam.position = Vector3(0, 7.5, 5.0)
-	cam.look_at_from_position(Vector3(0, 5.0, 3.6), Vector3(0, 0, -0.1))
+	cam.look_at_from_position(Vector3(0, 6.5, 1.4), Vector3(0, 0, 0.1))
+	await _shot("user://preview_nippers_open.png")
+	for n in kits:
+		n.opening = 0.0
 	await _shot("user://preview_nippers.png")
 	holder.queue_free()
 	await process_frame

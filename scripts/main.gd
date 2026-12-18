@@ -198,6 +198,57 @@ func _fill_shop() -> void:
 	_menu_box.add_child(tb)
 
 
+## Start a kit behind a loading screen: the build is cut into stages, one per frame, so the bar is real progress and the window
+## never looks frozen (the build itself is the cost: about 7 s of mesh and room set-up, measured).
+func _loading_screen(id: String, d: Dictionary) -> Dictionary:
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0.05, 0.07, 0.09)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	box.add_theme_constant_override("separation", 10)
+	box.custom_minimum_size = Vector2(420, 0)
+	bg.add_child(box)
+	var cover := "res://assets/kits/%s/%s_cover.jpg" % [id, id]
+	if ResourceLoader.exists(cover):
+		var tr := TextureRect.new()
+		tr.texture = load(cover)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(420, 260)
+		box.add_child(tr)
+	var n: int = d["numbers"].size() if d.has("numbers") else int(str(d.get("blurb", "0")).split(" ")[0])
+	var t := Label.new()
+	t.text = "%s" % d.get("title", id)
+	t.add_theme_font_size_override("font_size", 26)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	var info := Label.new()
+	info.text = "%d pieces  -  %s" % [n, str(d.get("difficulty", "LEVEL 1 - BEGINNER" if n < 40 else "LEVEL 2 - INTERMEDIATE"))]
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(info)
+	var bar := ProgressBar.new()
+	bar.max_value = 1.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(420, 14)
+	box.add_child(bar)
+	var step := Label.new()
+	step.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(step)
+	return {"layer": layer, "bar": bar, "step": step}
+
+
+func _load_step(ls: Dictionary, v: float, what: String) -> void:
+	(ls["bar"] as ProgressBar).value = v
+	(ls["step"] as Label).text = what
+
+
 func _start(id: String) -> void:
 	col = Collection.open(economy)
 	if col.active_kit != id:
@@ -206,9 +257,17 @@ func _start(id: String) -> void:
 		col.save()
 	KitDefs.selected = id
 	def = KitDefs.get_def(id)
+	var ls := _loading_screen(id, def)
+	_load_step(ls, 0.05, "Opening the box")
+	await get_tree().process_frame
+	await get_tree().process_frame
 	if def.get("workflow", false):
 		KitPlan.make(def)
+	_load_step(ls, 0.15, "Building the workshop and the kit")
+	await get_tree().process_frame
 	_build_kit()
+	_load_step(ls, 0.7, "Setting up the interface")
+	await get_tree().process_frame
 	_build_hud()
 	studio = Studio.new()
 	add_child(studio)
@@ -225,6 +284,8 @@ func _start(id: String) -> void:
 		if c is Control:
 			(c as Control).theme = UiStyle.make_theme()
 	feed.closed.connect(func(): _hud.visible = true)
+	_load_step(ls, 0.85, "Laying out the bench")
+	await get_tree().process_frame
 	if def.get("workflow", false):
 		_setup_workflow()
 	_refresh_hud()
@@ -233,6 +294,9 @@ func _start(id: String) -> void:
 		add_child(hub)
 		hub.setup(self)
 		wf.add_tool_button("Room", hub.show_room)
+	_load_step(ls, 1.0, "Ready")
+	await get_tree().process_frame
+	(ls["layer"] as CanvasLayer).queue_free()
 
 
 var _sound_panel: AudioPanel

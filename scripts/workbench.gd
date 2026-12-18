@@ -71,6 +71,12 @@ var _nip_tw: Tween
 var _press: Dictionary = {}             # {obj, at, normal}
 var _held: PhysObj
 var waste_bin: WasteBin
+var quality: Dictionary = {}              # part key -> [gate records]: how each gate was cut, nubs left, damage (see GateQuality)
+var _cut_f := 0.5                          # where the blades are on the hovered gate, as a fraction of its length from the part
+var _cut_at := Vector3.ZERO
+var _marker: MeshInstance3D
+var _marker_mat: StandardMaterial3D
+var _told_trim := false
 var _hold_h := 2.0
 var _hold_offset := Vector3.ZERO
 var _hold_vel := Vector3.ZERO
@@ -1049,19 +1055,25 @@ func _cut(gate: Dictionary) -> void:
 	var live := mode == "cut"
 	var nb := _objs["nippers"] as PhysObj
 	var home := nb.global_transform
+	var tier := Supplies.cutter_tier(main.col)
+	var f := _cut_f if live else 0.18                  # the automatic cut from the old paths is a clean one
+	var at := _cut_at if live else (half as Node3D).global_position
+	var result := GateQuality.classify(f, tier)
+	var info := _cut_info(key, rec, f)
 	if not live:
 		nb.set_held(true)
 		_ghost_through(nb, true)
 	var tw := create_tween()
 	_cut_tw = tw
-	tw.tween_property(nb, "global_transform", _jaws_at(half as Node3D), 0.08).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(nb, "global_transform", _jaws_at(half as Node3D, at), 0.08).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(sounds.play.bind("jaw", -8.0))
 	tw.tween_property(_nippers, "opening", 0.0, 0.08).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
-		sounds.play("snip", -3.0)
+		_cut_sound(result)
 		kit.hover_gate({})
 		_gate = {}
 		kit.clip_gate(key, gate["idx"])
+		_record_cut(key, result, f, info)
 		if runner != _station:
 			runner.sleeping = false
 		_changed())
@@ -1083,13 +1095,194 @@ func _cut(gate: Dictionary) -> void:
 					say("Runner empty - nippers put away. Drag the runner back into the box whenever you like")))
 
 
+# ------------------------------------------------------------------ precision cutting, nubs and sanding
+
+## The gate's two ends in world space: where it leaves the runner and where it sinks into the part.
+func _gate_segment(rec: Dictionary) -> Array:
+	var rail = rec.get("rail")
+	var half = rec.get("part")
+	if rail == null or half == null or not is_instance_valid(rail) or not is_instance_valid(half):
+		return []
+	var h := half as Node3D
+	return [(rail as Node3D).global_position, h.global_position + h.global_basis.y * float(rec.get("pfull", 0.3))]
+
+
+## What the nub of this cut will look like, in the part's local coordinates (taken before the gate's own mesh goes away).
+func _cut_info(key: String, rec: Dictionary, f: float) -> Dictionary:
+	var seg := _gate_segment(rec)
+	var mi := kit.parts[key] as MeshInstance3D
+	if seg.is_empty() or mi == null:
+		return {}
+	var sc := maxf(mi.global_basis.get_scale().x, 0.0001)
+	var a_loc: Vector3 = (mi.global_basis.inverse() * ((seg[1] as Vector3) - (seg[0] as Vector3))).normalized()
+	a_loc = -a_loc                                       # pointing from the part towards the runner
+	var tip: Vector3 = mi.to_local(seg[1]) + a_loc * 0.07
+	var stub := ((seg[1] as Vector3) - (seg[0] as Vector3)).length() * f / sc
+	return {"p": tip, "a": a_loc, "stub": stub}
+
+
+func _record_cut(key: String, result: String, f: float, info: Dictionary) -> void:
+	if info.is_empty() or not kit.parts.has(key):
+		return
+	var recs: Array = quality.get(key, [])
+	recs.append(GateQuality.make_record(result, f, info["p"], info["a"], info["stub"], RunnerBuilder.R_GATE_TIP))
+	quality[key] = recs
+	_refresh_quality(key)
+	if result == "rough" and not _told_trim:
+		_told_trim = true
+		say("A nub is left on that piece. Hold it and press V to trim, F to sand: it will not hurt the rating once cleaned")
+	elif result == "close" or result == "damage":
+		say("Too close: that left a mark on the part")
+
+
+func _refresh_quality(key: String) -> void:
+	if kit.parts.has(key) and quality.has(key):
+		GateQuality.refresh(kit.parts[key] as MeshInstance3D, quality[key], _nub_mat(key))
+
+
+func _nub_mat(key: String) -> Material:
+	var m := kit._plastic_override(key)
+	if m != null:
+		return m
+	return RunnerBuilder.plastic_material(kit.runner_color.get(kit.runner_of_part(key), Color(0.7, 0.72, 0.75)), 0.025)
+
+
+## One sound per cut, by result: a crisp high snap (perfect), the normal snip, a heavier crack (rough), a dull crunch (damage).
+func _cut_sound(result: String) -> void:
+	match result:
+		"perfect": sounds.play("snip", -3.0, randf_range(1.15, 1.3))
+		"good": sounds.play("snip", -3.0)
+		"rough": sounds.play("snip", -2.0, 0.78)
+		"close": sounds.play("snip", -3.5, 0.85)
+		_: sounds.play("snip", -4.0, 0.62)
+	if result == "perfect" and _marker != null:
+		_marker_mat.albedo_color = Color(0.25, 1.0, 0.45, 1.0)
+		_marker.visible = true
+		create_tween().tween_property(_marker_mat, "albedo_color:a", 0.0, 0.4)
+
+
+## The contact point of the blades on the gate under the cursor, coloured by the aiming help.
+func _update_marker(best: Dictionary) -> void:
+	if _marker == null:
+		_marker = MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.1
+		sp.height = 0.2
+		sp.radial_segments = 10
+		sp.rings = 5
+		_marker.mesh = sp
+		_marker_mat = StandardMaterial3D.new()
+		_marker_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_marker_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_marker_mat.no_depth_test = true
+		_marker_mat.render_priority = 5
+		_marker.material_override = _marker_mat
+		_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		main.add_child(_marker)
+		_marker.visible = false
+	if best.is_empty() or _cutting:
+		if best.is_empty():
+			_marker.visible = false
+		return
+	_marker.visible = true
+	_marker.global_position = best["at"]
+	_marker_mat.albedo_color = GateQuality.hint_color(1.0 - float(best["u"]), Supplies.cutter_tier(main.col))
+
+
+## The piece the player is working on for trimming and sanding: what is held, or the piece being inspected.
+func _quality_target() -> PhysObj:
+	var o: PhysObj = _held
+	if o == null and (mode == "inspect" or mode == "pair") and focus_build != null:
+		o = focus_build.active()
+	if o == null:
+		o = _selected
+	return o if o != null and is_instance_valid(o) and o.kind == "part" and o.has_meta("members") else null
+
+
+func _members_with_nub(o: PhysObj, min_n: int) -> Array:
+	var out := []
+	for k in (o.get_meta("members") as Dictionary):
+		for i in (quality.get(k, []) as Array).size():
+			if int(quality[k][i]["n"]) >= min_n:
+				out.append([k, i])
+	return out
+
+
+## Key T: trim a big nub down with the nippers (the second stage of cutting far from the part).
+func trim_nub() -> void:
+	var o := _quality_target()
+	if o == null:
+		say("Hold a cut-off piece first (or inspect it with I), then press V to trim its nub")
+		return
+	var hit := _members_with_nub(o, 2)
+	if hit.is_empty():
+		say("Nothing to trim on this piece")
+		return
+	quality[hit[0][0]][hit[0][1]]["n"] = 1
+	sounds.play("snip", -4.0, 0.9)
+	_quality_changed(hit[0][0])
+	say("Trimmed. Press F to sand what is left")
+
+
+## Key S: one sanding stroke. Each stroke shrinks a nub a step; strokes on a clean surface can leave a dull patch.
+func sand_stroke() -> void:
+	var o := _quality_target()
+	if o == null:
+		say("Hold a cut-off piece first (or inspect it with I), then press F to sand")
+		return
+	var hit := _members_with_nub(o, 1)
+	sounds.play("sand", -9.0, randf_range(0.95, 1.1))
+	if not hit.is_empty():
+		var k: String = hit[0][0]
+		var r: Dictionary = quality[k][hit[0][1]]
+		r["n"] = int(r["n"]) - 1
+		_quality_changed(k)
+		say("Smooth." if int(r["n"]) == 0 else "Sanding...")
+		return
+	var over := int(o.get_meta("over", 0)) + 1
+	o.set_meta("over", over)
+	if over < 3 or GateQuality.assist() == "Relaxed":
+		say("Already smooth")
+		return
+	for k in (o.get_meta("members") as Dictionary):
+		for r in (quality.get(k, []) as Array):
+			if int(r.get("b", 0)) < 2:
+				r["b"] = int(r.get("b", 0)) + 1
+				o.set_meta("over", 0)
+				_quality_changed(k)
+				say("Over-sanded: that left a dull patch")
+				return
+
+
+func _quality_changed(key: String) -> void:
+	_refresh_quality(key)
+	sync_quality()
+	_changed()
+
+
+func quality_summary() -> Dictionary:
+	return GateQuality.summary(quality)
+
+
+## The build's rating follows the model into MyCollection, the cabinet and Modelgram; it is recalculated on every change.
+func sync_quality() -> void:
+	if main == null or main.col == null or def.is_empty():
+		return
+	var m: Dictionary = main.col.model(String(main.col.builds.get(def["id"], "")))
+	if m.is_empty():
+		return
+	var s := quality_summary()
+	m["q"] = {"score": s["score"], "rating": s["rating"]}
+	main.col.save()
+
+
 func _runner_empty(rn: String) -> bool:
 	return not (kit.runner_parts[rn] as Array).any(func(k): return not kit.cut[k])
 
 
 ## Where the nippers sit to take this gate: reaching down from the near side, jaws straddling the stalk.
-func _jaws_at(half: Node3D) -> Transform3D:
-	var at := half.global_position
+func _jaws_at(half: Node3D, at_override := Vector3.INF) -> Transform3D:
+	var at := half.global_position if at_override == Vector3.INF else at_override
 	var axis := half.global_basis.y.normalized()
 	var z := Vector3(0, -0.75, 0.65)
 	z = z - axis * z.dot(axis)
@@ -1185,13 +1378,26 @@ func _follow_nippers(dt: float) -> void:
 			var half = recs[gi].get("part")
 			if recs[gi]["cut"] or half == null or not is_instance_valid(half):
 				continue
-			var d := rig.camera.unproject_position((half as Node3D).global_position).distance_to(mouse)
+			var seg := _gate_segment(recs[gi])
+			if seg.is_empty():
+				continue
+			# the blades slide along the gate with the mouse: project the cursor on the gate's own two end points (screen space),
+			# so this works for any runner rotation, camera angle and kit scale
+			var a2 := rig.camera.unproject_position(seg[0])
+			var b2 := rig.camera.unproject_position(seg[1])
+			var ab := b2 - a2
+			var u := 0.5 if ab.length_squared() < 4.0 else clampf((mouse - a2).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			var d := mouse.distance_to(a2.lerp(b2, u))
 			if not _gate.is_empty() and _gate["part"] == key and _gate["idx"] == gi:
 				d -= 14.0                       # stay on the current one unless another is clearly nearer
 			if d < best_d:
 				best_d = d
-				best = {"part": key, "idx": gi, "node": half}
+				best = {"part": key, "idx": gi, "node": half, "u": u, "at": (seg[0] as Vector3).lerp(seg[1], u)}
 	_gate = best
+	if not best.is_empty():
+		_cut_f = 1.0 - float(best["u"])
+		_cut_at = best["at"]
+	_update_marker(best)
 	kit.hover_gate({} if best.is_empty() else {"part": best["part"], "idx": best["idx"]})
 	var goal: Transform3D
 	if best.is_empty():
@@ -1200,7 +1406,7 @@ func _follow_nippers(dt: float) -> void:
 		var want := Basis(x, z.cross(x), z).rotated(z, 0.7)
 		goal = Transform3D(want, _on_plane(mouse, _station.global_position.y + 0.8) - want * TIP)
 	else:
-		goal = _jaws_at(best["node"])
+		goal = _jaws_at(best["node"], best["at"])
 	var nb := _objs["nippers"] as PhysObj
 	nb.global_transform = nb.global_transform.interpolate_with(goal, 1.0 - exp(-18.0 * dt))
 
@@ -1237,6 +1443,8 @@ func leave_mode(go_home := true) -> void:
 			focus_build.leave(go_home)
 			return
 	mode = "bench"
+	if _marker != null:
+		_marker.visible = false
 	if was == "cut" and is_instance_valid(_station):
 		var runner := _station
 		_station = null
@@ -1632,9 +1840,20 @@ func _show_panel() -> void:
 		l.add_theme_font_size_override("font_size", line[1])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
-	var ratings := VBoxContainer.new()          # craftsmanship ratings will go here
+	var ratings := VBoxContainer.new()          # craftsmanship ratings
 	ratings.name = "Ratings"
 	v.add_child(ratings)
+	var q := quality_summary()
+	sync_quality()
+	for line in [["Build quality: %s  %s  (%d / 100)" % [q["rating"], GateQuality.rating_name(q["rating"]), q["score"]], 17],
+			["Gates: %d perfect, %d good, %d corrected rough, %d rough" % [q["perfect"], q["good"], q["corrected"], q["rough"]], 13],
+			["Nubs left: %d    Stress marks: %d    Damage: %d    Over-sanded: %d" % [q["residue"], q["close"], q["damage"], q["blemish"]], 13],
+			["Clean up at the bench (hold a piece: V trims, F sands) and the rating updates", 12]]:
+		var ql := Label.new()
+		ql.text = line[0]
+		ql.add_theme_font_size_override("font_size", line[1])
+		ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ratings.add_child(ql)
 	for pair in [["Customize and paint", func(): _close_panel(); display_model()],
 			["Photography mode", func():
 				_close_panel()
@@ -1857,6 +2076,8 @@ func input(event: InputEvent) -> bool:
 			KEY_Q: _roll(0.26)
 			KEY_E: _roll(-0.26)
 			KEY_G: gather()
+			KEY_V: trim_nub()
+			KEY_F: sand_stroke()
 			KEY_I:
 				var look: PhysObj = _held if _held != null else (focus_build.sel[0] if not focus_build.sel.is_empty() else _selected)
 				if look != null and is_instance_valid(look) and look.kind == "part":
@@ -2498,7 +2719,7 @@ func _xf(o: Node3D) -> Array:
 
 
 func export_state() -> Dictionary:
-	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "time": _build_time, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
+	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "time": _build_time, "q": quality, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	d["stored"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stored"))
@@ -2648,6 +2869,9 @@ func load_save() -> bool:
 		if all:
 			kit.cut[k] = true
 			kit._free_gates(k)
+	quality = d.get("q", {})                     # older saves have none: every gate counts as an ordinary cut
+	for qk in quality:
+		_refresh_quality(qk)
 	for rn in d.get("runners", {}):
 		if kit.runner_nodes.has(rn):
 			var r := _make_runner(rn)

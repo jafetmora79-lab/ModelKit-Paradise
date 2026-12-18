@@ -23,6 +23,7 @@ static func defaults() -> Dictionary:
 	d["vsync"] = true
 	d["fullscreen"] = false
 	d["overlay"] = false
+	d["assist"] = "Standard"
 	return d
 
 

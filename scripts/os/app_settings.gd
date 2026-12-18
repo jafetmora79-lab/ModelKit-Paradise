@@ -83,6 +83,16 @@ func build(root: VBoxContainer) -> void:
 		if ov != null:
 			ov.set_on(not ov.visible)
 		os.refresh()).name = "Overlay"
+	var cs := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(cs, "Cutting assist", "Muted")
+	OsUi.label(cs, "Relaxed shows the whole cutting zone, Standard only a perfect cut, Precision gives no help. Changes apply at once.", "", true)
+	var cf := OsUi.flow(cs)
+	for n in GateQuality.ASSIST:
+		OsUi.chip(cf, n, GateQuality.assist() == n, func():
+			Graphics.s["assist"] = n
+			Graphics.save()
+			os.refresh()).name = "Assist" + n
+	OsUi.label(cs, "Guide: click a runner to start cutting. Slide the nippers along a gate with the mouse; the dot is the blade contact (green = perfect). Cut close to the part but not into it. A cut far from the part leaves a nub: hold the piece (or press I) and press V to trim, F to sand. Sanding too long leaves a dull patch. Neat work raises the build rating (S, A, B, C, D) on the completion screen. Nothing here stops a model from being built.", "Muted", true)
 	var w := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(w, "Desktop picture", "Muted")
 	OsUi.label(w, "Use any picture from this computer as the background of HobbyOS.", "", true)
@@ -91,4 +101,15 @@ func build(root: VBoxContainer) -> void:
 	OsUi.button(wr, "Default background", os.clear_wallpaper).name = "DefaultPicture"
 	var s := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(s, "Sound", "Muted")
-	OsUi.label(s, "Volumes are in the pause menu at the workbench (Esc).", "", true)
+	var am := AudioManager.get_or_create(os.get_tree())
+	for row in [["master", "Master"], ["music", "Music"], ["ambience", "Room ambience"], ["sfx", "Interaction sounds"], ["ui", "UI sounds"]]:
+		OsUi.label(s, row[1], "Muted")
+		var sl := HSlider.new()
+		sl.min_value = 0.0
+		sl.max_value = 1.0
+		sl.step = 0.01
+		sl.value = float(am.settings[row[0]])
+		sl.custom_minimum_size = Vector2(240, 22)
+		sl.name = "Vol_" + row[0]
+		sl.value_changed.connect(func(x): am.set_volume(row[0], x))
+		s.add_child(sl)

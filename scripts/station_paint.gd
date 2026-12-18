@@ -212,6 +212,8 @@ func panel(box: VBoxContainer) -> void:
 		hub.say("Changes discarded"))
 	box.add_child(HSeparator.new())
 	var coat := String(rec.get("topcoat", ""))
+	if rec.has("q"):
+		StationHub.label(box, "Build quality: %s - %s (%d / 100)" % [rec["q"]["rating"], GateQuality.rating_name(String(rec["q"]["rating"])), int(rec["q"]["score"])], true)
 	StationHub.label(box, "Finish: %s build%s%s" % [Supplies.GRADES[Supplies.grade(rec)], ", sanded" if rec.get("sanded", false) else "",
 		", %s topcoat" % coat if coat != "" else ""], true)
 	var fin := StationHub.row(box)

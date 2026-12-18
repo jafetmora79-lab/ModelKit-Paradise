@@ -32,11 +32,11 @@ func _build() -> void:
 	h.text = "Sound"
 	h.add_theme_font_size_override("font_size", 18)
 	v.add_child(h)
-	for row in [["master", "Master"], ["music", "Music"], ["ambience", "Ambience"], ["sfx", "Effects"]]:
+	for row in [["master", "Master"], ["music", "Music"], ["ambience", "Room ambience"], ["sfx", "Interaction"], ["ui", "UI sounds"]]:
 		var r := HBoxContainer.new()
 		var l := Label.new()
 		l.text = row[1]
-		l.custom_minimum_size = Vector2(90, 0)
+		l.custom_minimum_size = Vector2(120, 0)
 		r.add_child(l)
 		var s := HSlider.new()
 		s.min_value = 0.0
@@ -77,7 +77,7 @@ func _build() -> void:
 	var test := Button.new()
 	test.text = "Play test sound"
 	test.focus_mode = Control.FOCUS_NONE
-	test.pressed.connect(func(): am.cue("test", 0.0))
+	test.pressed.connect(func(): am.cue("test", 0.0, "UI"))
 	v.add_child(test)
 	var st := Label.new()
 	st.theme_type_variation = "Muted"

@@ -305,6 +305,7 @@ func upload(photo_id: String, eco: Economy, caption := "", tags := "") -> bool:
 			var earlier := maxi(int(shots.get(uid, 0)), photos.filter(func(o): return bool(o["posted"]) and o["model"] == uid).size())
 			var repeat := shared_before(p)
 			var reward := 0.0 if repeat or earlier >= PAID_SHOTS else 1.0 / (1.0 + 0.5 * earlier)
+			reward *= 1.0 + 0.1 * clampf((float(m.get("q", {}).get("score", 70)) - 70.0) / 30.0, -1.0, 1.0)      # clean work is a modest bonus
 			var first: bool = not kits.has(kit) and not repeat
 			if first:
 				reward *= 1.25

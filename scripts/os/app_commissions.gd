@@ -115,7 +115,7 @@ func _orders(body: VBoxContainer, active: Array) -> void:
 					(os.apps["market"] as AppMarket).detail = kit
 					os.open("market"), "Primary").name = "BuyKit_%d" % o["id"]
 		else:
-			OsUi.label(side, "%s  (%s)" % [col().label(best), Supplies.GRADES[Supplies.grade(best)]])
+			OsUi.label(side, "%s  (%s%s)" % [col().label(best), Supplies.GRADES[Supplies.grade(best)], ", quality %s" % best["q"]["rating"] if best.has("q") else ""])
 			OsUi.button(side, "Ship it", ship.bind(int(o["id"]), String(best["uid"])), "Primary",
 				Commissions.meets(col(), o, best)).name = "Ship_%d" % o["id"]
 			var tools := OsUi.flow(side, 4)

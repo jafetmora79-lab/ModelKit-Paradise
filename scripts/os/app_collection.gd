@@ -88,6 +88,8 @@ func _completed(body: VBoxContainer) -> void:
 		OsUi.label(c, col().label(m)).add_theme_font_override("font", OsUi.bold())
 		OsUi.label(c, col().where(m), "Accent")
 		OsUi.label(c, _painted(m), "Muted")
+		if m.has("q"):
+			OsUi.label(c, "Build quality %s (%d)" % [m["q"]["rating"], int(m["q"]["score"])], "Accent")
 		var row := OsUi.flow(c, 4)
 		OsUi.button(row, "Inspect", func():
 			picked = m["uid"]
@@ -106,6 +108,8 @@ func _inspect(body: VBoxContainer, m: Dictionary) -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	OsUi.label(v, col().label(m), "Display")
 	OsUi.label(v, col().where(m), "Accent")
+	if m.has("q"):
+		OsUi.label(v, "Build quality %s - %s (%d / 100)" % [m["q"]["rating"], GateQuality.rating_name(String(m["q"]["rating"])), int(m["q"]["score"])], "Accent")
 	OsUi.label(v, "%s.  %s." % [_painted(m), "%d photographs saved" % col().photos.filter(func(p): return p["model"] == m["uid"]).size()], "Muted", true)
 	var a := OsUi.flow(v)
 	OsUi.button(a, "Locate", os.pc.locate.bind(m["uid"]), "Primary")

@@ -17,7 +17,7 @@ const SETTINGS_PATH := "user://audio.json"
 const MUSIC_DIR := "res://assets/audio/music"
 const AMBIENCE_DIR := "res://assets/audio/ambience"
 const FADE := 2.5                     # seconds of cross-fade between tracks
-const BUSES := ["Music", "Ambience", "SFX"]
+const BUSES := ["Music", "Ambience", "SFX", "UI"]       # SFX = interaction sounds (handling, cutting, snaps); UI = computer and menu sounds
 const AUDIO_EXT := ["ogg", "mp3", "wav"]
 const WEB_TRACKS := ["Glue_Drying", "Late_Night_Build", "Sprue_Bounce", "Sunny_Sprue"]
 const WEB_PLAYER := """window.mkMusic = window.mkMusic || (function () {
@@ -29,7 +29,7 @@ const WEB_PLAYER := """window.mkMusic = window.mkMusic || (function () {
 var _web := OS.has_feature("web")
 var _web_wait := 0.0
 
-var settings := {"master": 0.9, "music": 0.55, "ambience": 0.5, "sfx": 0.85, "music_on": true, "shuffle": true}
+var settings := {"master": 0.9, "music": 0.55, "ambience": 0.5, "sfx": 0.85, "ui": 0.7, "music_on": true, "shuffle": true}
 var _playlist: Array[String] = []
 var _order: Array[int] = []
 var _pos := -1
@@ -124,6 +124,7 @@ func _apply_all() -> void:
 	_bus_vol("Music", float(settings["music"]))
 	_bus_vol("Ambience", float(settings["ambience"]))
 	_bus_vol("SFX", float(settings["sfx"]))
+	_bus_vol("UI", float(settings["ui"]))
 
 
 func _bus_vol(bus: String, lin: float) -> void:
@@ -436,13 +437,13 @@ static func room_tone() -> AudioStreamWAV:
 # ------------------------------------------------------------------ one-shot cues
 
 ## Cues that are not part of WbSounds: "shutter" (camera, two clicks and a short whirr).
-func cue(key: String, volume_db := -4.0) -> void:
+func cue(key: String, volume_db := -4.0, bus := "SFX") -> void:
 	if not _cues.has(key):
 		_cues[key] = _make_cue(key)
 	if _cues[key] == null:
 		return
 	var p := AudioStreamPlayer.new()
-	p.bus = "SFX"
+	p.bus = bus
 	p.stream = _cues[key]
 	p.volume_db = volume_db
 	add_child(p)

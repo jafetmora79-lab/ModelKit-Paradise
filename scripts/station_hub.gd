@@ -228,7 +228,8 @@ func bench_model() -> Dictionary:
 		var stickers := kit.stickers_enabled and kit.sticker_done > 0
 		var known := col.model(String(col.builds.get(id, "")))
 		if known.is_empty() or bool(known.get("stickers", false)) != stickers:
-			return col.register_build(id, wf.finish, stickers)
+			col.register_build(id, wf.finish, stickers)
+	wf.sync_quality()
 	return col.model(String(col.builds.get(id, "")))
 
 

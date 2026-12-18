@@ -1015,6 +1015,19 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
   (1 mm tolerance). Not investigated; the mecha kits were never run through it before.
 - Windows zip NOT rebuilt with Velocity. Next: NF-05 Eclipse (purple/white).
 
+## NEURAL FRAME: smoothed cut walls (2026-12-18, owner request)
+Owner disliked the lumpy grey inner faces the voxel cutter leaves on every piece (visible when parts are lifted off). New post-process
+`tools/mecha/nf_smooth_caps.py <kit> [--apply]` (numpy only, ~30 s per kit): only cut faces (grey-texel UV) of each part's main shell move.
+Original Meshy faces/UVs/normals untouched; the wall rim, wall corners sharper than 110 deg and the wall around every connector marker
+(pins, axles, sockets) are pinned, so all markers sit exactly where they were (checked: 0 of 73 Phantom marker points moved). The free
+interior is a harmonic fill (smooth membrane); cut-face normals recomputed. Applied to Phantom, Ravager, Bastion (both GLBs each).
+- NOT applied to NF-04 Velocity or later kits: run `python -I tools/mecha/nf_smooth_caps.py <kit> --apply` after installing each, or
+  better, fix it at the source in `nf_cut.py` (blur the Voronoi cutter field before surface-nets, smooth cap normals) and re-cut. Do not
+  run it twice on one kit (harmless but pointless).
+- Tests (isolated copy): smoke_test phantom/ravager/bastion/wolf/rhino PASS; verified_graph_test x3 PASS. `connector_test` FAILS on all
+  three NF kits, but identically on the pre-smoothing Phantom (same pin-depth numbers), so it predates this change.
+- NOT checked: wall-to-wall gaps/overlaps between mating pieces (only looked at the forearm armour/frame pair), in-game look.
+- Each re-written GLB is a new ~29 MB blob in git (6 files), so the repo grew by ~175 MB with this commit.
 ### NEURAL FRAME update (session 2) - NF-05 Eclipse installed (owner: "do Eclipse completely"); all five NEURAL FRAME kits are in the game
 - Kit file `tools/mecha/kits/nf05_eclipse.json`: Phantom's joint heights (checked on the --joints render), `head_halfwidth` 0.15
   (head inside |x| 0.118, shoulder pads from 0.188). Corrections: pad tops 6/7 back into the pads, a thigh sliver 55 into skirt 19.

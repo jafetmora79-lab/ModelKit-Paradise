@@ -858,3 +858,13 @@ places remain. Foot contact shadows in the studio are now round and softer.
 Checks: `stations_test` PASS; `tests/env_shots.gd` (windowed, showcase save: lion/bull/rex/wolf through the real capture path, ~16-20 ms/frame on the RX550,
 vsync on), `tests/env_view.gd` (diagnostic). **Cost:** the four GLBs add about 21 MB to the pck (PNG textures, slate shared by jurassic and frozen
 is stored twice) - shrink before release if download size matters. Not tested: web build look, other models/angles, FPS on weak machines.
+
+## NEURAL FRAME set (2026-12-18) - started, owner decisions
+Five Meshy humanoid mechas (single fused meshes, 161k-341k tris, A-pose) become the NEURAL FRAME kits, **at least 55 armor pieces each**. Owner: keep full
+triangle density (no decimation) and ship as a **Windows zip from now on** (web build no longer the target for these; CLAUDE.md rule 2 still says web must
+work - ask the owner before changing it). Names: NF-01 Phantom (Black/Tan), NF-02 Ravager (Red/White), NF-03 Bastion (Yellow/Grey), NF-04 Velocity
+(Blue/White), NF-05 Eclipse (Purple/White); the model-to-name mapping is by look, confirm. Sources are NOT in the repo yet (copy to `source/meshy/` when the first kit is cut).
+Stage 1 done for Phantom: `tools/mecha/segment.py` (Blender 5.2: `blender -b -P tools/mecha/segment.py -- in.glb outdir name`) splits a humanoid into modules by
+joint planes (head, torso, pelvis, upper/lower arm, hand, thigh, shin, foot) and grows crease-aware seeded regions inside each; `annotate.py` numbers the renders.
+Result: 66 pieces. Known weaknesses: ragged region borders (need smoothing into cutter planes), a few sliver pieces, flat module cuts, uneven sizes.
+Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes, sprue layout, KitDefs entry, humanoid joints, tests, Windows zip.

@@ -969,3 +969,13 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
 - In game vs original (same camera): silhouette 0.88% front / 0.69% 3-4 / 0.04% back (Phantom 0.03%; probably glossy edge pixels,
   not proven); shading mean 9/255 (albedo-only kit material). Images `docs/neural_frame/nf02_*`.
 - Tests: smoke ravager/phantom/wolf/rhino PASS, articulation_test ravager PASS. Windows zip not rebuilt.
+
+### NEURAL FRAME update (session 2) - NF-03 Bastion at checkpoint (a)
+- Same bounding box as Phantom; Phantom's joint heights checked on the --joints module render and kept.
+- New kit options in `nf_segment.py`: `joints.head_halfwidth` (+ `head_halfwidth_top`): between the neck and that height only
+  |x| < halfwidth is head, so shoulder armour rising beside the neck goes to the chest while the ears stay on the head.
+  Bastion: 0.10 below z 0.79. Correction: merge [24, 6] (a shoulder-pad block labelled head).
+- Pre-check before showing a sheet: no piece may touch only other modules (catches Ravager-style leaks before cutting).
+- Proposal: 68 pieces (head 6, chest 8, pelvis 8, per side: upper arm 4, forearm 2, hand 1, thigh 2, shin 9, foot 5); yellow
+  (named "tan") 26 and cream 8 armour, dark 35 frame (frame-heavy, unlike Ravager); smallest 393 cm3. Sheet
+  `docs/neural_frame/nf03_segmentation.png`, table `nf03_parts.md`. WAITING for owner approval before cutting.

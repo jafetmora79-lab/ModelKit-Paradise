@@ -174,7 +174,7 @@ SK["neck"] = narrowest(centre, np.array([0, 0, z0]), up, 0.80, 0.90, H)[1]
 SK["waist"] = narrowest(centre, np.array([0, 0, z0]), up, (crotch - z0) / H + 0.07, (min(SK["R"]["armpit"], SK["L"]["armpit"]) - z0) / H - 0.04, H)[1]
 for k, v in cfg.get("joints", {}).items():           # overrides: "neck_z": z, "knee_z": z (both sides, on the limb axis), "R.elbow": [x,y,z]
     if k in ("neck_z", "waist_z"): SK[k[:-2]] = np.array([0, 0, v], float)
-    elif k.endswith("_z"): continue
+    elif k.endswith("_z") or k.startswith("head_halfwidth"): continue
     elif "." in k: s_, j_ = k.split("."); SK[s_][j_] = np.array(v, float)
     else: SK[k] = np.array(v, float)
 for k in ("neck", "waist"): log("%-8s" % k, np.round(SK[k], 3))
@@ -208,6 +208,9 @@ def module_of(Q):
         m[leg] = MI["shin_" + sd]; m[leg & th] = MI["thigh_" + sd]; m[leg & (zq < sk["ankle"][2])] = MI["foot_" + sd]
     xhead = min(abs(SK["R"]["shoulder"][0]) - SK["R"]["r_upperarm"], abs(SK["L"]["shoulder"][0]) - SK["L"]["r_upperarm"])
     m[(zq > SK["neck"][2]) & (ax_ < xhead)] = MI["head"]
+    jc = cfg.get("joints", {})                        # kits whose shoulder armour rises beside the head: below head_halfwidth_top
+    if "head_halfwidth" in jc:                        # only the middle (|x| < head_halfwidth) is head, the rest is chest
+        m[(zq > SK["neck"][2]) & (zq < jc.get("head_halfwidth_top", 9.0)) & (ax_ >= jc["head_halfwidth"]) & (m == MI["head"])] = MI["chest"]
     return m
 mod_full = module_of(cen)
 mod_p = module_of(pc)

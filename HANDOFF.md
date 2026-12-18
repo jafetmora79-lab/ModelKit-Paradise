@@ -1048,3 +1048,9 @@ interior is a harmonic fill (smooth membrane); cut-face normals recomputed. Appl
   re-import: smoke eclipse/velocity/phantom/wolf/rhino PASS, articulation_test eclipse/velocity PASS. In-game look of the smoothed
   walls NOT checked (the bench shots above were taken before smoothing; outer surfaces are unchanged).
 - Rule for future kits: run `nf_smooth_caps.py <kit> --apply` right after `nf_export.py`.
+
+### Loose-part mat bounds and contact shading (2026-12-18)
+- Cut parts are constrained by their rotated collision footprint to the mat during normal bench play, including physics pushes. Focused assembly and inspection are excluded. Gather now targets the mat center.
+- Contact shading uses softer rounded/oval falloff; kit meshes explicitly cast the existing desk lamp shadow. This changes contact approximations, not the renderer's shadow-map capabilities.
+- A standalone Godot bounds check passed. Full wolf/rhino smoke tests and visual/web checks were not run in this workspace because the repository asset checkout did not complete. No web export or deployment performed.
+- Check starting a kit, dragging/pushing a cut part against each mat edge, Gather, and lamp shadows in the game.

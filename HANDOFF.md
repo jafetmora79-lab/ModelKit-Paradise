@@ -1043,3 +1043,8 @@ interior is a harmonic fill (smooth membrane); cut-face normals recomputed. Appl
   mean 7.7 / 7.5 / 3.6 of 255. Images `docs/neural_frame/nf05_*`.
 - Tests: smoke eclipse/velocity/wolf/rhino PASS, articulation_test eclipse PASS. connector_test not run (known mecha issue above).
 - Windows zip NOT rebuilt with Velocity and Eclipse.
+- After merging the smoothed-walls commit: `nf_smooth_caps.py velocity --apply` and `eclipse --apply` run (max interior move 0.23 /
+  0.27 game units; connector zones pinned by the script). So all five NEURAL FRAME kits now have smoothed cut walls. Re-tested after
+  re-import: smoke eclipse/velocity/phantom/wolf/rhino PASS, articulation_test eclipse/velocity PASS. In-game look of the smoothed
+  walls NOT checked (the bench shots above were taken before smoothing; outer surfaces are unchanged).
+- Rule for future kits: run `nf_smooth_caps.py <kit> --apply` right after `nf_export.py`.

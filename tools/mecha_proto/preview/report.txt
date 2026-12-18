@@ -1,0 +1,73 @@
+PART INVENTORY (name, material, triangles, islands)
+  frame_shin     charcoal    8759 tris  islands=1
+  knee_cap_L     metal       3612 tris  islands=1
+  knee_cap_R     metal       3588 tris  islands=1
+  ankle_joint    charcoal    2602 tris  islands=1
+  ankle_pin      metal        452 tris  islands=1
+  foot_base      charcoal    2970 tris  islands=1
+  ankle_guard    red         1192 tris  islands=1
+  toe_cap        ivory       1214 tris  islands=1
+  foot_side_L    red          974 tris  islands=1
+  foot_side_R    red          968 tris  islands=1
+  heel           red         1040 tris  islands=1
+  calf_mech      metal       3128 tris  islands=1
+  calf_rear      red         1480 tris  islands=1
+  shin_side_L    ivory       2180 tris  islands=1
+  shin_side_R    ivory       2172 tris  islands=1
+  shin_front     red         3086 tris  islands=1
+  shin_inlay     ivory       1120 tris  islands=1
+  knee_armor     red         1460 tris  islands=1
+  total 18 parts, 41997 triangles
+CONNECTORS (child -> parent, measured at mid depth: peg radius, socket radius, clearance)
+  knee_cap_L     -> frame_shin  peg 0.178 socket 0.198 clearance 0.020 OK
+  knee_cap_R     -> frame_shin  peg 0.178 socket 0.198 clearance 0.020 OK
+  knee_armor     -> frame_shin  peg 0.119 socket 0.139 clearance 0.020 OK
+  knee_armor     -> frame_shin  peg 0.119 socket 0.139 clearance 0.020 OK
+  shin_front     -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  shin_front     -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  shin_inlay     -> shin_front  peg 0.149 socket 0.169 clearance 0.020 OK
+  shin_inlay     -> shin_front  peg 0.149 socket 0.169 clearance 0.020 OK
+  shin_side_L    -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  shin_side_L    -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  shin_side_R    -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  shin_side_R    -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  calf_rear      -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  calf_rear      -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  calf_mech      -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  calf_mech      -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  ankle_pin      -> ankle_joint peg 0.149 socket 0.169 clearance 0.020 OK
+  ankle_pin      -> frame_shin  peg 0.149 socket 0.169 clearance 0.020 OK
+  ankle_joint    -> foot_base   peg 0.198 socket 0.218 clearance 0.020 OK
+  ankle_guard    -> ankle_joint peg 0.149 socket 0.169 clearance 0.020 OK
+  ankle_guard    -> ankle_joint peg 0.149 socket 0.169 clearance 0.020 OK
+  toe_cap        -> foot_base   peg 0.149 socket 0.169 clearance 0.020 OK
+  toe_cap        -> foot_base   peg 0.149 socket 0.169 clearance 0.020 OK
+  foot_side_L    -> foot_base   peg 0.149 socket 0.169 clearance 0.020 OK
+  foot_side_L    -> foot_base   peg 0.149 socket 0.169 clearance 0.020 OK
+  foot_side_R    -> foot_base   peg 0.149 socket 0.169 clearance 0.020 OK
+  foot_side_R    -> foot_base   peg 0.149 socket 0.169 clearance 0.020 OK
+  heel           -> foot_base   peg 0.149 socket 0.169 clearance 0.020 OK
+  heel           -> foot_base   peg 0.149 socket 0.169 clearance 0.020 OK
+INTERSECTIONS (assembled, every pair)
+  none
+ASSEMBLY SEQUENCE (seating direction; approach path swept 1.0 unit against parts already placed)
+   1. frame_shin     base         path clear
+   2. knee_cap_L     move -1,+0,+0 path clear
+   3. knee_cap_R     move +1,+0,+0 path clear
+   4. ankle_joint    move +0,+0,+1 path clear
+   5. ankle_pin      move -1,+0,+0 path clear
+   6. foot_base      move +0,+0,+1 path clear
+   7. ankle_guard    move +0,+1,+0 path clear
+   8. toe_cap        move +0,+0,-1 path clear
+   9. foot_side_L    move -1,+0,+0 path clear
+  10. foot_side_R    move +1,+0,+0 path clear
+  11. heel           move +0,-1,+0 path clear
+  12. calf_mech      move +0,-1,+0 path clear
+  13. calf_rear      move +0,-1,+0 path clear
+  14. shin_side_L    move -1,+0,+0 path clear
+  15. shin_side_R    move +1,+0,+0 path clear
+  16. shin_front     move +0,+1,+0 path clear
+  17. shin_inlay     move +0,+1,+0 path clear
+  18. knee_armor     move +0,+1,+0 path clear
+RESULT: ALL CHECKS PASS
+build+checks 4.1s, total 9.2s

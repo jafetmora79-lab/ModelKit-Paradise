@@ -1028,3 +1028,12 @@ interior is a harmonic fill (smooth membrane); cut-face normals recomputed. Appl
   three NF kits, but identically on the pre-smoothing Phantom (same pin-depth numbers), so it predates this change.
 - NOT checked: wall-to-wall gaps/overlaps between mating pieces (only looked at the forearm armour/frame pair), in-game look.
 - Each re-written GLB is a new ~29 MB blob in git (6 files), so the repo grew by ~175 MB with this commit.
+
+## Molded-plastic arm proof of concept (branch `phantom-arm-molded`, NOT merged, owner approval pending)
+Phantom right arm only (10 parts). Pipeline `tools/mecha/nf_molded_*.py` (run order: `nf_molded_arm.py` stage 1 shells, `nf_molded_texel.py`, `nf_molded_stage2.py` flat walls,
+`nf_molded_stage3.py` connectors, `nf_molded_stage4.py` finish + validation; helpers in `nf_molded_lib.py`; renders `nf_molded_sheet/pair/closeup/gif.py`).
+Inputs: the UNSMOOTHED Phantom GLB (git f778ac7), results in `docs/molded_arm/`. Nothing in the game or the installed kit changed.
+- Armour pieces = ~1 mm-scale thin shells (distance-field layer around the original skin, exact boolean); the leftover core is merged into the frame they sit on, so shell and frame mate exactly. Outer skin untouched (skin area identical, assembled render differs from the original in 0.05% of pixels).
+- Interior faces use one clean texel of the piece's own albedo (no projection). Frame pairs get one shared flat wall (position warp, same function on both sides). 10 connectors: chamfered round/keyed pegs, rectangular tabs, sockets with flared guide-in mouth, 0.003 clearance.
+- KNOWN FAILURES (see `validation.json`): frame meshes carry boolean debris (many islands / non-manifold edges after the socket cuts); peg-vs-socket measured clearance is 0 with points inside the parent solid for most shell pegs, so those fits are NOT clean yet; Upper_Armour_3 and Fore_Armour_1 cannot be pulled straight out (wrap-around undercut); armour lips are still ragged; elbow/wrist/shoulder axles unchanged (receivers moved from armour to frame); hierarchy: Fore_Frame_2 now mounts on Fore_Frame_1, not on Fore_Armour_1.
+- Independent per-part smoothing of cut walls breaks the exact fit between mating walls (tested): the committed smoothing of Phantom/Ravager/Bastion (`nf_smooth_caps.py`) has that same weakness and was never fit-tested. Prefer fixing the walls at the cutter (`nf_cut.py`).

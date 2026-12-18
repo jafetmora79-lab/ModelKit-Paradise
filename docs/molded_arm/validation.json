@@ -1,0 +1,288 @@
+{
+ "parts": {
+  "Fore_Armour_1": {
+   "tris": 24164,
+   "volume": 0.00714,
+   "nonmanifold_edges": 4,
+   "islands": 1,
+   "skin_tri_area_orig": 0.2744,
+   "skin_tri_area_new": 0.2744
+  },
+  "Fore_Armour_2": {
+   "tris": 32666,
+   "volume": 0.01024,
+   "nonmanifold_edges": 4,
+   "islands": 1,
+   "skin_tri_area_orig": 0.4002,
+   "skin_tri_area_new": 0.4001
+  },
+  "Fore_Frame_1": {
+   "tris": 31065,
+   "volume": 0.02553,
+   "nonmanifold_edges": 110,
+   "islands": 11,
+   "skin_tri_area_orig": 0.3138,
+   "skin_tri_area_new": 0.3137
+  },
+  "Fore_Frame_2": {
+   "tris": 41988,
+   "volume": 0.0457,
+   "nonmanifold_edges": 1495,
+   "islands": 49,
+   "skin_tri_area_orig": 0.473,
+   "skin_tri_area_new": 0.4715
+  },
+  "Hand": {
+   "tris": 7300,
+   "volume": 0.02385,
+   "nonmanifold_edges": 0,
+   "islands": 1,
+   "skin_tri_area_orig": 0.7316,
+   "skin_tri_area_new": 0.7316
+  },
+  "Upper_Armour_1": {
+   "tris": 23624,
+   "volume": 0.00804,
+   "nonmanifold_edges": 5,
+   "islands": 2,
+   "skin_tri_area_orig": 0.3222,
+   "skin_tri_area_new": 0.3222
+  },
+  "Upper_Armour_2": {
+   "tris": 18624,
+   "volume": 0.00784,
+   "nonmanifold_edges": 0,
+   "islands": 1,
+   "skin_tri_area_orig": 0.3252,
+   "skin_tri_area_new": 0.3252
+  },
+  "Upper_Armour_3": {
+   "tris": 30230,
+   "volume": 0.01099,
+   "nonmanifold_edges": 2,
+   "islands": 2,
+   "skin_tri_area_orig": 0.3998,
+   "skin_tri_area_new": 0.3998
+  },
+  "Upper_Frame_1": {
+   "tris": 67675,
+   "volume": 0.11557,
+   "nonmanifold_edges": 197,
+   "islands": 15,
+   "skin_tri_area_orig": 1.2094,
+   "skin_tri_area_new": 1.2094
+  },
+  "Upper_Frame_2": {
+   "tris": 33501,
+   "volume": 0.03422,
+   "nonmanifold_edges": 686,
+   "islands": 54,
+   "skin_tri_area_orig": 0.4644,
+   "skin_tri_area_new": 0.4644
+  }
+ },
+ "pairs": {
+  "Fore_Armour_1|Fore_Armour_2": [
+   9,
+   7
+  ],
+  "Fore_Armour_1|Fore_Frame_1": [
+   89,
+   32
+  ],
+  "Fore_Armour_1|Fore_Frame_2": [
+   77,
+   19
+  ],
+  "Fore_Armour_2|Fore_Frame_1": [
+   2,
+   3
+  ],
+  "Fore_Armour_2|Fore_Frame_2": [
+   112,
+   61
+  ],
+  "Fore_Armour_2|Hand": [
+   36,
+   55
+  ],
+  "Fore_Frame_1|Fore_Frame_2": [
+   91,
+   21
+  ],
+  "Fore_Frame_1|Upper_Armour_3": [
+   11,
+   44
+  ],
+  "Fore_Frame_1|Upper_Frame_1": [
+   7,
+   9
+  ],
+  "Fore_Frame_2|Hand": [
+   24,
+   24
+  ],
+  "Upper_Armour_1|Upper_Armour_2": [
+   40,
+   49
+  ],
+  "Upper_Armour_1|Upper_Frame_1": [
+   118,
+   29
+  ],
+  "Upper_Armour_1|Upper_Frame_2": [
+   52,
+   15
+  ],
+  "Upper_Armour_2|Upper_Frame_1": [
+   16,
+   2
+  ],
+  "Upper_Armour_2|Upper_Frame_2": [
+   93,
+   44
+  ],
+  "Upper_Armour_3|Upper_Frame_1": [
+   47,
+   10
+  ],
+  "Upper_Frame_1|Upper_Frame_2": [
+   27,
+   48
+  ]
+ },
+ "connectors": [
+  {
+   "kind": "keyed",
+   "child": "Upper_Armour_2",
+   "parent": "Upper_Frame_2",
+   "peg_points": 818,
+   "min_clearance": 0.0,
+   "peg_points_inside_solid": 208,
+   "min_dist_to_outer_skin": 0.0361
+  },
+  {
+   "kind": "round",
+   "child": "Upper_Armour_3",
+   "parent": "Upper_Frame_1",
+   "peg_points": 1184,
+   "min_clearance": 0.0,
+   "peg_points_inside_solid": 104,
+   "min_dist_to_outer_skin": 0.1069
+  },
+  {
+   "kind": "keyed",
+   "child": "Upper_Armour_3",
+   "parent": "Upper_Frame_1",
+   "peg_points": 1064,
+   "min_clearance": 0.0,
+   "peg_points_inside_solid": 116,
+   "min_dist_to_outer_skin": 0.1079
+  },
+  {
+   "kind": "keyed",
+   "child": "Fore_Armour_1",
+   "parent": "Fore_Frame_1",
+   "peg_points": 1163,
+   "min_clearance": 0.0,
+   "peg_points_inside_solid": 0,
+   "min_dist_to_outer_skin": 0.0576
+  },
+  {
+   "kind": "round",
+   "child": "Fore_Armour_2",
+   "parent": "Fore_Frame_2",
+   "peg_points": 866,
+   "min_clearance": 0.0,
+   "peg_points_inside_solid": 144,
+   "min_dist_to_outer_skin": 0.0414
+  },
+  {
+   "kind": "keyed",
+   "child": "Fore_Armour_2",
+   "parent": "Fore_Frame_2",
+   "peg_points": 859,
+   "min_clearance": 0.0,
+   "peg_points_inside_solid": 137,
+   "min_dist_to_outer_skin": 0.0299
+  },
+  {
+   "kind": "tab",
+   "child": "Upper_Frame_2",
+   "parent": "Upper_Frame_1",
+   "peg_points": 387,
+   "min_clearance": 0.0013,
+   "peg_points_inside_solid": 15,
+   "min_dist_to_outer_skin": 0.0461
+  },
+  {
+   "kind": "round",
+   "child": "Upper_Frame_2",
+   "parent": "Upper_Frame_1",
+   "peg_points": 388,
+   "min_clearance": 0.003,
+   "peg_points_inside_solid": 8,
+   "min_dist_to_outer_skin": 0.018
+  },
+  {
+   "kind": "tab",
+   "child": "Fore_Frame_2",
+   "parent": "Fore_Frame_1",
+   "peg_points": 361,
+   "min_clearance": 0.0013,
+   "peg_points_inside_solid": 0,
+   "min_dist_to_outer_skin": 0.0893
+  },
+  {
+   "kind": "round",
+   "child": "Fore_Frame_2",
+   "parent": "Fore_Frame_1",
+   "peg_points": 578,
+   "min_clearance": 0.0,
+   "peg_points_inside_solid": 36,
+   "min_dist_to_outer_skin": 0.0
+  }
+ ],
+ "insertion": {
+  "Upper_Armour_2": {
+   "axes": 1,
+   "axis_spread_deg": 0.0,
+   "clear_travel": 0.5,
+   "blocked_by": null
+  },
+  "Upper_Armour_3": {
+   "axes": 2,
+   "axis_spread_deg": 0.0,
+   "clear_travel": 0.0,
+   "blocked_by": {
+    "Upper_Frame_1": 43
+   }
+  },
+  "Fore_Armour_1": {
+   "axes": 1,
+   "axis_spread_deg": 0.0,
+   "clear_travel": 0.0,
+   "blocked_by": {
+    "Fore_Frame_1": 20
+   }
+  },
+  "Fore_Armour_2": {
+   "axes": 2,
+   "axis_spread_deg": 0.0,
+   "clear_travel": 0.5,
+   "blocked_by": null
+  },
+  "Upper_Frame_2": {
+   "axes": 2,
+   "axis_spread_deg": 0.0,
+   "clear_travel": 0.5,
+   "blocked_by": null
+  },
+  "Fore_Frame_2": {
+   "axes": 2,
+   "axis_spread_deg": 0.0,
+   "clear_travel": 0.5,
+   "blocked_by": null
+  }
+ }
+}

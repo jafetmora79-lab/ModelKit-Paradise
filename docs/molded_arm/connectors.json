@@ -1,0 +1,178 @@
+[
+ {
+  "kind": "keyed",
+  "child": "Upper_Armour_2",
+  "parent": "Upper_Frame_2",
+  "origin": [
+   1.2962,
+   4.1954,
+   0.2877
+  ],
+  "axis": [
+   -0.7921,
+   -0.595,
+   -0.1359
+  ],
+  "r": 0.02,
+  "length": 0.07,
+  "chord": 0.192
+ },
+ {
+  "kind": "round",
+  "child": "Upper_Armour_3",
+  "parent": "Upper_Frame_1",
+  "origin": [
+   0.9917,
+   3.733,
+   0.2163
+  ],
+  "axis": [
+   -0.2454,
+   0.9554,
+   -0.1641
+  ],
+  "r": 0.02,
+  "length": 0.07,
+  "chord": 0.192
+ },
+ {
+  "kind": "keyed",
+  "child": "Upper_Armour_3",
+  "parent": "Upper_Frame_1",
+  "origin": [
+   0.9266,
+   3.6881,
+   0.1104
+  ],
+  "axis": [
+   -0.2454,
+   0.9554,
+   -0.1641
+  ],
+  "r": 0.02,
+  "length": 0.07,
+  "chord": 0.192
+ },
+ {
+  "kind": "keyed",
+  "child": "Fore_Armour_1",
+  "parent": "Fore_Frame_1",
+  "origin": [
+   0.9995,
+   3.1437,
+   0.1631
+  ],
+  "axis": [
+   0.7789,
+   0.625,
+   0.0527
+  ],
+  "r": 0.02,
+  "length": 0.07,
+  "chord": 0.192
+ },
+ {
+  "kind": "round",
+  "child": "Fore_Armour_2",
+  "parent": "Fore_Frame_2",
+  "origin": [
+   1.3506,
+   2.9497,
+   0.1768
+  ],
+  "axis": [
+   -0.4221,
+   0.2567,
+   -0.8694
+  ],
+  "r": 0.02,
+  "length": 0.07,
+  "chord": 0.192
+ },
+ {
+  "kind": "keyed",
+  "child": "Fore_Armour_2",
+  "parent": "Fore_Frame_2",
+  "origin": [
+   1.302,
+   3.0526,
+   0.2177
+  ],
+  "axis": [
+   -0.4221,
+   0.2567,
+   -0.8694
+  ],
+  "r": 0.02,
+  "length": 0.07,
+  "chord": 0.192
+ },
+ {
+  "kind": "tab",
+  "child": "Upper_Frame_2",
+  "parent": "Upper_Frame_1",
+  "origin": [
+   1.113,
+   4.125,
+   0.2441
+  ],
+  "axis": [
+   -0.9117,
+   -0.4109,
+   0.007
+  ],
+  "r": 0.02,
+  "length": 0.05
+ },
+ {
+  "kind": "round",
+  "child": "Upper_Frame_2",
+  "parent": "Upper_Frame_1",
+  "origin": [
+   1.1344,
+   4.0859,
+   0.0641
+  ],
+  "axis": [
+   -0.9117,
+   -0.4109,
+   0.007
+  ],
+  "r": 0.02,
+  "length": 0.05
+ },
+ {
+  "kind": "tab",
+  "child": "Fore_Frame_2",
+  "parent": "Fore_Frame_1",
+  "origin": [
+   1.1058,
+   3.1417,
+   0.1497
+  ],
+  "axis": [
+   -0.788,
+   0.587,
+   -0.186
+  ],
+  "r": 0.02,
+  "length": 0.05
+ },
+ {
+  "kind": "round",
+  "child": "Fore_Frame_2",
+  "parent": "Fore_Frame_1",
+  "origin": [
+   1.1868,
+   3.2827,
+   0.2516
+  ],
+  "axis": [
+   -0.788,
+   0.587,
+   -0.186
+  ],
+  "r": 0.02,
+  "length": 0.05
+ }
+]

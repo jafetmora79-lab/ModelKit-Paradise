@@ -1,0 +1,21 @@
+{
+ "name": "NF-01 Phantom",
+ "source": "source/meshy/nf01_phantom.glb",
+ "target": [
+  58,
+  70
+ ],
+ "params": {},
+ "joints": {
+  "neck_z": 0.725,
+  "waist_z": 0.37,
+  "shoulder_z": 0.58,
+  "elbow_z": 0.4,
+  "wrist_z": 0.11,
+  "hip_z": 0.1,
+  "knee_z": -0.15,
+  "ankle_z": -0.72
+ },
+ "corrections": [],
+ "joints_note": "heights read off the textured front/side renders (knee and ankle = the round joint balls in side view)"
+}

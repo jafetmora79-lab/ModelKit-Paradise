@@ -868,3 +868,20 @@ Stage 1 done for Phantom: `tools/mecha/segment.py` (Blender 5.2: `blender -b -P 
 joint planes (head, torso, pelvis, upper/lower arm, hand, thigh, shin, foot) and grows crease-aware seeded regions inside each; `annotate.py` numbers the renders.
 Result: 66 pieces. Known weaknesses: ragged region borders (need smoothing into cutter planes), a few sliver pieces, flat module cuts, uneven sizes.
 Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes, sprue layout, KitDefs entry, humanoid joints, tests, Windows zip.
+
+### NEURAL FRAME update (2026-12-18, session 2) - new segmentation pipeline, Phantom at checkpoint (a)
+- Sources now in the repo: `source/meshy/nf01_phantom.glb` .. `nf05_eclipse.glb` (mapping by colour as the owner gave it).
+- New pipeline replaces `tools/mecha/segment.py` (rejected, kept for reference): `nf_analyze.py` -> `nf_segment.py` -> `nf_review.py`,
+  documented in `docs/NEURAL_FRAME.md`; per-kit config `tools/mecha/kits/nf01_phantom.json`.
+- Phantom proposal: 69 pieces (head 7, chest 9, pelvis 5, per side: upper arm 5, forearm 4, hand 1, thigh 3, shin 6, foot 5),
+  left/right mirrored, smallest piece 314 faces / 72 cm2 / 142 cm3 (at 1.9 m scale). Sheet `docs/neural_frame/nf01_segmentation.png`,
+  table `docs/neural_frame/nf01_parts.md`. WAITING for owner approval (checkpoint a) before any cutting.
+- Lessons: "narrowest cross-section" joint detection fails on armoured mechas (Phantom's knee is at z=-0.15, the narrowest slice is
+  mid-shin), so joint heights live in the kit json (read off the side render: knee/ankle = joint balls). Central-module splits must
+  not use x planes (the mirror undoes them). Piece-count trimming must be relative to module minimums or the head vanishes.
+- Known weak spots: borders follow painted colour edges, which are irregular in places (knee 35/59 top edge); head pieces are small;
+  side-view numbers can point at pieces that are partly hidden.
+- Cloud session notes: Blender via `pip install bpy==5.2.6` in a venv; Workbench renders need `apt-get install libegl1 libegl-mesa0
+  libgl1-mesa-dri`; Godot 4.5 from GitHub releases for headless tests.
+- Tests: smoke wolf PASS, smoke rhino PASS (no game files changed). NOT done: cutting, connectors, sprue, KitDefs, joints, Windows zip,
+  kit_audit, new-kit smoke test (no kit yet); the other four mechas were not opened.

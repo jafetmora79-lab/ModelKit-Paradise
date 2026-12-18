@@ -90,6 +90,8 @@ func _frame_values(i: int) -> Dictionary:
 	var tan_h := tan(deg_to_rad(fov) * 0.5)
 	var fit := maxf(h * 0.5, w * 0.5 / ratio)
 	var dist := fit / tan_h * 1.12 + w * 0.3
+	var vp := hub.get_viewport().get_visible_rect().size
+	dist *= vp.y / maxf(frame_rect().size.y, 1.0)          # the photograph frame covers only part of the view
 	var base := CENTRE + Vector3(at.x, lift, at.y)
 	var cp: Array = CAM_PRESETS[clampi(i, 0, CAM_PRESETS.size() - 1)]
 	var target := base + Vector3(0, h * 0.5, 0)
@@ -107,7 +109,7 @@ func _compute_limits() -> void:
 	var d := _dims()
 	var full := float(_frame_values(0)["dist"])
 	_min_d = clampf(maxf(d.x, d.z) * 0.32, 16.0, 30.0)
-	_max_d = clampf(full * 2.0, 70.0, 100.0)
+	_max_d = clampf(full * 1.8, 90.0, 105.0)
 
 
 ## The model waiting in the tent stays visible from the room.

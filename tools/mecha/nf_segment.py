@@ -591,13 +591,19 @@ cls_names = ["c%d" % k for k in range(len(CC))]
 for k in range(len(CC)):
     r, g, b = CC[k]
     cls_names[k] = "black" if lum[k] < 0.18 else "dark grey" if lum[k] < 0.42 else "cream" if b > 0.6 else "tan" if r - b > 0.15 else "grey"
+    sat = (max(r, g, b) - min(r, g, b)) / max(max(r, g, b), 1e-6)
+    if sat > 0.25 and cls_names[k] in ("black", "dark grey", "grey"):     # saturated paint (blue, purple...) is not grey
+        hue = (np.degrees(np.arctan2(np.sqrt(3) * (g - b), 2 * r - g - b)) + 360) % 360
+        cls_names[k] = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "magenta", "red"][int((hue + 20) // 45) % 9]
+# frame = dark AND unsaturated classes; every other colour is armour paint (any palette, not only Phantom's cream/tan)
+cls_armour = [not (lum[k] < 0.42 and (max(CC[k]) - min(CC[k])) / max(max(CC[k]), 1e-6) <= 0.25) for k in range(len(CC))]
 parts = []
 for r in range(NL):
     f = labf == r
     m = MODS[pmod[r]]
     parts.append(dict(n=r + 1, name=names.get(r + 1, "%s_%02d" % (m, r + 1)), module=m, faces=int(f.sum()),
                       area_cm2=round(float(area[f].sum()) * 1e4, 1), volume_cm3=round(float(vol[r]) * 1e6, 1),
-                      colour=cls_names[pdom[r]], centroid=np.round(np.average(cen[f], 0, area[f]), 4).tolist(),
+                      colour=cls_names[pdom[r]], armour=bool(cls_armour[pdom[r]]), centroid=np.round(np.average(cen[f], 0, area[f]), 4).tolist(),
                       neighbours=sorted(x + 1 for x in nbs[r])))
 os.makedirs(ADIR, exist_ok=True)
 np.save(os.path.join(ADIR, "labels_full.npy"), labf.astype(np.int32))

@@ -931,3 +931,15 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
   kits - owner chose Windows zip; CLAUDE.md not edited.
 - Tests: smoke phantom/wolf/rhino PASS, articulation_test phantom PASS (not run for all 15 kits). kit_audit.py not applicable (it
   reads kitpipe output). Not tested: Windows run, real build-through on the bench by hand, the other four mechas (wait for approval).
+
+### NEURAL FRAME update (session 2) - colour rule for any palette; NF-02 Ravager at checkpoint (a)
+- Owner approved Phantom checkpoint (d) and the shoulder fix, then asked for the colour fix and Ravager.
+- `nf_segment.py` now writes `armour` per piece: a colour class is FRAME only when dark AND unsaturated (lum < 0.42,
+  saturation <= 0.25), every other colour is armour paint; saturated classes get hue names (red, blue, purple...) instead of
+  "grey". `nf_connect.py` uses that flag (old parts.json files fall back to the cream/tan names). Phantom re-run: identical 69 pieces,
+  identical 27 armour pieces.
+- Ravager (`tools/mecha/kits/nf02_ravager.json`): same bounding box as Phantom; Phantom's joint heights checked on the --joints
+  module render (knee ball, ankle, elbow, waist, hip splits line up) and kept. Proposal: 69 pieces (head 6, chest 9, pelvis 10,
+  per side: upper arm 4, forearm 3, hand 1, thigh 2, shin 9, foot 3); colours red 41 / white(cream) 13 armour, dark grey 15 frame;
+  smallest 252 faces / 74 cm3. Sheet `docs/neural_frame/nf02_segmentation.png`, table `nf02_parts.md`. WAITING for owner
+  approval (checkpoint a) before cutting. Note: thighs are only 2 pieces per side while shins are 9.

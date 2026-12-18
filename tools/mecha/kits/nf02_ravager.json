@@ -1,0 +1,21 @@
+{
+ "name": "NF-02 Ravager",
+ "source": "source/meshy/nf02_ravager.glb",
+ "target": [
+  58,
+  70
+ ],
+ "params": {},
+ "joints": {
+  "neck_z": 0.725,
+  "waist_z": 0.37,
+  "shoulder_z": 0.58,
+  "elbow_z": 0.4,
+  "wrist_z": 0.11,
+  "hip_z": 0.1,
+  "knee_z": -0.15,
+  "ankle_z": -0.72
+ },
+ "corrections": [],
+ "joints_note": "Phantom's heights; checked on the --joints module render (knee ball, foot, elbow, waist splits line up)"
+}

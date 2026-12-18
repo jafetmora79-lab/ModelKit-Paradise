@@ -43,7 +43,7 @@ PARENT_MOD = {"chest": "pelvis", "head": "chest", "upperarm": "chest", "forearm"
               "thigh": "pelvis", "shin": "thigh", "foot": "shin"}
 JOINT = {"chest": "waist", "head": "neck", "upperarm": "shoulder", "forearm": "elbow", "hand": "wrist", "thigh": "hip", "shin": "knee", "foot": "ankle"}
 def split_mod(m): return (m[:-2], m[-1]) if m[-2:] in ("_R", "_L") else (m, "")
-ARMOUR = {n for n, p in INFO.items() if p["colour"] in ("cream", "tan")}
+ARMOUR = {n for n, p in INFO.items() if p.get("armour", p["colour"] in ("cream", "tan"))}   # nf_segment.py decides; old files: by name
 names = {}
 groups = {}
 for n, p in INFO.items():

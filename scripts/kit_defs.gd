@@ -2,7 +2,7 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom"]
+const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager"]
 ## Prehistoric Assault Series: [title, designation, price, followers needed, blurb]
 const DINOS := {
 	"rex": ["Rex Havoc", "PX-01", 900, 150, "mechanical tyrannosaurus with a cockpit and segmented tail"],
@@ -14,6 +14,7 @@ const DINOS := {
 ## Neural Frame Series (humanoid mechas): [title, designation, price, followers needed, blurb]
 const MECHAS := {
 	"phantom": ["Phantom", "NF-01", 1200, 300, "black and tan humanoid frame with T-pin armour and posable joints"],
+	"ravager": ["Ravager", "NF-02", 1300, 330, "red and white assault frame with heavy shoulder and shin armour"],
 }
 static var selected := ""
 
@@ -26,7 +27,7 @@ static func pipeline_data(id: String) -> Dictionary:
 		_pdata[id] = JSON.parse_string({"rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
 			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT, "ironjaw": IronjawKitData.JSON_TEXT, "rex": RexKitData.JSON_TEXT,
 			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT,
-			"phantom": PhantomKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+			"phantom": PhantomKitData.JSON_TEXT, "ravager": RavagerKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 		PartMerge.apply(id, _pdata[id])
 		VerifiedGraph.apply(id, _pdata[id])
 	return _pdata[id]
@@ -90,6 +91,10 @@ static func hellhorn_module(n: String) -> String:
 
 static func phantom_module(n: String) -> String:
 	return _pipeline_module("phantom", n)
+
+
+static func ravager_module(n: String) -> String:
+	return _pipeline_module("ravager", n)
 
 
 static func _pipeline_module(id: String, n: String) -> String:

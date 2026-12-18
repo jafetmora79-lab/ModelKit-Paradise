@@ -955,3 +955,17 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
   per side: upper arm 4, forearm 3, hand 1, thigh 2, shin 9, foot 3); colours red 41 / white(cream) 13 armour, dark grey 15 frame;
   smallest 252 faces / 74 cm3. Sheet `docs/neural_frame/nf02_segmentation.png`, table `nf02_parts.md`. WAITING for owner
   approval (checkpoint a) before cutting. Note: thighs are only 2 pieces per side while shins are 9.
+
+### NEURAL FRAME update (session 2) - NF-02 Ravager installed
+- Owner approved the 69-piece sheet; while connecting, two flaws showed and were fixed with corrections in
+  `tools/mecha/kits/nf02_ravager.json`: head pieces 4/5 were shoulder-pad tips (no head contact; would follow the head when posing)
+  -> merged into the pads; the red heel armour had only 5-11 cm2 contact with the foot (left got no connector) -> merged with the
+  grey heel block. Result 65 pieces (head 4, chest 9, pelvis 10, per side: upper arm 4, forearm 3, hand 1, thigh 2, shin 9, foot 2).
+- Cut: 65 manifold single-island pieces, overlap 4.4%; assembled vs original (Workbench) 0.00% > 32/255.
+- Connectors: 64 joints, all connected: 47 T-pin joints (9 double), 14 axles, 3 round pegs; no non-manifold part. Left axles
+  are smaller than right at shoulder (5.1/6.0 mm), hip (7.4/10.3) and knee (6.2/9.1): the left geometry is not an exact mirror.
+  Many axles run armour-to-armour (Ravager has 15 frame pieces against 50 armour).
+- Game: `ravager` (NF-02, 1300 / 330 followers) in KitDefs.IDS/MECHAS/pipeline_data; 763k triangles, GLBs 30 MB each.
+- In game vs original (same camera): silhouette 0.88% front / 0.69% 3-4 / 0.04% back (Phantom 0.03%; probably glossy edge pixels,
+  not proven); shading mean 9/255 (albedo-only kit material). Images `docs/neural_frame/nf02_*`.
+- Tests: smoke ravager/phantom/wolf/rhino PASS, articulation_test ravager PASS. Windows zip not rebuilt.

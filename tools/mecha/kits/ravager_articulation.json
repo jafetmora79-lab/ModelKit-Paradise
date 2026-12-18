@@ -1,0 +1,581 @@
+{
+ "joints": [
+  {
+   "id": "Torso:waist",
+   "module": "Torso",
+   "kind": "waist",
+   "parent": "",
+   "side": "",
+   "pivot": [
+    -0.0,
+    3.4362,
+    0.0
+   ],
+   "axes": [
+    {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "min": -40,
+     "max": 40,
+     "label": "twist left / right",
+     "mirror": -1
+    },
+    {
+     "axis": [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     "min": -15,
+     "max": 30,
+     "label": "lean back / forward",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Torso_Armour_1",
+    "Torso_Armour_2",
+    "Torso_Armour_3",
+    "Torso_Armour_4",
+    "Torso_Armour_5",
+    "Torso_Armour_6",
+    "Torso_Armour_7",
+    "Torso_Frame_1",
+    "Torso_Frame_2"
+   ]
+  },
+  {
+   "id": "Head:neck",
+   "module": "Head",
+   "kind": "h_neck",
+   "parent": "Torso:waist",
+   "side": "",
+   "pivot": [
+    -0.0,
+    4.3592,
+    0.0
+   ],
+   "axes": [
+    {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "min": -60,
+     "max": 60,
+     "label": "turn left / right",
+     "mirror": -1
+    },
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -30,
+     "max": 30,
+     "label": "look down / up",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Head_Armour_1",
+    "Head_Armour_2",
+    "Head_Armour_3",
+    "Head_Armour_4"
+   ]
+  },
+  {
+   "id": "Arm R:shoulder",
+   "module": "Arm R",
+   "kind": "h_shoulder",
+   "parent": "Torso:waist",
+   "side": "R",
+   "pivot": [
+    0.9096,
+    3.9822,
+    0.4916
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -60,
+     "max": 150,
+     "label": "swing back / forward",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "min": -10,
+     "max": 100,
+     "label": "raise out",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Arm_R_Upper_Armour_1",
+    "Arm_R_Upper_Armour_2",
+    "Arm_R_Upper_Armour_3",
+    "Arm_R_Upper_Armour_4"
+   ]
+  },
+  {
+   "id": "Arm R:elbow",
+   "module": "Arm R",
+   "kind": "h_elbow",
+   "parent": "Arm R:shoulder",
+   "side": "R",
+   "pivot": [
+    1.0988,
+    3.5142,
+    0.301
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -5,
+     "max": 135,
+     "label": "bend",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "min": -60,
+     "max": 60,
+     "label": "twist",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Arm_R_Fore_Armour_1",
+    "Arm_R_Fore_Armour_2",
+    "Arm_R_Fore_Frame_1"
+   ]
+  },
+  {
+   "id": "Arm R:wrist",
+   "module": "Arm R",
+   "kind": "wrist",
+   "parent": "Arm R:elbow",
+   "side": "R",
+   "pivot": [
+    1.4035,
+    2.7602,
+    -0.0061
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -45,
+     "max": 45,
+     "label": "bend",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "min": -80,
+     "max": 80,
+     "label": "twist",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Arm_R_Hand"
+   ]
+  },
+  {
+   "id": "Leg R:hip",
+   "module": "Leg R",
+   "kind": "h_hip",
+   "parent": "",
+   "side": "R",
+   "pivot": [
+    0.4037,
+    2.7342,
+    -0.0129
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -40,
+     "max": 100,
+     "label": "swing back / forward",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "min": -10,
+     "max": 50,
+     "label": "spread out",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Leg_R_Thigh_Armour_1",
+    "Leg_R_Thigh_Armour_2"
+   ]
+  },
+  {
+   "id": "Leg R:knee",
+   "module": "Leg R",
+   "kind": "h_knee",
+   "parent": "Leg R:hip",
+   "side": "R",
+   "pivot": [
+    0.5359,
+    2.0842,
+    0.063
+   ],
+   "axes": [
+    {
+     "axis": [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     "min": -5,
+     "max": 130,
+     "label": "bend",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Leg_R_Shin_Armour_1",
+    "Leg_R_Shin_Armour_2",
+    "Leg_R_Shin_Armour_3",
+    "Leg_R_Shin_Armour_4",
+    "Leg_R_Shin_Armour_5",
+    "Leg_R_Shin_Armour_6",
+    "Leg_R_Shin_Armour_7",
+    "Leg_R_Shin_Frame_1",
+    "Leg_R_Shin_Frame_2"
+   ]
+  },
+  {
+   "id": "Leg R:ankle",
+   "module": "Leg R",
+   "kind": "h_ankle",
+   "parent": "Leg R:knee",
+   "side": "R",
+   "pivot": [
+    0.8374,
+    0.6022,
+    0.2359
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -35,
+     "max": 35,
+     "label": "toe down / up",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "min": -15,
+     "max": 15,
+     "label": "roll",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Leg_R_Foot_Frame_1",
+    "Leg_R_Foot_Frame_2"
+   ]
+  },
+  {
+   "id": "Arm L:shoulder",
+   "module": "Arm L",
+   "kind": "h_shoulder",
+   "parent": "Torso:waist",
+   "side": "L",
+   "pivot": [
+    -0.8981,
+    3.9822,
+    0.4893
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -60,
+     "max": 150,
+     "label": "swing back / forward",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "min": -10,
+     "max": 100,
+     "label": "raise out",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Arm_L_Upper_Armour_1",
+    "Arm_L_Upper_Armour_2",
+    "Arm_L_Upper_Armour_3",
+    "Arm_L_Upper_Armour_4"
+   ]
+  },
+  {
+   "id": "Arm L:elbow",
+   "module": "Arm L",
+   "kind": "h_elbow",
+   "parent": "Arm L:shoulder",
+   "side": "L",
+   "pivot": [
+    -1.0877,
+    3.5142,
+    0.2998
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -5,
+     "max": 135,
+     "label": "bend",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "min": -60,
+     "max": 60,
+     "label": "twist",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Arm_L_Fore_Armour_1",
+    "Arm_L_Fore_Armour_2",
+    "Arm_L_Fore_Frame_1"
+   ]
+  },
+  {
+   "id": "Arm L:wrist",
+   "module": "Arm L",
+   "kind": "wrist",
+   "parent": "Arm L:elbow",
+   "side": "L",
+   "pivot": [
+    -1.3931,
+    2.7602,
+    -0.0054
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -45,
+     "max": 45,
+     "label": "bend",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "min": -80,
+     "max": 80,
+     "label": "twist",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Arm_L_Hand"
+   ]
+  },
+  {
+   "id": "Leg L:hip",
+   "module": "Leg L",
+   "kind": "h_hip",
+   "parent": "",
+   "side": "L",
+   "pivot": [
+    -0.3941,
+    2.7342,
+    -0.0127
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -40,
+     "max": 100,
+     "label": "swing back / forward",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "min": -10,
+     "max": 50,
+     "label": "spread out",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Leg_L_Thigh_Armour_1",
+    "Leg_L_Thigh_Armour_2"
+   ]
+  },
+  {
+   "id": "Leg L:knee",
+   "module": "Leg L",
+   "kind": "h_knee",
+   "parent": "Leg L:hip",
+   "side": "L",
+   "pivot": [
+    -0.5261,
+    2.0842,
+    0.0632
+   ],
+   "axes": [
+    {
+     "axis": [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     "min": -5,
+     "max": 130,
+     "label": "bend",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Leg_L_Shin_Armour_1",
+    "Leg_L_Shin_Armour_2",
+    "Leg_L_Shin_Armour_3",
+    "Leg_L_Shin_Armour_4",
+    "Leg_L_Shin_Armour_5",
+    "Leg_L_Shin_Armour_6",
+    "Leg_L_Shin_Armour_7",
+    "Leg_L_Shin_Frame_1",
+    "Leg_L_Shin_Frame_2"
+   ]
+  },
+  {
+   "id": "Leg L:ankle",
+   "module": "Leg L",
+   "kind": "h_ankle",
+   "parent": "Leg L:knee",
+   "side": "L",
+   "pivot": [
+    -0.8271,
+    0.6022,
+    0.236
+   ],
+   "axes": [
+    {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "min": -35,
+     "max": 35,
+     "label": "toe down / up",
+     "mirror": 1
+    },
+    {
+     "axis": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "min": -15,
+     "max": 15,
+     "label": "roll",
+     "mirror": 1
+    }
+   ],
+   "parts": [
+    "Leg_L_Foot_Frame_1",
+    "Leg_L_Foot_Frame_2"
+   ]
+  }
+ ],
+ "body": [
+  "Pelvis_Armour_1",
+  "Pelvis_Armour_2",
+  "Pelvis_Armour_3",
+  "Pelvis_Armour_4",
+  "Pelvis_Armour_5",
+  "Pelvis_Armour_6",
+  "Pelvis_Armour_7",
+  "Pelvis_Armour_8",
+  "Pelvis_Armour_9",
+  "Pelvis_Frame_1"
+ ]
+}

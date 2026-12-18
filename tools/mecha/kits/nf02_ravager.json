@@ -16,6 +16,32 @@
   "knee_z": -0.15,
   "ankle_z": -0.72
  },
- "corrections": [],
- "joints_note": "Phantom's heights; checked on the --joints module render (knee ball, foot, elbow, waist splits line up)"
+ "corrections": [
+  {
+   "merge": [
+    26,
+    4
+   ]
+  },
+  {
+   "merge": [
+    48,
+    5
+   ]
+  },
+  {
+   "merge": [
+    46,
+    47
+   ]
+  },
+  {
+   "merge": [
+    68,
+    69
+   ]
+  }
+ ],
+ "joints_note": "Phantom's heights; checked on the --joints module render (knee ball, foot, elbow, waist splits line up)",
+ "corrections_note": "4/5 were shoulder-pad tips labelled head (no head contact); 46+47 / 68+69: red heel armour had only 5-11 cm2 contact with the foot, now one heel piece"
 }

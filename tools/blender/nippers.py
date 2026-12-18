@@ -211,6 +211,51 @@ def tang_outline(side, hw=3.0, z_end=-72.0):
     return left + right[::-1]
 
 
+
+def section_prism(name, pts, a0, a1, mapper, material):
+    """Extrude a 2D section along a third axis. mapper(u, v, w) -> design (x, y, z)."""
+    bm = bmesh.new()
+    lo = [bm.verts.new(G(*mapper(u, v, a0))) for u, v in pts]
+    hi = [bm.verts.new(G(*mapper(u, v, a1))) for u, v in pts]
+    n = len(pts)
+    bm.faces.new(lo)
+    bm.faces.new(hi)
+    for i in range(n):
+        bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return new_obj(name, bm, material)
+
+
+def grind(o, side, v, role, steel):
+    """Machined cutting geometry on a plate's jaw: (1) the jaw thins toward the tip (a shallow wedge on the flat faces), (2) a ground
+    bevel runs along the inner cutting edge so the metal tapers to a thin edge. Double blade: both faces; single blade: one face
+    (the other stays flat for flush cuts); anvil: flat, only a small relief chamfer on the inner edge."""
+    xi = side * 0.03
+    z_end = TIPZ + 1.0
+    jobs = []                                              # (face sign, edge height, facet width, taper tip height or None)
+    if role == "anvil":
+        jobs = [(+1, H - 0.45, 1.3, None)]
+    elif v["blade"] == "double":
+        jobs = [(+1, 0.26, 3.6, 0.6), (-1, 0.26, 3.6, 0.6)]
+    else:
+        jobs = [(+1, 0.22, 3.9, 0.55)]
+    k = 0
+    for sy, ye, wid, ytip in jobs:
+        k += 1
+        # ground facet along the inner edge: remove the material above the sloped plane from (inner edge, ye) to (inner edge + wid, H)
+        xg = side * (0.03 + wid)
+        pts = [(xi, sy * ye), (xg, sy * H), (xg, sy * (H + 2.0)), (xi - side * 0.4, sy * (H + 2.0)), (xi - side * 0.4, sy * ye)]
+        c = section_prism(o.name + "_facet%d" % k, pts, 10.0, z_end, lambda u, w, z: (u, w, z), steel)
+        boolean(o, c, "DIFFERENCE")
+        bpy.data.objects.remove(c)
+        if ytip is not None:                               # thinning toward the tip
+            zs = 9.0
+            ytop = sy * (H + (ytip - H) * (z_end - zs) / (TIPZ - zs))
+            pts = [(zs, sy * H), (z_end, ytop), (z_end, sy * (H + 2.0)), (zs, sy * (H + 2.0))]
+            c = section_prism(o.name + "_taper%d" % k, pts, side * -0.3, side * 10.0, lambda u, w, x: (x, w, u), steel)
+            boolean(o, c, "DIFFERENCE")
+            bpy.data.objects.remove(c)
+
 def plate(name, side, role, v, steel, upper):
     """One steel half: jaw + tang + half-thickness shoulder disc. upper=True stacks the disc on +y."""
     jaw = prism(name + "_jaw", jaw_outline(v, side, role), -H, H, steel)
@@ -226,7 +271,8 @@ def plate(name, side, role, v, steel, upper):
     boolean(jaw, sh, "UNION")
     bpy.data.objects.remove(sh)
     jaw.name = name
-    bevel(jaw, 0.22, 2, 30)
+    grind(jaw, side, v, role, steel)
+    bevel(jaw, 0.22, 2, 36)
     return jaw
 
 
@@ -588,10 +634,10 @@ def setup_preview(sprue=True):
     nt.links.new(tc.outputs["Generated"], sep.inputs[0])
     nt.links.new(sep.outputs[2], ramp.inputs[0])
     el = ramp.color_ramp.elements
-    el[0].position, el[0].color = 0.0, (0.05, 0.055, 0.065, 1)
+    el[0].position, el[0].color = 0.0, (0.22, 0.23, 0.26, 1)
     el[1].position, el[1].color = 1.0, (0.95, 0.96, 1.0, 1)
     e2 = el.new(0.42)
-    e2.color = (0.32, 0.34, 0.38, 1)
+    e2.color = (0.5, 0.52, 0.56, 1)
     e3 = el.new(0.62)
     e3.color = (1.6, 1.6, 1.65, 1)
     e4 = el.new(0.72)
@@ -667,6 +713,12 @@ def previews(vname, halves, legs, outdir):
             if name == "front":
                 cam.rotation_euler = (0, 0, math.pi)
             render(os.path.join(outdir, "%s_%s_%s.png" % (vname, name, state)))
+    for st, o in (("open", 1.0), ("closed", 0.0)):
+        pose(halves, legs, o)
+        look(cam, Vector((0.75, -0.62, 0.62)), Vector((0, 0.16, 0.03)), None)
+        cam.data.lens = 90
+        render(os.path.join(outdir, "%s_jaws_%s.png" % (vname, st)))
+    cam.data.lens = 55
     # head close-up three-quarter, closed
     pose(halves, legs, 0.0)
     look(cam, Vector((1.2, -0.9, 0.9)), Vector((0, 0.35, 0.05)), None)

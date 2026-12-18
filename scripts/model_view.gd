@@ -69,11 +69,35 @@ static func build(rec: Dictionary) -> Node3D:
 		first = false
 	if bool(rec.get("stickers", false)) and id == "wolf":
 		_stickers(scene)
-	scene.position = -Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
-	root.set_meta("box", AABB(Vector3(-bb.size.x / 2.0, 0, -bb.size.z / 2.0), bb.size))
+	root.set_meta("rest_centre", Vector2(bb.get_center().x, bb.get_center().z))
+	root.set_meta("kit", id)
+	root.set_meta("pose", {})
+	set_pose(root, rec.get("pose", {}))
 	root.set_meta("topcoat", String(rec.get("topcoat", "")))
 	paint(root, rec.get("colors", {}))
 	return root
+
+
+## Put the model in a pose (see Articulation) and stand it on the floor: the footprint stays centred on the unposed model, the
+## lowest point of the posed parts touches the floor. Returns the clean pose that was applied.
+static func set_pose(model: Node3D, pose: Variant) -> Dictionary:
+	var id := String(model.get_meta("kit"))
+	var clean := Articulation.sanitize(id, pose)
+	var scene := model.get_node("Parts") as Node3D
+	Articulation.apply(scene, id, clean)
+	model.set_meta("pose", clean)
+	var bb := AABB()
+	var first := true
+	for n in scene.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var a: AABB = _to_root(mi, scene) * mi.get_aabb()
+		bb = a if first else bb.merge(a)
+		first = false
+	var c: Vector2 = model.get_meta("rest_centre")
+	scene.position = -Vector3(c.x, bb.position.y, c.y)
+	var half := Vector3(maxf(bb.size.x / 2.0, absf(bb.get_center().x - c.x) + bb.size.x / 2.0), 0, maxf(bb.size.z / 2.0, absf(bb.get_center().z - c.y) + bb.size.z / 2.0))
+	model.set_meta("box", AABB(Vector3(-half.x, 0, -half.z), Vector3(half.x * 2.0, bb.size.y, half.z * 2.0)))
+	return clean
 
 
 static func _to_root(n: Node3D, stop: Node) -> Transform3D:

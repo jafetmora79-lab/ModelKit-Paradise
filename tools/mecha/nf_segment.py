@@ -11,7 +11,8 @@ Method (see docs/NEURAL_FRAME.md):
  4. panels (on the ~20k proxy): connected same-colour regions inside a module; slivers and specks merged into the
     neighbour with the longest shared border; oversized panels split by the cheapest plane (cuts prefer creases,
     concave grooves, normal-map panel lines and colour changes); piece count forced into kit.json "target"
- 5. majority smoothing of borders, one connected region per label, kit.json "corrections" (merge/split/rename by number)
+ 5. majority smoothing of borders, one connected region per label, kit.json "corrections" (merge/split/rename by number;
+    set_module moves finished pieces to another module, e.g. torso-mounted shoulder pads)
  6. transfer to the full-density mesh: each face picks among the labels around its proxy face the one whose module,
     split half-spaces and colour fit it, then majority smoothing and connectivity on the full mesh
 Writes labels_full.npy (one int per source triangle, glTF order), labels_proxy.npy, parts.json, parts.md, skeleton.json.
@@ -600,6 +601,9 @@ for k in range(len(CC)):
         cls_names[k] = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "magenta", "red"][int((hue + 20) // 45) % 9]
 # frame = dark AND unsaturated classes; every other colour is armour paint (any palette, not only Phantom's cream/tan)
 cls_armour = [not (lum[k] < 0.42 and (max(CC[k]) - min(CC[k])) / max(max(CC[k]), 1e-6) <= 0.25) for k in range(len(CC))]
+for c in cfg.get("corrections", []):                  # {"set_module": [n, ...], "to": "chest"}: final sheet numbers keep their place
+    if "set_module" in c:
+        for n_ in c["set_module"]: pmod[n_ - 1] = MI[c["to"]]
 parts = []
 for r in range(NL):
     f = labf == r

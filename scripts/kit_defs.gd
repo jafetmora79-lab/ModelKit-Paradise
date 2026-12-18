@@ -2,7 +2,7 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion"]
+const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity"]
 ## Prehistoric Assault Series: [title, designation, price, followers needed, blurb]
 const DINOS := {
 	"rex": ["Rex Havoc", "PX-01", 900, 150, "mechanical tyrannosaurus with a cockpit and segmented tail"],
@@ -16,6 +16,7 @@ const MECHAS := {
 	"phantom": ["Phantom", "NF-01", 1200, 300, "black and tan humanoid frame with T-pin armour and posable joints"],
 	"ravager": ["Ravager", "NF-02", 1300, 330, "red and white assault frame with heavy shoulder and shin armour"],
 	"bastion": ["Bastion", "NF-03", 1400, 360, "yellow and grey heavy frame with layered leg armour"],
+	"velocity": ["Velocity", "NF-04", 1500, 390, "blue and white high-speed frame with swept shoulder fins"],
 }
 static var selected := ""
 
@@ -29,7 +30,7 @@ static func pipeline_data(id: String) -> Dictionary:
 			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT, "ironjaw": IronjawKitData.JSON_TEXT, "rex": RexKitData.JSON_TEXT,
 			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT,
 			"phantom": PhantomKitData.JSON_TEXT, "ravager": RavagerKitData.JSON_TEXT,
-			"bastion": BastionKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+			"bastion": BastionKitData.JSON_TEXT, "velocity": VelocityKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 		PartMerge.apply(id, _pdata[id])
 		VerifiedGraph.apply(id, _pdata[id])
 	return _pdata[id]
@@ -101,6 +102,10 @@ static func ravager_module(n: String) -> String:
 
 static func bastion_module(n: String) -> String:
 	return _pipeline_module("bastion", n)
+
+
+static func velocity_module(n: String) -> String:
+	return _pipeline_module("velocity", n)
 
 
 static func _pipeline_module(id: String, n: String) -> String:

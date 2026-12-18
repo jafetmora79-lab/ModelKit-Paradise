@@ -1,0 +1,63 @@
+{
+ "name": "NF-04 Velocity",
+ "source": "source/meshy/nf04_velocity.glb",
+ "target": [
+  58,
+  70
+ ],
+ "params": {},
+ "joints": {
+  "neck_z": 0.725,
+  "waist_z": 0.37,
+  "shoulder_z": 0.58,
+  "elbow_z": 0.4,
+  "wrist_z": 0.11,
+  "hip_z": 0.1,
+  "knee_z": -0.15,
+  "ankle_z": -0.72,
+  "head_halfwidth": 0.15
+ },
+ "corrections": [
+  {
+   "merge": [
+    35,
+    33
+   ]
+  },
+  {
+   "merge": [
+    7,
+    24
+   ]
+  },
+  {
+   "merge": [
+    8,
+    49
+   ]
+  },
+  {
+   "merge": [
+    40,
+    39
+   ]
+  },
+  {
+   "merge": [
+    63,
+    62
+   ]
+  },
+  {
+   "set_module": [
+    23,
+    24,
+    44,
+    45
+   ],
+   "to": "chest"
+  }
+ ],
+ "joints_note": "Phantom's heights, checked on the --joints module render; above the neck only |x| < 0.15 is head (the head stays inside 0.10, the shoulder fins start at 0.195)",
+ "corrections_note": "merge numbers are the uncorrected sheet: 33 = small knee block labelled thigh touching only the shin; 24 / 49 = shoulder-pad frame blocks welded to the chest frame (the pad clusters touch the torso by only 32-35 cm2, too thin for a socket); 39 / 62 = lower shin plates merged into their frame blocks (the left one had no room for any connector). set_module numbers are the final sheet: the remaining pad pieces are torso-mounted, the arm swings below them"
+}

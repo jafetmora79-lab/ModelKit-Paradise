@@ -249,14 +249,15 @@ def twin_of(n):
     return k if np.linalg.norm(np.array(INFO[k]["centroid"]) - c) < 0.03 else None
 
 PATCH = {n: patch_frame(n, cfaces(n, parent[n])) for n in parent if len(cfaces(n, parent[n]))}
+# fallback parents for T-pin joints: every other contact of >= 5 cm2 inside the same module, patched before any Boolean (face indices go stale)
+ALT = {}
+for n in parent:
+    if ptype[n] != "tpin": continue
+    for m in INFO[n]["neighbours"]:
+        if m != parent[n] and mod_of(m) == mod_of(n) and carea(n, m) >= 5e-4 and len(cfaces(n, m)): ALT[(n, m)] = patch_frame(n, cfaces(n, m))
 joints = []; done = {}
-order_ = sorted(parent, key=lambda n: (ptype[n] != "axle", mod_of(n)[1] == "L", n))   # axles first (their roots need room before any socket), right side first, the left mirrors it
-for n in order_:
-    par = parent[n]; shape0 = ptype[n]
-    j = dict(child=names[n], parent=names[par], kind=shape0, joint=JOINT.get(mod_of(n)[0]) if shape0 == "axle" else None,
-             contact_area=float(carea(n, par)), peg=None); joints.append(j)
-    if n not in PATCH: log("no contact faces", names[n], "->", names[par]); continue
-    ct, pt = TR[n], TR[par]; pa = PATCH[n]
+def attempt(n, par, shape0, j, pa):
+    ct, pt = TR[n], TR[par]
     c, cand, clr = pa["c"], pa["cand"], pa["clr"]
     want = min(0.016 if shape0 == "tpin" else 0.022, max(0.006, float(clr.max()) * 0.5))
     tw = twin_of(n)
@@ -298,13 +299,36 @@ for n in order_:
             if len(pegs) == 1 or not connect(n, par, pegs[:1], nn, spin, sh, r, dep, anc): continue
             pegs = pegs[:1]
         best = cand_; break
-    if not best: log("NO PEG", names[n], "->", names[par], "contact %.1f cm2, %d candidates" % (carea(n, par) * 1e4, len(found))); continue
+    if not best: log("NO PEG", names[n], "->", names[par], "contact %.1f cm2, %d candidates" % (carea(n, par) * 1e4, len(found))); return False
     _, q, nn, spin, sh, (r, dep, anc) = best
     TR[par] = bvh(P[par]); TR[n] = bvh(P[n])
     j["peg"] = dict(point=list(q), axis=list(nn), radius=r, depth=dep, anchor=anc, shape=sh, spin=spin,
                     marker_radius=r * DIAG[sh], count=len(pegs), second=[list(x) for x in pegs[1:]])
     done[n] = j["peg"]
     log("%-5s %-24s -> %-24s r %.4f depth %.4f x%d" % (sh, names[n], names[par], r, dep, len(pegs)))
+    return True
+
+order_ = sorted(parent, key=lambda n: (ptype[n] != "axle", mod_of(n)[1] == "L", n))   # axles first (their roots need room before any socket), right side first, the left mirrors it
+for n in order_:
+    par = parent[n]; shape0 = ptype[n]
+    j = dict(child=names[n], parent=names[par], kind=shape0, joint=JOINT.get(mod_of(n)[0]) if shape0 == "axle" else None,
+             contact_area=float(carea(n, par)), peg=None); joints.append(j)
+    if n not in PATCH: log("no contact faces", names[n], "->", names[par]); continue
+    attempt(n, par, shape0, j, PATCH[n])
+ID = {v: k for k, v in names.items()}
+def subtree(n):
+    out = {n}; grow_ = True
+    while grow_:
+        grow_ = False
+        for k, v in parent.items():
+            if v in out and k not in out: out.add(k); grow_ = True
+    return out
+for j in [j for j in joints if not j["peg"] and j["kind"] == "tpin"]:   # thin or cramped contact: re-hang the piece on its next-best contact
+    n = ID[j["child"]]; below = subtree(n)
+    for m in sorted([m for (a, m) in ALT if a == n and m not in below], key=lambda m: -carea(n, m)):
+        log("  retry", names[n], "->", names[m], "contact %.1f cm2" % (carea(n, m) * 1e4))
+        if attempt(n, m, "tpin", j, ALT[(n, m)]):
+            parent[n] = m; j.update(parent=names[m], contact_area=float(carea(n, m)), refit=True); break
 
 # ------------------------------------------------------------------ original normals back onto the original faces
 bpy.ops.import_scene.gltf(filepath=GLB)

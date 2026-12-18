@@ -992,3 +992,25 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
   (albedo-only kit material). Images `docs/neural_frame/nf03_*` (bench, poses, ingame_vs_original, assembled_vs_original, connect report).
 - Tests: smoke bastion/ravager/phantom/wolf/rhino PASS, articulation_test bastion PASS. NOT run: play_test; Windows zip not rebuilt.
 - Next: NF-04 Velocity (blue/white; the colour rule should class blue as armour), then NF-05 Eclipse.
+
+### NEURAL FRAME update (session 2) - NF-04 Velocity installed (owner: "do Velocity completely", no stop at checkpoint a)
+- Kit file `tools/mecha/kits/nf04_velocity.json`: Phantom's joint heights (checked on the --joints render); `head_halfwidth` 0.15
+  (the head stays inside |x| 0.10, the swept shoulder fins start at 0.195 and were labelled head).
+- New `nf_segment.py` correction `{"set_module": [n...], "to": "chest"}` (final sheet numbers): Velocity's shoulder-pad clusters touch
+  only the torso, never the arm, so they are torso-mounted and the arm swings below them. Other corrections (uncorrected sheet
+  numbers): knee block 33 -> shin; pad frame blocks 24/49 welded to the chest frame and lower shin plates 39/62 merged into their
+  frame blocks, because their contacts were too thin for any socket (first connect run: 3 joints without a connector).
+- Result 64 pieces (head 2, chest 14, pelvis 10, per side: upper arm 1, forearm 2, hand 1, thigh 4, shin 5, foot 6); colours dark
+  grey 22 frame, blue 19 / cream 17 / light grey 6 armour. Each upper arm carries one tiny separate source shell (2-2.6 cm2) in the same part.
+- Cut: 64 manifold pieces, overlap 4.5%; assembled vs original 0.00% > 32/255 in all views.
+- Connectors: 63 joints, all connected: 37 T-pin (3 double), 14 axles, 12 round pegs (thin panels). Axle radii R/L mm: neck 6.0,
+  waist 6.1, shoulder 9.4/9.4, elbow 8.7/4.5, wrist 6.0/6.0, hip 8.1/8.1, knee 8.6/8.6, ankle 7.6/7.6. Neck and waist are small.
+- `nf_connect.py`: a T-pin joint with no room now retries the child's other same-module contacts (did not help Velocity, kept).
+- Game: `velocity` (NF-04, 1500 / 390 followers) in KitDefs; 64 parts, 66 markers, 555k triangles, GLBs 22 MB each.
+- In game vs original (bench_shot, same camera; new metric over the union of both silhouettes): silhouette xor 1.95% front /
+  1.90% 3-4 / 1.39% back, shading mean 10.6 / 10.6 / 4.2 of 255. Bastion on the same metric: 3.08 / 2.94 / 0.62%.
+- Tests: smoke velocity/phantom/wolf/rhino PASS, articulation_test velocity PASS.
+- KNOWN ISSUE (old, all mechas): `tests/connector_test.gd` FAILS on phantom, bastion and velocity: "pin tip not inside the socket"
+  (the test wants depth >= marker radius; T-pin markers use the corner radius r*sqrt2) and "marker did not follow its part"
+  (1 mm tolerance). Not investigated; the mecha kits were never run through it before.
+- Windows zip NOT rebuilt with Velocity. Next: NF-05 Eclipse (purple/white).

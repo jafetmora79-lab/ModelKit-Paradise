@@ -51,6 +51,8 @@ Params: `min_frac` (min piece area / average, 0.30), `max_frac` (2.1), `sliver` 
    EXACT -> EXACT self -> MANIFOLD fallbacks; a connector is all-or-nothing on both parts. Out: `parts.blend`, `parts.glb`,
    `report.json` (dino format: modules, joints[peg: point, axis, radius, depth, shape, spin, count, second], parts, checks).
    `nf_closeup.py <conn_dir> <glb> <out.png> <child>...` renders a child's pins and its parent's sockets.
+   A T-pin joint that finds no room is retried on the child's other contacts (>= 5 cm2, same module, outside its own subtree),
+   biggest first. If that fails too, fix it at segmentation (merge the piece, see the kit .json corrections).
 8. `tools/mecha/nf_order.py work/mecha/<kit>/conn` - assembly order (runs tools/dino/order.py: take apart one connector at a time).
 9. `python -I tools/mecha/nf_export.py work/mecha/<kit>/conn <glb> <id>` (system python with PIL) - game files: `assets/kits/<id>/`
    (blockout + flat GLBs with 8x8 stub image, albedo PNG), `scripts/<id>_kitdata.gd` (runners A-F by module, numbers in build

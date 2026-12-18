@@ -73,16 +73,27 @@ func setup(w: Workbench) -> void:
 func _warm_up() -> void:
 	if wb == null or wb.rig == null or wb.rig.camera == null:
 		return
+	# the real part meshes, not a box: the shader variant depends on the vertex format (tangents, UV2), so a box leaves the
+	# real first use uncompiled
+	var meshes: Array = []
+	for k in wb.kit.parts:
+		var m: Mesh = (wb.kit.parts[k] as MeshInstance3D).mesh
+		if m != null:
+			meshes.append(m)
+			if meshes.size() >= 2:
+				break
 	var holder := Node3D.new()
 	wb.rig.camera.add_child(holder)
 	holder.position = Vector3(0, 0, -0.6)
 	for style in ["sel", "red", "yellow", "ready"]:
-		var mi := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3.ONE * 0.002
-		mi.mesh = box
-		mi.material_override = _outline_mat(style)
-		holder.add_child(mi)
+		for m in meshes:
+			var mi := MeshInstance3D.new()
+			mi.mesh = m
+			var sz := (m as Mesh).get_aabb().get_longest_axis_size()
+			mi.scale = Vector3.ONE * (0.002 / maxf(sz, 0.001))
+			mi.material_override = _outline_mat(style)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(mi)
 	for i in 4:
 		await get_tree().process_frame
 	holder.queue_free()

@@ -19,3 +19,10 @@ anti_aliasing/quality/msaa_3d=2
 [audio]
 
 general/default_playback_type.web=0
+
+[importer_defaults]
+
+scene={
+"meshes/create_shadow_meshes": false,
+"meshes/generate_lods": false
+}

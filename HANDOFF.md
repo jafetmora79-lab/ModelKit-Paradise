@@ -721,3 +721,10 @@ Teleporting could still fling loose items in 4 of 40 forced trials; a normal dro
 - **Score and report**: per-gate scores averaged (perfect 100, good 88/95 sanded, corrected rough 94, stress 74, damage 42, -6 per dull patch), S 95+, A 85+, B 70+, C 50+, D below; no penalty for time or for not painting. The completion panel shows rating, gate counts, residue, stress/damage, over-sanding and the (existing) build time. The rating is stored on the collection record (`m["q"]`), recalculated on every trim/sand, and shown in MyCollection (card and detail), the paint station, commissions' best-model line, and gives Modelgram a modest reward factor (0.9x to 1.1x). `Workbench.quality` is saved in the build file (`"q"`); older saves have none and count as neutral.
 - **Tests**: `tests/cutting_test.gd -- wolf|rex` (rules, five results, rotation independence, nubs, trim/sand, multi-gate parts, save/reload), `tests/bin_test.gd`.
 - **Not done / limits**: no illustrated manual page (the guide is a text card in the Settings app and a one-time coach hint); the nippers are not a separate close-up camera (the existing cut view is used); whether the cabinet display and photo copies show the residue was NOT checked (only the bench parts were); no needle-file/sanding-sheet consumption (sanding is free); separate stress-mark and dent decals are small discs, not real decals (Compatibility renderer); the quality score is not used by commissions' requirements yet.
+
+
+## Size and drag-lag pass
+- project.godot [importer_defaults] scene: generate_lods=false, create_shadow_meshes=false (the kit GLBs carried unused LOD/shadow copies): pack 260 MB -> 183 MB, visible geometry unchanged.
+- Workbench.slide_move: when the sampled path is clear (cheap overlap tests) the swept cast (2.7-4.7 ms per call with real motion, run twice per frame in pair view) is skipped.
+- Focus outline warm-up uses real part meshes. Enter-pair first-use spike measured 92 -> 78 ms (Wolf, windowed): NOT solved; likely first-use cost of the pair view that still needs a trace.
+- Not verified on a real mouse by hand. Smoke wolf+rhino pass.

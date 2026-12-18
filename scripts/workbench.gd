@@ -435,6 +435,19 @@ func slide_move(o: PhysObj, delta: Vector3) -> void:
 			delta -= n * minf(delta.dot(n), 0.0)
 		o.global_position += delta
 		return
+	# fast path: overlap tests are ~100x cheaper than a swept cast. When the whole path (sampled every 0.25 units, which is
+	# narrower than any piece) is clear, the sweep cannot hit anything, so skip it (this was most of the drag lag)
+	var steps := maxi(1, ceili(delta.length() / 0.25))
+	var open := true
+	for i in range(steps, 0, -1):
+		var probe := lifted
+		probe.origin += delta * (float(i) / float(steps))
+		if not _clear(o, probe):
+			open = false
+			break
+	if open:
+		o.global_position += delta
+		return
 	var rem := delta
 	for it in 2:
 		var xf := o.global_transform

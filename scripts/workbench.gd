@@ -52,8 +52,8 @@ var _ask: Control
 var _display_btn: Button
 var _ghost_btn: Button
 var _nippers: Nippers
-const BIN_AT := Vector3(40.0, 0.07, -6.0)         # the chute above the waste bin: the open left end of the desk as the player sees it (the drawer pod is at the other end)
-const BIN_STAND := Vector3(40.0, 0.0, -6.0)       # the bin itself stands on the floor under the chute, beside the leg
+const BIN_AT := Vector3(40.0, 0.07, -22.0)         # the chute above the waste bin: the open left end of the desk as the player sees it (the drawer pod is at the other end)
+const BIN_STAND := Vector3(40.0, 0.0, -28.0)       # the bin itself stands on the floor under the chute, beside the leg
 const BIN_R := 4.0
 
 var focus_build: FocusBuild
@@ -579,7 +579,7 @@ func _obstruction() -> PhysObj:
 func _make_bin() -> void:
 	waste_bin = WasteBin.new()
 	main.add_child(waste_bin)
-	waste_bin.build(BIN_AT, HobbyRoom.FLOOR / KIT_SCALE, BIN_STAND.x)
+	waste_bin.build(Vector3(BIN_AT.x, BIN_AT.y, BIN_STAND.z), HobbyRoom.FLOOR / KIT_SCALE, BIN_STAND.x)
 
 
 ## The bin's lid follows what the player carries: open while something throwable is near the chute, closed otherwise.

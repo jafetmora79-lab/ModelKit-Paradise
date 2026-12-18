@@ -199,6 +199,39 @@ func _run() -> void:
 	var photo: StationPhoto = hub.station
 	check(col.model(uid)["loc"] == "photo" and models_in_cabinet() == 0 and is_instance_valid(photo._model), "model moved to the light tent")
 	check(absf(photo._model.scale.x - Workbench.KIT_SCALE) < 0.001, "true size in the tent")
+	# ---- the photo set: three lights, tent, places, platforms, props, pose, honest score
+	check(photo._spots.size() == 3 and photo.lights.size() == 3, "three lights aim at the model")
+	check((photo._spots[0] as Node3D).visible and (photo._spots[0] as SpotLight3D).light_energy > 0.5, "the key light is on")
+	photo.lights[0]["on"] = false
+	photo._apply_lights()
+	check(not (photo._spots[0] as Node3D).visible, "a light can be switched off")
+	photo.lights[0]["on"] = true
+	photo._apply_lights()
+	var y0 := photo._model.position.y
+	photo.platform = "Round plinth"
+	photo._build_platform()
+	check(float(photo._plat.get("height", 0.0)) > 1.0 and photo._model.position.y > y0 + 1.0, "a platform lifts the model")
+	photo.platform = "None"
+	photo._build_platform()
+	check(absf(photo._model.position.y - y0) < 0.01, "no platform: back on the floor")
+	photo.props = {"Crates": "Left", "Cones": "Back right"}
+	photo._rebuild_set()
+	check(photo._set.find_child("Prop_Crates", true, false) != null and photo._set.find_child("Prop_Cones", true, false) != null, "props stand around the model")
+	photo.props = {}
+	var hangar := StationPhoto.BACKDROPS.size() - 2
+	check(photo.set_backdrop(hangar) and photo._env_on and not photo._env_hidden.is_empty(), "the Industrial Hangar replaces the room")
+	check(photo._set.find_children("*", "MeshInstance3D", true, false).size() > 10, "the hangar is built")
+	check(photo.set_backdrop(0) and photo._env_hidden.is_empty() and not photo._env_on, "paper backdrop brings the room back")
+	var need: int = StationPhoto.BACKDROPS[hangar + 1]["need"]
+	check(need == 100 and (hub.eco.followers >= 100 or not photo.set_backdrop(hangar + 1)), "Desert Frontier needs 100 followers")
+	var pe := PoseEditor.new(hub, uid, func(): return photo._model.get_child(0))
+	pe.set_pose(Articulation.preset(String(col.model(uid)["kit"]), "Combat"))
+	check(not (col.model(uid).get("pose", {}) as Dictionary).is_empty() and not ((photo._model.get_child(0) as Node3D).get_meta("pose") as Dictionary).is_empty(), "a pose is saved on the model and shown")
+	check(not (ModelView.build(col.model(uid)).get_meta("pose") as Dictionary).is_empty(), "the pose survives a rebuild (cabinet, thumbnails)")
+	var pscore := photo.score(photo.frame_rect())
+	check(not (pscore["rows"] as Array).any(func(r): return r[0] == "Build") and int(pscore["total"]) <= 100 and (pscore["rows"] as Array).any(func(r): return r[0] == "Pose" and r[1] == 15), "photo score has no craftsmanship row and rewards a pose")
+	check(col.social.has("photo_cfg"), "studio settings are saved")
+	pe.set_pose({})
 	await photo.take()
 	check(photo.shot != null, "photograph taken")
 	var money_posts: int = main.economy.posts.size()

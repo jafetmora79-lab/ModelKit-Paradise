@@ -10,6 +10,7 @@ const Z_TO := -25.0
 const X_FRONT := 265.0           # front edge of the boards (the room side)
 const DEPTH := 70.0
 const GAP := 1.2
+const MAX_UPRIGHT := 31.4      # tallest box that can stand normally on the roomiest board
 
 var selected := ""
 var hovered := -1
@@ -71,7 +72,14 @@ func contents() -> Array:
 ## Box dimensions in cm as it lies: {along the shelf, into it, high}.
 static func footprint(id: String, end_on: bool) -> Vector3:
 	var o := BoxArt.outer(id) * Workbench.KIT_SCALE
+	if lying(id):
+		return Vector3(o.y, o.x, o.z) if end_on else Vector3(o.x, o.y, o.z)
 	return Vector3(o.z, o.x, o.y) if end_on else Vector3(o.x, o.z, o.y)
+
+
+## A box taller than the boards allow stands on its back (art facing up): its height becomes the short side.
+static func lying(id: String) -> bool:
+	return BoxArt.outer(id).y * Workbench.KIT_SCALE > MAX_UPRIGHT
 
 
 ## Pack boxes onto the boards: side by side where the width allows, stacked (at most two, never on a smaller one)
@@ -144,7 +152,12 @@ func stock_shelves() -> void:
 		node.scale = Vector3.ONE * Workbench.KIT_SCALE
 		node.rotation.y = PI if end_on else PI / 2.0
 		_root.add_child(node)
-		node.add_child(BoxArt.build(hub, item["kit"]))
+		var art := BoxArt.build(hub, item["kit"])
+		node.add_child(art)
+		if lying(item["kit"]):
+			art.position = Vector3(0, -BoxArt.outer(item["kit"]).y / 2.0, 0)
+			node.position.y += f.z / 2.0
+			node.basis = Basis(Vector3.UP, node.rotation.y) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3.ONE * Workbench.KIT_SCALE)
 		_boxes.append({"kit": item["kit"], "project": item["project"], "node": node, "home": at.x,
 			"box": AABB(at - Vector3(f.y / 2.0, 0, f.x / 2.0), Vector3(f.y, f.z, f.x))})
 

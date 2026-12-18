@@ -4,18 +4,18 @@ extends RefCounted
 
 ## BoxScene's inner box per kit, bench units (x long side, y height, z short side). stations_test checks these.
 const SIZES := {
-	"wolf": Vector3(17.6, 6.39, 12.1), "rhino": Vector3(28.8, 7.02, 19.8), "lion": Vector3(27.2, 7.2, 18.7),
-	"scorpion": Vector3(33.6, 5.0, 23.1), "cheetah": Vector3(22.4, 6.07, 15.4), "hyena": Vector3(25.6, 6.68, 17.6),
-	"panther": Vector3(24.0, 5.14, 16.5), "bull": Vector3(25.6, 6.51, 17.6), "lobster": Vector3(19.2, 6.56, 13.2),
-	"ironjaw": Vector3(28.8, 5.42, 19.8), "rex": Vector3(30.4, 5.0, 20.9), "ironcrest": Vector3(30.4, 7.05, 20.9),
-	"riftspine": Vector3(24.0, 5.75, 16.5), "shatterback": Vector3(25.6, 7.28, 17.6), "hellhorn": Vector3(27.2, 6.65, 18.7),
+	"wolf": Vector3(17.80, 6.39, 12.40), "rhino": Vector3(17.80, 13.10, 12.40), "lion": Vector3(17.80, 11.95, 12.40),
+	"scorpion": Vector3(17.80, 16.74, 12.40), "cheetah": Vector3(17.80, 9.06, 12.40), "hyena": Vector3(17.80, 12.47, 12.40),
+	"panther": Vector3(17.80, 9.84, 12.40), "bull": Vector3(17.80, 10.62, 12.40), "lobster": Vector3(17.80, 7.38, 12.40),
+	"ironjaw": Vector3(17.80, 12.53, 12.40), "rex": Vector3(17.80, 11.13, 12.40), "ironcrest": Vector3(17.80, 19.59, 12.40),
+	"riftspine": Vector3(17.80, 9.60, 12.40), "shatterback": Vector3(17.80, 13.48, 12.40), "hellhorn": Vector3(17.80, 11.69, 12.40),
 }
 
 static var _art := {}
 
 
 static func inner(id: String) -> Vector3:
-	return SIZES.get(id, Vector3(24.0, 6.0, 16.5))
+	return SIZES.get(id, Vector3(17.8, 9.0, 12.4))
 
 
 ## Outside of the closed box (cover on), bench units.

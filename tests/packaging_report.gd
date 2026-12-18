@@ -14,6 +14,7 @@ func _run() -> void:
 			await process_frame
 			t += 1
 		var b = main.wf.box
+		print("SIZE %s Vector3(%.3f, %.3f, %.3f)" % [id, b.box_w, b.box_h, b.box_d])
 		var bags := []
 		for i in b.bags_def.size():
 			bags.append("%.0fx%.0f" % [b._bag_w[i] * 2.25, b._bag_half[i] * 2.0 * 2.25])

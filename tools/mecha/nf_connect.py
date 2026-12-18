@@ -250,7 +250,7 @@ def twin_of(n):
 
 PATCH = {n: patch_frame(n, cfaces(n, parent[n])) for n in parent if len(cfaces(n, parent[n]))}
 joints = []; done = {}
-order_ = sorted(parent, key=lambda n: (mod_of(n)[1] == "L", n))   # right side first, the left mirrors it
+order_ = sorted(parent, key=lambda n: (ptype[n] != "axle", mod_of(n)[1] == "L", n))   # axles first (their roots need room before any socket), right side first, the left mirrors it
 for n in order_:
     par = parent[n]; shape0 = ptype[n]
     j = dict(child=names[n], parent=names[par], kind=shape0, joint=JOINT.get(mod_of(n)[0]) if shape0 == "axle" else None,
@@ -259,12 +259,13 @@ for n in order_:
     ct, pt = TR[n], TR[par]; pa = PATCH[n]
     c, cand, clr = pa["c"], pa["cand"], pa["clr"]
     want = min(0.016 if shape0 == "tpin" else 0.022, max(0.006, float(clr.max()) * 0.5))
-    ranked = np.argsort(-(np.minimum(clr, want * 1.6) - 0.3 * np.linalg.norm(cand - c, axis=1)))[:14]
-    tries = []
     tw = twin_of(n)
+    if shape0 == "axle" and tw in done: want = min(want, done[tw]["radius"])   # left axle no bigger than its right twin
+    ranked = np.argsort(-(np.minimum(clr, want * 1.6) - 0.3 * np.linalg.norm(cand - c, axis=1)))[:(60 if shape0 == "axle" else 14)]   # axles carry the pose: search harder
+    tries = []
     if tw is not None and tw in done:
         g = done[tw]; q0 = Vector(g["point"]) * 1; q0.x = -q0.x
-        h = ct.find_nearest(q0, 0.008)
+        h = ct.find_nearest(q0, 0.02 if shape0 == "axle" else 0.008)
         if h[0] is not None: tries.append((Vector(h[0]), Vector((-g["axis"][0], g["axis"][1], g["axis"][2])), math.pi - g["spin"], g["shape"], g["radius"]))
     for i in ranked:
         q = Vector(cand[i]); nn = local_axis(pa, cand[i], want * 1.5)

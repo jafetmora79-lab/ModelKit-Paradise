@@ -909,9 +909,10 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
 - Owner asked for T-shaped pins for armour ("those are for armor and stuff like that") and axles at posing joints.
 - New: `tools/mecha/nf_connect.py` (tree + connectors), `nf_order.py`, `nf_export.py`, `nf_closeup.py`; `docs/NEURAL_FRAME.md` stages 7-10.
 - Phantom (`phantom`, NF-01, `KitDefs.MECHAS`, collection "NEURAL FRAME SERIES", 1200 / 300 followers): 69 parts, 68 joints, ALL
-  with a connector: 48 T-pin joints (5 of them two T-pins), 13 axles (waist, neck, shoulders, elbows, wrists, hips, knees, ankles;
-  LEFT SHOULDER fell back to a 5.5 mm key and the left wrist axle is 4.6 mm vs 9.2 mm right: the left contact
-  patches are not exact mirrors, so the mirrored connector did not fit - fix next), 7 round pegs/keys where a T did not fit. Every part still one manifold solid.
+  with a connector: 48 T-pin joints (5 of them two T-pins), 14 axles (waist, neck, shoulders, elbows, wrists, hips, knees, ankles),
+  6 round pegs/keys where a T did not fit. Every part still one manifold solid. Left/right axles match except the elbow (6.0 vs 5.1 mm).
+  Shoulder fix (owner-approved): axles are cut before any T-pin socket (an armour socket had taken the shoulder axle's room), axles
+  search 60 spots and the mirrored point within 2 cm, and a left axle is never larger than its right twin. `nf01_shoulder_axles.png`.
   Runners A-F = Chassis, Leg R, Leg L, Arm R, Arm L, Head. 717k triangles (full density, nothing decimated); GLBs 28 MB each.
 - Game code: verified_graph "tpin" -> "T-pin"; Articulation humanoid kinds (waist, h_neck, h_shoulder, h_elbow, wrist, h_hip,
   h_knee, h_ankle) with Showcase/Combat/Resting presets; box/manual say HUMANOID MECHA / NEURAL FRAME SERIES for MECHAS kits;
@@ -924,7 +925,7 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
   `nf01_ingame_vs_original.png` (same camera: silhouette differs 0.03%; shading differs mean 10/255 because the game kit material is
   albedo-only, the Meshy original also has normal + metal/rough maps).
 - Known issues: tools/dino/order.py reports many "blocked" joints (1-300 cm3) because cut walls are curved and pieces overlap 0.6 mm
-  by design - the order exists but is not a proof of physical take-apart. A-pose arms: "swing forward" also looks sideways from the
+  by design - the order exists but is not a proof of physical take-apart. Socket mouths on curved cut walls are irregular (hidden when assembled). A-pose arms: "swing forward" also looks sideways from the
   front. Box size uses the default (BoxArt.SIZES has no phantom entry). `tests/lab.gd` needs a kit on the bench (a fresh user dir
   shows the box first), so the in-game check used `tests/bench_shot.gd` instead. CLAUDE.md rule 2 (web) is not met by these big
   kits - owner chose Windows zip; CLAUDE.md not edited.

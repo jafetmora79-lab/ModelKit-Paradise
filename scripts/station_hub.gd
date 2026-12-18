@@ -207,8 +207,14 @@ func send_home(uid: String) -> void:
 	var m := col.model(uid)
 	if m.is_empty():
 		return
-	if String(m["slot"]) != "" and col.move(uid, "cabinet"):
-		return
+	if String(m["slot"]) != "":
+		var probe := ModelView.build(m)                     # a pose can make the model too wide for its compartment
+		var fits := StationCabinet.fits(ModelView.size_at(probe, float(m.get("yaw", 0.0))))
+		probe.free()
+		if fits and col.move(uid, "cabinet"):
+			return
+		if not fits:
+			say("This pose is too big for its compartment: the model went to storage. Reset the pose to display it again")
 	col.move(uid, "storage")
 
 

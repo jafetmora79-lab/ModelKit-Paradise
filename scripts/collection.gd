@@ -312,7 +312,7 @@ func upload(photo_id: String, eco: Economy, caption := "", tags := "") -> bool:
 			eco.add_post({"kit": title, "caption": caption if caption.strip_edges() != "" else "My %s!" % (label(m) if not m.is_empty() else title),
 				"tags": tags, "gt": clock, "reward": reward, "first": earlier == 0 and not repeat, "stars": p["stars"],
 				"score": p["score"], "breakdown": p["breakdown"], "backdrop": p["backdrop"], "angle": p["angle"],
-				"thumb": p["thumb"], "painted": p["painted"],
+				"thumb": p["thumb"], "painted": p["painted"], "env": p.get("env", ""), "platform": p.get("platform", "None"), "posed": bool(p.get("pose", false)),
 				"reactions": Community.react({"kit": kit, "painted": p["painted"], "sanded": m.get("sanded", false), "stars": p["stars"],
 					"first": first, "repeat": repeat}, social.get("following", []))})
 			p["posted"] = true

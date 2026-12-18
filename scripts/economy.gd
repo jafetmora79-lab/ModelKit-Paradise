@@ -39,6 +39,7 @@ func add_post(info: Dictionary) -> Dictionary:
 		"id": Time.get_ticks_usec(), "t": Time.get_unix_time_from_system(),
 		"kit": info.get("kit", ""), "caption": info.get("caption", ""), "stars": stars, "score": info.get("score", 0),
 		"breakdown": info.get("breakdown", []), "backdrop": info.get("backdrop", 0), "angle": info.get("angle", 0),
+		"env": info.get("env", ""), "platform": info.get("platform", "None"), "posed": bool(info.get("posed", false)),
 		"thumb": info.get("thumb", ""), "tags": info.get("tags", ""), "gt": info.get("gt", 0.0),
 		"likes_final": likes, "follow_final": follow, "money_final": cash,
 		"credited_f": 0, "credited_m": 0, "comments": info.get("reactions", _make_comments(stars, bool(info.get("painted", false)))),

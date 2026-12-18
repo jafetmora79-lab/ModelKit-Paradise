@@ -90,6 +90,7 @@ func posts() -> Array:
 		var key := "me%s" % str(p.get("id", 0))
 		out.append({"key": key, "who": s["name"], "mine": true, "tex": decode(String(p.get("thumb", ""))), "likes": int(live["likes"]),
 			"caption": String(p.get("caption", "")), "tags": String(p.get("tags", "")), "stamp": float(p.get("gt", 0.0)),
+			"scene": ", ".join(PackedStringArray([String(p.get("env", "")), "" if String(p.get("platform", "None")) == "None" else String(p.get("platform", "")), "posed" if bool(p.get("posed", false)) else ""].filter(func(x): return x != ""))),
 			"comments": (live["comments"] as Array).map(func(c): return [c["u"], c["text"]])})
 	for i in POSTS.size():
 		var d: Array = POSTS[i]
@@ -163,6 +164,8 @@ func _post(parent: Node, p: Dictionary) -> void:
 	OsUi.label(v, p["caption"], "", true)
 	if p["tags"] != "":
 		OsUi.label(v, p["tags"], "Accent", true)
+	if String(p.get("scene", "")) != "":
+		OsUi.label(v, "Set: " + String(p["scene"]), "", true)
 	var bar := OsUi.hbox(v, 6)
 	var liked: bool = s["liked"].has(key)
 	var lb := OsUi.button(bar, str(int(p["likes"]) + (1 if liked else 0)), _flip.bind("liked", key), "Primary" if liked else "", true, "heart")

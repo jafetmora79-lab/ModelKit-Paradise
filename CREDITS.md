@@ -71,3 +71,6 @@ project owner. No Meshy credits, no third-party assets.
 
 ## Waste bin (Meshy-derived)
 `assets/room/waste_bin.glb`: Meshy image-to-3D (meshy-t2.5 smart topology, textured, 15 credits) from an owner-supplied reference picture. Lid split from the body and closed onto the rim in Blender with `work/bin_tools/build_bin.py`; texture reduced to 1024 px JPEG. Check Meshy's plan terms before release.
+
+## Photography environments
+Industrial Hangar and Desert Frontier are original procedural scenes (shaders and primitive meshes made for this project). The two reference images supplied by the owner were used as a mood guide only and are not included in the game.

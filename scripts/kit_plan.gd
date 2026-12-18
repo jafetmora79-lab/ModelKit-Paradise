@@ -9,6 +9,8 @@ const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const RUNNER_W := 9.0          # packing width of one runner, world units
 const GAP_X := 1.0             # between parts in a row: a branch bar and two gates
 const GAP_Y := 1.45            # between rows: number tab, bar and gate
+const MAX_RUNNER_W := 11.4     # a runner must fit the standard 40 x 28 cm box (inner ~39 x 27 cm): 26 cm wide ...
+const MAX_RUNNER_L := 16.0     # ... and 36 cm long (bench units are 2.25 cm). Longer ones are split into two runners.
 
 
 ## Adds def["numbers"], ["runners"], ["steps"], ["bags"], ["layout"] (key -> Vector2 on the mat) and ["mat_size"].
@@ -39,7 +41,10 @@ static func make(def: Dictionary) -> void:
 	var numbers: Dictionary = {}
 	if pipeline:
 		runners = (def["runners"] as Dictionary).duplicate(true)
-		numbers = def["numbers"]
+		numbers = (def["numbers"] as Dictionary).duplicate()      # never edit the cached kit data
+		def["numbers"] = numbers
+		if def.has("steps"):
+			def["steps"] = (def["steps"] as Array).duplicate(true)
 	else:
 		# runner = function group: both sides of a limb share a runner ("Front Leg L" + "Front Leg R" -> one runner)
 		var groups: Array = []
@@ -62,6 +67,18 @@ static func make(def: Dictionary) -> void:
 				numbers[names[i]] = "%s%02d" % [letter, i + 1]
 		def["numbers"] = numbers
 		def["runners"] = runners
+	# Lay every part with its broadest (textured) face up, then pack each runner in number order: left to right,
+	# top to bottom. Parts are never resized; the gaps leave room for bars, gates and number tabs.
+	var sizes := {}
+	var orient := {}
+	for mi in meshes:
+		var k := String(mi.name)
+		var o := _best_face(mi)
+		orient[k] = o
+		sizes[k] = _tray_size(mi, o)
+	def["orient"] = orient
+	_split_long_runners(def, runners, numbers, sizes, pipeline)
+	def["runners"] = runners
 	# bags: one runner per bag (a flat bag each, so nothing is doubled up), in build order
 	var rn_order: Array = []
 	for m in mods:
@@ -96,16 +113,6 @@ static func make(def: Dictionary) -> void:
 				lines.append("Carry the finished %s to the model and press it on." % m)
 			steps.append({"module": m, "runner": runner_letter, "parts": [], "text": lines})
 		def["steps"] = steps
-	# Lay every part with its broadest (textured) face up, then pack each runner in number order: left to right,
-	# top to bottom. Parts are never resized; the gaps leave room for bars, gates and number tabs.
-	var sizes := {}
-	var orient := {}
-	for mi in meshes:
-		var k := String(mi.name)
-		var o := _best_face(mi)
-		orient[k] = o
-		sizes[k] = _tray_size(mi, o)
-	def["orient"] = orient
 	var plane := {}                      # one moulding plane per runner, high enough that no part dips into the mat
 	for rn in runners:
 		var tall := 0.0
@@ -119,30 +126,9 @@ static func make(def: Dictionary) -> void:
 	for rn in runners:
 		var names: Array = (runners[rn]["parts"] as Array).duplicate()
 		names.sort_custom(func(a, b): return String(numbers.get(a, a)) < String(numbers.get(b, b)))
-		var best := {}
-		var best_cost := INF
-		var width := 6.0
-		while width <= 11.0:                       # the frame width that wastes the least plastic
-			var x := 0.0
-			var y := 0.0
-			var row_h := 0.0
-			var wmax := 0.0
-			var local := {}
-			for k in names:
-				var s: Vector3 = sizes[k]
-				if x > 0.0 and x + s.x > width:
-					x = 0.0
-					y += row_h + GAP_Y
-					row_h = 0.0
-				local[k] = Vector2(x, y)
-				x += s.x + GAP_X
-				row_h = maxf(row_h, s.y)
-				wmax = maxf(wmax, x - GAP_X)
-			var cost := (wmax + 1.6) * (y + row_h + 2.2) + 2.0 * maxf(0.0, (y + row_h) - wmax * 1.1)
-			if cost < best_cost:
-				best_cost = cost
-				best = {"local": local, "size": Vector2(wmax, y + row_h)}
-			width += 0.5
+		var best := _pack(names, sizes, true)
+		if best.is_empty():
+			best = _pack(names, sizes, false)
 		layout[rn] = best["local"]
 		rect[rn] = best["size"]
 	var cols := 3
@@ -170,6 +156,106 @@ static func make(def: Dictionary) -> void:
 	def["layout"] = final_layout
 	def["mat_size"] = Vector2(mat_w + 1.0, cy + row_h2 + 3.6)
 	flat.queue_free()
+
+
+## Rows of parts left to right, top to bottom, at the frame width that wastes the least plastic. With `limit` the result must fit
+## the standard box (MAX_RUNNER_W x MAX_RUNNER_L); {} when no width does.
+static func _pack(names: Array, sizes: Dictionary, limit: bool) -> Dictionary:
+	var best := {}
+	var best_cost := INF
+	var width := 6.0
+	while width <= 11.0:
+		var x := 0.0
+		var y := 0.0
+		var row_h := 0.0
+		var wmax := 0.0
+		var local := {}
+		for k in names:
+			var s: Vector3 = sizes[k]
+			if x > 0.0 and x + s.x > width:
+				x = 0.0
+				y += row_h + GAP_Y
+				row_h = 0.0
+			local[k] = Vector2(x, y)
+			x += s.x + GAP_X
+			row_h = maxf(row_h, s.y)
+			wmax = maxf(wmax, x - GAP_X)
+		var cost := (wmax + 1.6) * (y + row_h + 2.2) + 2.0 * maxf(0.0, (y + row_h) - wmax * 1.1)
+		var fits := wmax + 1.6 <= MAX_RUNNER_W and y + row_h + 2.2 <= MAX_RUNNER_L
+		if (not limit or fits) and cost < best_cost:
+			best_cost = cost
+			best = {"local": local, "size": Vector2(wmax, y + row_h)}
+		width += 0.5
+	return best
+
+
+## Runners that would not fit the standard box are split in two (same parts, same size, same gates: only the sprue is shared out
+## over a second runner with the next free letter and its own numbers). Steps written by hand for the kit are updated to match.
+static func _split_long_runners(def: Dictionary, runners: Dictionary, numbers: Dictionary, sizes: Dictionary, pipeline: bool) -> void:
+	var moved := {}                                  # old id -> new id
+	var queue: Array = runners.keys()
+	var guard := 0
+	while not queue.is_empty() and guard < 40:
+		guard += 1
+		var rn: String = queue.pop_front()
+		var names: Array = (runners[rn]["parts"] as Array).duplicate()
+		names.sort_custom(func(a, b): return String(numbers.get(a, a)) < String(numbers.get(b, b)))
+		if names.size() < 2 or not _pack(names, sizes, true).is_empty():
+			continue
+		var used := {}
+		for r in runners:
+			used[String(runners[r]["letter"])] = true
+		var letter := ""
+		for ch in LETTERS:
+			if not used.has(ch):
+				letter = ch
+				break
+		if letter == "":
+			continue
+		var half := names.size() / 2
+		var first: Array = names.slice(0, half)
+		var second: Array = names.slice(half)
+		var key := rn + " 2"
+		runners[rn]["parts"] = first
+		runners[key] = {"letter": letter, "parts": second, "x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0}
+		for i in second.size():
+			var old := String(numbers[second[i]])
+			numbers[second[i]] = "%s%02d" % [letter, i + 1]
+			moved[old] = numbers[second[i]]
+		queue.append(rn)
+		queue.append(key)
+	if moved.is_empty() or not pipeline or not def.has("steps"):
+		return
+	var re := RegEx.create_from_string("\\b[A-Z][0-9]{2}\\b")
+	for st in def["steps"]:
+		var lines: Array = st.get("text", [])
+		for i in lines.size():
+			var t := String(lines[i])
+			var out := ""
+			var last := 0
+			for m in re.search_all(t):
+				out += t.substr(last, m.get_start() - last)
+				var id := m.get_string()
+				out += String(moved.get(id, id))
+				last = m.get_end()
+			lines[i] = out + t.substr(last)
+		# the first line names what to clip and from which runners
+		var by_letter := {}
+		for k in st.get("parts", []):
+			var id2 := String(numbers.get(k, ""))
+			if id2 != "":
+				if not by_letter.has(id2.substr(0, 1)):
+					by_letter[id2.substr(0, 1)] = []
+				(by_letter[id2.substr(0, 1)] as Array).append(id2)
+		if not by_letter.is_empty() and lines.size() > 0:
+			var bits: Array = []
+			var letters := by_letter.keys()
+			letters.sort()
+			for l in letters:
+				(by_letter[l] as Array).sort()
+				bits.append("%s from runner %s" % [", ".join(by_letter[l]), l])
+			lines[0] = "Clip " + " and ".join(bits) + "."
+			st["runner"] = " + ".join(letters)
 
 
 ## Which way up a part should lie: of the six axis turns, the one showing the camera the most textured surface.

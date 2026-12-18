@@ -15,6 +15,8 @@ const LAYER := 4
 const BOX_W := 16.0
 const BOX_D := 11.0
 const BOX_H := 5.0
+const STD_W := 17.8               # every kit's box has this footprint (40 x 28 cm): bigger kits get taller, never wider
+const STD_D := 12.4
 const BAG_EDGE := 0.38          # loose film beside the runners
 const CARRY_Y := 7.0
 const WALL := 0.2                 # cardboard thickness
@@ -551,23 +553,24 @@ func fill_bags(kit: Kit) -> void:
 	_layout_box()
 
 
-## Smallest box (same proportions on top, so the art is not squashed) that holds every bag without any sticking out.
+## Every kit ships in the standard 40 x 28 cm footprint; bags stack in layers and only the height follows the contents.
+## (A bag that cannot fit the footprint at all, which the runner splitting in KitPlan should make impossible, widens the box.)
 func _layout_box() -> void:
 	var order: Array = range(bags_def.size())
 	order.sort_custom(func(a, b): return _bag_w[a] * _bag_half[a] > _bag_w[b] * _bag_half[b])     # big ones underneath
-	var best := {}
-	var k := 1.0
-	while k < 2.7:
-		var got := _pack_bags(k, order)
-		if not got.is_empty() and (best.is_empty() or got["top"] < best["top"] - 0.5):
-			best = got
-			best["k"] = k
-		if not best.is_empty() and best["top"] <= 6.0:
-			break
-		k += 0.1
-	k = best["k"]
-	box_w = BOX_W * k
-	box_d = BOX_D * k
+	var w := STD_W
+	var d := STD_D
+	var best := _pack_bags(w, d, order)
+	var grow := 1.0
+	while best.is_empty() and grow < 3.0:
+		grow += 0.1
+		w = STD_W * grow
+		d = STD_D * grow
+		best = _pack_bags(w, d, order)
+	if grow > 1.0:
+		push_warning("box for %s outgrew the standard footprint (x%.1f)" % [kit_id, grow])
+	box_w = w
+	box_d = d
 	box_h = maxf(BOX_H, float(best["top"]) + 1.3)          # room for the booklet on top
 	_shape_shells()
 	for n in bags_def.size():
@@ -580,8 +583,8 @@ func _layout_box() -> void:
 
 
 ## Drop each bag onto the lowest spot of a height map of the box floor. {} if one does not fit this box.
-func _pack_bags(k: float, order: Array) -> Dictionary:
-	var inner := Vector2(BOX_W * k - 2.0 * WALL, BOX_D * k - 2.0 * WALL)
+func _pack_bags(box_wide: float, box_deep: float, order: Array) -> Dictionary:
+	var inner := Vector2(box_wide - 2.0 * WALL, box_deep - 2.0 * WALL)
 	var nx := int(inner.x)
 	var nz := int(inner.y)
 	var cell := Vector2(inner.x / nx, inner.y / nz)

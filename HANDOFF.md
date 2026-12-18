@@ -735,3 +735,9 @@ Teleporting could still fling loose items in 4 of 40 forced trials; a normal dro
 - Our part names encode the limb (Hind_Leg_R_Group_NN, Front_Leg_L_..., Head_..., Tail_...); nearest-bone assignment alone is only ~50% right (head/ears/chassis blocks get mixed up), so assignment should go by name prefix first, then order along the limb.
 - Only the Hyena rig has readable bone names (frontLeg.R_01..03, head_01..06, spine_01..04, tail_01..03); Panther/Spinosaurus/Carnotaurus/Tyrannosaurus use anonymous names ("joint"/"Bone"), so their roles must be inferred from geometry.
 - Box measurements (headless, cm): wolf 40x27x14, rex 68x47x11, rhino 65x45x16 (one bag 18x54), scorpion 76x52x11, lobster 43x30x15. Largest bags need splitting to fit a 40x28 footprint (runner > 38 cm). Not changed yet.
+
+## Packaging standard (phase 1 of the craftsmanship update)
+- Every box is now 40 x 28 cm (BoxScene.STD_W/STD_D = 17.8 x 12.4 units); bigger kits get taller (wolf 14 cm, rex 25, rhino 29, scorpion 38, ironcrest 44 cm high). Bags stack in layers.
+- KitPlan limits a runner to 26 x 36 cm (MAX_RUNNER_W/L) and splits longer ones in two (same parts and gates, new letter, new numbers, kit steps rewritten). Only rhino and ironcrest needed it: Chassis -> A + H.
+- NOT done yet: lid-under-box placement, moving the box to the rolling tool cabinet, bench placement checks for open box / lid / bags (still the old behaviour), shelf height check for the tall boxes (ironcrest 44 cm), artwork check on the new box proportions for the shrunken big kits.
+- tests/packaging_report.gd prints the sizes per kit (headless).

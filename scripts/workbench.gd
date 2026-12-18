@@ -2508,7 +2508,9 @@ func _physics_process(dt: float) -> void:
 	for o in _objs.values():
 		var st := o as PhysObj
 		if st.has_meta("stowed") and _objs.has(st.get_meta("holder")):
-			st.global_transform = (_objs[st.get_meta("holder")] as PhysObj).global_transform * (st.get_meta("stowed") as Transform3D)
+			var want_xf: Transform3D = (_objs[st.get_meta("holder")] as PhysObj).global_transform * (st.get_meta("stowed") as Transform3D)
+			if not st.global_transform.is_equal_approx(want_xf):       # writing an unchanged pose still wakes every body touching it
+				st.global_transform = want_xf
 	if _held != null:
 		if _turn_rel != Vector2.ZERO:
 			var r := _turn_rel

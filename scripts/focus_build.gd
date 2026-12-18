@@ -213,6 +213,7 @@ func enter_pair(a: PhysObj, b: PhysObj) -> void:
 	wb._base = a
 	_take(a)
 	_take(b)
+	_park_others([a, b])
 	_layout(true)
 	if wb.asm.between(a.get_meta("members"), b.get_meta("members")).is_empty():
 		wb.say("These two do not connect - click another piece to swap it in, Esc to cancel")
@@ -434,6 +435,31 @@ func next_piece() -> void:
 	_offer(o)
 
 
+# ------------------------------------------------------------------ parking the rest of the bench
+
+var _parked: Array = []
+
+
+## While two pieces are matched (or one is inspected) everything else on the desk just lies there: switching those bodies
+## off removes ~50 simulated bodies from every physics tick (10-25 ms a frame on a modest PC) and they cannot be nudged.
+func _park_others(keep: Array) -> void:
+	_unpark_others()
+	for k in wb._objs:
+		var o := wb._objs[k] as PhysObj
+		if keep.has(o) or o.freeze or o.held or o.has_meta("binned"):
+			continue
+		o.freeze = true
+		_parked.append(o)
+
+
+func _unpark_others() -> void:
+	for o in _parked:
+		if is_instance_valid(o) and not o.held and not o.anchored:
+			o.freeze = false
+			o.sleeping = false
+	_parked = []
+
+
 # ------------------------------------------------------------------ inspection
 
 func enter_inspect(o: PhysObj) -> void:
@@ -444,6 +470,7 @@ func enter_inspect(o: PhysObj) -> void:
 	subject = o
 	_view = [wb.rig.target, wb.rig.distance, wb.rig.yaw, wb.rig.pitch]
 	_take(o)
+	_park_others([o])
 	var at := Workbench.BUILD_AT
 	at.y = maxf(5.0, radius(o) + 1.0)
 	_move_to(o, at)
@@ -465,6 +492,7 @@ func leave(go_home := true, instant := false) -> void:
 	_give_back(mover, instant)
 	_give_back(base, instant)
 	_give_back(subject, instant)
+	_unpark_others()
 	mover = null
 	base = null
 	subject = null

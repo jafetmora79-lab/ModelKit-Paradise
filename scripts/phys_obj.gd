@@ -155,7 +155,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if state.get_contact_count() > 0 and _speed < 0.35 and w < 0.9:
 		state.linear_velocity = v * 0.82
 		state.angular_velocity *= 0.75
-		if _speed < 0.2 and w < 0.5:          # resting: stay put (no creeping like on ice), and after half a second stop simulating
+		if _speed < 0.3 and w < 0.8:          # resting: stay put (no creeping like on ice), and after half a second stop simulating
 			state.linear_velocity = Vector3.ZERO
 			state.angular_velocity = Vector3.ZERO
 			_rest_t += state.step
@@ -163,7 +163,15 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				_rest_t = 0.0
 				set_deferred("sleeping", true)
 			return
-	_rest_t = 0.0
+	elif _speed < 0.05 and w < 0.05 and not held and not anchored:
+		# not touching anything the engine reports, yet not moving: it was never going to sleep by itself and kept dozens of
+		# bodies simulating (10-15 ms of physics a frame in the pair view). Gravity would give it speed at once if it hung in air.
+		_rest_t += state.step
+		if _rest_t > 0.6:
+			_rest_t = 0.0
+			set_deferred("sleeping", true)
+		return
+	_rest_t = maxf(0.0, _rest_t - state.step)     # a flicker above the limit does not restart the wait
 
 
 func _on_contact(_other: Node) -> void:

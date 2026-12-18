@@ -885,3 +885,15 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
   libgl1-mesa-dri`; Godot 4.5 from GitHub releases for headless tests.
 - Tests: smoke wolf PASS, smoke rhino PASS (no game files changed). NOT done: cutting, connectors, sprue, KitDefs, joints, Windows zip,
   kit_audit, new-kit smoke test (no kit yet); the other four mechas were not opened.
+
+### NEURAL FRAME update (session 2, later) - Phantom segmentation APPROVED by owner, cut, at checkpoint (b)
+- `tools/mecha/nf_cut.py` (cutting) + `nf_explode.py` (exploded check render), see `docs/NEURAL_FRAME.md` stages 4-5.
+- Phantom cut result: 69 pieces, every piece ONE island and MANIFOLD (0 non-manifold edges), smallest 161 cm3 (1.9 m scale).
+  447k faces in total = 300k original-surface faces (source triangles; seam triangles split by the Boolean) + 147k cut-cap faces.
+  Pieces sum to 105% of the solid volume (deliberate 0.6 mm overlap + filled mesher blocks): no gaps.
+  Images: `docs/neural_frame/nf01_cut_exploded.png`, close-up `nf01_cut_piece38.png`. WAITING for owner OK (checkpoint b).
+- Lessons: Blender 5.2 EXACT boolean on the 269k solid is ~1.5 s; surface nets must be made manifold first (5 of 69 cutters
+  broke the Boolean before the 2x2x2 fill); the voxel ripple on caps needed Taubin smoothing + cap-only smooth normals.
+- Known: cut faces are curved Voronoi walls (smooth, grey), not flat planes - fine inside, visible when a piece is held alone;
+  cap faces could be thinned (they are hidden when assembled) if pck size matters; pieces.blend lives in work/ (not committed).
+- Tests: smoke wolf PASS, smoke rhino PASS. Gotcha: a .blend inside the project hangs `godot --import`; the mecha scripts now write .gdignore into their output folders. NOT done: assembled-vs-original diff (checkpoint c), pegs/holes, sprue, KitDefs, joints, zip.

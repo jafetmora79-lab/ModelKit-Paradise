@@ -24,5 +24,14 @@ Corrections (`corrections` list in the kit json, piece numbers as on the LAST sh
 Params: `min_frac` (min piece area / average, 0.30), `max_frac` (2.1), `sliver` (compactness, 0.10), `diffuse` (24),
 `crease_rad` (0.25), `module_min` ({"head": 0.25}), `module_min_pieces` ({"head": 3}).
 
-Not done yet (after the owner approves the sheet): cutting with exact Boolean INTERSECT per-label cells, grey cut texels,
-custom normals copied back, pegs/holes, sprue layout, KitDefs, humanoid joints for Articulation, Windows zip.
+4. `tools/mecha/nf_cut.py <glb> work/mecha/<kit> work/mecha/<kit>/cut` - ~3 min (first run +2 min for the voxel field, cached
+   in `field_cache.npz`). Welds the source into one watertight solid (original polygons/UVs untouched), builds one cutter per
+   piece = Voronoi cell of its labelled faces from the field f_k = d(nearest face not k) - d(nearest face k) on an 8 mm grid
+   (top-3 labels per voxel, so neighbours share the same zero wall, which meets the surface on the label border), meshed by a
+   numpy surface-nets mesher (2x2x2 diagonal-contact blocks filled first so cutters are manifold), Taubin-smoothed, grown by
+   0.6 mm so neighbours overlap instead of leaving gaps. piece = solid INTERSECT cell (EXACT; retry with a cleaned cutter if the
+   result is too small). Cut faces = one neutral grey texel; original faces get the source corner normals back (barycentric),
+   cut faces get smooth cap-only normals. Out: `pieces.blend` (packed texture), `cut_report.json`.
+5. `tools/mecha/nf_explode.py <pieces.blend> <glb> <out.png> [px] [explode]` - textured exploded view front/back/right.
+
+Not done yet: pegs/holes, sprue layout, KitDefs, humanoid joints for Articulation, Windows zip.

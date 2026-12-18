@@ -19,6 +19,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 SRC, OUT = os.path.abspath(argv[0]), os.path.abspath(argv[1])
 NPROXY = int(argv[2]) if len(argv) > 2 else 20000
 os.makedirs(OUT, exist_ok=True)
+open(os.path.join(OUT, ".gdignore"), "w").close()                 # keep Godot from importing work files (.blend!)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)

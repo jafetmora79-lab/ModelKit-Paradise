@@ -44,11 +44,15 @@ uniform vec2 half_size = vec2(0.5);    // half extents of the object's footprint
 uniform float margin = 1.0;            // how far the shadow reaches past the footprint
 uniform float corner = 0.2;
 uniform float strength = 0.5;
+uniform float oval = 0.0;
 void fragment() {
 	vec2 p = (UV - 0.5) * quad;
 	vec2 q = abs(p) - (half_size - vec2(corner));
 	float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;      // distance outside the rounded footprint
-	float a = 1.0 - smoothstep(-margin * 0.35, margin, d);
+	float a = 1.0 - smoothstep(-margin * 0.55, margin, d);
+	vec2 ep = p / max(quad * 0.5, vec2(0.001));
+	float soft_oval = 1.0 - smoothstep(0.30, 1.0, length(ep));
+	a = mix(a, soft_oval, oval);
 	ALBEDO = tint;
 	ALPHA = a * a * (3.0 - 2.0 * a) * strength;
 }
@@ -70,6 +74,7 @@ static func make(parent: Node, round := false, tint := Color(0.02, 0.03, 0.05)) 
 	mat.shader = _shader
 	mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	mat.set_shader_parameter("strength", 0.0)
+	mat.set_shader_parameter("oval", 1.0 if round else 0.35)
 	mat.set_meta("round", round)
 	q.material_override = mat
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -95,7 +100,7 @@ static func fit(q: MeshInstance3D, centre: Vector3, yaw: float, size: Vector2, h
 	var h := maxf(height, 0.0)
 	var lift := clampf(h / reach, 0.0, 1.0)
 	var foot := Vector2(maxf(size.x, 0.05), maxf(size.y, 0.05))
-	var margin := clampf(minf(foot.x, foot.y) * 0.16, 0.3, 5.0) * (1.0 + lift * 2.5) * (1.12 if level >= 3 else 1.0)
+	var margin := clampf(minf(foot.x, foot.y) * 0.22, 0.3, 5.0) * (1.0 + lift * 2.5) * (1.12 if level >= 3 else 1.0)
 	var a := strength * (1.0 - lift * lift * 0.85) * (1.15 if level >= 3 else 1.0)
 	if from_light and top > 0.0:
 		var away := Vector2(centre.x - light_at.x, centre.z - light_at.z)

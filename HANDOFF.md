@@ -1014,3 +1014,19 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
   (the test wants depth >= marker radius; T-pin markers use the corner radius r*sqrt2) and "marker did not follow its part"
   (1 mm tolerance). Not investigated; the mecha kits were never run through it before.
 - Windows zip NOT rebuilt with Velocity. Next: NF-05 Eclipse (purple/white).
+
+### NEURAL FRAME update (session 2) - NF-05 Eclipse installed (owner: "do Eclipse completely"); all five NEURAL FRAME kits are in the game
+- Kit file `tools/mecha/kits/nf05_eclipse.json`: Phantom's joint heights (checked on the --joints render), `head_halfwidth` 0.15
+  (head inside |x| 0.118, shoulder pads from 0.188). Corrections: pad tops 6/7 back into the pads, a thigh sliver 55 into skirt 19.
+- Result 66 pieces (head 5, chest 8, pelvis 9, per side: upper arm 4, forearm 3, hand 1, thigh 2, shin 7, foot 5); colours black
+  15 frame, purple 34 / cream 10 / bronze ("tan") 7 armour.
+- `nf_cut.py` fix: a piece whose Boolean intersect came out open (EXACT gave skirt blade 18 276 open edges with a plausible volume,
+  so the old volume-only check kept it) is now retried: EXACT self-intersection, cleaned cutter, then the MANIFOLD solver.
+  Piece 18 was closed by the second try. 66 manifold single-island pieces, overlap 5.9%; assembled vs original 0.00% > 32/255.
+- Connectors: 65 joints, all connected first time: 46 T-pin (3 double), 14 axles, 5 round pegs. Axle radii R/L mm: neck 13.7,
+  waist 6.0, shoulder 7.5/7.5, elbow 6.0/6.0, wrist 6.0/6.0, hip 11.5/11.5, knee 6.0/4.5, ankle 13.3/11.1.
+- Game: `eclipse` (NF-05, 1600 / 420 followers) in KitDefs; 66 parts, 68 markers, 443k triangles, GLBs 18 MB each.
+- In game vs original (bench_shot, union metric as for Velocity): silhouette xor 2.26% front / 2.17% 3-4 / 0.95% back, shading
+  mean 7.7 / 7.5 / 3.6 of 255. Images `docs/neural_frame/nf05_*`.
+- Tests: smoke eclipse/velocity/wolf/rhino PASS, articulation_test eclipse PASS. connector_test not run (known mecha issue above).
+- Windows zip NOT rebuilt with Velocity and Eclipse.

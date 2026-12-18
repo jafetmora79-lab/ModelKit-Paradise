@@ -268,14 +268,16 @@ for k in range(NL):
     if c is None: log("piece", k + 1, "EMPTY CELL"); continue
     cb = bmesh.new(); cb.from_mesh(c.data); cnm = sum(1 for e in cb.edges if not e.is_manifold); cb.free()
     expect = PARTS[k]["volume_cm3"] * 1e-6
-    for attempt in range(3):
+    for attempt in range(4):                              # EXACT, EXACT self, cleaned cutter, then the MANIFOLD solver
         p = bpy.data.objects.new("P", solid.data.copy()); bpy.context.collection.objects.link(p)
-        md = p.modifiers.new("cut", "BOOLEAN"); md.operation = "INTERSECT"; md.solver = "EXACT"; md.object = c
-        md.material_mode = "TRANSFER"; md.use_self = attempt > 0
+        md = p.modifiers.new("cut", "BOOLEAN"); md.operation = "INTERSECT"; md.solver = "MANIFOLD" if attempt == 3 else "EXACT"; md.object = c
+        md.material_mode = "TRANSFER"
+        if attempt < 3: md.use_self = attempt > 0
         bpy.context.view_layer.objects.active = p; bpy.ops.object.modifier_apply(modifier="cut")
-        b = bmesh.new(); b.from_mesh(p.data); vol = b.calc_volume(signed=True); b.free()
-        if vol > 0.5 * expect or attempt == 2: break
-        log("piece %d: boolean gave %.1f cm3 (expected ~%.1f), cutter non-manifold edges %d -> clean cutter and retry" % (k + 1, vol * 1e6, expect * 1e6, cnm))
+        b = bmesh.new(); b.from_mesh(p.data); vol = b.calc_volume(signed=True); bnm = sum(1 for e in b.edges if not e.is_manifold); b.free()
+        if (vol > 0.5 * expect and bnm == 0) or attempt == 3: break
+        log("piece %d: boolean gave %.1f cm3 (expected ~%.1f), %d open edges, cutter non-manifold edges %d -> retry" % (k + 1, vol * 1e6, expect * 1e6, bnm, cnm))
+        if attempt == 2: bpy.data.objects.remove(p); continue
         bpy.data.objects.remove(p)
         cb = bmesh.new(); cb.from_mesh(c.data)
         bmesh.ops.triangulate(cb, faces=cb.faces)

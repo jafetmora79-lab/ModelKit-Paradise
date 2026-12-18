@@ -42,6 +42,8 @@ var view := "package"                   # BagHandling only tears in the close-up
 var active_step := 0
 var coach: Label
 var lid_on := true
+var lid_nested := false              # the removed cover lies upside down on the desk with the open box sitting in it
+var box_parked := false              # the closed box stands on the rolling tool cabinet
 var manual_out := false
 var done := false
 
@@ -51,6 +53,8 @@ var _row: HBoxContainer
 var _ask: Control
 var _display_btn: Button
 var _ghost_btn: Button
+var _nest_btn: Button
+var _park_btn: Button
 var _nippers: Nippers
 const BIN_AT := Vector3(40.0, 0.07, -28.0)         # the chute above the waste bin: the open left end of the desk as the player sees it (the drawer pod is at the other end)
 const BIN_STAND := Vector3(40.0, 0.0, -28.0)       # the bin itself stands on the floor under the chute, beside the leg
@@ -708,6 +712,88 @@ func take_lid() -> PhysObj:
 	sounds.play("cardboard")
 	_changed()
 	return lid
+
+
+## Space saver: the removed cover goes upside down on the desk and the open box sits inside it, so the pair needs one footprint.
+## Press again to put the cover back beside the box.
+func toggle_nest() -> void:
+	if box_parked or lid_on or not _objs.has("lid") or not _objs.has("box") or _held != null:
+		say("Take the cover off first (and put the box on the desk) to nest it under the box")
+		return
+	var bx := _objs["box"] as PhysObj
+	var lid := _objs["lid"] as PhysObj
+	if lid_nested:
+		lid_nested = false
+		lid.anchored = false
+		lid.set_held(true)
+		lid.global_transform = Transform3D(Basis(Vector3.UP, bx.global_rotation.y), _clamp_desk(bx.global_position + bx.global_basis.x * (box.lid_size().x + 1.5) + Vector3(0, _lid_mid() + 0.05, 0)))
+		lid.add_collision_exception_with(bx)
+		lid.set_held(false)
+		lid.sleeping = false
+		bx.sleeping = false
+		say("Cover back on the desk")
+		_changed()
+		return
+	lid_nested = true
+	var yaw := bx.global_rotation.y
+	lid.set_held(true)
+	for other in lid.get_collision_exceptions():
+		lid.remove_collision_exception_with(other)
+	lid.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI), Vector3(bx.global_position.x, bx.global_position.y + _lid_mid() + 0.02, bx.global_position.z))
+	lid.anchored = true
+	lid.freeze = true
+	bx.set_held(true)
+	bx.global_position += Vector3(0, BoxScene.WALL + 0.15, 0)
+	bx.set_held(false)
+	bx.sleeping = false
+	sounds.play("cardboard")
+	say("Cover tucked under the box")
+	_changed()
+
+
+func _clamp_desk(p: Vector3) -> Vector3:
+	return Vector3(clampf(p.x, -HALF_X + box.lid_size().x / 2.0, HALF_X - box.lid_size().x / 2.0), p.y, clampf(p.z, -HALF_Z + box.lid_size().z / 2.0, HALF_Z - box.lid_size().z / 2.0))
+
+
+## The closed box can stand on the rolling tool cabinet when the desk is needed (the cabinet is bought in HobbyHub).
+func toggle_park_box() -> void:
+	var hub = main.get("hub")
+	var cart: Node3D = null
+	if hub != null:
+		cart = hub.room.placed.get("tool_cabinet") as Node3D
+	var bx := _objs.get("box") as PhysObj
+	if bx == null or _held != null:
+		return
+	if box_parked:
+		box_parked = false
+		bx.remove_meta("parked")
+		bx.anchored = false
+		bx.set_held(true)
+		bx.global_transform = Transform3D(Basis(Vector3.UP, 0.0), Vector3(20.0, FLOOR_Y + 0.1, 4.0))
+		bx.set_held(false)
+		_ghost_through(bx, false)
+		say("Box back on the desk")
+		_changed()
+		return
+	if cart == null:
+		say("The rolling tool cabinet (HobbyHub) gives the box a place to stand")
+		return
+	if not lid_on:
+		say("Close the box first: it stands on the cabinet with its cover on")
+		return
+	var ab: AABB = hub.bounds("tool_cabinet")
+	var top := Vector3(ab.get_center().x, ab.end.y + 0.05, ab.get_center().z)
+	if ab.size.x < box.lid_size().x * 0.8 or ab.size.z < box.lid_size().z * 0.6:
+		top.x = ab.get_center().x                   # a small cabinet top: centred, the box may overhang a little
+	box_parked = true
+	bx.set_meta("parked", true)
+	bx.set_held(true)
+	_ghost_through(bx, true)
+	bx.anchored = true
+	bx.global_transform = Transform3D(Basis(Vector3.UP, PI / 2.0), top)
+	bx.freeze = true
+	say("Box parked on the cabinet")
+	_changed()
 
 
 ## The cover released roughly over the box lines up above it and slides straight down over the walls.
@@ -2339,6 +2425,9 @@ func _bag_release(page: Dictionary) -> void:
 
 func _pick_up(o: PhysObj) -> void:
 	focus_build.clear_selection()
+	if o.kind == "lid" and lid_nested:
+		say("The box sits in the cover: lift the box out, or press Lid under box again")
+		return
 	if o.kind == "box" and _press.get("lid", false) and lid_on:
 		o = take_lid()
 	_press["obj"] = o
@@ -2552,7 +2641,7 @@ func _physics_process(dt: float) -> void:
 		_lost_t = 0.0
 		for o in _objs.values():
 			var p: Vector3 = (o as PhysObj).global_position
-			if o != _held and not (o as PhysObj).has_meta("stowed") and not (o as PhysObj).has_meta("binned") and (p.y < -0.3 or absf(p.x) > HALF_X + 2 or absf(p.z) > HALF_Z + 2):
+			if o != _held and not (o as PhysObj).has_meta("stowed") and not (o as PhysObj).has_meta("binned") and not (o as PhysObj).has_meta("parked") and (p.y < -0.3 or absf(p.x) > HALF_X + 2 or absf(p.z) > HALF_Z + 2):
 				var back := Vector3(p.x, 2.5, p.z) if absf(p.x) < HALF_X and absf(p.z) < HALF_Z else Vector3(randf_range(-3, 3), 4.0, randf_range(-3, 3))
 				o.global_position = back
 				o.rest()
@@ -2665,6 +2754,8 @@ func _build_hud(parent: Control) -> void:
 	_move_btn = add_tool_button("Tidy loose pieces", move_pieces)
 	for b in [_leave_btn, _build_btn, _move_btn]:
 		b.visible = false
+	_nest_btn = add_tool_button("Lid under box", toggle_nest)
+	_park_btn = add_tool_button("Box to cabinet", toggle_park_box)
 	_display_btn = add_tool_button("Display model", display_model)
 	_display_btn.visible = false
 	var sp := Control.new()
@@ -2766,7 +2857,7 @@ func _xf(o: Node3D) -> Array:
 
 
 func export_state() -> Dictionary:
-	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "lid_yaw": box.lid_yaw, "time": _build_time, "q": quality, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
+	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "nested": lid_nested, "parked": box_parked, "lid_yaw": box.lid_yaw, "time": _build_time, "q": quality, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	d["stored"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stored"))
@@ -2896,6 +2987,11 @@ func load_save() -> bool:
 		var lid := take_lid()
 		if objs.has("lid"):
 			_place(lid, objs["lid"])
+		if d.get("nested", false):
+			lid_nested = false
+			get_tree().create_timer(0.8).timeout.connect(toggle_nest)
+	if d.get("parked", false) and d.get("lid_on", true):
+		get_tree().create_timer(1.5).timeout.connect(func(): if not box_parked: toggle_park_box())
 	if d.get("manual_out", false):
 		var man := take_manual()
 		if objs.has("manual"):

@@ -8,6 +8,7 @@ extends Node3D
 @export var pitch := 0.25
 
 var camera: Camera3D
+var ui_blocks: Callable          # (screen position) -> true while the pointer is over a panel: the wheel never zooms through it
 var min_distance := 2.0          # the room and the stations set their own range; the bench keeps these
 var max_distance := 90.0
 var enabled := true:
@@ -69,6 +70,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	if event is InputEventMouseButton:
+		if ui_blocks.is_valid() and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN) and ui_blocks.call(event.position):
+			return
 		match event.button_index:
 			MOUSE_BUTTON_RIGHT:
 				_orbiting = event.pressed and not Input.is_key_pressed(KEY_SHIFT)

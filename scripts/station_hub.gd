@@ -41,6 +41,7 @@ var _msg: Label
 var _fold: Button                  # hide / show the station panel
 var _folded := false
 var _tags := {}                  # station id -> floating label over its furniture
+var _scroll: ScrollContainer
 var _limits := [50.0, 600.0]
 var _anchor := Vector3.ZERO         # the point a station looks at; panning cannot wander far from it
 var _pan_range := 1e9
@@ -279,7 +280,8 @@ func _process(dt: float) -> void:
 		var id := String(kit.def["id"])
 		if not wf.lid_on and not col.bench_empty:
 			col.mark_opened(id)
-		bench_model()
+		if current != "photo":                        # nothing of the workbench is simulated while photographing
+			bench_model()
 		if int(col.clock) % 30 == 0:
 			col.save()
 		var pc := _stations["computer"] as StationComputer
@@ -290,7 +292,8 @@ func _process(dt: float) -> void:
 				pc.os.refresh_for_news()
 		if nippers_away and wf.mode == "cut":
 			nippers_away = false
-		_apply_bench()
+		if current != "photo":
+			_apply_bench()
 	if not away():
 		# at the bench the view stays over the desk: no panning off into the room, no zooming out past the desk
 		if _settle == 0.0 and wf.mode != "":
@@ -402,6 +405,11 @@ func _build_ui() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = OsUi.theme()
+	rig.ui_blocks = func(pos: Vector2) -> bool:
+		for c in [_side, _fold, _bar.get_parent()]:
+			if c is Control and (c as Control).is_visible_in_tree() and (c as Control).get_global_rect().has_point(pos):
+				return true
+		return false
 	get_viewport().size_changed.connect(func(): _refresh())
 	_ui.add_child(_root)
 	for id in STATIONS:
@@ -448,6 +456,7 @@ func _build_ui() -> void:
 	_fold.offset_top = 8
 	_fold.offset_bottom = 38
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_force_pass_scroll_events = false
 	_side.add_child(scroll)
@@ -509,6 +518,15 @@ func _refresh() -> void:
 
 
 func refresh_panel() -> void:
+	var keep := _scroll.scroll_vertical if _scroll != null else 0
+	_refresh_panel_now()
+	if _scroll != null and keep > 0:
+		await get_tree().process_frame        # the new content has its size next frame; the panel stays where the player was
+		if is_instance_valid(_scroll):
+			_scroll.scroll_vertical = keep
+
+
+func _refresh_panel_now() -> void:
 	_msg.text = message
 	_title.text = "Hobby room - click a station" if current == "room" else (station.title() if station != null else "")
 	for c in _box.get_children():

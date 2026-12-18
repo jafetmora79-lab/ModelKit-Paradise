@@ -869,6 +869,26 @@ func set_softboxes(on: bool) -> void:
 			set_softbox(String(k), on)
 
 
+## A softbox as a studio light: its panel glows in the light's colour and brightness (the studio's own spot light does the lighting,
+## so the softbox's small built-in lamp stays out). `set_softbox` puts it back to the plain white look.
+func set_softbox_look(k: String, on: bool, c: Color, level: float) -> void:
+	if not placed.has(k):
+		return
+	for l in placed[k].find_children("SoftboxLight", "SpotLight3D", true, false):
+		(l as SpotLight3D).visible = false
+	var mat := _diffuser.duplicate() as StandardMaterial3D if on else _diffuser_off
+	if on:
+		mat.albedo_color = c.lerp(Color.WHITE, 0.55)
+		mat.emission = c
+		mat.emission_energy_multiplier = 0.35 + 1.1 * level
+	for n in placed[k].find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var sm := m.mesh.surface_get_material(i)
+			if sm != null and sm.resource_name == "Diffuser":
+				m.set_surface_override_material(i, mat)
+
+
 ## One softbox on its own.
 func set_softbox(k: String, on: bool) -> void:
 	if placed.has(k):

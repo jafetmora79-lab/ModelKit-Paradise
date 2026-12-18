@@ -9,7 +9,7 @@ const TONES := [["Warm", Color(1.0, 0.80, 0.60)], ["Neutral", Color(1.0, 0.98, 0
 ## Studio paper rows keep their old indices (saved photographs refer to them); new ones are appended.
 ## `env` rows are whole places: "need" is the follower count that unlocks them.
 const BACKDROPS := [
-	{"name": "Tent white", "need": 0}, {"name": "Studio grey", "need": 0, "floor": Color(0.55, 0.56, 0.58), "wall": Color(0.62, 0.63, 0.66)},
+	{"name": "Tent white", "need": 0, "color": Color(0.96, 0.96, 0.95)}, {"name": "Studio grey", "need": 0, "floor": Color(0.55, 0.56, 0.58), "wall": Color(0.62, 0.63, 0.66)},
 	{"name": "Graphite", "need": 0, "floor": Color(0.10, 0.11, 0.13), "wall": Color(0.16, 0.17, 0.20)},
 	{"name": "Sunset", "need": 25, "floor": Color(0.45, 0.28, 0.20), "wall": Color(1.0, 0.55, 0.30)},
 	{"name": "Neon night", "need": 100, "floor": Color(0.07, 0.05, 0.14), "wall": Color(0.45, 0.10, 0.55)},
@@ -20,21 +20,78 @@ const BACKDROPS := [
 	{"name": "Mint", "need": 40, "floor": Color(0.78, 0.92, 0.86), "wall": Color(0.62, 0.86, 0.78)},
 	{"name": "Industrial Hangar", "need": 0, "env": "hangar"},
 	{"name": "Desert Frontier", "need": 100, "env": "desert"},
+	{"name": "Pure black", "need": 0, "color": Color(0.03, 0.03, 0.035)},
+	{"name": "Neutral grey", "need": 0, "color": Color(0.46, 0.47, 0.49)},
+	{"name": "Beige", "need": 0, "color": Color(0.84, 0.77, 0.64)},
+	{"name": "Custom colour", "need": 0, "custom": true},
 ]
+## The side and top diffusion panels of the tent can be recoloured on their own.
+const TENT_COLORS := [["White", Color(0.96, 0.96, 0.95)], ["Black", Color(0.04, 0.04, 0.045)], ["Grey", Color(0.46, 0.47, 0.49)], ["Beige", Color(0.84, 0.77, 0.64)]]
+const TENT_W := 60.0          # cm, inside the 65 cm tent
+const TENT_D := 55.0
+const TENT_H := 49.0
+const SWEEP_R := 11.0         # radius of the curve between the back and the floor
 
-## Light presets: key, fill, rim as [on, level, tone index, azimuth deg (0 = from the camera, + = to the viewer's right), elevation deg].
-const LIGHT_PRESETS := {
-	"Soft studio": [[true, 0.9, 1, -40.0, 40.0], [true, 0.55, 1, 45.0, 18.0], [true, 0.4, 2, 170.0, 38.0]],
-	"Dramatic": [[true, 1.25, 0, -62.0, 22.0], [true, 0.12, 2, 50.0, 10.0], [true, 0.95, 2, 150.0, 30.0]],
-	"Product": [[true, 0.85, 1, 0.0, 62.0], [true, 0.8, 1, 0.0, 12.0], [false, 0.0, 1, 180.0, 30.0]],
-	"Golden hour": [[true, 1.2, 0, -75.0, 12.0], [true, 0.3, 2, 55.0, 25.0], [true, 0.8, 0, 160.0, 18.0]],
-	"Night": [[true, 0.6, 2, -35.0, 35.0], [true, 0.35, 0, 60.0, 15.0], [true, 1.0, 2, 180.0, 45.0]],
-}
-const LIGHT_NAMES := ["Key", "Fill", "Rim"]
+## A studio light: on, colour, brightness (0 - 2), temperature (-1 warm .. 1 cool, used only by near-white light), direction
+## (azimuth: 0 = from the camera, + = to the viewer's right; elevation) and spread (spot angle, degrees).
+const LIGHT_NAMES := ["Left softbox", "Right softbox", "Overhead", "Rear accent"]
+const LIGHT_SWATCHES := [["White", Color(1, 1, 1)], ["Cyan", Color(0.0, 0.9, 1.0)], ["Magenta", Color(1.0, 0.1, 0.8)], ["Red", Color(1.0, 0.1, 0.05)],
+	["Orange", Color(1.0, 0.5, 0.05)], ["Amber", Color(1.0, 0.7, 0.3)], ["Blue", Color(0.25, 0.45, 1.0)], ["Pale cyan", Color(0.7, 0.95, 1.0)]]
+const PRESET_NAMES := ["Product Photography", "Cyberpunk", "Industrial", "Inferno", "Frozen", "Golden Hour", "Dark Showcase", "Custom"]
 
-const PLATFORMS := ["None", "Round plinth", "Hex plinth", "Rock slab", "Steel grate", "Sand mound", "Hangar plate", "Display riser"]
+
+static func backdrop_index(name: String) -> int:
+	for i in BACKDROPS.size():
+		if String(BACKDROPS[i]["name"]) == name:
+			return i
+	return 0
+
+
+static func _l(on: bool, c: Color, level: float, az: float, el: float, spread := 70.0, temp := 0.0) -> Dictionary:
+	return {"on": on, "color": c, "level": level, "temp": temp, "az": az, "el": el, "spread": spread}
+
+
+## Every preset sets the real lights (and the room light level); "bd" / "tent" also set the seamless backdrop and the panels.
+static func presets() -> Dictionary:
+	var W := Color(1, 1, 1)
+	return {
+		"Product Photography": {"ambient": 0.22, "bd": "Tent white", "tent": 0, "lights": [_l(true, W, 1.0, -62, 30), _l(true, W, 0.9, 62, 30), _l(true, W, 0.8, 0, 85, 80), _l(false, W, 0.5, 180, 35)]},
+		"Cyberpunk": {"ambient": 0.04, "lights": [_l(true, Color(0.0, 0.9, 1.0), 1.7, -66, 25), _l(true, Color(1.0, 0.1, 0.8), 1.7, 66, 25), _l(true, Color(0.5, 0.2, 1.0), 0.35, 0, 85, 80), _l(true, Color(0.2, 0.3, 1.0), 0.6, 180, 35)]},
+		"Industrial": {"ambient": 0.07, "lights": [_l(true, Color(0.4, 0.62, 1.0), 1.4, -66, 22), _l(true, Color(0.4, 0.62, 1.0), 1.2, 66, 22), _l(true, Color(1.0, 0.72, 0.4), 1.3, 0, 85, 75), _l(false, W, 0.5, 180, 35)]},
+		"Inferno": {"ambient": 0.03, "lights": [_l(true, Color(1.0, 0.1, 0.03), 1.9, -70, 18), _l(true, Color(1.0, 0.48, 0.05), 1.5, 62, 22), _l(false, W, 0.3, 0, 85, 70), _l(true, Color(1.0, 0.35, 0.05), 0.9, 180, 30)]},
+		"Frozen": {"ambient": 0.09, "lights": [_l(true, Color(0.25, 0.5, 1.0), 1.5, -64, 26), _l(true, Color(0.7, 0.95, 1.0), 1.3, 64, 26), _l(true, Color(0.85, 0.97, 1.0), 0.8, 0, 85, 80), _l(false, W, 0.5, 180, 35)]},
+		"Golden Hour": {"ambient": 0.12, "lights": [_l(true, Color(1.0, 0.68, 0.28), 1.8, -78, 14, 75), _l(true, W, 0.35, 60, 25, 80, 0.0), _l(false, W, 0.5, 0, 85), _l(true, Color(1.0, 0.62, 0.22), 0.7, 180, 25)]},
+		"Dark Showcase": {"ambient": 0.02, "bd": "Pure black", "tent": 1, "lights": [_l(true, Color(0.85, 0.92, 1.0), 1.3, -80, 20, 55), _l(true, Color(0.85, 0.92, 1.0), 0.6, 80, 20, 55), _l(false, W, 0.5, 0, 85), _l(true, Color(0.8, 0.9, 1.0), 1.5, 180, 35, 60)]},
+	}
+
+
+## The colour a light really shines with: near-white light follows its temperature, saturated colour is left alone.
+static func light_color(l: Dictionary) -> Color:
+	var c: Color = l["color"]
+	if c.s < 0.2:
+		var t := clampf(float(l.get("temp", 0.0)), -1.0, 1.0)
+		var tint := Color(1.0, 0.78, 0.55).lerp(c, 1.0 + t) if t < 0.0 else c.lerp(Color(0.62, 0.78, 1.0), t)
+		return tint
+	return c
+
+
+static func light_to_data(l: Dictionary) -> Dictionary:
+	return {"on": l["on"], "color": (l["color"] as Color).to_html(false), "level": l["level"], "temp": l["temp"], "az": l["az"], "el": l["el"], "spread": l["spread"]}
+
+
+static func light_from_data(d: Variant, fallback: Dictionary) -> Dictionary:
+	if not (d is Dictionary) or not (d as Dictionary).has("color"):
+		return fallback.duplicate(true)
+	var c := Color.html(String(d["color"])) if String(d["color"]).is_valid_html_color() else (fallback["color"] as Color)
+	return _l(bool(d.get("on", true)), c, clampf(float(d.get("level", 1.0)), 0.0, 2.0), clampf(float(d.get("az", 0.0)), -180.0, 180.0),
+		clampf(float(d.get("el", 30.0)), 0.0, 88.0), clampf(float(d.get("spread", 70.0)), 20.0, 85.0), clampf(float(d.get("temp", 0.0)), -1.0, 1.0))
+
+
+const PLATFORMS := ["None", "Round plinth", "Hex plinth", "Rock slab", "Steel grate", "Sand mound", "Hangar plate", "Display riser", "Floor panel"]
 const PROPS := ["Crates", "Barrels", "Cones", "Rocks", "Sandbags", "Antenna", "Cactus", "Light bars"]
 const PROP_SLOTS := ["Off", "Left", "Right", "Back left", "Back right", "Front left", "Front right"]
+const MAX_PROPS := 8
+const PROP_BASE := {"Crates": 1.0, "Barrels": 1.0, "Cones": 1.0, "Rocks": 0.75, "Sandbags": 0.6, "Antenna": 0.6, "Cactus": 0.7, "Light bars": 0.6}
 
 const HANGAR_DOME := """
 shader_type spatial;
@@ -152,13 +209,17 @@ static func _mat(c: Color, rough := 0.7, metal := 0.0, glow := 0.0) -> StandardM
 	return m
 
 
-static func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
+static var _casts := false      # platforms and props throw shadows; the room-sized scenery does not
+
+
+static func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO, casts := false) -> MeshInstance3D:
+	casts = casts or _casts
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -181,18 +242,67 @@ static func _cyl(parent: Node3D, top: float, bottom: float, h: float, pos: Vecto
 
 # ------------------------------------------------------------------ studio paper and environments
 
-## Studio paper: a floor and a back wall. Returns the nodes (children of `parent`).
-static func build_paper(parent: Node3D, centre: Vector3, b: Dictionary) -> void:
-	for spec in [[b["floor"], Vector2(60, 48), Vector3(0, -0.5, 0), -PI / 2.0], [b["wall"], Vector2(60, 44), Vector3(0, 21.5, 23.0), 0.0]]:
-		var mi := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = spec[1]
-		mi.mesh = q
-		mi.material_override = _mat(spec[0], 0.8)
-		(mi.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
-		mi.position = centre + (spec[2] as Vector3)
-		mi.rotation.x = spec[3]
-		parent.add_child(mi)
+## The colour of a backdrop row (`custom` is used by the "Custom colour" row).
+static func backdrop_color(b: Dictionary, custom: Color) -> Color:
+	if b.get("custom", false):
+		return custom
+	if b.has("color"):
+		return b["color"]
+	return b.get("wall", Color(0.96, 0.96, 0.95))
+
+
+## The seamless interior of the light tent: ONE continuous sweep (floor, a curve, then the back wall - a single mesh, one material, no
+## seams) plus the left, right and upper diffusion panels. The sweep colour is the backdrop material; the panels have their own colour.
+## All plain lit materials (nothing emissive or unshaded), so every light of the set colours them. Returns {"sweep": mat, "panel": mat}.
+static func build_tent(parent: Node3D, centre: Vector3, sweep_col: Color, panel_col: Color, panels := true) -> Dictionary:
+	var hw := TENT_W / 2.0
+	var dz := TENT_D / 2.0
+	var prof: Array = [[-dz, 0.0, 0.0, 1.0], [dz - SWEEP_R, 0.0, 0.0, 1.0]]
+	for i in range(1, 13):
+		var t := float(i) / 12.0 * PI / 2.0
+		prof.append([dz - SWEEP_R + SWEEP_R * sin(t), SWEEP_R - SWEEP_R * cos(t), -sin(t), cos(t)])
+	prof.append([dz, TENT_H, -1.0, 0.0])
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for p in prof:
+		for x in [-hw, hw]:
+			verts.append(Vector3(x, p[1], p[0]))
+			norms.append(Vector3(0, p[3], p[2]))
+	for i in prof.size() - 1:
+		var k := i * 2
+		idx.append_array(PackedInt32Array([k, k + 1, k + 2, k + 1, k + 3, k + 2]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var sm := _mat(sweep_col, 0.92)
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var sweep := MeshInstance3D.new()
+	sweep.name = "Sweep"
+	sweep.mesh = am
+	sweep.material_override = sm
+	sweep.position = centre + Vector3(0, -0.04, 0)
+	sweep.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(sweep)
+	var pm := _mat(panel_col, 0.95)
+	if panels:
+		for spec in [[Vector2(TENT_D, TENT_H), Vector3(hw, TENT_H / 2.0, 0), Vector3(0, -90, 0), "TentPanelLeft"], [Vector2(TENT_D, TENT_H), Vector3(-hw, TENT_H / 2.0, 0), Vector3(0, 90, 0), "TentPanelRight"],
+				[Vector2(TENT_W, TENT_D), Vector3(0, TENT_H, 0), Vector3(90, 0, 0), "TentPanelTop"]]:
+			var q := QuadMesh.new()
+			q.size = spec[0]
+			var mi := MeshInstance3D.new()
+			mi.name = String(spec[3])
+			mi.mesh = q
+			mi.material_override = pm           # single sided: the inside is lit, from outside the panels are not in the way
+			mi.position = centre + (spec[1] as Vector3)
+			mi.rotation_degrees = spec[2]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(mi)
+	return {"sweep": sm, "panel": pm}
 
 
 ## A whole place around the tent: a dome, a floor, set dressing and (desert) a low sun. `kind` is "hangar" or "desert".
@@ -294,6 +404,7 @@ static func build_platform(name: String, foot: Vector2) -> Dictionary:
 	root.name = "Platform"
 	var d := maxf(foot.x, foot.y) + 7.0
 	var h := 0.0
+	_casts = true
 	match name:
 		"Round plinth":
 			h = 2.4
@@ -329,58 +440,106 @@ static func build_platform(name: String, foot: Vector2) -> Dictionary:
 			var y := _mat(Color(0.95, 0.68, 0.08), 0.5)
 			_box(root, Vector3(d, 0.12, 0.8), Vector3(0, h + 0.02, d * 0.4 - 0.4), y)
 			_box(root, Vector3(d, 0.12, 0.8), Vector3(0, h + 0.02, -d * 0.4 + 0.4), y)
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					_cyl(root, 0.4, 0.4, 0.2, Vector3(sx * (d / 2.0 - 1.0), h + 0.08, sz * (d * 0.4 - 1.8)), _mat(Color(0.65, 0.67, 0.72), 0.3, 0.9), Vector3.ZERO, 8)
 		"Display riser":
 			h = 2.8
 			var w := _mat(Color(0.94, 0.95, 0.97), 0.25, 0.0)
 			_box(root, Vector3(d + 4.0, h * 0.5, d * 0.9 + 3.0), Vector3(0, h * 0.25, 0), w)
 			_box(root, Vector3(d, h * 0.5, d * 0.9), Vector3(0, h * 0.75, 0), w)
+		"Floor panel":
+			h = 1.2
+			var plate := _mat(Color(0.34, 0.36, 0.4), 0.45, 0.65)
+			_box(root, Vector3(d, h * 0.7, d * 0.85), Vector3(0, h * 0.35, 0), _mat(Color(0.16, 0.17, 0.2), 0.6, 0.4))
+			_box(root, Vector3(d - 0.9, 0.4, d * 0.85 - 0.9), Vector3(0, h * 0.7 + 0.2, 0), plate)       # bevelled top plate on a darker base
+			for i in 11:                                                                                  # raised anti-slip ribs
+				_box(root, Vector3(d - 2.4, 0.12, 0.3), Vector3(0, h * 0.7 + 0.46, (float(i) - 5.0) * (d * 0.85 - 3.0) / 11.0), _mat(Color(0.44, 0.46, 0.5), 0.35, 0.7))
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					_cyl(root, 0.45, 0.45, 0.25, Vector3(sx * (d / 2.0 - 1.1), h * 0.7 + 0.5, sz * (d * 0.425 - 1.1)), _mat(Color(0.7, 0.72, 0.76), 0.3, 0.9), Vector3.ZERO, 8)
 		_:
+			_casts = false
 			root.free()
 			return {}
+	_casts = false
 	return {"node": root, "height": h}
 
 
-## A diorama prop standing on y = 0, about 4 - 16 cm across, built from primitives.
+## A diorama prop standing on y = 0, 2 - 8 cm across (miniature proportions next to a 1/72 model), built from primitives with bevels,
+## ribs and bands. The returned node is scaled by PROP_BASE; the caller multiplies the player's own scale on top.
 static func build_prop(name: String) -> Node3D:
 	var r := Node3D.new()
 	r.name = "Prop_" + name
-	var grey := _mat(Color(0.3, 0.32, 0.36), 0.55, 0.4)
+	_casts = true
+	var grey := _mat(Color(0.3, 0.32, 0.36), 0.5, 0.5)
 	var yellow := _mat(Color(0.95, 0.68, 0.08), 0.6)
 	match name:
 		"Crates":
-			_box(r, Vector3(6, 5, 6), Vector3(0, 2.5, 0), grey)
-			_box(r, Vector3(6.05, 0.8, 6.05), Vector3(0, 4.2, 0), yellow)
-			_box(r, Vector3(5, 4, 5), Vector3(5.8, 2, 0.8), grey, Vector3(0, 14, 0))
-			_box(r, Vector3(4, 3, 4), Vector3(0.2, 6.5, 0), grey, Vector3(0, -10, 0))
+			var steel := _mat(Color(0.27, 0.3, 0.27), 0.55, 0.35)
+			var edge := _mat(Color(0.14, 0.15, 0.14), 0.5, 0.6)
+			for spec in [[Vector3(3.2, 2.6, 3.2), Vector3(0, 1.3, 0), 0.0], [Vector3(2.4, 2.0, 2.4), Vector3(3.1, 1.0, 0.5), 16.0], [Vector3(2.0, 1.6, 2.0), Vector3(0.1, 3.4, 0), -12.0]]:
+				var sz: Vector3 = spec[0]
+				var c := Node3D.new()
+				c.position = spec[1]
+				c.rotation_degrees.y = spec[2]
+				r.add_child(c)
+				_box(c, sz - Vector3(0.12, 0.12, 0.12), Vector3.ZERO, steel)
+				for ex in [-1.0, 1.0]:                          # corner posts and a lid frame bevel the edges
+					for ez in [-1.0, 1.0]:
+						_box(c, Vector3(0.22, sz.y, 0.22), Vector3(ex * (sz.x / 2.0 - 0.1), 0, ez * (sz.z / 2.0 - 0.1)), edge)
+				_box(c, Vector3(sz.x + 0.06, 0.2, sz.z + 0.06), Vector3(0, sz.y / 2.0 - 0.1, 0), edge)
+				_box(c, Vector3(sz.x + 0.06, 0.2, sz.z + 0.06), Vector3(0, -sz.y / 2.0 + 0.1, 0), edge)
+				_box(c, Vector3(sz.x + 0.02, 0.28, 0.1), Vector3(0, 0, sz.z / 2.0), yellow)           # painted stripe on the front
 		"Barrels":
-			var orange := _mat(Color(0.78, 0.3, 0.1), 0.5, 0.3)
-			var dark := _mat(Color(0.2, 0.08, 0.04), 0.5, 0.3)
-			for p in [Vector3(0, 0, 0), Vector3(4.8, 0, 1.2), Vector3(2.2, 0, -3.8)]:
-				_cyl(r, 2.2, 2.2, 5.6, p + Vector3(0, 2.8, 0), orange)
-				_cyl(r, 2.28, 2.28, 0.4, p + Vector3(0, 1.4, 0), dark)
-				_cyl(r, 2.28, 2.28, 0.4, p + Vector3(0, 4.2, 0), dark)
+			var orange := _mat(Color(0.7, 0.26, 0.09), 0.45, 0.45)
+			var rib := _mat(Color(0.2, 0.09, 0.05), 0.5, 0.5)
+			var lid := _mat(Color(0.5, 0.52, 0.55), 0.35, 0.8)
+			for p in [Vector3(0, 0, 0), Vector3(2.8, 0, 0.7), Vector3(1.3, 0, -2.3)]:
+				_cyl(r, 1.1, 1.1, 3.2, p + Vector3(0, 1.6, 0), orange, Vector3.ZERO, 20)
+				for y in [0.45, 1.6, 2.75]:                                                                  # rolled ribs
+					_cyl(r, 1.16, 1.16, 0.16, p + Vector3(0, y, 0), rib, Vector3.ZERO, 20)
+				_cyl(r, 0.98, 1.05, 0.14, p + Vector3(0, 3.25, 0), lid, Vector3.ZERO, 20)
+				_cyl(r, 0.2, 0.2, 0.16, p + Vector3(0.45, 3.38, 0.2), lid, Vector3.ZERO, 8)
 		"Cones":
+			var oc := _mat(Color(0.95, 0.38, 0.06), 0.55)
+			var wh := _mat(Color(0.93, 0.93, 0.9), 0.55)
+			var bk := _mat(Color(0.08, 0.08, 0.09), 0.8)
 			for i in 3:
-				var p := Vector3(float(i) * 3.4, 0, float(i % 2) * 2.0)
-				_cyl(r, 0.15, 1.4, 3.4, p + Vector3(0, 1.7, 0), _mat(Color(0.95, 0.4, 0.08), 0.6), Vector3.ZERO, 14)
-				_cyl(r, 0.55, 0.9, 0.7, p + Vector3(0, 1.8, 0), _mat(Color(0.95, 0.95, 0.95), 0.6), Vector3.ZERO, 14)
-				_box(r, Vector3(3.0, 0.3, 3.0), p + Vector3(0, 0.15, 0), _mat(Color(0.1, 0.1, 0.1), 0.8))
+				var p := Vector3(float(i) * 2.4, 0, float(i % 2) * 1.5)
+				_box(r, Vector3(1.9, 0.12, 1.9), p + Vector3(0, 0.06, 0), bk)
+				_box(r, Vector3(1.6, 0.12, 1.6), p + Vector3(0, 0.18, 0), bk)
+				_cyl(r, 0.1, 0.62, 2.1, p + Vector3(0, 1.3, 0), oc, Vector3.ZERO, 16)
+				_cyl(r, 0.27, 0.41, 0.38, p + Vector3(0, 1.45, 0), wh, Vector3.ZERO, 16)
+				_cyl(r, 0.44, 0.5, 0.2, p + Vector3(0, 0.85, 0), wh, Vector3.ZERO, 16)
 		"Rocks":
 			for i in 3:
 				var s := 2.2 + 1.5 * float(i % 2) + 0.6 * float(i)
 				var sp := SphereMesh.new()
 				sp.radius = s
 				sp.height = s * 2.0
-				sp.radial_segments = 12
-				sp.rings = 6
-				var mi := _mesh(r, sp, Vector3(float(i) * 3.8 - 3.0, s * 0.4, float(i) * 0.9), _mat(Color(0.52, 0.4, 0.34), 1.0))
+				sp.radial_segments = 7
+				sp.rings = 4
+				var mi := _mesh(r, sp, Vector3(float(i) * 3.8 - 3.0, s * 0.4, float(i) * 0.9), _mat(Color(0.52, 0.4, 0.34).darkened(0.08 * float(i)), 1.0), Vector3(0, 40.0 * float(i), 12.0 * float(i)))
 				mi.scale = Vector3(1.2, 0.7, 1.0)
 		"Sandbags":
 			var sand := _mat(Color(0.7, 0.6, 0.42), 1.0)
 			for i in 3:
-				_box(r, Vector3(5.2, 2.0, 2.8), Vector3(float(i) * 5.4 - 5.4, 1.0, 0), sand, Vector3(0, float(i) * 4.0 - 4.0, 0))
+				var bag := CapsuleMesh.new()
+				bag.radius = 1.0
+				bag.height = 4.6
+				bag.radial_segments = 10
+				bag.rings = 3
+				var mi := _mesh(r, bag, Vector3(float(i) * 2.3 - 2.3, 1.0, 0), sand, Vector3(0, float(i) * 4.0 - 4.0, 90.0))
+				mi.scale = Vector3(1.0, 1.0, 1.35)
 			for i in 2:
-				_box(r, Vector3(5.2, 2.0, 2.8), Vector3(float(i) * 5.4 - 2.7, 3.0, 0.2), sand, Vector3(0, float(i) * 6.0 - 3.0, 0))
+				var bag := CapsuleMesh.new()
+				bag.radius = 1.0
+				bag.height = 4.6
+				bag.radial_segments = 10
+				bag.rings = 3
+				var mi := _mesh(r, bag, Vector3(float(i) * 2.3 - 1.15, 2.7, 0.1), sand, Vector3(0, float(i) * 6.0 - 3.0, 90.0))
+				mi.scale = Vector3(1.0, 1.0, 1.35)
 		"Antenna":
 			_box(r, Vector3(3.2, 1.0, 3.2), Vector3(0, 0.5, 0), grey)
 			_cyl(r, 0.3, 0.45, 16.0, Vector3(0, 9.0, 0), _mat(Color(0.5, 0.52, 0.56), 0.4, 0.6), Vector3.ZERO, 10)
@@ -405,6 +564,8 @@ static func build_prop(name: String) -> Node3D:
 			_box(r, Vector3(5.0, 0.8, 1.6), Vector3(1.6, 0.4, 0), grey)
 		_:
 			pass
+	_casts = false
+	r.scale = Vector3.ONE * float(PROP_BASE.get(name, 1.0))
 	return r
 
 
@@ -423,7 +584,7 @@ static func slot_offset(slot: String, foot: Vector2) -> Vector3:
 
 
 ## Light position for azimuth / elevation (degrees) around `centre` at radius `r`, seen from the camera side (-z).
-static func light_pos(centre: Vector3, az: float, el: float, r := 40.0) -> Vector3:
+static func light_pos(centre: Vector3, az: float, el: float, r := 28.0) -> Vector3:
 	var a := deg_to_rad(az)
 	var e := deg_to_rad(el)
-	return centre + Vector3(-sin(a) * r * cos(e), 6.0 + r * sin(e), -cos(a) * r * cos(e))
+	return centre + Vector3(-sin(a) * r * cos(e), 4.0 + r * sin(e), -cos(a) * r * cos(e))

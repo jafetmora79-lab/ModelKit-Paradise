@@ -199,14 +199,93 @@ func _run() -> void:
 	var photo: StationPhoto = hub.station
 	check(col.model(uid)["loc"] == "photo" and models_in_cabinet() == 0 and is_instance_valid(photo._model), "model moved to the light tent")
 	check(absf(photo._model.scale.x - Workbench.KIT_SCALE) < 0.001, "true size in the tent")
-	# ---- the photo set: three lights, tent, places, platforms, props, pose, honest score
-	check(photo._spots.size() == 3 and photo.lights.size() == 3, "three lights aim at the model")
-	check((photo._spots[0] as Node3D).visible and (photo._spots[0] as SpotLight3D).light_energy > 0.5, "the key light is on")
+	# ---- the photo set: seamless sweep, four real lights, presets, camera limits, pose controls, props
+	var paint_before := JSON.stringify(col.model(uid).get("colors", {}))
+	check(photo._spots.size() == 4 and photo.lights.size() == 4, "four lights aim at the model")
+	check((photo._spots[0] as Node3D).visible and (photo._spots[0] as SpotLight3D).light_energy > 0.5, "the left softbox is on")
+	var sweeps := photo._set.find_children("Sweep", "MeshInstance3D", true, false)
+	check(sweeps.size() == 1 and (sweeps[0] as MeshInstance3D).mesh.get_surface_count() == 1, "the backdrop is ONE continuous sweep mesh")
+	var sab: AABB = (sweeps[0] as MeshInstance3D).get_aabb()
+	check(absf(sab.size.y - PhotoSet.TENT_H) < 0.5 and absf(sab.size.z - PhotoSet.TENT_D) < 0.5, "the sweep runs from the front of the floor up the whole back wall")
+	print("PANELS ", photo._set.find_children("TentPanel*", "MeshInstance3D", true, false).size(), " tent_on=", photo.tent_on)
+	check(photo._set.find_children("TentPanel*", "MeshInstance3D", true, false).size() == 3, "left, right and upper diffusion panels")
+	var smat := photo._sweep_mat
+	var pmat := photo._panel_mat
+	check(smat != null and not smat.emission_enabled and smat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED and not pmat.emission_enabled and pmat.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED, "tent surfaces are plain lit materials (nothing emissive or unshaded)")
+	check(smat.albedo_color.is_equal_approx(PhotoSet.BACKDROPS[0]["color"]) and pmat.albedo_color.v > 0.9, "default is a neutral white tent")
+	var panel_before := pmat.albedo_color
+	photo.bd_custom = Color(0.1, 0.4, 0.9)
+	photo.set_backdrop(PhotoSet.BACKDROPS.size() - 1)
+	check(photo._sweep_mat.albedo_color.is_equal_approx(Color(0.1, 0.4, 0.9)) and photo._panel_mat.albedo_color.is_equal_approx(panel_before), "backdrop colour changes the sweep, not the panels")
+	photo.panel_color = Color(0.9, 0.2, 0.2)
+	photo._panel_mat.albedo_color = photo.panel_color
+	check(photo._sweep_mat.albedo_color.is_equal_approx(Color(0.1, 0.4, 0.9)), "tent interior colour is independent of the backdrop")
+	photo.panel_color = Color(0.96, 0.96, 0.95)
+	photo.set_backdrop(0)
+	var seen := {}
+	for name in PhotoSet.PRESET_NAMES:
+		if name == "Custom":
+			continue
+		photo.apply_preset(name)
+		var sig := ""
+		for i in 4:
+			var sp := photo._spots[i] as SpotLight3D
+			sig += "%s%d%s|" % [sp.light_color.to_html(false), int(sp.visible), str(snappedf(sp.light_energy, 0.1))]
+		seen[sig] = true
+	check(seen.size() == 7, "the seven presets configure seven different sets of real lights")
+	photo.set_backdrop(0)
+	photo.apply_preset("Cyberpunk")
+	check((photo._spots[0] as SpotLight3D).light_color.b > 0.9 and (photo._spots[0] as SpotLight3D).light_color.r < 0.2 and (photo._spots[1] as SpotLight3D).light_color.r > 0.9 and (photo._spots[1] as SpotLight3D).light_color.g < 0.3, "Cyberpunk: cyan left, magenta right")
+	check(photo._env != null and photo._env.ambient_light_energy < 0.1, "ambient light is low so the colours stay clean")
+	check(photo.backdrop == 0, "Cyberpunk keeps the white backdrop")
+	photo.apply_preset("Dark Showcase")
+	check(photo._sweep_mat.albedo_color.v < 0.1, "Dark Showcase darkens the backdrop")
+	photo.apply_preset("Product Photography")
+	check(not photo._spots[3].visible and photo._spots[2].visible, "Product: three white lights, the rear accent off")
 	photo.lights[0]["on"] = false
 	photo._apply_lights()
 	check(not (photo._spots[0] as Node3D).visible, "a light can be switched off")
 	photo.lights[0]["on"] = true
+	photo.lights[0]["color"] = Color(1, 0.2, 0.2)
+	photo.lights[0]["level"] = 1.5
+	photo.lights[0]["az"] = -30.0
 	photo._apply_lights()
+	var sp0 := photo._spots[0] as SpotLight3D
+	check(sp0.light_color.is_equal_approx(Color(1, 0.2, 0.2)) and absf(sp0.light_energy - 2.7) < 0.01, "colour and brightness reach the real light")
+	photo.lights[1]["color"] = Color(1, 1, 1)
+	photo.lights[1]["temp"] = -1.0
+	check(PhotoSet.light_color(photo.lights[1]).r > PhotoSet.light_color(photo.lights[1]).b + 0.2, "warm temperature warms white light")
+	photo.lights[1]["temp"] = 1.0
+	check(PhotoSet.light_color(photo.lights[1]).b > PhotoSet.light_color(photo.lights[1]).r + 0.2, "cool temperature cools white light")
+	photo.lights[1]["temp"] = 0.0
+	check(JSON.stringify(col.model(uid).get("colors", {})) == paint_before, "lighting never touches the model's paint data")
+	check(photo._dimmed.size() > 0 and main.get("_sun").visible == false, "the room's own lights are out while the studio is open")
+	# camera limits
+	photo._compute_limits()
+	var rig: OrbitCamera = hub.rig
+	var k := Workbench.KIT_SCALE
+	hub._settle = 0.0
+	var base: Vector3 = photo.CENTRE + Vector3(photo.at.x, 0, photo.at.y)
+	var bad := 0
+	for tryv in [[1e4, 0.0, 0.0], [0.001, 1.0, 0.5], [60.0, -3.0, -0.9], [60.0, 3.0, 1.5], [30.0, 0.5, 3.0], [200.0, 2.0, 0.2]]:
+		rig.distance = tryv[0] / k
+		rig.yaw = tryv[1]
+		rig.pitch = tryv[2]
+		for i in 4:
+			photo.constrain()
+		var dirv := Vector3(sin(rig.yaw) * cos(rig.pitch), sin(rig.pitch), cos(rig.yaw) * cos(rig.pitch))
+		var cam := rig.target * k + dirv * rig.distance * k
+		var ok: bool = rig.distance * k >= photo._min_d - 0.5 and rig.distance * k <= photo._max_d + 0.5 and cam.z <= base.z - PhotoSet.TENT_D * 0.5 + 4.5 and cam.z >= -316.5 and cam.y >= 2.9 and absf(cam.x - base.x) <= 100.5
+		if not ok:
+			bad += 1
+			print("CAMERA FAIL ", tryv, " -> ", cam, " d=", rig.distance * k)
+	check(bad == 0, "camera stays in the photography space at max zoom-out, max zoom-in and extreme orbits")
+	check(rig.ui_blocks.is_valid() and rig.ui_blocks.call(hub._side.get_global_rect().get_center()) and not rig.ui_blocks.call(Vector2(5, 300)), "the wheel over the panel never zooms the camera")
+	photo.set_angle(0)
+	await wait(0.2)
+	var fv: Dictionary = photo._frame_values(0)
+	check(((fv["target"] as Vector3) - photo.CENTRE).length() < 30.0 and float(fv["dist"]) > photo._min_d and float(fv["dist"]) < photo._max_d + 5.0, "automatic framing is inside the camera limits")
+	# platform, props
 	var y0 := photo._model.position.y
 	photo.platform = "Round plinth"
 	photo._build_platform()
@@ -214,26 +293,118 @@ func _run() -> void:
 	photo.platform = "None"
 	photo._build_platform()
 	check(absf(photo._model.position.y - y0) < 0.01, "no platform: back on the floor")
-	photo.props = {"Crates": "Left", "Cones": "Back right"}
+	photo.prop_items = [{"name": "Crates", "x": -10.0, "z": 5.0, "rot": 0.0, "scale": 1.0}, {"name": "Cones", "x": 12.0, "z": 6.0, "rot": 10.0, "scale": 1.0}, {"name": "Barrels", "x": 0.0, "z": 12.0, "rot": 0.0, "scale": 1.0}]
 	photo._rebuild_set()
 	check(photo._set.find_child("Prop_Crates", true, false) != null and photo._set.find_child("Prop_Cones", true, false) != null, "props stand around the model")
-	photo.props = {}
-	var hangar := StationPhoto.BACKDROPS.size() - 2
+	var barrel := photo._set.find_child("Prop_Barrels", true, false) as Node3D
+	var s0 := barrel.scale.x
+	photo.prop_items[2]["scale"] = 1.5
+	photo.prop_items[2]["x"] = 7.0
+	photo._refresh_props()
+	barrel = photo._set.find_child("Prop_Barrels", true, false) as Node3D
+	check(absf(barrel.scale.x - s0 * 1.5) < 0.01 and absf(barrel.position.x - (photo.CENTRE.x - 7.0)) < 0.01, "a prop can be moved and scaled")
+	for mi in barrel.find_children("*", "MeshInstance3D", true, false):
+		check((mi as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "props throw shadows and take the same lights")
+		break
+	photo.prop_items.remove_at(0)
+	photo._rebuild_set()
+	check(photo._set.find_child("Prop_Crates", true, false) == null and photo._set.find_child("Prop_Cones", true, false) != null, "one prop can be removed")
+	photo.prop_items.clear()
+	photo._rebuild_set()
+	check(photo._set.find_children("Prop_*", "Node3D", true, false).is_empty(), "all props can be cleared")
+	var hangar := PhotoSet.backdrop_index("Industrial Hangar")
 	check(photo.set_backdrop(hangar) and photo._env_on and not photo._env_hidden.is_empty(), "the Industrial Hangar replaces the room")
 	check(photo._set.find_children("*", "MeshInstance3D", true, false).size() > 10, "the hangar is built")
 	check(photo.set_backdrop(0) and photo._env_hidden.is_empty() and not photo._env_on, "paper backdrop brings the room back")
-	var need: int = StationPhoto.BACKDROPS[hangar + 1]["need"]
-	check(need == 100 and (hub.eco.followers >= 100 or not photo.set_backdrop(hangar + 1)), "Desert Frontier needs 100 followers")
-	var pe := PoseEditor.new(hub, uid, func(): return photo._model.get_child(0))
-	pe.set_pose(Articulation.preset(String(col.model(uid)["kit"]), "Combat"))
+	var desert := PhotoSet.backdrop_index("Desert Frontier")
+	var need: int = StationPhoto.BACKDROPS[desert]["need"]
+	check(need == 100 and (hub.eco.followers >= 100 or not photo.set_backdrop(desert)), "Desert Frontier needs 100 followers")
+	# articulation controls: the groups really select, and the joints really move their parts
+	var kit_id := String(col.model(uid)["kit"])
+	var pe := PoseEditor.new(hub, uid, func(): return photo._model.get_child(0), photo._pose_changed, photo._show_joint)
+	var groups := pe.groups()
+	var moved_groups := 0
+	var mdl: Node3D = photo._model.get_child(0)
+	for g in groups:
+		pe.select(g, "")
+		var pe2 := PoseEditor.new(hub, uid, func(): return photo._model.get_child(0))
+		pe2.normalise()
+		if PoseEditor.last_group != g:
+			print("GROUP LOST ", g, " -> ", PoseEditor.last_group)
+			continue
+		var js := pe.joints_of(g)
+		if js.is_empty():
+			continue
+		var jn: Dictionary = js[0]
+		var gpart := mdl.find_child(String(jn["parts"][0]), true, false) as MeshInstance3D
+		var t0 := gpart.transform
+		pe.set_axis(String(jn["id"]), 0, float(jn["axes"][0]["max"]))
+		var t1 := gpart.transform
+		var moved := not t0.is_equal_approx(t1)
+		pe.reset_joint(String(jn["id"]))
+		if moved and gpart.transform.is_equal_approx(t0):
+			moved_groups += 1
+		else:
+			print("GROUP DID NOT MOVE ", g)
+	check(moved_groups == groups.size() and groups.size() >= 5, "every group (%d) selects, moves its parts and resets" % groups.size())
+	var legs := 0
+	for g in groups:
+		if String(g).begins_with("Front Leg") or String(g).begins_with("Hind Leg") or String(g) == "Tail":
+			legs += 1
+	check(legs >= 3, "front legs, hind legs and tail all have joints")
+	var picked := 0
+	var tried := 0
+	for j in Articulation.joints(kit_id):
+		var pmi := mdl.find_child(String(j["parts"][0]), true, false) as MeshInstance3D
+		if pmi == null:
+			continue
+		var c := pmi.global_transform * pmi.get_aabb().get_center()
+		if hub.rig.camera.is_position_behind(c):
+			continue
+		tried += 1
+		if PoseEditor.pick(mdl, kit_id, hub.rig.camera, hub.rig.camera.unproject_position(c)) != "":
+			picked += 1
+	check(tried > 0 and picked >= tried / 3, "clicking the model selects a joint (%d of %d parts picked)" % [picked, tried])
+	pe.select("Front Leg L", "")
+	pe.set_pose(Articulation.preset(kit_id, "Combat"))
 	check(not (col.model(uid).get("pose", {}) as Dictionary).is_empty() and not ((photo._model.get_child(0) as Node3D).get_meta("pose") as Dictionary).is_empty(), "a pose is saved on the model and shown")
 	check(not (ModelView.build(col.model(uid)).get_meta("pose") as Dictionary).is_empty(), "the pose survives a rebuild (cabinet, thumbnails)")
+	photo.section = "Pose"
+	photo._show_joint()
+	var hl := 0
+	for n in mdl.find_children("*", "MeshInstance3D", true, false):
+		if (n as MeshInstance3D).material_overlay != null:
+			hl += 1
+	check(hl > 0, "the selected joint's parts are highlighted")
+	var jsel := Articulation.joint(kit_id, PoseEditor.last_joint)
+	PoseEditor.handles = true
+	photo._show_joint()
+	check(photo._handles.size() == (jsel["axes"] as Array).size() and photo._handles.size() > 0, "rotation handles appear for the selected joint's axes")
+	var before := float(Articulation.angles_of(col.model(uid).get("pose", {}), jsel)[0])
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	(photo._handles[0] as Control).gui_input.emit(press)
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(12, 0)
+	(photo._handles[0] as Control).gui_input.emit(drag)
+	var after := float(Articulation.angles_of(col.model(uid).get("pose", {}), jsel)[0])
+	check(absf(after - before) > 1.0, "dragging a handle turns the joint (%.1f to %.1f)" % [before, after])
+	press.pressed = false
+	(photo._handles[0] as Control).gui_input.emit(press)
+	PoseEditor.handles = false
+	photo._show_joint()
+	check(photo._handles.is_empty(), "handles can be switched off")
 	var pscore := photo.score(photo.frame_rect())
 	check(not (pscore["rows"] as Array).any(func(r): return r[0] == "Build") and int(pscore["total"]) <= 100 and (pscore["rows"] as Array).any(func(r): return r[0] == "Pose" and r[1] == 15), "photo score has no craftsmanship row and rewards a pose")
-	check(col.social.has("photo_cfg"), "studio settings are saved")
+	photo._save_cfg()
+	check(col.social.has("photo_cfg") and (col.social["photo_cfg"]["lights"] as Array).size() == 4, "studio settings are saved")
+	photo.section = "Camera"
+	photo._show_joint()
 	pe.set_pose({})
 	await photo.take()
 	check(photo.shot != null, "photograph taken")
+	check(photo._guide.visible and hub._ui.visible, "the interface is back after the shutter")
 	var money_posts: int = main.economy.posts.size()
 	photo.keep(true)
 	check(col.photos.size() == 1 and bool(col.photos[0]["posted"]) and main.economy.posts.size() == money_posts + 1, "saved and posted")

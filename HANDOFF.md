@@ -1054,3 +1054,7 @@ interior is a harmonic fill (smooth membrane); cut-face normals recomputed. Appl
 - Contact shading uses softer rounded/oval falloff; kit meshes explicitly cast the existing desk lamp shadow. This changes contact approximations, not the renderer's shadow-map capabilities.
 - A standalone Godot bounds check passed. Full wolf/rhino smoke tests and visual/web checks were not run in this workspace because the repository asset checkout did not complete. No web export or deployment performed.
 - Check starting a kit, dragging/pushing a cut part against each mat edge, Gather, and lamp shadows in the game.
+
+### Focused assembly bench isolation (2026-12-18)
+- Reproduced unrelated tray/nippers snapping to world origin when focused assembly froze other rigid bodies. Removed global parking; focused pieces use a separate collision layer excluded from normal bench body masks. Focus picking and manual collision queries include that layer.
+- Added tests/focus_isolation_test.gd. Baseline reproduced movement; fixed version passed isolation and focused picking in Godot 4.8 headless. Wolf and rhino smoke tests passed. Visual Windows gameplay untested.

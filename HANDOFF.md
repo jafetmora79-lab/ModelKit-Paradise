@@ -897,3 +897,10 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
 - Known: cut faces are curved Voronoi walls (smooth, grey), not flat planes - fine inside, visible when a piece is held alone;
   cap faces could be thinned (they are hidden when assembled) if pck size matters; pieces.blend lives in work/ (not committed).
 - Tests: smoke wolf PASS, smoke rhino PASS. Gotcha: a .blend inside the project hangs `godot --import`; the mecha scripts now write .gdignore into their output folders. NOT done: assembled-vs-original diff (checkpoint c), pegs/holes, sprue, KitDefs, joints, zip.
+
+### NEURAL FRAME update (session 2, check c) - assembled vs original
+- Owner OK'd checkpoint (b). `tools/mecha/nf_compare.py`: Phantom's 69 reassembled pieces vs the original GLB, Workbench textured,
+  4 views at 520 and 1200 px: mean abs difference 0.0/255, 0.01% of pixels > 8/255, 0.00% > 32/255 (sanity run with one piece moved
+  1 cm: 0.56% > 32 in front, so the check does detect errors). Sheet `docs/neural_frame/nf01_assembled_vs_original.png` (+ .json).
+- NOT covered by this check: normal-map shading (Workbench ignores it; UVs and normals are preserved, so it should match), in-game
+  look (`tests/lab.gd` comes at checkpoint d once the kit is installed). WAITING for owner OK (checkpoint c).

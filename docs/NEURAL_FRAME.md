@@ -34,4 +34,8 @@ Params: `min_frac` (min piece area / average, 0.30), `max_frac` (2.1), `sliver` 
    cut faces get smooth cap-only normals. Out: `pieces.blend` (packed texture), `cut_report.json`.
 5. `tools/mecha/nf_explode.py <pieces.blend> <glb> <out.png> [px] [explode]` - textured exploded view front/back/right.
 
+6. `tools/mecha/nf_compare.py <pieces.blend> <glb> <out.png> [px] [--sanity]` - check (c): original vs reassembled pieces, same
+   cameras/light/texture, rows original / assembled / difference x4; per-view stats in <out>.json. `--sanity` moves the largest
+   piece 1 cm and must show a clear difference (self-test of the check). Workbench ignores normal maps.
+
 Not done yet: pegs/holes, sprue layout, KitDefs, humanoid joints for Articulation, Windows zip.

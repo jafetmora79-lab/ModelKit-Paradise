@@ -67,12 +67,22 @@ log("grey texel", int(gx), int(gy), "colour", np.round(mu[gy, gx], 3).tolist(), 
 # ------------------------------------------------------------------ welded watertight solid
 solid = bpy.data.objects.new("SOLID", me.copy()); bpy.context.collection.objects.link(solid)
 bm = bmesh.new(); bm.from_mesh(solid.data)
+fi_ = bm.faces.layers.int.new("fi")                          # source face index survives the weld
+for f in bm.faces: f[fi_] = f.index
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-assert len(bm.faces) == len(lab)
+for f in bm.faces: f[fi_] += 1
+flaps = [f for f in bm.faces if any(len(e.link_faces) == 1 for e in f.edges) and any(len(e.link_faces) > 2 for e in f.edges)]
+if flaps:                                                    # a stray source triangle lying over its neighbours (open edge +
+    log("removed %d stray flap faces, %.2f mm2" % (len(flaps), sum(f.calc_area() for f in flaps) * 1e6))   # 3-face edges)
+    bmesh.ops.delete(bm, geom=flaps, context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES")
+FI = np.array([f[fi_] - 1 for f in bm.faces], np.int64)
+if len(FI) != len(lab): log("weld + clean-up removed %d source faces" % (len(lab) - len(FI)))
 nm = sum(1 for e in bm.edges if not e.is_manifold)
+bm.faces.layers.int.remove(fi_)
 bm.to_mesh(solid.data); bm.free()
-ao = solid.data.attributes.new("nf_orig", "INT", "FACE"); ao.data.foreach_set("value", np.ones(len(lab), np.int32))
-al = solid.data.attributes.new("nf_label", "INT", "FACE"); al.data.foreach_set("value", lab.astype(np.int32))
+ao = solid.data.attributes.new("nf_orig", "INT", "FACE"); ao.data.foreach_set("value", np.ones(len(FI), np.int32))
+al = solid.data.attributes.new("nf_label", "INT", "FACE"); al.data.foreach_set("value", lab[FI].astype(np.int32))
 _b = bmesh.new(); _b.from_mesh(solid.data); SOLID_VOL = _b.calc_volume(signed=True); _b.free()
 log("solid faces %d  non-manifold edges %d  volume %.1f cm3" % (len(lab), nm, SOLID_VOL * 1e6))
 bpy.data.objects.remove(src)

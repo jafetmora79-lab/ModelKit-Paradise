@@ -979,3 +979,16 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
 - Proposal: 68 pieces (head 6, chest 8, pelvis 8, per side: upper arm 4, forearm 2, hand 1, thigh 2, shin 9, foot 5); yellow
   (named "tan") 26 and cream 8 armour, dark 35 frame (frame-heavy, unlike Ravager); smallest 393 cm3. Sheet
   `docs/neural_frame/nf03_segmentation.png`, table `nf03_parts.md`. WAITING for owner approval before cutting.
+
+### NEURAL FRAME update (session 2) - NF-03 Bastion installed (checkpoint d)
+- Owner approved the 68-piece sheet. `nf_cut.py` fix: the source had one stray 2.18 mm2 flap triangle (edges shared by >2 faces)
+  that made 3 edges non-manifold after welding; the weld now tracks source face indices and deletes such flaps (logged).
+  Result 68 manifold single-island pieces, overlap 4.2%; assembled vs original (Workbench) 0.00% > 32/255 in all views.
+- Connectors: 67 joints, all connected: 51 T-pin joints (8 double), 14 axles, 2 round pegs; no non-manifold part.
+  Axle radii R/L mm: neck 22.0, waist 19.0, shoulder 10.4/10.1, elbow 18.7/13.5, wrist 6.0/4.5, hip 7.5/6.4, knee 8.2/8.2,
+  ankle 14.7/10.6 (left never bigger than right; left geometry is not an exact mirror).
+- Game: `bastion` (NF-03, 1400 / 360 followers) in KitDefs.IDS/MECHAS/pipeline_data; 68 parts, 75 markers, 871k triangles, GLBs ~34 MB each.
+- In game vs original (same camera): silhouette xor 0.72% front / 0.69% 3-4 / 0.13% back; shading mean 9.6 / 10.5 / 4.3 of 255
+  (albedo-only kit material). Images `docs/neural_frame/nf03_*` (bench, poses, ingame_vs_original, assembled_vs_original, connect report).
+- Tests: smoke bastion/ravager/phantom/wolf/rhino PASS, articulation_test bastion PASS. NOT run: play_test; Windows zip not rebuilt.
+- Next: NF-04 Velocity (blue/white; the colour rule should class blue as armour), then NF-05 Eclipse.

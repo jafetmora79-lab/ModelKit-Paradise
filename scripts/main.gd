@@ -57,6 +57,11 @@ var _stats_timer := 0.0
 
 
 func _ready() -> void:
+	Graphics.load_settings()
+	Graphics.apply(get_viewport())
+	var overlay := PerfOverlay.new()
+	overlay.name = "PerfOverlay"
+	add_child(overlay)
 	economy.load_save()
 	if OS.has_feature("web"):
 		# dev/test hook: index.html?unlock=all grants every kit, index.html?kit=lion starts straight in a kit

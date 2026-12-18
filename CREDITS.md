@@ -68,3 +68,6 @@ with the system Arial Bold font into `source/room/keyboard_legends.png`. A Meshy
 
 `window.glb`, `tool_organizer.glb`: made by script (`tools/room/build_final.py`) from reference images supplied by the
 project owner. No Meshy credits, no third-party assets.
+
+## Waste bin (Meshy-derived)
+`assets/room/waste_bin.glb`: Meshy image-to-3D (meshy-t2.5 smart topology, textured, 15 credits) from an owner-supplied reference picture. Lid split from the body and closed onto the rim in Blender with `work/bin_tools/build_bin.py`; texture reduced to 1024 px JPEG. Check Meshy's plan terms before release.

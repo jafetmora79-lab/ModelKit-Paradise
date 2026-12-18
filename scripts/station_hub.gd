@@ -117,6 +117,7 @@ func to_bench() -> void:
 	current = ""
 	_ui.visible = false
 	rig.camera.h_offset = 0.0
+	(main.bench_node as Workshop).lamp_spot.shadow_enabled = true
 	rig.enabled = false
 	rig.min_distance = 2.0
 	rig.max_distance = 90.0
@@ -471,6 +472,9 @@ func say(text: String) -> void:
 
 func _refresh() -> void:
 	refresh_panel()
+	var spot = (main.bench_node as Workshop).lamp_spot       # its shadow only shows on the desk: draw it only at the bench
+	if spot != null:
+		spot.shadow_enabled = current == ""
 	var on_pc := current == "computer"            # the computer has its own way out
 	(_bar.get_parent() as Control).visible = not on_pc
 	_title.visible = not on_pc

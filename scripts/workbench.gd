@@ -52,8 +52,9 @@ var _ask: Control
 var _display_btn: Button
 var _ghost_btn: Button
 var _nippers: Nippers
-const BIN_AT := Vector3(-48.0, 0.07, -3.0)
-const BIN_R := 3.0
+const BIN_AT := Vector3(40.0, 0.07, -6.0)         # the chute above the waste bin: the open left end of the desk as the player sees it (the drawer pod is at the other end)
+const BIN_STAND := Vector3(40.0, 0.0, -6.0)       # the bin itself stands on the floor under the chute, beside the leg
+const BIN_R := 4.0
 
 var focus_build: FocusBuild
 var _hud: Control
@@ -69,6 +70,7 @@ var _cut_tw: Tween
 var _nip_tw: Tween
 var _press: Dictionary = {}             # {obj, at, normal}
 var _held: PhysObj
+var waste_bin: WasteBin
 var _hold_h := 2.0
 var _hold_offset := Vector3.ZERO
 var _hold_vel := Vector3.ZERO
@@ -556,28 +558,20 @@ func _obstruction() -> PhysObj:
 
 
 func _make_bin() -> void:
-	var bin := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = BIN_R
-	mesh.bottom_radius = BIN_R * 0.82
-	mesh.height = 3.4
-	mesh.cap_top = false
-	bin.mesh = mesh
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.22, 0.25, 0.3)
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.roughness = 0.7
-	bin.material_override = m
-	main.add_child(bin)
-	bin.position = BIN_AT + Vector3(0, 1.7, 0)
-	var l := Label3D.new()
-	l.text = "BIN"
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.font_size = 64
-	l.pixel_size = 0.016
-	l.outline_size = 12
-	main.add_child(l)
-	l.position = BIN_AT + Vector3(0, 4.6, 0)
+	waste_bin = WasteBin.new()
+	main.add_child(waste_bin)
+	waste_bin.build(BIN_AT, HobbyRoom.FLOOR / KIT_SCALE, BIN_STAND.x)
+
+
+## The bin's lid follows what the player carries: open while something throwable is near the chute, closed otherwise.
+func _tick_bin(dt: float) -> void:
+	if waste_bin == null:
+		return
+	var carrying := _held != null and _held.kind != "lid" and _disposable(_held)
+	var near := false
+	if carrying:
+		near = Vector2(_held.global_position.x - BIN_AT.x, _held.global_position.z - BIN_AT.z).length() < BIN_R * 2.6
+	waste_bin.update(dt, carrying, near, carrying)
 
 
 func _disposable(o: PhysObj) -> bool:
@@ -1552,7 +1546,7 @@ func merge(a: PhysObj, b: PhysObj, joint: Dictionary) -> void:
 	tw.tween_property(mover, "global_transform", _body_from_frame(mover, f), 0.2).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		var kind: String = joint["kind"]
-		sounds.play(kind, -2.0)
+		sounds.play_synth(kind, -2.0)          # the original crisp snap, once, when the piece is seated
 		for key in (mover.get_meta("members") as Dictionary).keys():
 			_add_member(base, key)
 		_drop_obj(mover)
@@ -2185,6 +2179,8 @@ func _left_up(event: InputEventMouseButton) -> void:
 	if o.kind != "lid" and Vector2(o.global_position.x - BIN_AT.x, o.global_position.z - BIN_AT.z).length() < BIN_R + 0.8:
 		if _disposable(o):
 			_bin_it(o)
+			if waste_bin != null:
+				waste_bin.disposed()
 			sounds.play("paper")
 			say("Thrown away")
 			_changed()
@@ -2319,6 +2315,7 @@ func _toggle_ghosts() -> void:
 
 
 func _process(dt: float) -> void:
+	_tick_bin(dt)
 	_update_shadows()
 	_camera_guard()
 	if finish != "" and not done and not _celebrated:

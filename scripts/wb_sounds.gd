@@ -48,6 +48,18 @@ func fanfare() -> void:
 		i += 1
 
 
+## The built-in synthesized sound, never a recording: the crisp snap used when two pieces seat (the one the owner preferred).
+func play_synth(key: String, volume_db := -2.0, pitch := 1.0) -> void:
+	if not _bank.has(key):
+		return
+	var p := _players[_next]
+	_next = (_next + 1) % _players.size()
+	p.stream = _bank[key]
+	p.volume_db = volume_db
+	p.pitch_scale = pitch * randf_range(0.97, 1.03)
+	p.play()
+
+
 func play(key: String, volume_db := -4.0, pitch := 1.0) -> void:
 	if not _bank.has(key):
 		return

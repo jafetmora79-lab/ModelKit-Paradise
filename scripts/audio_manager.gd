@@ -334,7 +334,7 @@ func _start_ambience() -> void:
 	if s == null:
 		s = room_tone()
 	_amb.stream = s
-	_amb.volume_db = -14.0
+	_amb.volume_db = -24.0
 	_amb.play()
 
 
@@ -410,32 +410,26 @@ static func rain_tone() -> AudioStreamWAV:
 
 
 ## A 6 second seamless loop of soft low room noise (brown noise with a slow swell); no files needed.
+## A clean, calm room tone: three soft low sines (no noise at all), every one a whole number of cycles in the loop so it
+## repeats without a click. The old tone was filtered random noise, which is what sounded like radio static.
 static func room_tone() -> AudioStreamWAV:
-	var rate := 16000
-	var n := rate * 6
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	var vals := PackedFloat32Array()
-	vals.resize(n)
-	var acc := 0.0
-	for i in n:
-		acc = clampf(acc * 0.985 + rng.randf_range(-1.0, 1.0) * 0.06, -1.0, 1.0)
-		vals[i] = acc * (0.75 + 0.25 * sin(TAU * float(i) / n * 2.0))
-	var xf := rate / 2                          # cross-fade the tail into the head so the loop has no click
-	for i in xf:
-		var k := float(i) / xf
-		vals[n - xf + i] = vals[n - xf + i] * (1.0 - k) + vals[i] * k
+	var rate := 22050
+	var secs := 6
+	var n := rate * secs
 	var data := PackedByteArray()
 	data.resize(n * 2)
 	for i in n:
-		data.encode_s16(i * 2, int(clampf(vals[i], -1.0, 1.0) * 20000.0))
+		var t := float(i) / rate
+		var v := sin(TAU * 98.0 * t) * 0.5 + sin(TAU * 147.0 * t + 1.0) * 0.3 + sin(TAU * 196.0 * t + 2.0) * 0.2
+		v *= 0.8 + 0.2 * sin(TAU * t / secs)                    # one slow swell per loop
+		data.encode_s16(i * 2, int(clampf(v * 0.5, -1.0, 1.0) * 12000.0))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = rate
 	w.data = data
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	w.loop_begin = 0
-	w.loop_end = n - xf
+	w.loop_end = n
 	return w
 
 

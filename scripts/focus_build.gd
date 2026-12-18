@@ -65,6 +65,27 @@ var _outlines: Dictionary = {}       # part mesh -> [outline node, style]
 func setup(w: Workbench) -> void:
 	wb = w
 	process_physics_priority = 10        # after the bench's own tick
+	_warm_up.call_deferred()
+
+
+## Compile the four outline shaders now, behind a tiny box in front of the camera for a few frames, instead of on the first
+## join (that first use cost 50-110 ms: a visible freeze).
+func _warm_up() -> void:
+	if wb == null or wb.rig == null or wb.rig.camera == null:
+		return
+	var holder := Node3D.new()
+	wb.rig.camera.add_child(holder)
+	holder.position = Vector3(0, 0, -0.6)
+	for style in ["sel", "red", "yellow", "ready"]:
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3.ONE * 0.002
+		mi.mesh = box
+		mi.material_override = _outline_mat(style)
+		holder.add_child(mi)
+	for i in 4:
+		await get_tree().process_frame
+	holder.queue_free()
 
 
 # ------------------------------------------------------------------ shared helpers

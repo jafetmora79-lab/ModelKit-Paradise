@@ -707,3 +707,11 @@ Teleporting could still fling loose items in 4 of 40 forced trials; a normal dro
   collision were not simulated, only the existing tests were run.
 - The local `Kit Builder` save folder holds stale test data (runners marked thrown away by an earlier bug): use New game.
 
+
+## Performance, audio and waste bin pass
+- **Audio**: the only continuous noise source was the procedural filtered-noise `room_tone()`; replaced by a clean three-sine pad at a lower level (found by elimination, not by ear: please confirm the static is gone). The assembly snap is the original procedural one again (`WbSounds.play_synth`, played once per join).
+- **Physics**: loose bags and the booklet freeze when they stop moving (`PhysObj._calm`); continuous collision detection is off for pieces. Rex, every piece loose: 171 fps / 9.1 ms physics / 38 active bodies became about 210 fps / 3.5-5.5 ms / 16-34 bodies.
+- **Hitches**: outline shaders are compiled at start (`FocusBuild._warm_up`); the desk-lamp shadow is only drawn at the bench (room view 114 -> about 140 fps, draws 1803 -> 1083). Enter-pair spike on Rex 53 ms -> 32-44 ms. Still open: ~7 s synchronous start-up (no loading screen yet), cabinet station spike (85 ms on Wolf), first-cut spikes up to 45 ms.
+- **Graphics**: `Graphics` presets Low/Medium/High/Ultra, AA, render scale, FPS limit, vsync, fullscreen (desktop only for the last three), saved to `user://graphics.json`, in Settings; web is capped at 2x MSAA. F3 / Settings toggles `PerfOverlay` (off by default). Separate Master/Music/Ambience/Interaction/UI sliders NOT done.
+- **Waste bin**: `WasteBin` (`scripts/waste_bin.gd`, `assets/room/waste_bin.glb`, 30x28x40 cm, Meshy 15 credits). Stands on the floor under the open left end of the desk as the player sees it (x +40, beside the leg; BIN_STAND); the drawer pod is at the other end. Lid closed by default, a motor opens it while a disposable (empty runner or bag) is carried near the chute `BIN_AT`, with hysteresis, then it closes softly. Only `_disposable` things are accepted (components, full runners, boxes never). `tests/bin_test.gd`. Old desktop bin removed.
+- **NOT done**: precision cutting, nubs, sanding, quality score and build report (the second brief); per-category volume sliders; loading screen; fresh Windows ZIP and web check of this commit.

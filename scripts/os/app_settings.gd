@@ -2,6 +2,12 @@ class_name AppSettings
 extends OsApp
 
 
+func _apply_graphics() -> void:
+	Graphics.apply(os.get_viewport())
+	Graphics.save()
+	os.refresh()
+
+
 func title() -> String:
 	return "Settings"
 
@@ -35,6 +41,48 @@ func build(root: VBoxContainer) -> void:
 	var sizes := OsUi.flow(t)
 	for spec in [["Small", 1.0], ["Medium", 1.15], ["Large", 1.35]]:
 		OsUi.chip(sizes, spec[0], is_equal_approx(os.pc.text_scale(), spec[1]), os.pc.set_text_scale.bind(spec[1])).name = "Text" + spec[0]
+	var g := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(g, "Graphics", "Muted")
+	var gp := OsUi.flow(g)
+	for n in Graphics.NAMES:
+		OsUi.chip(gp, n, Graphics.s["preset"] == n, func():
+			Graphics.preset(n)
+			_apply_graphics()).name = "Gfx" + n
+	var web := OS.has_feature("web")
+	OsUi.label(g, "Anti-aliasing", "Muted")
+	var aa := OsUi.flow(g)
+	for spec in [["Off", 0], ["2x", 2], ["4x", 4]]:
+		if web and spec[1] > 2:
+			continue
+		OsUi.chip(aa, spec[0], int(Graphics.s["msaa"]) == spec[1], func():
+			Graphics.s["msaa"] = spec[1]
+			Graphics.s["preset"] = "Custom"
+			_apply_graphics()).name = "AA" + spec[0]
+	OsUi.label(g, "Render scale", "Muted")
+	var rs := OsUi.flow(g)
+	for spec in [["75%", 0.75], ["100%", 1.0]]:
+		OsUi.chip(rs, spec[0], is_equal_approx(float(Graphics.s["scale"]), spec[1]), func():
+			Graphics.s["scale"] = spec[1]
+			Graphics.s["preset"] = "Custom"
+			_apply_graphics()).name = "Scale" + spec[0]
+	if not web:
+		OsUi.label(g, "Frame limit and window", "Muted")
+		var fr := OsUi.flow(g)
+		for spec in [["30 fps", 30], ["60 fps", 60], ["120 fps", 120], ["No limit", 0]]:
+			OsUi.chip(fr, spec[0], int(Graphics.s["fps"]) == spec[1], func():
+				Graphics.s["fps"] = spec[1]
+				_apply_graphics()).name = "Fps" + str(spec[1])
+		OsUi.chip(fr, "VSync on" if Graphics.s["vsync"] else "VSync off", bool(Graphics.s["vsync"]), func():
+			Graphics.s["vsync"] = not bool(Graphics.s["vsync"])
+			_apply_graphics()).name = "VSync"
+		OsUi.chip(fr, "Fullscreen" if Graphics.s["fullscreen"] else "Windowed", bool(Graphics.s["fullscreen"]), func():
+			Graphics.s["fullscreen"] = not bool(Graphics.s["fullscreen"])
+			_apply_graphics()).name = "Fullscreen"
+	OsUi.chip(g, "Performance overlay (F3)", bool(Graphics.s.get("overlay", false)), func():
+		var ov := os.get_tree().root.find_child("PerfOverlay", true, false) as PerfOverlay
+		if ov != null:
+			ov.set_on(not ov.visible)
+		os.refresh()).name = "Overlay"
 	var w := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(w, "Desktop picture", "Muted")
 	OsUi.label(w, "Use any picture from this computer as the background of HobbyOS.", "", true)

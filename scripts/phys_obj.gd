@@ -35,7 +35,7 @@ static func create(uid_: String, kind_: String, mass_: float, bounce: float, fri
 	o.gravity_scale = 3.0              # world units are roughly centimetres: plain gravity looks floaty
 	o.linear_damp = 1.5
 	o.angular_damp = 5.0
-	o.continuous_cd = true
+	o.continuous_cd = kind_ != "part"      # loose pieces are convex hulls at modest speed: continuous detection cost a lot for nothing
 	o.contact_monitor = true
 	o.max_contacts_reported = 2
 	o.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -134,6 +134,7 @@ func hush(seconds := 0.6) -> void:
 
 
 var _rest_t := 0.0
+var _calm := 0.0
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -144,6 +145,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.angular_velocity = state.angular_velocity.normalized() * 16.0
 	_speed = v.length()
 	var w := state.angular_velocity.length()
+	if (kind == "bag" or kind == "manual") and not held and not anchored:
+		# loose packaging that has stopped moving is parked (kinematic) until somebody picks it up: it was never really at
+		# rest, kept waking everything around it, and costs physics time all session
+		_calm += state.step if _speed < 1.2 else -_calm
+		if _calm > 1.5:
+			_calm = 0.0
+			set_deferred("freeze", true)
 	if state.get_contact_count() > 0 and _speed < 0.35 and w < 0.9:
 		state.linear_velocity = v * 0.82
 		state.angular_velocity *= 0.75

@@ -1,0 +1,44 @@
+name: Windows playable ZIP
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-zip.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.5 templates
+        shell: bash
+        run: |
+          set -eu
+          dest="$HOME/.local/share/godot/export_templates/4.5.stable"
+          src=$(find / -type d -name 4.5.stable -path '*export_templates*' -not -path "$dest" 2>/dev/null | head -1)
+          mkdir -p "$dest"
+          cp -r "$src"/. "$dest"/
+      - name: Export Windows build
+        shell: bash
+        run: |
+          set -eu
+          cp tools/export_presets.windows.cfg export_presets.cfg
+          mkdir -p build/windows
+          godot --headless --import
+          godot --headless --export-release Windows build/windows/ModelKitParadise.exe
+          test -s build/windows/ModelKitParadise.exe
+          test -s build/windows/ModelKitParadise.pck
+          cd build/windows
+          zip -r ../../ModelKitParadise-Windows.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModelKitParadise-Windows
+          path: ModelKitParadise-Windows.zip
+          if-no-files-found: error
+          retention-days: 7

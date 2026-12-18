@@ -729,3 +729,9 @@ Teleporting could still fling loose items in 4 of 40 forced trials; a normal dro
 - Focus outline warm-up uses real part meshes. Enter-pair first-use spike measured 92 -> 78 ms (Wolf, windowed): NOT solved; likely first-use cost of the pair view that still needs a trace.
 - Not verified on a real mouse by hand. Smoke wolf+rhino pass.
 - Pair/inspect lag: bodies that never slept (about 50 of 72 stayed awake on Rex; 10-25 ms physics per frame) are now frozen while two pieces are matched or one is inspected (FocusBuild._park_others / _unpark_others), PhysObj sleeps more reliably, stowed poses are only rewritten when changed. Measured before: physics 10-15 ms in pair view; after: NOT measured (the owner asked me to stop running windowed tests, they strained his PC). Smoke wolf+rhino pass headless; the pair flow itself was not run after this change.
+
+## Articulation research (Meshy rigs) - no game code yet
+- `tools/rig_to_joints.py <rig.glb> <our_blockout.glb> <out.json>` reads a Meshy rig (joint centres, hierarchy, names only; no skin weights, no Blender) and fits it onto our assembled kit (uniform scale + axis flips). Hyena: scale 6.676, 180 deg about Y, mean part-to-bone distance 0.49 units on a 10-unit model: pivots land on our limbs.
+- Our part names encode the limb (Hind_Leg_R_Group_NN, Front_Leg_L_..., Head_..., Tail_...); nearest-bone assignment alone is only ~50% right (head/ears/chassis blocks get mixed up), so assignment should go by name prefix first, then order along the limb.
+- Only the Hyena rig has readable bone names (frontLeg.R_01..03, head_01..06, spine_01..04, tail_01..03); Panther/Spinosaurus/Carnotaurus/Tyrannosaurus use anonymous names ("joint"/"Bone"), so their roles must be inferred from geometry.
+- Box measurements (headless, cm): wolf 40x27x14, rex 68x47x11, rhino 65x45x16 (one bag 18x54), scorpion 76x52x11, lobster 43x30x15. Largest bags need splitting to fit a 40x28 footprint (runner > 38 cm). Not changed yet.

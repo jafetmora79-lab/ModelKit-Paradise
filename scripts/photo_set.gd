@@ -94,6 +94,50 @@ const PROP_FILES := {"Crates": "Crates", "Barrels": "Barrels", "Cones": "Cones",
 	"Cactus": "Cactus", "Light bars": "Lightbars", "Barrier": "Barrier", "Pallet": "Pallet", "Tyres": "Tyres", "Jerry cans": "JerryCans"}
 const PROP_SLOTS := ["Off", "Left", "Right", "Back left", "Back right", "Front left", "Front right"]
 const MAX_PROPS := 10
+
+## The miniature diorama accessories (assets/props/mini, nominal 1:35, GLBs in metres with the origin at the bottom centre). Every
+## prop of the list is one or a few of those models placed as [file, x cm, z cm, yaw degrees, y cm].
+const MINI_SETS := {
+	"Crates": [["01_crate_large", 0.0, 0.0, 0.0, 0.0], ["01_crate_medium", 3.7, 0.5, 14.0, 0.0], ["01_crate_small", 0.1, 0.0, -12.0, 2.51]],
+	"Barrels": [["02_drum_blue", 0.0, 0.0, 0.0, 0.0], ["02_drum_orange", 1.85, 0.4, 40.0, 0.0], ["02_drum_graphite", 0.9, -1.6, 80.0, 0.0]],
+	"Cones": [["04_cone_tall", 0.0, 0.0, 0.0, 0.0], ["04_cone_short", 1.7, 0.9, 30.0, 0.0], ["04_cone_short", -1.4, 1.1, 70.0, 0.0]],
+	"Rocks": [["06_rock_slab", 0.0, 2.2, 6.0, 0.0], ["06_rock_spire", -1.8, -0.7, 20.0, 0.0], ["06_rock_mesa", 2.2, -0.9, -25.0, 0.0]],
+	"Sandbags": [["07_sandbag_wall", 0.0, 0.0, 0.0, 0.0], ["07_sandbag", 0.4, 1.9, 8.0, 0.0]],
+	"Antenna": [["03_relay_tower", 0.0, 0.0, 0.0, 0.0]],
+	"Cactus": [["05_saguaro", 0.0, 0.0, 0.0, 0.0]],
+	"Light bars": [["08_led_bar", 0.0, 0.0, 0.0, 0.0]],
+	"Barrier": [["09_jersey_barrier", 0.0, 0.0, 0.0, 0.0]],
+	"Pallet": [["10_field_pallet", 0.0, 0.0, 0.0, 0.0]],
+	"Tyres": [["11_tire_stack", 0.0, 0.0, 0.0, 0.0], ["11_tire", 3.1, 0.9, 25.0, 0.0]],
+	"Jerry cans": [["12_fuel_can_olive", 0.0, 0.0, 10.0, 0.0], ["12_fuel_can_red", 0.4, 1.1, -20.0, 0.0]]}
+
+
+static func _mini_group(name: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Prop_" + name
+	for e in MINI_SETS[name]:
+		var path := "res://assets/props/mini/%s.glb" % String(e[0])
+		if not ResourceLoader.exists(path):
+			root.free()
+			return null
+		var inst := (load(path) as PackedScene).instantiate() as Node3D
+		inst.scale = Vector3.ONE * 100.0                       # metres to the studio's centimetres
+		inst.position = Vector3(float(e[1]), float(e[4]), float(e[2]))
+		inst.rotation_degrees.y = float(e[3])
+		root.add_child(inst)
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if String(e[0]) == "08_led_bar":
+				for i in m.mesh.get_surface_count():
+					var sm := m.mesh.surface_get_material(i)
+					if sm is StandardMaterial3D and String(sm.resource_name).begins_with("RGB_Diffuser"):
+						var d := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
+						d.emission_enabled = true
+						d.emission = Color(0.2, 0.85, 1.0)
+						d.emission_energy_multiplier = 1.6
+						m.set_surface_override_material(i, d)
+	return root
 const PROP_BASE := {"Crates": 1.0, "Barrels": 1.0, "Cones": 1.0, "Rocks": 0.75, "Sandbags": 0.6, "Antenna": 0.6, "Cactus": 0.7, "Light bars": 0.6}
 
 const HANGAR_DOME := """
@@ -472,6 +516,10 @@ static func build_platform(name: String, foot: Vector2) -> Dictionary:
 ## A diorama prop standing on y = 0, 2 - 8 cm across (miniature proportions next to a 1/72 model), built from primitives with bevels,
 ## ribs and bands. The returned node is scaled by PROP_BASE; the caller multiplies the player's own scale on top.
 static func build_prop(name: String) -> Node3D:
+	if MINI_SETS.has(name):
+		var g := _mini_group(name)
+		if g != null:
+			return g
 	var path := "res://assets/props/photo_%s.glb" % String(PROP_FILES.get(name, ""))
 	if PROP_FILES.has(name) and ResourceLoader.exists(path):
 		var ps = load(path)

@@ -839,3 +839,10 @@ more here, so High/Ultra are opt-in. Sanding and assembly were not separately me
 Ultra on a fast GPU, the final photo at HQ settings in a windowed run (headless uses the 64 px stand-in), long sessions.
 **Known issues / next:** real lamp shadow-map shadows are subtle from the default bench camera (the contact quads carry the look); cabinet
 compartment shading is gentle; tune strengths after the owner looks. Check the Pages deploy for this commit.
+
+### Photo props replaced (2026-12-18)
+The 12 Blender-generated `photo_*.glb` props were replaced by the owner's 22 miniature diorama accessories (`assets/props/mini/`, from
+`ModelKit-Miniatures.zip`; GLBs in metres, bottom-centre origin, scaled x100 to the studio's cm). `PhotoSet.MINI_SETS` arranges one or a few
+models per prop name (Crates, Barrels, ... Jerry cans), so saved sets and the prop list are unchanged. The LED bar's RGB diffuser is given a
+cyan emission in code. pck grows by about 5.5 MB (PNG textures in the GLBs). Checks: `tests/prop_check.gd`, `tests/prop_sheet.gd` (windowed
+sheet), `tests/env_shots.gd` (windowed desert and industrial photos). The old `tools/blender/photo_props.py` is history only.

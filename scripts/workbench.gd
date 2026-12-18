@@ -364,7 +364,8 @@ func _ghost_through(o: PhysObj, on: bool) -> void:
 # turn is checked here against the bench, walls, lamp, shelf and the box/cover/organizer with the piece's own simple convex
 # shapes (sweep for moves, overlap test for turns). Other loose pieces are not obstacles, so a valid join is never blocked.
 
-const ENV_MASK := PhysObj.LAYER_FLOOR | BoxScene.LAYER | PhysObj.LAYER_OBJ
+const LAYER_FOCUS := 1 << 19  # query-only pair bodies; normal bench bodies do not mask this layer
+const ENV_MASK := PhysObj.LAYER_FLOOR | BoxScene.LAYER | PhysObj.LAYER_OBJ | LAYER_FOCUS
 var _ex_frame := -1
 var _ex: Array[RID] = []
 
@@ -2371,10 +2372,10 @@ func _hit_check(o: PhysObj, pos: Vector2) -> bool:
 	return not h.is_empty() and h["collider"] == o
 
 
-func _ray(pos: Vector2) -> Dictionary:
+func _ray(pos: Vector2, extra_mask := 0) -> Dictionary:
 	var from := rig.camera.project_ray_origin(pos)
 	var q := PhysicsRayQueryParameters3D.create(from, from + rig.camera.project_ray_normal(pos) * 500.0)
-	q.collision_mask = PhysObj.LAYER_OBJ | BoxScene.LAYER
+	q.collision_mask = PhysObj.LAYER_OBJ | BoxScene.LAYER | extra_mask
 	var hit := main.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty() or Input.is_key_pressed(KEY_SHIFT):      # Shift: take the container, not what is in it
 		return hit

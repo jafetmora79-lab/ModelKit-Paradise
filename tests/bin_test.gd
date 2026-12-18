@@ -49,6 +49,37 @@ func _run() -> void:
 		check(not wb._disposable(part), "a component is never disposable")
 	if run != null:
 		check(wb._disposable(run) == wb._runner_empty(run.get_meta("rn")), "a runner is only disposable once it is empty (%s)" % run.uid)
+	if run == null:
+		wb.choose_finish("prepainted")
+		await wait(0.5)
+		wb.take_lid()
+		for i in wb.box.bag_state.size():
+			wb.take_bag(i)
+			wb.box.finish_tear(i)
+			for j in wb.box._bag_proxies[i].size():
+				wb.box.take_runner(i, j, true)
+			break
+		await wait(1.0)
+		for o in wb._objs.values():
+			if o.kind == "runner" and o.has_meta("rn") and run == null:
+				run = o
+	check(run != null, "a runner could be taken out for the pad test")
+	if run != null:
+		var rn: String = run.get_meta("rn")
+		wb._pad_t = 0.0
+		wb._tick_pads(0.0)
+		var had_pad := run.get_node_or_null("Pad") != null
+		check(had_pad == wb._runner_empty(rn), "pick pad exists exactly while the runner is empty")
+		for k in wb.kit.runner_parts[rn]:
+			wb.kit.cut[k] = true
+		wb._pad_t = 0.0
+		wb._tick_pads(0.0)
+		check(run.get_node_or_null("Pad") != null, "an emptied runner gets a big pick pad")
+		for k in wb.kit.runner_parts[rn]:
+			wb.kit.cut[k] = false
+		wb._pad_t = 0.0
+		wb._tick_pads(0.0)
+		check(run.get_node_or_null("Pad") == null, "the pad goes when pieces are back")
 	var box: PhysObj = wb._objs.get("box")
 	if box != null:
 		check(not wb._disposable(box), "an unopened kit box is never disposable")

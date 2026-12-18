@@ -583,6 +583,31 @@ func _make_bin() -> void:
 
 
 ## The bin's lid follows what the player carries: open while something throwable is near the chute, closed otherwise.
+## A runner with its pieces gone is just a thin frame: hard to click. While it is empty it gets a generous flat pick pad
+## covering the whole sprue, so it can be grabbed anywhere and carried to the bin or moved aside.
+var _pad_t := 0.0
+
+
+func _tick_pads(dt: float) -> void:
+	_pad_t -= dt
+	if _pad_t > 0.0:
+		return
+	_pad_t = 0.25
+	for k in _objs:
+		var o := _objs[k] as PhysObj
+		if o.kind != "runner" or not o.has_meta("rn"):
+			continue
+		var pad := o.get_node_or_null("Pad") as CollisionShape3D
+		var want := _runner_empty(o.get_meta("rn")) and not o.has_meta("binned")
+		if want and pad == null:
+			var size: Vector3 = o.get_meta("frame_size")
+			pad = o.add_box(o.get_meta("frame_off"), Vector3(size.x + 1.4, maxf(size.y, 0.9), size.z + 1.4))
+			pad.name = "Pad"
+		elif not want and pad != null:
+			o.remove_child(pad)
+			pad.queue_free()
+
+
 func _tick_bin(dt: float) -> void:
 	if waste_bin == null:
 		return
@@ -992,6 +1017,8 @@ func _make_runner(rn: String) -> PhysObj:
 	o.global_transform = Transform3D(Basis.IDENTITY, centre)
 	o.set_meta("centre", centre)
 	o.set_meta("rn", rn)
+	o.set_meta("frame_size", bounds.size)
+	o.set_meta("frame_off", bounds.get_center() - centre)
 	var holder := Node3D.new()
 	holder.name = "Holder"
 	o.add_child(holder)
@@ -2554,6 +2581,7 @@ func _toggle_ghosts() -> void:
 
 func _process(dt: float) -> void:
 	_tick_bin(dt)
+	_tick_pads(dt)
 	_update_shadows()
 	_camera_guard()
 	if finish != "" and not done and not _celebrated:

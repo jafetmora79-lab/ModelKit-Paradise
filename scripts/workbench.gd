@@ -52,7 +52,7 @@ var _ask: Control
 var _display_btn: Button
 var _ghost_btn: Button
 var _nippers: Nippers
-const BIN_AT := Vector3(40.0, 0.07, -22.0)         # the chute above the waste bin: the open left end of the desk as the player sees it (the drawer pod is at the other end)
+const BIN_AT := Vector3(40.0, 0.07, -28.0)         # the chute above the waste bin: the open left end of the desk as the player sees it (the drawer pod is at the other end)
 const BIN_STAND := Vector3(40.0, 0.0, -28.0)       # the bin itself stands on the floor under the chute, beside the leg
 const BIN_R := 4.0
 
@@ -2489,8 +2489,12 @@ func _physics_process(dt: float) -> void:
 			_apply_turn(r)
 		var mouse := get_viewport().get_mouse_position()
 		var goal := _on_plane(mouse, _hold_h) + _hold_offset
+		var raw_z := goal.z
 		goal.x = clampf(goal.x, -HALF_X + 1, HALF_X - 1)
 		goal.z = clampf(goal.z, -HALF_Z + 1, HALF_Z - 1)
+		if _held.kind != "lid" and _disposable(_held) and absf(goal.x - BIN_AT.x) < BIN_R * 2.6:
+			# the bin stands beside the desk: only while carrying something it takes is the way to it open
+			goal.z = clampf(raw_z, BIN_AT.z - 1.0, HALF_Z - 1)
 		var over := _container_under(goal, _held)
 		if over != null:                  # clear the walls
 			goal.y = maxf(goal.y, over.global_position.y + _inside_size(over).y + _depth_below(_held) + 0.3)

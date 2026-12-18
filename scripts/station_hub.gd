@@ -286,6 +286,11 @@ func _process(dt: float) -> void:
 			nippers_away = false
 		_apply_bench()
 	if not away():
+		# at the bench the view stays over the desk: no panning off into the room, no zooming out past the desk
+		if _settle == 0.0 and wf.mode != "":
+			rig.target = Vector3(clampf(rig.target.x, -Workbench.HALF_X, Workbench.HALF_X), clampf(rig.target.y, -4.0, 16.0), clampf(rig.target.z, -Workbench.HALF_Z - 8.0, Workbench.HALF_Z))
+			rig.distance = clampf(rig.distance, 1.5, Workbench.ZOOM_MAX)
+			rig.pitch = clampf(rig.pitch, 0.05, 1.5)
 		return
 	_settle = maxf(_settle - dt, 0.0)
 	if _settle == 0.0:

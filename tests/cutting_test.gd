@@ -113,6 +113,19 @@ func _run() -> void:
 		check(nub_nodes(perfect_mi).is_empty(), "a perfect cut leaves no nub")
 		check((kit.parts[done_keys[3]] as MeshInstance3D).get_children().any(func(c): return String(c.name).begins_with("Q_stress")), "too close leaves a stress mark")
 		check((kit.parts[done_keys[4]] as MeshInstance3D).get_children().any(func(c): return String(c.name).begins_with("Q_dent")), "damage leaves a dent")
+		# ---- ownership: without a sanding tool a rough piece stays usable and cannot be sanded
+		main.col.tools.erase("file_set")
+		main.col.supplies["sanding_sticks"] = 0
+		wb._held = o
+		var n0 := int(wb.quality[rough_k][0]["n"])
+		wb.sand_stroke()
+		check(int(wb.quality[rough_k][0]["n"]) == n0, "no sanding tool: the nub stays")
+		var other_o: PhysObj = wb._objs.get("p:" + String(done_keys[0]))
+		check(not wb.sand_block(o, other_o), "no sanding tool: a rough piece may still be assembled")
+		main.col.tools.append("file_set")
+		check(wb.sand_block(o, other_o), "with a sanding tool an untreated piece is refused")
+		check(not wb.cleanup_list(o).is_empty() and wb.cleanup_list(other_o).is_empty(), "only the imperfect piece needs cleanup")
+		wb._held = null
 		var before: Dictionary = wb.quality_summary()
 		# two-stage: trim then sand
 		wb._held = o
@@ -129,6 +142,18 @@ func _run() -> void:
 		check(int(wb.quality[rough_k][0]["b"]) == 1, "over-sanding leaves a dull patch in Standard")
 		check(o.get_children().filter(func(c): return c is CollisionShape3D).size() == shapes_before, "sanding adds no collision")
 		wb._held = null
+		# a too-close cut can be smoothed (2 strokes) but the score never reaches a clean cut
+		var close_k: String = done_keys[3]
+		var close_o: PhysObj = wb._objs.get("p:" + close_k)
+		check(not wb.cleanup_list(close_o).is_empty(), "a too-close cut needs cleanup for sander owners")
+		var sc0 := GateQuality.gate_score(wb.quality[close_k][0])
+		wb._held = close_o
+		wb.sand_stroke()
+		wb.sand_stroke()
+		wb._held = null
+		check(wb.cleanup_list(close_o).is_empty(), "two strokes smooth a too-close cut")
+		var sc1 := GateQuality.gate_score(wb.quality[close_k][0])
+		check(sc1 > sc0 and sc1 < 88.0, "smoothing helps (%.0f -> %.0f) but the damage still counts" % [sc0, sc1])
 		# a sanded good nub
 		var good_k: String = done_keys[1]
 		check(int(wb.quality[good_k][0]["n"]) == 1, "a good cut leaves only a tiny nub")

@@ -361,6 +361,8 @@ func _judge(dt: float) -> void:
 
 
 func _join() -> void:
+	if wb.sand_block(mover, base):
+		return
 	_busy = true
 	var piece := mover
 	var j := joint
@@ -475,7 +477,13 @@ func enter_inspect(o: PhysObj) -> void:
 	at.y = maxf(5.0, radius(o) + 1.0)
 	_move_to(o, at)
 	wb.rig.go(at, clampf(radius(o) * 3.2 + 0.8, 2.0, 30.0), PI, 0.45)
-	wb.say("Inspecting: drag to turn it any way, wheel zooms, Q/E roll. Esc to put it back")
+	var todo := wb.cleanup_list(o)
+	if not todo.is_empty() and wb.owns_sander():
+		wb.say("Needs cleanup (%d spots): hold F and rub the cut marks. Drag turns the piece, Esc puts it back" % todo.size())
+	elif not todo.is_empty():
+		wb.say("Rough cuts on this piece. A sanding tool (HobbySupply) would clean them; building with them lowers the rating")
+	else:
+		wb.say("Inspecting: drag to turn it any way, wheel zooms, Q/E roll. Esc to put it back")
 
 
 # ------------------------------------------------------------------ leaving

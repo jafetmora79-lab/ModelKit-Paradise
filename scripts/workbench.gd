@@ -1334,7 +1334,7 @@ func _members_with_nub(o: PhysObj, min_n: int) -> Array:
 	return out
 
 
-## Key T: trim a big nub down with the nippers (the second stage of cutting far from the part).
+## Key V: trim a big nub down with the nippers (the second stage of cutting far from the part).
 func trim_nub() -> void:
 	var o := _quality_target()
 	if o == null:
@@ -1347,23 +1347,66 @@ func trim_nub() -> void:
 	quality[hit[0][0]][hit[0][1]]["n"] = 1
 	sounds.play("snip", -4.0, 0.9)
 	_quality_changed(hit[0][0])
-	say("Trimmed. Press F to sand what is left")
+	say("Trimmed. Rub it with F held, or tap F, to sand what is left")
 
 
-## Key S: one sanding stroke. Each stroke shrinks a nub a step; strokes on a clean surface can leave a dull patch.
-func sand_stroke() -> void:
+## Records of a piece that still need cleaning: [[key, index], ...]
+func cleanup_list(o: PhysObj) -> Array:
+	var out := []
+	if o == null or not o.has_meta("members"):
+		return out
+	for k in (o.get_meta("members") as Dictionary):
+		for i in (quality.get(k, []) as Array).size():
+			if GateQuality.needs_cleanup(quality[k][i]):
+				out.append([k, i])
+	return out
+
+
+func owns_sander() -> bool:
+	return main != null and main.col != null and Supplies.sander(main.col) != ""
+
+
+## Owners of a sanding tool must clean an imperfect piece before it goes into an assembly; everyone else may build with it
+## (the defects then count against the craftsmanship rating). True when the pair is refused.
+func sand_block(a: PhysObj, b: PhysObj) -> bool:
+	if not owns_sander():
+		return false
+	for o in [a, b]:
+		var todo := cleanup_list(o)
+		if not todo.is_empty():
+			say("This piece needs cleanup before it can be assembled: hold F and rub the marked spot (%d left)" % todo.size())
+			sounds.play("thud", -10.0, 1.3)
+			return true
+	return false
+
+
+## One sanding stroke on record [key, index]. Nubs shrink a step per stroke, close cuts and damage get smoothed in two strokes
+## (the missing plastic stays missing). Strokes on a clean surface can leave a dull patch in Standard/Precision.
+func sand_stroke(at: Array = []) -> void:
 	var o := _quality_target()
 	if o == null:
-		say("Hold a cut-off piece first (or inspect it with I), then press F to sand")
+		say("Hold a cut-off piece first (or inspect it with I), then hold F and rub the spot")
 		return
-	var hit := _members_with_nub(o, 1)
+	if not owns_sander():
+		say("You need a sanding tool for that (HobbySupply): files or sheets")
+		return
+	var todo := cleanup_list(o)
 	sounds.play("sand", -9.0, randf_range(0.95, 1.1))
-	if not hit.is_empty():
-		var k: String = hit[0][0]
-		var r: Dictionary = quality[k][hit[0][1]]
-		r["n"] = int(r["n"]) - 1
+	if not todo.is_empty():
+		var pick: Array = at if not at.is_empty() else todo[0]
+		var k: String = pick[0]
+		var r: Dictionary = quality[k][pick[1]]
+		_sand_dust(k, r)
+		if int(r.get("n", 0)) > 0:
+			r["n"] = int(r["n"]) - 1
+		else:
+			r["s"] = int(r.get("s", 0)) + 1
 		_quality_changed(k)
-		say("Smooth." if int(r["n"]) == 0 else "Sanding...")
+		if cleanup_list(o).is_empty():
+			_piece_cleaned()
+			say("Clean. Ready for assembly")
+		else:
+			say("Sanding...")
 		return
 	var over := int(o.get_meta("over", 0)) + 1
 	o.set_meta("over", over)
@@ -1378,6 +1421,92 @@ func sand_stroke() -> void:
 				_quality_changed(k)
 				say("Over-sanded: that left a dull patch")
 				return
+
+
+## A sheet of sandpaper is used up per piece cleaned; files last.
+func _piece_cleaned() -> void:
+	if main.col.tools.has("file_set"):
+		return
+	main.col.supplies["sanding_sticks"] = maxi(Supplies.count(main.col, "sanding_sticks") - 1, 0)
+	main.col.save()
+
+
+var _dust_mat: StandardMaterial3D
+
+
+## A few specks of plastic dust where the nub is (shared material, freed when done).
+func _sand_dust(key: String, r: Dictionary) -> void:
+	var mi := kit.parts.get(key) as MeshInstance3D
+	if mi == null:
+		return
+	var pa: Array = r["p"]
+	var at := mi.global_transform * Vector3(pa[0], pa[1], pa[2])
+	if _dust_mat == null:
+		_dust_mat = StandardMaterial3D.new()
+		_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_dust_mat.albedo_color = Color(0.92, 0.92, 0.9, 0.8)
+		_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	q.material = _dust_mat
+	p.mesh = q
+	p.amount = 10
+	p.lifetime = 0.5
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 0.9
+	p.gravity = Vector3(0, -1.5, 0)
+	p.emitting = true
+	main.add_child(p)
+	p.global_position = at
+	get_tree().create_timer(0.9).timeout.connect(p.queue_free)
+
+
+var _rub_px := 0.0
+
+
+## Hold F and rub the mouse over the spot: every 90 px of travel near the nub is one stroke. Returns true when consumed.
+func _sanding_input(event: InputEvent) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_V:
+			trim_nub()
+			return true
+		if event.keycode == KEY_F and _quality_target() != null and mode != "cut":
+			sand_stroke()
+			return true
+	elif event is InputEventMouseMotion and Input.is_key_pressed(KEY_F) and (mode == "inspect" or mode == "pair" or _held != null):
+		var o := _quality_target()
+		if o == null or not owns_sander():
+			return false
+		var todo := cleanup_list(o)
+		if todo.is_empty():
+			return false
+		var cam := rig.camera
+		var best := []
+		var best_d := 70.0
+		for it in todo:
+			var mi := kit.parts.get(it[0]) as MeshInstance3D
+			var pa: Array = quality[it[0]][it[1]]["p"]
+			var wp: Vector3 = mi.global_transform * Vector3(pa[0], pa[1], pa[2])
+			if cam.is_position_behind(wp):
+				continue
+			var d := cam.unproject_position(wp).distance_to(event.position)
+			if d < best_d:
+				best_d = d
+				best = it
+		if best.is_empty():
+			return false
+		_rub_px += (event as InputEventMouseMotion).relative.length()
+		if _rub_px >= 90.0:
+			_rub_px = 0.0
+			sand_stroke(best)
+		return true
+	return false
 
 
 func _quality_changed(key: String) -> void:
@@ -1972,9 +2101,10 @@ func _show_panel() -> void:
 	var q := quality_summary()
 	sync_quality()
 	for line in [["Build quality: %s  %s  (%d / 100)" % [q["rating"], GateQuality.rating_name(q["rating"]), q["score"]], 17],
+			["Cutting accuracy %d    Finish after cleanup %d    Assembly 100" % [q["cutting"], q["score"]], 14],
 			["Gates: %d perfect, %d good, %d corrected rough, %d rough" % [q["perfect"], q["good"], q["corrected"], q["rough"]], 13],
 			["Nubs left: %d    Stress marks: %d    Damage: %d    Over-sanded: %d" % [q["residue"], q["close"], q["damage"], q["blemish"]], 13],
-			["Clean up at the bench (hold a piece: V trims, F sands) and the rating updates", 12]]:
+			["Hold a piece: V trims, hold F and rub to sand. Photos and Modelgram popularity never change this rating", 12]]:
 		var ql := Label.new()
 		ql.text = line[0]
 		ql.add_theme_font_size_override("font_size", line[1])
@@ -2122,6 +2252,8 @@ func input(event: InputEvent) -> bool:
 	if finish == "":
 		return true
 	var cam := rig.camera
+	if _sanding_input(event):
+		return true
 	if (mode == "pair" or mode == "inspect") and (event is InputEventMouse or event is InputEventKey):
 		if event is InputEventKey and event.keycode == KEY_C:
 			return false
@@ -2542,6 +2674,8 @@ func _left_up(event: InputEventMouseButton) -> void:
 		_changed()
 		return
 	if o.kind == "part" and not cand.is_empty() and is_instance_valid(cand["other"]) and (cand["other"] as PhysObj).kind == "part":
+		if sand_block(o, cand["other"]):
+			cand = {}
 		_ghost_through(o, false)
 		merge(o, cand["other"], cand["joint"])
 		return

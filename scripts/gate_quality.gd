@@ -81,7 +81,15 @@ static func make_record(result: String, f: float, p: Vector3, a: Vector3, stub: 
 		"good": n = 1
 		"rough": n = 3
 	return {"r": result, "n": n, "f": snappedf(f, 0.001), "p": [p.x, p.y, p.z], "a": [a.x, a.y, a.z],
-		"len": clampf(stub, 0.06, 0.45), "rad": rad, "b": 0}
+		"len": clampf(stub, 0.06, 0.45), "rad": rad, "b": 0, "s": 0}
+
+
+## A cut that is not clean yet: a nub still on the piece, or a close cut / damage nobody has smoothed. Owners of a sanding tool
+## must clean such a piece before it can be assembled.
+static func needs_cleanup(r: Dictionary) -> bool:
+	if int(r.get("n", 0)) > 0:
+		return true
+	return (String(r.get("r", "")) == "close" or String(r.get("r", "")) == "damage") and int(r.get("s", 0)) < 2
 
 
 static func gate_score(r: Dictionary) -> float:
@@ -91,8 +99,8 @@ static func gate_score(r: Dictionary) -> float:
 		"perfect": s = 100.0
 		"good": s = 88.0 if n > 0 else SANDED_SCORE
 		"rough": s = [94.0, 78.0, 68.0, 60.0][clampi(n, 0, 3)]
-		"close": s = 74.0
-		"damage": s = 42.0
+		"close": s = 80.0 if int(r.get("s", 0)) >= 2 else 74.0       # sanding hides the mark; the removed plastic stays removed
+		"damage": s = 50.0 if int(r.get("s", 0)) >= 2 else 42.0
 	return maxf(0.0, s - 6.0 * int(r.get("b", 0)))
 
 
@@ -100,10 +108,12 @@ static func gate_score(r: Dictionary) -> float:
 static func summary(quality: Dictionary) -> Dictionary:
 	var c := {"perfect": 0, "good": 0, "corrected": 0, "rough": 0, "close": 0, "damage": 0, "residue": 0, "blemish": 0, "gates": 0}
 	var total := 0.0
+	var cutting := 0.0
 	for k in quality:
 		for r in quality[k]:
 			c["gates"] += 1
 			total += gate_score(r)
+			cutting += {"perfect": 100.0, "good": 94.0, "rough": 68.0, "close": 70.0, "damage": 40.0}.get(String(r["r"]), 100.0)
 			var n := int(r.get("n", 0))
 			match String(r["r"]):
 				"perfect": c["perfect"] += 1
@@ -116,6 +126,7 @@ static func summary(quality: Dictionary) -> Dictionary:
 			c["blemish"] += int(r.get("b", 0))
 	var score := 100.0 if int(c["gates"]) == 0 else total / int(c["gates"])
 	c["score"] = roundi(score)
+	c["cutting"] = 100 if int(c["gates"]) == 0 else roundi(cutting / int(c["gates"]))     # how well the gates were cut, before any cleanup
 	c["rating"] = rating(score)
 	return c
 

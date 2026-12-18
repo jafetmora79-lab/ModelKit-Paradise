@@ -51,6 +51,13 @@ static func buy(col: Collection, eco: Economy, id: String) -> String:
 	return ""
 
 
+## The sanding tool in hand: "file" (needle files, unlimited), "sheets" (a pack, one sheet per cleaned piece) or "" (none).
+static func sander(col: Collection) -> String:
+	if col.tools.has("file_set"):
+		return "file"
+	return "sheets" if count(col, "sanding_sticks") > 0 else ""
+
+
 ## The gate-cutting quality of the cutter in hand: 1 the kit nippers, 2 precision nippers.
 static func cutter_tier(col: Collection) -> int:
 	return 2 if col.tools.has("spare_nippers") else 1

@@ -741,3 +741,9 @@ Teleporting could still fling loose items in 4 of 40 forced trials; a normal dro
 - KitPlan limits a runner to 26 x 36 cm (MAX_RUNNER_W/L) and splits longer ones in two (same parts and gates, new letter, new numbers, kit steps rewritten). Only rhino and ironcrest needed it: Chassis -> A + H.
 - NOT done yet: lid-under-box placement, moving the box to the rolling tool cabinet, bench placement checks for open box / lid / bags (still the old behaviour), shelf height check for the tall boxes (ironcrest 44 cm), artwork check on the new box proportions for the shrunken big kits.
 - tests/packaging_report.gd prints the sizes per kit (headless).
+
+## Placement and sanding ownership (phases 1b and 2)
+- Lid under box: `Workbench.toggle_nest()` (button "Lid under box"): cover upside down, box sits in it. Box to cabinet: `toggle_park_box()` needs the rolling tool cabinet and a closed box; the box is pinned on the cabinet top (meta `parked`). Both persist in the build save (`nested`, `parked`). Tested: `tests/placement_test.gd` (nest/unnest, footprint); parking only checked for the refusal without a cabinet (no cabinet in headless).
+- Sanding: `Supplies.sander(col)` is "file", "sheets" or "". Without a sander nothing can be sanded and imperfect pieces can still be assembled (defects count). With one, `Workbench.sand_block()` refuses to join a piece that `cleanup_list()` reports (nub left, or close/damage record not smoothed). Hold F and rub the spot (90 px of mouse travel = one stroke, nearest spot to the cursor) or tap F; V trims a big nub; dust particles; one sheet is used per cleaned piece. Close/damage cuts take 2 strokes (record key `s`), score rises a little but stays below a clean cut.
+- Completion panel now shows Cutting accuracy (before cleanup) vs Finish after cleanup; the rating never depends on photos.
+- Not hand-tested: rub feel, the notification wording, sheet consumption in the real UI.

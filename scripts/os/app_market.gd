@@ -74,11 +74,11 @@ func build(root: VBoxContainer) -> void:
 	if detail != "":
 		_detail(root)
 		return
-	var head := OsUi.hbox(root)
+	var head := OsUi.flow(root)
 	head.add_child(OsIcon.make("box", 30, HobbyOs.APPS["market"][3]))
 	OsUi.label(head, "KitMarket", "Heading")
-	OsUi.label(head, "Snap-fit kits, delivered to your shelves", "Muted")
-	OsUi.space(head)
+	if os.size.x >= 940.0:
+		OsUi.label(head, "Snap-fit kits, delivered to your shelves", "Muted")
 	var search := LineEdit.new()
 	search.name = "Search"
 	search.placeholder_text = "Search kits"
@@ -122,12 +122,13 @@ func _banner(body: VBoxContainer) -> void:
 			break
 	var c := OsUi.card(body, OsUi.SURFACE_2, 0)
 	var row := OsUi.hbox(c, 16)
-	OsUi.picture(row, art(pick), Vector2(250, 112))
+	var narrow := os.size.x < 940.0
+	OsUi.picture(row, art(pick), Vector2(170, 90) if narrow else Vector2(250, 112))
 	var v := OsUi.vbox(row, 3)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	OsUi.label(v, "FEATURED KIT", "Accent")
-	OsUi.label(v, KitDefs.get_def(pick)["title"], "Display")
+	OsUi.label(v, KitDefs.get_def(pick)["title"], "Heading" if narrow else "Display", true)
 	OsUi.label(v, "%d pieces  -  level %d  -  $%d" % [os.pc.pieces(pick), os.pc.level_of(pick), price(pick)], "Muted")
 	var b := OsUi.button(row, "View kit", func():
 		detail = pick
@@ -144,7 +145,7 @@ func _fill_grid() -> void:
 	if ids.is_empty():
 		OsUi.label(_grid_box, "No kits match.", "Muted")
 		return
-	var g := OsUi.grid(_grid_box, clampi(int((os.size.x - 90.0) / 215.0), 3, 5))
+	var g := OsUi.grid(_grid_box, clampi(int((os.size.x - 90.0) / 232.0), 2, 5))
 	for id in ids:
 		var def := KitDefs.get_def(id)
 		var c := OsUi.card(g, OsUi.SURFACE, 8)

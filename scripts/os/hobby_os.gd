@@ -107,6 +107,16 @@ func open(id: String) -> void:
 	refresh()
 
 
+## Something happened while the player was reading: redraw, but never under their typing.
+func refresh_for_news() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit and is_ancestor_of(focus):
+		_fill_status()
+		_fill_dock()
+	else:
+		refresh()
+
+
 func refresh() -> void:
 	var at := 0
 	var old := _find_scroll(_body)
@@ -139,12 +149,13 @@ func _fill_status() -> void:
 	_status.add_child(OsIcon.make("monitor", 18))
 	var name := OsUi.label(_status, "HobbyOS")
 	name.add_theme_font_override("font", OsUi.bold())
-	if current != "":
+	var narrow := size.x < 940.0
+	if current != "" and not narrow:
 		OsUi.label(_status, "/  " + APPS[current][0], "Muted")
 	OsUi.space(_status)
 	_clock = OsUi.label(_status, clock_text(), "Muted")
 	OsUi.label(_status, "$%d" % pc.hub.eco.money, "Money")
-	OsUi.label(_status, "%d followers" % pc.hub.eco.followers, "Muted")
+	OsUi.label(_status, "%d %s" % [pc.hub.eco.followers, "fans" if narrow else "followers"], "Muted")
 	var unread := pc.hub.col.unread()
 	OsUi.button(_status, str(unread) if unread > 0 else "", _toggle_notes, "Ghost", true, "bell").name = "Notes"
 	OsUi.button(_status, pc.hub.col.social["name"], func():
@@ -163,16 +174,17 @@ func _fill_dock() -> void:
 		b.name = "Dock_" + (id if id != "" else "home")
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = spec[0]
-		b.custom_minimum_size = Vector2(38, 38)
+		var d := 30.0 if size.y < 380.0 else 38.0
+		b.custom_minimum_size = Vector2(d, d)
 		b.theme_type_variation = "Ghost"
-		var icon := OsIcon.make(spec[2], 32, spec[3])
+		var icon := OsIcon.make(spec[2], d - 6.0, spec[3])
 		icon.position = Vector2(3, 3)
-		icon.size = Vector2(32, 32)
+		icon.size = Vector2(d - 6.0, d - 6.0)
 		b.add_child(icon)
 		if id == current:
 			var mark := ColorRect.new()
 			mark.color = OsUi.ACCENT
-			mark.position = Vector2(-5, 11)
+			mark.position = Vector2(-5, d / 2.0 - 8.0)
 			mark.size = Vector2(3, 16)
 			b.add_child(mark)
 		b.pressed.connect(open.bind(id))
@@ -180,28 +192,34 @@ func _fill_dock() -> void:
 
 
 func _desktop() -> void:
+	var goal := OsUi.label(_body, "Next: " + Progress.goal(pc.hub.col, pc.hub.eco), "Accent")
+	goal.name = "Goal"
+	goal.clip_text = true
+	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(center)
 	var g := OsUi.grid(center, 3, 14)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var short := size.y < 340.0
 	for id in APPS:
 		var spec: Array = APPS[id]
 		var b := Button.new()
 		b.name = "App_" + id
 		b.focus_mode = Control.FOCUS_NONE
 		b.theme_type_variation = "Ghost"
-		b.custom_minimum_size = Vector2(190, 118)
+		b.custom_minimum_size = Vector2(190, 84 if short else 118)
 		var v := VBoxContainer.new()
 		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		v.add_child(OsIcon.make(spec[2], 56, spec[3]))
+		v.add_child(OsIcon.make(spec[2], 40 if short else 56, spec[3]))
 		var n := OsUi.label(v, spec[0])
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.add_theme_font_override("font", OsUi.bold())
-		OsUi.label(v, spec[1], "Muted").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if not short:
+			OsUi.label(v, spec[1], "Muted").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect(open.bind(id))
 		g.add_child(b)
 

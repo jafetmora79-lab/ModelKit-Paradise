@@ -39,6 +39,9 @@ static func create(uid_: String, kind_: String, mass_: float, bounce: float, fri
 	o.contact_monitor = true
 	o.max_contacts_reported = 2
 	o.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	if kind_ == "bag" or kind_ == "manual":   # films and booklets lie flat: a knock must never stand one on edge
+		o.axis_lock_angular_x = true
+		o.axis_lock_angular_z = true
 	o.body_entered.connect(o._on_contact)
 	return o
 

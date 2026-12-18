@@ -109,5 +109,5 @@ func panel(box: VBoxContainer) -> void:
 	if hub.col.tools.is_empty():
 		StationHub.label(box, "None yet - the computer's store sells tools.", true)
 	for id in hub.col.tools:
-		StationHub.label(box, "%s (display only for now)" % PaintShop.TOOLS[id][0], true)
+		StationHub.label(box, "%s - %s" % [Supplies.ITEMS[id]["name"], Supplies.ITEMS[id]["text"]], true)
 	StationHub.button(box, "Tool store", hub.go.bind("computer", "Tools and paints"))

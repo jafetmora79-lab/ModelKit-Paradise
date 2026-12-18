@@ -17,6 +17,7 @@ const MEH := ["Cool kit!", "Nice start - try a different angle next time.", "Nee
 var money := 100
 var followers := 0
 var kits_built := 0
+var job_rep := 0             # reputation earned from commissions
 var owned: Array = ["wolf"]
 var posts: Array = []        # newest first
 var _dirty := false
@@ -40,12 +41,12 @@ func add_post(info: Dictionary) -> Dictionary:
 		"breakdown": info.get("breakdown", []), "backdrop": info.get("backdrop", 0), "angle": info.get("angle", 0),
 		"thumb": info.get("thumb", ""), "tags": info.get("tags", ""), "gt": info.get("gt", 0.0),
 		"likes_final": likes, "follow_final": follow, "money_final": cash,
-		"credited_f": 0, "credited_m": 0, "comments": _make_comments(stars, bool(info.get("painted", false))),
+		"credited_f": 0, "credited_m": 0, "comments": info.get("reactions", _make_comments(stars, bool(info.get("painted", false)))),
 	}
 	posts.push_front(post)
 	if posts.size() > MAX_POSTS:
 		posts.resize(MAX_POSTS)
-	if reward > 0.0:
+	if reward > 0.0 and bool(info.get("first", true)):
 		kits_built += 1
 	_dirty = true
 	save()
@@ -109,7 +110,7 @@ const RANKS := [[0, "Beginner"], [30, "Hobbyist"], [100, "Experienced Builder"],
 
 
 func reputation() -> int:
-	return kits_built * 10 + followers / 5
+	return kits_built * 10 + followers / 5 + job_rep
 
 
 func rank_name() -> String:
@@ -125,6 +126,7 @@ func reset_all() -> void:
 	money = 100
 	followers = 0
 	kits_built = 0
+	job_rep = 0
 	owned = ["wolf"]
 	posts = []
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
@@ -161,7 +163,7 @@ func save() -> void:
 	_dirty = false
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"money": money, "followers": followers, "kits_built": kits_built, "owned": owned, "posts": posts}))
+		f.store_string(JSON.stringify({"money": money, "followers": followers, "kits_built": kits_built, "job_rep": job_rep, "owned": owned, "posts": posts}))
 
 
 func load_save() -> void:
@@ -173,6 +175,7 @@ func load_save() -> void:
 		money = int(data.get("money", money))
 		followers = int(data.get("followers", followers))
 		kits_built = int(data.get("kits_built", kits_built))
+		job_rep = int(data.get("job_rep", 0))
 		var o = data.get("owned", ["wolf"])
 		if o is Array and not o.is_empty():
 			owned = o

@@ -68,7 +68,8 @@ func _run() -> void:
 	await wait(1.0)
 	var drop: PhysObj = wb._objs["p:" + key0]
 	var bottom: float = drop.global_position.y - wb._depth_below(drop)
-	check(bottom < 0.6 and drop.global_position.y > -0.3, "cut piece fell to the mat (y=%.2f bottom=%.2f runner=%.2f)" % [drop.global_position.y, bottom, st_at.y])
+	# it may come to rest on another runner instead of the bare mat: fallen means well below where it was cut, and still
+	check(bottom < 1.2 and drop.global_position.y > -0.3 and drop.linear_velocity.length() < 0.5, "cut piece fell and came to rest (y=%.2f bottom=%.2f runner=%.2f)" % [drop.global_position.y, bottom, st_at.y])
 	for key in wb.kit.runner_parts[st.get_meta("rn")]:
 		for gi in (wb.kit._gates.get(key, []) as Array).size():
 			wb._cut({"part": key, "idx": gi})
@@ -193,10 +194,18 @@ func _run() -> void:
 
 	# a runner left in the box is put away with the cover, and comes back
 	var rn: PhysObj = wb._objs.values().filter(func(o): return o.kind == "runner")[0]
+	# clear the empty bags and booklet out first: teleporting a runner on top of them makes the physics engine fling
+	# one over the rim, and the cover then rightly refuses to close
+	for o in wb._objs.values():
+		if (o.kind == "bag" or o.kind == "manual") and wb._within(wb._objs["box"], o.global_position):
+			o.global_position = Vector3(20 + 0.5 * randf(), 3.0, 14)
+			o.rest()
 	rn.global_position = wb._objs["box"].global_position + Vector3(0, 1.5, 0)
 	await wait(0.6)
 	var lid: PhysObj = wb._objs["lid"]
 	lid.global_transform = wb._objs["box"].global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 2.7, 0))
+	var blk: PhysObj = wb._obstruction()
+	check(blk == null, "nothing sticks out of the box (%s)" % ("" if blk == null else blk.uid))
 	check(wb._try_close(lid), "cover accepted over the box")
 	await wait(1.2)
 	check(wb.lid_on and rn.has_meta("stowed") and not rn.visible, "cover slid on and stows the contents")

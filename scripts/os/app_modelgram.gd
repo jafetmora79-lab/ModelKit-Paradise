@@ -1,6 +1,6 @@
 class_name AppModelgram
 extends OsApp
-## Modelgram: the hobby's photo network. A small fictional community posts pictures of the catalogue's models; the
+## Modelgram: the hobby's photo network. A small simulated community (see Community) posts as game time passes; the
 ## player publishes photographs taken at the photography station. Everything is local.
 
 ## handle -> [name, interest, avatar colour]
@@ -60,10 +60,9 @@ func _go(p: String) -> void:
 
 
 func build(root: VBoxContainer) -> void:
-	var head := OsUi.hbox(root)
+	var head := OsUi.flow(root)
 	head.add_child(OsIcon.make("camera", 30, HobbyOs.APPS["modelgram"][3]))
 	OsUi.label(head, "Modelgram", "Heading")
-	OsUi.space(head)
 	for t in TABS:
 		var b := OsUi.chip(head, t, page == t.to_lower(), _go.bind(t.to_lower()))
 		b.icon = OsIcon.texture(ICONS[t], OsUi.TEXT, 16)
@@ -94,6 +93,9 @@ func posts() -> Array:
 		var d: Array = POSTS[i]
 		out.append({"key": "c%d" % i, "who": d[0], "mine": false, "tex": AppMarket.art(d[1], d[2]), "likes": int(d[4]),
 			"caption": d[5], "tags": d[6], "stamp": -float(d[3]), "comments": d[7]})
+	for p in Community.posts(col().clock):
+		p["tex"] = AppMarket.art(p["kit"], p["art"])
+		out.append(p)
 	out.sort_custom(func(a, b): return a["stamp"] > b["stamp"])
 	return out
 
@@ -234,7 +236,7 @@ func _profile(body: VBoxContainer) -> void:
 		box.alignment = BoxContainer.ALIGNMENT_CENTER
 		OsUi.label(box, str(stat[1]), "Heading").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		OsUi.label(box, stat[0], "Muted")
-	OsUi.label(body, "Rank: %s.  Edit your name and bio in Settings." % eco().rank_name(), "Muted")
+	OsUi.label(body, "Rank: %s.  Next: %s." % [eco().rank_name(), Progress.next(eco())], "Muted", true)
 	var mine := posts().filter(func(p): return p["mine"])
 	if mine.is_empty():
 		OsUi.label(body, "No photographs published yet. Use Create to publish one.", "Muted")
@@ -290,6 +292,10 @@ func _create(body: VBoxContainer) -> void:
 			os.refresh())
 	if col().shared_before(photo):
 		OsUi.label(v, "You already shared a shot just like this one. It can be posted, but it will not earn followers or money.", "Accent", true)
+	elif int(col().social.get("shots", {}).get(photo["model"], 0)) >= Collection.PAID_SHOTS:
+		OsUi.label(v, "Followers have seen plenty of this model. A new build will earn again.", "Accent", true)
+	elif not col().social.get("kits_shot", {}).has(photo["kit"]):
+		OsUi.label(v, "First picture of this kit: bonus followers.", "Accent", true)
 	var actions := OsUi.hbox(v)
 	OsUi.button(actions, "Publish", publish, "Primary").name = "Publish"
 	OsUi.button(actions, "Choose another", func():

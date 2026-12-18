@@ -30,6 +30,11 @@ func build(root: VBoxContainer) -> void:
 		col().save()
 		os.notify("Profile saved", false)
 		os.refresh(), "Primary")
+	var t := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(t, "Text size", "Muted")
+	var sizes := OsUi.flow(t)
+	for spec in [["Small", 1.0], ["Medium", 1.15], ["Large", 1.35]]:
+		OsUi.chip(sizes, spec[0], is_equal_approx(os.pc.text_scale(), spec[1]), os.pc.set_text_scale.bind(spec[1])).name = "Text" + spec[0]
 	var s := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(s, "Sound", "Muted")
 	OsUi.label(s, "Volumes are in the pause menu at the workbench (Esc).", "", true)

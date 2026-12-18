@@ -116,7 +116,7 @@ func process(_dt: float) -> void:
 
 func frame_rect() -> Rect2:
 	var vp := hub.get_viewport().get_visible_rect().size
-	var free := Vector2(maxf(vp.x - panel_width(), 100.0), vp.y - 70.0)
+	var free := Vector2(maxf(vp.x - panel_width(), 100.0), maxf(vp.y - 70.0, 100.0))
 	var ratio: float = FRAMES[frame][1]
 	var h := minf(free.y * 0.92, free.x * 0.94 / ratio)
 	var size := Vector2(h * ratio, h)
@@ -291,7 +291,9 @@ func score(r: Rect2) -> Dictionary:
 	var rec := hub.col.model(uid)
 	var rows: Array = [["Build", 40, 40]]
 	var custom: bool = not (rec.get("colors", {}) as Dictionary).is_empty() or bool(rec.get("stickers", false))
-	rows.append(["Finish", 20 if custom else 14, 20])
+	var finish := (20 if custom else 14) + (3 if Supplies.owns(hub.col, "tweezers") else 0) \
+		+ (3 if String(rec.get("topcoat", "")) != "" else 0)
+	rows.append(["Finish", mini(finish, 20), 20])
 	var sr := _screen_box()
 	var fill := maxf(sr.size.x / r.size.x, sr.size.y / r.size.y)
 	var comp := 4 if not r.grow(2.0).encloses(sr) else (20 if fill >= 0.45 and fill <= 0.92 else (13 if fill >= 0.3 else 7))
@@ -300,9 +302,12 @@ func score(r: Rect2) -> Dictionary:
 	rows.append(["Backdrop variety", 10 if (last.is_empty() or int(last.get("backdrop", -1)) != backdrop) else 4, 10])
 	rows.append(["Angle variety", 10 if (last.is_empty() or int(last.get("angle", -1)) != angle) else 4, 10])
 	rows.append(["Lighting", 5 if left_on and right_on else (3 if left_on or right_on else 0), 5])
+	if Supplies.owns(hub.col, "diffuser"):
+		rows.append(["Diffusers", 5, 5])
 	var total := 0
 	for row in rows:
 		total += int(row[1])
+	total = mini(total, 100)
 	return {"total": total, "stars": clampi(1 + int(round(total / 25.0)), 1, 5), "rows": rows}
 
 
@@ -317,7 +322,7 @@ func keep(post: bool) -> Dictionary:
 	var p := hub.col.add_photo({"model": uid, "kit": rec["kit"], "thumb": Marshalls.raw_to_base64(th.save_jpg_to_buffer(0.82)),
 		"stars": _score["stars"], "score": _score["total"], "breakdown": _score["rows"], "backdrop": backdrop, "angle": angle,
 		"painted": not (rec.get("colors", {}) as Dictionary).is_empty(),
-		"sig": "%s|%s|%d|%d|%d|%d" % [uid, JSON.stringify(rec.get("colors", {})), backdrop, angle, frame, roundi(wrapf(yaw, -PI, PI) / (PI / 12.0))]})
+		"sig": "%s|%s|%d|%d|%d|%d" % [uid, JSON.stringify(rec.get("colors", {})) + String(rec.get("topcoat", "")), backdrop, angle, frame, roundi(wrapf(yaw, -PI, PI) / (PI / 12.0))]})
 	if post:
 		hub.col.upload(p["id"], hub.eco)
 		hub.say("Posted on Modelgram")

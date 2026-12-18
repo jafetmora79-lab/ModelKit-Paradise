@@ -144,6 +144,16 @@ func save() -> void:
 var _whole := false
 
 
+func finish_work(why: String, done: String) -> void:
+	if why == "":
+		var keep := colors.duplicate()
+		stage()
+		colors = keep                      # an unsaved paint preview survives
+		_repaint()
+	hub.say(why if why != "" else done)
+	hub.refresh_panel()
+
+
 func panel(box: VBoxContainer) -> void:
 	var rec := hub.col.model(uid)
 	if rec.is_empty():
@@ -201,6 +211,15 @@ func panel(box: VBoxContainer) -> void:
 		_repaint()
 		hub.say("Changes discarded"))
 	box.add_child(HSeparator.new())
+	var coat := String(rec.get("topcoat", ""))
+	StationHub.label(box, "Finish: %s build%s%s" % [Supplies.GRADES[Supplies.grade(rec)], ", sanded" if rec.get("sanded", false) else "",
+		", %s topcoat" % coat if coat != "" else ""], true)
+	var fin := StationHub.row(box)
+	StationHub.button(fin, "Sand gate marks", func(): finish_work(Supplies.sand(hub.col, uid), "Gate marks sanded off"),
+		not rec.get("sanded", false))
+	for kind in ["matte", "gloss"]:
+		StationHub.button(fin, "%s coat (%d)" % [kind.capitalize(), Supplies.count(hub.col, "topcoat_" + kind)],
+			func(): finish_work(Supplies.topcoat(hub.col, uid, kind), "%s topcoat applied" % kind.capitalize()), coat != kind)
 	var d := StationHub.row(box)
 	StationHub.button(d, "Display cabinet", func():
 		save()

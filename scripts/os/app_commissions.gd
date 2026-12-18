@@ -1,31 +1,161 @@
 class_name AppCommissions
 extends OsApp
-## CommissionDesk: commissions are not in the game yet.
+## CommissionDesk: customer orders for finished models.
+
+const TABS := ["Requests", "Open orders", "Completed"]
+
+var tab := "Requests"
 
 
 func title() -> String:
 	return "CommissionDesk"
 
 
+func _avatar(parent: Node) -> void:
+	parent.add_child(OsIcon.make("user", 34, OsUi.SURFACE_3, OsUi.ACCENT))
+
+
 func build(root: VBoxContainer) -> void:
-	var head := OsUi.hbox(root)
+	Commissions.tick(col(), eco())
+	var j := col().jobs
+	var head := OsUi.flow(root)
 	head.add_child(OsIcon.make("briefcase", 30, HobbyOs.APPS["commissions"][3]))
 	OsUi.label(head, "CommissionDesk", "Heading")
+	for t in TABS:
+		var n := (j["offers"] as Array).size() if t == "Requests" else ((j["active"] as Array).size() if t == "Open orders" else 0)
+		OsUi.chip(head, "%s (%d)" % [t, n] if n > 0 else t, t == tab, func():
+			tab = t
+			os.refresh()).name = "Tab" + t.replace(" ", "")
 	var body := OsUi.scroll(root)
-	var row := OsUi.hbox(body, 14)
-	var a := OsUi.card(row, OsUi.SURFACE, 16)
-	OsUi.label(a, "COMING SOON", "Accent")
-	OsUi.label(a, "Build to order", "Display")
-	OsUi.label(a, "Customers will ask for a particular kit in particular colours. Accept the order, build and paint it, photograph it and get paid.", "", true)
-	OsUi.label(a, "Nothing can be ordered or earned here yet.", "Muted", true)
-	var b := OsUi.card(row, OsUi.SURFACE, 16)
-	b.modulate = Color(1, 1, 1, 0.55)
-	OsUi.label(b, "Preview of an order card", "Muted")
-	var who := OsUi.hbox(b)
-	who.add_child(OsIcon.make("user", 34, OsUi.SURFACE_3))
-	var v := OsUi.vbox(who, 0)
-	OsUi.label(v, "A collector")
-	OsUi.label(v, "Requested kit, colours and payment", "Muted")
-	var actions := OsUi.hbox(b)
-	OsUi.button(actions, "Accept", func(): pass, "Primary", false)
-	OsUi.button(actions, "Decline", func(): pass, "", false)
+	match tab:
+		"Requests": _requests(body, j["offers"])
+		"Open orders": _orders(body, j["active"])
+		_: _done(body, j["done"])
+
+
+func _head(c: VBoxContainer, o: Dictionary, note: String) -> void:
+	var row := OsUi.hbox(c)
+	_avatar(row)
+	var v := OsUi.vbox(row, 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	OsUi.label(v, o["customer"]).add_theme_font_override("font", OsUi.bold())
+	OsUi.label(v, note, "Muted", true)
+	var money := OsUi.vbox(row, 0)
+	OsUi.label(money, "$%d" % o["pay"], "Money").horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	OsUi.label(money, "+%d reputation" % o["rep"], "Muted")
+
+
+func _wants(o: Dictionary) -> String:
+	var parts := ["%s build or better" % Supplies.GRADES[int(o["grade"])]]
+	if o["colour"] != "":
+		parts.append("painted mostly %s" % String(PaintShop.PAINTS[o["colour"]][0]).to_lower())
+	if o["topcoat"] != "":
+		parts.append("%s topcoat" % o["topcoat"])
+	if o["photo"]:
+		parts.append("photographed first")
+	if o["base"]:
+		parts.append("on a display base")
+	return "Wants: " + ", ".join(parts)
+
+
+func _requests(body: VBoxContainer, offers: Array) -> void:
+	if offers.is_empty():
+		var c := OsUi.card(body, OsUi.SURFACE, 16)
+		OsUi.label(c, "No requests right now. New customers write in as the day goes on.", "Muted", true)
+		return
+	var g := OsUi.grid(body, clampi(int((os.size.x - 90.0) / 320.0), 2, 3), 10)
+	for o in offers:
+		var c := OsUi.card(g, OsUi.SURFACE, 10)
+		_head(c, o, "Deliver within %d days" % o["days"])
+		var row := OsUi.hbox(c)
+		OsUi.picture(row, AppMarket.art(o["kit"]), Vector2(88, 60))
+		var v := OsUi.vbox(row, 2)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		OsUi.label(v, KitDefs.get_def(o["kit"])["title"], "Heading", true)
+		OsUi.label(v, "\"%s\"" % o["why"], "Muted", true)
+		OsUi.label(c, _wants(o), "Accent", true)
+		var a := OsUi.hbox(c)
+		OsUi.button(a, "Accept", func():
+			var why := Commissions.accept(col(), int(o["id"]))
+			os.notify(why if why != "" else "Order accepted from %s" % o["customer"], false)
+			if why == "":
+				tab = "Open orders"
+			os.refresh(), "Primary").name = "Accept_%d" % o["id"]
+		OsUi.button(a, "Decline", func():
+			Commissions.decline(col(), int(o["id"]))
+			os.refresh()).name = "Decline_%d" % o["id"]
+
+
+func _orders(body: VBoxContainer, active: Array) -> void:
+	if active.is_empty():
+		var c := OsUi.card(body, OsUi.SURFACE, 16)
+		OsUi.label(c, "No open orders. Accept a request to start one.", "Muted", true)
+		return
+	for o in active:
+		var c := OsUi.card(body, OsUi.SURFACE, 10)
+		_head(c, o, "%s  -  due in %s" % [KitDefs.get_def(o["kit"])["title"], time_left(float(o["due"]) - col().clock)])
+		var mine: Array = col().models.filter(func(m): return m["kit"] == o["kit"])
+		mine.sort_custom(func(a, b): return _score(o, a) > _score(o, b))
+		var best: Dictionary = mine[0] if not mine.is_empty() else {}
+		var row := OsUi.hbox(c, 12)
+		var checks := OsUi.vbox(row, 2)
+		checks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for r in Commissions.checklist(col(), o, best):
+			OsUi.label(checks, ("Done   " if r[1] else "To do   ") + r[0], "Accent" if r[1] else "Muted", true)
+		var side := OsUi.vbox(row, 4)
+		if best.is_empty():
+			var kit := String(o["kit"])
+			if int(col().stock.get(kit, 0)) > 0 or not Collection.build_state(kit).is_empty():
+				OsUi.button(side, "Build it", func():
+					var why := hub().start_kit(kit)
+					if why != "":
+						os.notify(why, false), "Primary").name = "Build_%d" % o["id"]
+			else:
+				OsUi.button(side, "Buy the kit", func():
+					(os.apps["market"] as AppMarket).detail = kit
+					os.open("market"), "Primary").name = "BuyKit_%d" % o["id"]
+		else:
+			OsUi.label(side, "%s  (%s)" % [col().label(best), Supplies.GRADES[Supplies.grade(best)]])
+			OsUi.button(side, "Ship it", ship.bind(int(o["id"]), String(best["uid"])), "Primary",
+				Commissions.meets(col(), o, best)).name = "Ship_%d" % o["id"]
+			var tools := OsUi.flow(side, 4)
+			tools.custom_minimum_size.x = 250
+			OsUi.button(tools, "Spray booth", func(): hub().go("paint", best["uid"]))
+			OsUi.button(tools, "Photo tent", func(): hub().go("photo", best["uid"]))
+			OsUi.button(tools, "Supplies", os.open.bind("supply"))
+
+
+func _score(o: Dictionary, m: Dictionary) -> int:
+	return Commissions.checklist(col(), o, m).filter(func(r): return r[1]).size()
+
+
+static func time_left(minutes: float) -> String:
+	if minutes >= Commissions.DAY:
+		var d := int(ceil(minutes / Commissions.DAY))
+		return "%d days" % d
+	return "%d hours" % maxi(int(ceil(minutes / 60.0)), 1)
+
+
+func ship(order: int, uid: String) -> void:
+	var o := Commissions.find(col().jobs["active"], order)
+	var why := Commissions.deliver(col(), eco(), order, uid)
+	if why == "":
+		os.notify("%s received the model and paid $%d" % [o["customer"], o["pay"]])
+		tab = "Completed"
+		hub().refresh_world()
+	else:
+		os.notify(why, false)
+	os.refresh()
+
+
+func _done(body: VBoxContainer, done: Array) -> void:
+	if done.is_empty():
+		var c := OsUi.card(body, OsUi.SURFACE, 16)
+		OsUi.label(c, "Delivered orders are listed here.", "Muted")
+		return
+	for d in done:
+		var c := OsUi.card(body, OsUi.SURFACE, 8)
+		var row := OsUi.hbox(c)
+		_avatar(row)
+		OsUi.label(row, "%s received a %s  -  %s" % [d["customer"], KitDefs.get_def(d["kit"])["title"], os.ago(d["t"])], "", true)
+		OsUi.label(row, "$%d" % d["pay"], "Money")

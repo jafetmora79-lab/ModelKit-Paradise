@@ -281,6 +281,52 @@ func _run() -> void:
 	hub.refresh_world()
 	check(hub.room.placed["paint_rack"].find_children("Bottle_*", "Node3D", true, false).size() == 7, "seven bottles on the rack")
 
+	# ---- a click on a floating name in the room goes to that station
+	hub.show_room()
+	await create_timer(0.9).timeout
+	root.size = Vector2i(1280, 720)                        # the headless window is tiny: the panels would cover the name
+	await create_timer(0.9).timeout
+	var tag := hub.find_child("Tag_organizer", true, false) as Control
+	var spot := root.get_final_transform() * tag.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = spot
+	Input.parse_input_event(motion)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = spot
+		Input.parse_input_event(e)
+		await process_frame
+	await process_frame
+	check(hub.current == "organizer", "the station name is clickable")
+	root.size = Vector2i(64, 64)
+	hub.go("computer")
+	await create_timer(0.9).timeout
+
+	# ---- commissions and supplies, with real clicks on the screen
+	pc.os.open("commissions")
+	var want: int = col.jobs["offers"][0]["id"]
+	await tap(pc, "Accept_%d" % want)
+	check((col.jobs["active"] as Array).size() == 1, "an order accepted on the monitor")
+	var order: Dictionary = col.jobs["active"][0]
+	order.merge({"kit": "wolf", "grade": 1, "colour": "", "topcoat": "", "photo": false, "base": false}, true)
+	pc.os.refresh()
+	var money: int = main.economy.money
+	await tap(pc, "Ship_%d" % order["id"])
+	if main.economy.money == money:
+		var sb := pc.os.find_child("Ship_%d" % order["id"], true, false) as Control
+		print("DIAG ship: button ", "gone" if sb == null else str(sb.get_global_rect()), " os ", pc.os.size, " app ", pc.os.current,
+			" active ", col.jobs["active"].size(), " shipped ", col.shipped.size(), " clock ", col.clock)
+	check(main.economy.money == money + int(order["pay"]) and col.shipped.size() == 1, "shipped with a click and paid $%d" % order["pay"])
+	col.models.push_back(col.shipped.pop_back())           # the rest of this test still needs that wolf
+	col.model(uid)["loc"] = "storage"
+	col.move(uid, "cabinet", "C2")
+	hub.refresh_world()
+	pc.os.open("supply")
+	await tap(pc, "Item_diffuser")
+	check(Supplies.owns(col, "diffuser"), "diffusers bought on the monitor")
+
 	# ---- Modelgram
 	var gram: AppModelgram = pc.os.apps["modelgram"]
 	check(gram.posts().size() >= AppModelgram.POSTS.size(), "the feed is not empty")

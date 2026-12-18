@@ -22,6 +22,9 @@ var paints: Array = []        # owned paint ids
 var tools: Array = []         # owned extra tools
 var photos: Array = []        # newest first: {id, model, kit, thumb, stars, score, breakdown, backdrop, angle, painted, posted}
 var active_kit := "wolf"
+var shipped: Array = []       # models delivered to customers: kept so a finished build is never registered twice
+var supplies := {}            # HobbySupply item id -> uses left
+var jobs := {}                # commissions, see Commissions
 var clock := 0.0             # game minutes played (one real second is one game minute)
 var social := {"name": "Builder", "bio": "New to the hobby. Building one runner at a time.", "liked": {}, "saved": {},
 	"comments": {}, "following": [], "notes": [], "total": 0, "seen": 0}
@@ -55,6 +58,9 @@ static func open(eco: Economy, file := PATH) -> Collection:
 			c.tools = d.get("tools", [])
 			c.photos = d.get("photos", [])
 			c.clock = float(d.get("clock", 0.0))
+			c.shipped = d.get("shipped", [])
+			c.supplies = d.get("supplies", {})
+			c.jobs = d.get("jobs", {})
 			var soc = d.get("social", {})
 			if soc is Dictionary:
 				c.social.merge(soc, true)
@@ -70,6 +76,8 @@ static func open(eco: Economy, file := PATH) -> Collection:
 			if not m.is_empty() and m["loc"] == "bench":
 				m["loc"] = "storage"
 			c.builds.erase(kit)
+	if c.tools.has("sanding_sticks") and not c.supplies.has("sanding_sticks"):
+		c.supplies["sanding_sticks"] = 5          # bought when they were only decoration
 	for id in PaintShop.FREE:
 		if not c.paints.has(id):
 			c.paints.append(id)
@@ -80,7 +88,7 @@ func save() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"v": 1, "next": next, "models": models, "stock": stock, "builds": builds, "opened": opened,
-			"leds": leds, "paints": paints, "tools": tools, "photos": photos, "active_kit": active_kit, "bench_empty": bench_empty, "clock": clock, "social": social}))
+			"leds": leds, "paints": paints, "tools": tools, "photos": photos, "active_kit": active_kit, "bench_empty": bench_empty, "clock": clock, "social": social, "shipped": shipped, "supplies": supplies, "jobs": jobs}))
 
 
 ## Saves from before the collection existed: finished builds and posted kits become models, untouched owned kits
@@ -130,7 +138,7 @@ func add_model(kit: String, finish: String, loc: String) -> Dictionary:
 
 
 func model(uid: String) -> Dictionary:
-	for m in models:
+	for m in models + shipped:
 		if m["uid"] == uid:
 			return m
 	return {}
@@ -147,7 +155,7 @@ func in_slot(slot: String) -> Dictionary:
 ## its home while it is out for paint or photos. Returns false when the move is not possible.
 func move(uid: String, loc: String, slot := "") -> bool:
 	var m := model(uid)
-	if m.is_empty() or not LOCATIONS.has(loc):
+	if m.is_empty() or m["loc"] == "shipped" or not LOCATIONS.has(loc):
 		return false
 	if loc == "cabinet":
 		var at := slot if slot != "" else String(m["slot"])
@@ -167,11 +175,9 @@ func move(uid: String, loc: String, slot := "") -> bool:
 ## The name shown in lists: "Wolf Mech #1".
 func label(m: Dictionary) -> String:
 	var n := 0
-	for o in models:
-		if o["kit"] == m["kit"]:
+	for o in models + shipped:
+		if o["kit"] == m["kit"] and String(o["uid"]).naturalnocasecmp_to(String(m["uid"])) <= 0:
 			n += 1
-		if o["uid"] == m["uid"]:
-			break
 	return "%s #%d" % [KitDefs.get_def(String(m["kit"]))["title"], n]
 
 
@@ -182,6 +188,18 @@ func where(m: Dictionary) -> String:
 		"photo": return "In the light tent"
 		"paint": return "In the spray booth"
 	return "In storage"
+
+
+## The model goes to a customer: it leaves every list and compartment for good.
+func ship(uid: String) -> void:
+	for m in models:
+		if m["uid"] == uid:
+			models.erase(m)
+			m["loc"] = "shipped"
+			m["slot"] = ""
+			shipped.append(m)
+			break
+	save()
 
 
 # ------------------------------------------------------------------ kits
@@ -241,6 +259,7 @@ func register_build(kit: String, finish: String, stickers: bool) -> Dictionary:
 	mark_opened(kit)
 	var m := add_model(kit, finish, "bench")
 	m["stickers"] = stickers
+	m["cut"] = Supplies.cutter_tier(self)
 	builds[kit] = m["uid"]
 	save()
 	return m
@@ -268,20 +287,43 @@ func add_photo(info: Dictionary) -> Dictionary:
 	return p
 
 
-## Send a saved photograph to the feed, once.
+const PAID_SHOTS := 4           # photographs of one model that can still earn
+
+
+## Send a saved photograph to the feed, once. Only new pictures earn: a repeat gets nothing, each further picture of
+## one model gets less, and the first picture ever of a kit gets a bonus.
 func upload(photo_id: String, eco: Economy, caption := "", tags := "") -> bool:
 	for p in photos:
 		if p["id"] == photo_id and not bool(p["posted"]):
-			var m := model(String(p["model"]))
-			var title := String(KitDefs.get_def(String(p["kit"]))["title"])
-			# the same shot again earns nothing; further shots of one model earn less each time
-			var earlier := photos.filter(func(o): return bool(o["posted"]) and o["model"] == p["model"]).size()
-			var reward := 0.0 if shared_before(p) else 1.0 / (1.0 + 0.5 * earlier)
+			var uid := String(p["model"])
+			var m := model(uid)
+			var kit := String(p["kit"])
+			var title := String(KitDefs.get_def(kit)["title"])
+			var shots: Dictionary = social.get("shots", {})
+			var kits: Dictionary = social.get("kits_shot", {})
+			var sigs: Array = social.get("sigs", [])
+			var earlier := maxi(int(shots.get(uid, 0)), photos.filter(func(o): return bool(o["posted"]) and o["model"] == uid).size())
+			var repeat := shared_before(p)
+			var reward := 0.0 if repeat or earlier >= PAID_SHOTS else 1.0 / (1.0 + 0.5 * earlier)
+			var first: bool = not kits.has(kit) and not repeat
+			if first:
+				reward *= 1.25
 			eco.add_post({"kit": title, "caption": caption if caption.strip_edges() != "" else "My %s!" % (label(m) if not m.is_empty() else title),
-				"tags": tags, "gt": clock, "reward": reward, "stars": p["stars"],
+				"tags": tags, "gt": clock, "reward": reward, "first": earlier == 0 and not repeat, "stars": p["stars"],
 				"score": p["score"], "breakdown": p["breakdown"], "backdrop": p["backdrop"], "angle": p["angle"],
-				"thumb": p["thumb"], "painted": p["painted"]})
+				"thumb": p["thumb"], "painted": p["painted"],
+				"reactions": Community.react({"kit": kit, "painted": p["painted"], "sanded": m.get("sanded", false), "stars": p["stars"],
+					"first": first, "repeat": repeat}, social.get("following", []))})
 			p["posted"] = true
+			shots[uid] = earlier + 1
+			kits[kit] = true
+			if String(p.get("sig", "")) != "":
+				sigs.append(p["sig"])
+				if sigs.size() > 200:
+					sigs.pop_front()
+			social["shots"] = shots
+			social["kits_shot"] = kits
+			social["sigs"] = sigs
 			save()
 			return true
 	return false
@@ -290,7 +332,7 @@ func upload(photo_id: String, eco: Economy, caption := "", tags := "") -> bool:
 ## True when a photograph just like this one (model, paint, backdrop, angle, framing, turn) is already on the feed.
 func shared_before(photo: Dictionary) -> bool:
 	var sig := String(photo.get("sig", ""))
-	return sig != "" and photos.any(func(o): return bool(o["posted"]) and o["id"] != photo["id"] and String(o.get("sig", "")) == sig)
+	return sig != "" and (social.get("sigs", []) as Array).has(sig) or sig != "" and photos.any(func(o): return bool(o["posted"]) and o["id"] != photo["id"] and String(o.get("sig", "")) == sig)
 
 
 func note(text: String) -> void:

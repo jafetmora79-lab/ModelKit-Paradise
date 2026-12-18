@@ -85,13 +85,26 @@ func build_screen() -> void:
 	hub.room.add_child(_mesh)
 
 
-## `px` is how wide the screen is in window pixels; the desktop is laid out 900 - 1280 wide and rendered at that size.
+## `px` is how wide the screen is in window pixels; the desktop is laid out 760 - 1280 wide (narrower means bigger
+## text: the player's "text size") and rendered at the real pixel size.
 func _size_screen(px: float) -> void:
 	var aspect := maxf((_hi.z - _lo.z) / maxf(_hi.y - _lo.y, 0.01), 1.0)
-	var logical := clampf(px, 900.0, 1280.0)
+	var logical := clampf(px / text_scale(), 760.0, 1280.0)
 	var real := clampf(px, 640.0, 2048.0)
 	screen.size = Vector2i(roundi(real), roundi(real / aspect))
 	screen.size_2d_override = Vector2i(roundi(logical), roundi(logical / aspect))
+
+
+func text_scale() -> float:
+	return float(hub.col.social.get("text", 1.15))
+
+
+func set_text_scale(v: float) -> void:
+	hub.col.social["text"] = v
+	hub.col.save()
+	if is_instance_valid(_overlay):
+		_place(screen_rect())
+	os.refresh.call_deferred()
 
 
 func title() -> String:

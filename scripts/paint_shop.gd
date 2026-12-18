@@ -13,10 +13,10 @@ const PAINTS := {
 	"gold": ["Metallic gold", Color(0.92, 0.70, 0.26), 0.9, 60], "copper": ["Metallic copper", Color(0.80, 0.42, 0.25), 0.9, 60],
 }
 const FREE := ["white", "black", "red", "blue", "yellow", "grey"]
-## id -> [name, price, organizer anchor kind]. Only the nippers do anything yet; the rest are equipment for later.
+## Bench tools the room can show: id -> [name, price, organizer anchor kind]. What they do is in Supplies.ITEMS.
 const TOOLS := {
-	"spare_nippers": ["Spare nippers", 60, "nipper"], "file_set": ["Needle file set", 40, "file"],
-	"tweezers": ["Fine tweezers", 30, "tweezer"], "sanding_sticks": ["Sanding sticks", 25, "sanding"],
+	"spare_nippers": ["Precision nippers", 180, "nipper"], "file_set": ["Needle file set", 160, "file"],
+	"tweezers": ["Fine tweezers", 60, "tweezer"], "sanding_sticks": ["Sanding sheets", 25, "sanding"],
 }
 
 
@@ -44,13 +44,4 @@ static func buy_paint(col: Collection, eco: Economy, id: String) -> String:
 
 
 static func buy_tool(col: Collection, eco: Economy, id: String) -> String:
-	if col.tools.has(id):
-		return "Already yours"
-	var price: int = TOOLS[id][1]
-	if eco.money < price:
-		return "Needs $%d" % price
-	eco.money -= price
-	eco.save()
-	col.tools.append(id)
-	col.save()
-	return ""
+	return Supplies.buy(col, eco, id)

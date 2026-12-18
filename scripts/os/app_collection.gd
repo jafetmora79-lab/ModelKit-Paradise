@@ -43,10 +43,9 @@ static func progress(id: String) -> float:
 
 
 func build(root: VBoxContainer) -> void:
-	var head := OsUi.hbox(root)
+	var head := OsUi.flow(root)
 	head.add_child(OsIcon.make("grid", 30, HobbyOs.APPS["collection"][3]))
 	OsUi.label(head, "MyCollection", "Heading")
-	OsUi.space(head)
 	for t in TABS:
 		OsUi.chip(head, t, t == tab, func():
 			tab = t

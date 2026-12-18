@@ -266,6 +266,12 @@ func _process(dt: float) -> void:
 		bench_model()
 		if int(col.clock) % 30 == 0:
 			col.save()
+		var pc := _stations["computer"] as StationComputer
+		for text in Commissions.tick(col, eco) + Progress.tick(col, eco):
+			pc.os.notify(text)
+			say(text)
+			if current == "computer":
+				pc.os.refresh_for_news()
 		if nippers_away and wf.mode == "cut":
 			nippers_away = false
 		_apply_bench()
@@ -379,7 +385,12 @@ func _build_ui() -> void:
 	for id in STATIONS:
 		var tag := Label.new()
 		tag.text = STATIONS[id][0]
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.mouse_filter = Control.MOUSE_FILTER_STOP      # the name is a target too (the organizer itself is tiny)
+		tag.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tag.name = "Tag_" + id
+		tag.gui_input.connect(func(e: InputEvent):
+			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+				go.call_deferred(id))
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.05, 0.07, 0.09, 0.85)
 		sb.set_content_margin_all(5)

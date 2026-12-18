@@ -809,3 +809,33 @@ Checks: articulation_test (15 kits, 243 joints), stations_test, smoke wolf/rhino
 - Blender 4.3.2 generated the plates. Only the two plate mesh buffers in each original GLB were replaced to preserve the original Blender 5.2 assembly, materials and clips. A full generator run re-exports the assembly too.
 - Workbench._jaws_at faces the sole toward the part and puts the selected point 3 mm behind the tip. No changes to timing, quality, sanding, audio or ownership. The normal model still defaults to basic. For the pro close-up the test set Nippers.variant before loading the scene.
 - Checked Blender open/closed, side, front and section, and a real Wolf gate in Godot 4.5 Compatibility. Smoke wolf/rhino and cutting_test wolf passed. Headless shutdown produced resource warnings. Windows x64 export requires both exe and pck. Windows gameplay and manual feel remain untested.
+
+## Lighting, shadows and graphics presets (2026-12-18) - newest section
+**What changed** (zero Meshy credits, no asset changes, saves untouched):
+- `scripts/graphics.gd`: four persistent presets (Low/Medium/High/Ultra) with renderer detection. The browser (Compatibility) offers Low and
+  Medium only; options with no effect on a renderer are not listed (`Graphics.available()`, `describe()`). SSAO, sky reflections and PCSS-style
+  light size run only on Forward+. Shadow filter quality and atlas sizes come from the preset. Settings live in `user://graphics.json`;
+  an old file is filled in from its preset. Default is **Medium on every platform** (see measurements). Pause menu has a Graphics section.
+- `scripts/contact_shadow.gd` (new): one shader quad per object, a soft rounded footprint with an absolute margin, pushed away from the desk lamp
+  by the object's height, wider and fainter as the object is lifted. Used for loose bench objects (replaces the round blob), shelf boxes, room
+  furniture (static, `HobbyRoom.GROUND`), cabinet models and the photo model's feet. No decals, no extra lights or passes.
+- Desk lamp is the main bench light (energies in `HobbyRoom.PRESETS` retuned, ambient lowered) and its shadow map is tuned by `Graphics.tune_spot`.
+- Photo studio: shadow casters by preset (`CASTER_ORDER`), contact quads under every foot of the current pose, and a high quality capture
+  (`_hq_capture`: temporary SubViewport sharing the same World3D, copy of the preview camera, MSAA/shadow filter raised for that one picture, freed
+  afterwards). Modelgram keeps showing the captured image (the thumbnail is a downscale of it).
+- Cabinet: contact quads under models, per-compartment back/floor shading, LED strip now also washes the compartment (additive quad) and, within the
+  preset budget (`cab_lights` 3/6/10/18), a real unshadowed OmniLight that lights the model. No shadow maps per LED.
+- Tests: new `tests/graphics_test.gd` (headless), `stations_test.gd` checks the LED budget and shading; windowed helpers `tests/perf_probe.gd`
+  (frame times per scene) and `tests/look_shots.gd` (screenshots per scene), both for the isolated copy only.
+
+**Measured** (Radeon RX550, 1280x720, Forward+, low priority, vsync on, isolated copy; average ms per frame, noisy, one run each):
+before any change (High): bench 19.2, cutting 17.5, cabinet 17.6, photo 16.7, shelves 19.3, paint 21.5.
+after: High 23.1 / 24.1 / 18.5 / 16.6 / 16.8 / 25.9; Medium 17.9 / 17.4 / 17.7 / 17.3 / 17.7 / 17.9; Low 18.0 / 22.1 / 18.4 / 17.5 / 17.5 / 18.2;
+Ultra 16.7 on every scene (probably capped by vsync; its lower draw count in the bench scene is unexplained). p95 spikes of 45-150 ms exist in
+all presets (low priority process, shared machine). Conclusion: this GPU cannot show a clear gap between Low and Medium; High costs about 4 ms
+more here, so High/Ultra are opt-in. Sanding and assembly were not separately measured.
+
+**Not tested:** the web (Compatibility) build visually (cannot render it locally; the web path only skips Forward+ features), real stronger GPUs,
+Ultra on a fast GPU, the final photo at HQ settings in a windowed run (headless uses the 64 px stand-in), long sessions.
+**Known issues / next:** real lamp shadow-map shadows are subtle from the default bench camera (the contact quads carry the look); cabinet
+compartment shading is gentle; tune strengths after the owner looks. Check the Pages deploy for this commit.

@@ -279,14 +279,21 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	spot.spot_angle = 52.0
 	spot.spot_attenuation = 0.8
 	spot.shadow_enabled = true
-	spot.shadow_blur = 2.0
+	Graphics.tune_spot(spot, 2.0, 0.35)          # soft penumbra that widens with distance where the renderer has it, small bias
+	Graphics.listen(_retune_lamp)
 	add_child(spot)
 	lamp_spot = spot
+	ContactShadow.light_at = spot.position
 	if desk != Rect2():
 		room = HobbyRoom.new()
 		add_child(room)
 		room.build()
 		room.scale = Vector3.ONE / Workbench.KIT_SCALE
+
+
+func _retune_lamp() -> void:
+	if is_instance_valid(lamp_spot):
+		Graphics.tune_spot(lamp_spot, 2.0, 0.35)
 
 
 ## Simple solid boxes for the lamp, tool roll, back wall and shelf, on the bench's collision layer (held pieces are checked against them).

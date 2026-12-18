@@ -55,6 +55,7 @@ func _build() -> void:
 	_add(v, "Kit shop", func(): _leave(kit_shop))
 	_add(v, "Start this kit over", func(): _confirm.visible = true, "Danger")
 	_add(v, "Title screen", func(): _leave(title))
+	_graphics_section(v)
 	_sound = AudioPanel.make(AudioManager.get_or_create(get_tree()))
 	_sound.process_mode = Node.PROCESS_MODE_ALWAYS
 	_sound.duck = false
@@ -62,6 +63,38 @@ func _build() -> void:
 	_root.add_child(_sound)
 	_confirm = _make_confirm()
 	_root.add_child(_confirm)
+
+
+## Graphics quality: only the presets this build offers (the browser stops at Medium), saved, applied at once. The lines below the
+## buttons list what the chosen preset really changes on this renderer.
+func _graphics_section(v: VBoxContainer) -> void:
+	var h := Label.new()
+	h.text = "Graphics quality (%s renderer)" % ("compatibility" if not Graphics.has_forward() else "forward")
+	h.theme_type_variation = "Muted"
+	v.add_child(h)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	v.add_child(row)
+	var info := Label.new()
+	info.theme_type_variation = "Muted"
+	info.add_theme_font_size_override("font_size", 12)
+	var group := ButtonGroup.new()
+	var refresh := func():
+		info.text = "\n".join(Graphics.describe(String(Graphics.s.get("preset", "Medium"))))
+	for n in Graphics.available():
+		var b := Button.new()
+		b.text = n
+		b.toggle_mode = true
+		b.button_group = group
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.button_pressed = n == String(Graphics.s.get("preset", ""))
+		b.pressed.connect(func():
+			Graphics.choose(n, get_viewport())
+			refresh.call())
+		row.add_child(b)
+	v.add_child(info)
+	refresh.call()
 
 
 ## Room lighting: atmosphere presets and the RGB accent colour (both saved). Called by main once the room exists.

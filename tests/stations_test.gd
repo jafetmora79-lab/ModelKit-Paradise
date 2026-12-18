@@ -191,7 +191,11 @@ func _run() -> void:
 	cab.set_led(true, Color.CYAN, 0.5, true)
 	var file = JSON.parse_string(FileAccess.get_file_as_string(Collection.PATH))
 	check(file["leds"].size() == 18 and file["leds"]["F3"]["color"] == "#00ffff", "lighting is saved for all 18")
-	check(hub.room.placed["display_cabinet"].find_children("*", "OmniLight3D", true, false).size() <= 1, "at most one real cabinet light")
+	var led_lights: Array = hub.room.placed["display_cabinet"].find_children("LedLight_*", "OmniLight3D", true, false)
+	var led_on: Array = led_lights.filter(func(l): return (l as Light3D).visible)
+	check(led_on.size() <= int(Graphics.s.get("cab_lights", 6)) and led_lights.all(func(l): return not (l as Light3D).shadow_enabled), "cabinet LED lights stay within the preset budget (%d of %d) and cast no shadow maps" % [led_on.size(), int(Graphics.s.get("cab_lights", 6))])
+	check(hub.room.placed["display_cabinet"].find_children("Shade_floor_*", "MeshInstance3D", true, false).size() == 18, "every compartment has its own ambient shading")
+	check(hub.room.placed["display_cabinet"].find_children("FootContact", "MeshInstance3D", true, false).size() >= 1, "a displayed model has contact shadows under it")
 
 	# ---- photography
 	hub.go("photo", uid)

@@ -158,7 +158,9 @@ func stock_shelves() -> void:
 			art.position = Vector3(0, -BoxArt.outer(item["kit"]).y / 2.0, 0)
 			node.position.y += f.z / 2.0
 			node.basis = Basis(Vector3.UP, node.rotation.y) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3.ONE * Workbench.KIT_SCALE)
-		_boxes.append({"kit": item["kit"], "project": item["project"], "node": node, "home": at.x,
+		var sh := ContactShadow.make(_root)          # the box rests on the shelf: a soft footprint shadow under it
+		ContactShadow.fit(sh, Vector3(at.x, float(p[3]) + 0.05, at.z), 0.0, Vector2(f.y, f.x), 0.0, 0.45, int(Graphics.s.get("contact", 2)))
+		_boxes.append({"kit": item["kit"], "project": item["project"], "node": node, "home": at.x, "shade": sh,
 			"box": AABB(at - Vector3(f.y / 2.0, 0, f.x / 2.0), Vector3(f.y, f.z, f.x))})
 
 
@@ -169,6 +171,8 @@ func _pull() -> void:
 			var out: bool = not done and e["kit"] == selected
 			done = done or out
 			(e["node"] as Node3D).position.x = float(e["home"]) - (6.0 if out else 0.0)
+			if is_instance_valid(e["shade"]):
+				(e["shade"] as Node3D).position.x = float(e["home"]) - (6.0 if out else 0.0)
 
 
 func box_at(pos: Vector2) -> int:

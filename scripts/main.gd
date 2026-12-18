@@ -344,6 +344,10 @@ func _show_tip(text: String, at: Vector2) -> void:
 	_tip.position = at + Vector2(16, 18)
 
 
+func _on_graphics() -> void:
+	Graphics.apply_env(_env)
+
+
 func _build_world() -> void:
 	var env := Environment.new()
 	_env = env
@@ -356,6 +360,8 @@ func _build_world() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	Graphics.apply_env(env)                                  # AO and sky reflections where the renderer and the preset allow them
+	Graphics.listen(_on_graphics)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 150, 0)

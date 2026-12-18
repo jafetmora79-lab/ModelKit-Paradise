@@ -31,12 +31,12 @@ const FINISH := {"m_graphite": [0.45, 0.46, 0.5], "m_silver": [0.8, 0.30, 0.6], 
 	"m_dark": [0.0, 0.62, 0.35], "m_office_chair": [0.0, 0.96, 0.12], "m_rug": [0.0, 1.0, 0.05], "m_bead": [0.0, 1.0, 0.05]}
 ## Atmosphere presets. The task light over the bench stays neutral white in every preset (plastic colours must stay accurate).
 const PRESETS := {
-	"day": {"ambient": Color(0.70, 0.72, 0.75), "ambient_e": 0.46, "window": Color(0.92, 0.96, 1.0), "day_e": 0.55,
-		"fill": Color(0.95, 0.97, 1.0), "fill_e": 0.22, "lamp_e": 0.50, "task_e": 0.30},
-	"evening": {"ambient": Color(0.52, 0.45, 0.46), "ambient_e": 0.38, "window": Color(1.0, 0.62, 0.38), "day_e": 0.42,
-		"fill": Color(1.0, 0.72, 0.55), "fill_e": 0.14, "lamp_e": 0.70, "task_e": 0.36},
-	"rain": {"ambient": Color(0.52, 0.57, 0.64), "ambient_e": 0.42, "window": Color(0.62, 0.70, 0.80), "day_e": 0.30,
-		"fill": Color(0.75, 0.82, 0.95), "fill_e": 0.16, "lamp_e": 0.62, "task_e": 0.34},
+	"day": {"ambient": Color(0.70, 0.72, 0.75), "ambient_e": 0.42, "window": Color(0.92, 0.96, 1.0), "day_e": 0.55,
+		"fill": Color(0.95, 0.97, 1.0), "fill_e": 0.20, "lamp_e": 0.95, "task_e": 0.30},
+	"evening": {"ambient": Color(0.52, 0.45, 0.46), "ambient_e": 0.35, "window": Color(1.0, 0.62, 0.38), "day_e": 0.42,
+		"fill": Color(1.0, 0.72, 0.55), "fill_e": 0.12, "lamp_e": 1.15, "task_e": 0.36},
+	"rain": {"ambient": Color(0.52, 0.57, 0.64), "ambient_e": 0.38, "window": Color(0.62, 0.70, 0.80), "day_e": 0.30,
+		"fill": Color(0.75, 0.82, 0.95), "fill_e": 0.14, "lamp_e": 1.05, "task_e": 0.34},
 }
 ## What is outside the window under each preset (assets/shaders/window_view.gdshader).
 const VIEWS := {
@@ -316,7 +316,41 @@ func _slot(id: String, pos: Vector3, yaw: float, builder: Callable) -> Node3D:
 	_surface_colliders(root)
 	placed[key] = root
 	from_asset[key] = used
+	_ground_shadow(root, id)
 	return root
+
+
+## [strength, size factor, round?] of the soft footprint shadow under each slot's content. Missing ids (window, ceiling light, tent
+## walls) get none. Static: made once, only its strength follows the graphics preset.
+const GROUND := {"floor_rug": [0.30, 1.05, false], "workbench_body": [0.26, 0.98, false], "paint_desk": [0.26, 0.98, false],
+	"computer_desk": [0.26, 0.98, false], "photo_table": [0.26, 0.98, false], "office_chair": [0.5, 0.62, true],
+	"tool_organizer": [0.4, 1.0, false], "spray_booth": [0.4, 1.0, false], "paint_rack": [0.4, 1.0, false],
+	"display_cabinet": [0.5, 1.04, false], "kit_shelf": [0.5, 1.04, false], "tool_cabinet": [0.5, 1.04, false],
+	"light_tent": [0.3, 1.0, false], "softbox_light": [0.45, 0.7, true], "tripod_camera": [0.42, 0.62, true],
+	"monitor": [0.4, 0.55, false], "pc_tower": [0.45, 1.0, false], "keyboard_mouse": [0.4, 1.0, false], "mouse": [0.4, 1.0, false]}
+var _ground: Array = []            # [quad, base strength]
+
+
+func _ground_shadow(root: Node3D, id: String) -> void:
+	if not GROUND.has(id):
+		return
+	var g: Array = GROUND[id]
+	var sz := _size_of(id)
+	var q := ContactShadow.make(root, bool(g[2]))
+	var foot := Vector2(sz.x, sz.z) * float(g[1])
+	q.position = Vector3(0, 0.05, 0)
+	_ground.append([q, float(g[0]), foot])
+	_apply_ground_level()
+
+
+func _apply_ground_level() -> void:
+	var lv := clampi(int(Graphics.s.get("contact", 2)), 0, 3)
+	var f: float = [0.0, 0.85, 1.0, 1.1][lv]
+	for r in _ground:
+		var q := r[0] as MeshInstance3D
+		if is_instance_valid(q):
+			ContactShadow.fit(q, Vector3(0, 0.05, 0), 0.0, r[2], 0.0, float(r[1]) * f, lv)
+			q.visible = f > 0.0
 
 
 func from_asset_path(id: String) -> bool:
@@ -820,6 +854,14 @@ func _compartment_lights() -> void:
 		strip.position = (m as Node3D).position + Vector3(0, 21.0, 6.0)
 		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(m as Node3D).get_parent().add_child(strip)
+		# ambient shading inside the compartment: the floor and the back wall darken toward their edges and corners
+		var holder := (m as Node3D).get_parent()
+		var fl := ContactShadow.shade(holder, Vector2(39.6, 20.4), 0.40, true)
+		fl.name = "Shade_floor_" + String((m as Node).name).get_slice("_", 1)
+		fl.position = (m as Node3D).position + Vector3(0, 0.06, 0)
+		var bk := ContactShadow.shade(holder, Vector2(39.6, 20.6), 0.44, false)
+		bk.name = "Shade_back_" + String((m as Node).name).get_slice("_", 1)
+		bk.position = (m as Node3D).position + Vector3(0, 10.6, -10.15)
 
 
 func set_compartment_light(number: int, on: bool) -> void:
@@ -1012,6 +1054,7 @@ func _stand_model(mark: Node3D, id: String) -> void:
 		first = false
 	model.position -= Vector3(bb.get_center().x, bb.position.y, bb.get_center().z)
 	holder.rotation_degrees.y = 8.0          # nearly square on, so the longest kit fits a 20 cm compartment
+	ContactShadow.under_model(holder, model, 0.5)
 
 
 ## A collection model standing in a compartment at its saved turn and offset (or those in `pose`), at true size.
@@ -1028,6 +1071,7 @@ func stand_record(mark: Node3D, rec: Dictionary, pose := {}) -> Node3D:
 	var slot := Collection.slot_id(display_slots().find(mark))
 	if _leds.has(slot):
 		ModelView.set_param(model, "led", _leds[slot])
+	ContactShadow.under_model(holder, model, 0.5)
 	return holder
 
 
@@ -1039,6 +1083,9 @@ var _leds := {}                    # slot id -> the light that falls on what sta
 func apply_leds(col: Collection) -> void:
 	var slots := display_slots()
 	_leds.clear()
+	_led_col = col
+	var lights_left := int(Graphics.s.get("cab_lights", 6))
+	Graphics.listen(_on_graphics)
 	for i in slots.size():
 		var mark := slots[i] as Node3D
 		var id := Collection.slot_id(i)
@@ -1073,7 +1120,12 @@ func apply_leds(col: Collection) -> void:
 			gm.albedo_color = Color(color.r, color.g, color.b, 0.25 + level * 0.6)
 			glow.material_override = gm
 			glow.visible = true
+			# the strip lights the compartment: a coloured wash on its floor and sides (additive, no cost), and while the preset's
+			# budget lasts a real unshadowed light that also lights the model itself
+			_led_wash(holder, i + 1, mark, color, level)
+			lights_left = _led_light(holder, i + 1, mark, color, level, lights_left)
 		else:
+			_led_off(holder, i + 1)
 			if strip != null:
 				strip.material_override = _mat(Color(0.62, 0.64, 0.68), 0.5)
 			if glow != null:
@@ -1084,6 +1136,64 @@ func apply_leds(col: Collection) -> void:
 
 
 var _wash: ImageTexture
+var _led_col: Collection
+
+
+## A graphics preset change: contact shadow strength and how many real LED lights the cabinet may use.
+func _on_graphics() -> void:
+	_apply_ground_level()
+	if _led_col != null:
+		apply_leds(_led_col)
+
+
+func _led_wash(holder: Node, n: int, mark: Node3D, color: Color, level: float) -> void:
+	var w := holder.get_node_or_null("LedFloor_%02d" % n) as MeshInstance3D
+	if w == null:
+		w = MeshInstance3D.new()
+		w.name = "LedFloor_%02d" % n
+		var q := QuadMesh.new()
+		q.orientation = PlaneMesh.FACE_Y
+		q.size = Vector2(39.0, 20.0)
+		w.mesh = q
+		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(w)
+		w.position = mark.position + Vector3(0, 0.1, 0)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = ContactShadow.texture(true)
+	m.albedo_color = Color(color.r, color.g, color.b, 0.10 + level * 0.28)
+	w.material_override = m
+	w.visible = true
+
+
+## Returns the number of real LED lights still allowed after this one.
+func _led_light(holder: Node, n: int, mark: Node3D, color: Color, level: float, left: int) -> int:
+	var l := holder.get_node_or_null("LedLight_%02d" % n) as OmniLight3D
+	if left <= 0:
+		if l != null:
+			l.visible = false
+		return left
+	if l == null:
+		l = OmniLight3D.new()
+		l.name = "LedLight_%02d" % n
+		l.shadow_enabled = false                     # no shadow map per compartment, ever
+		l.omni_attenuation = 1.4
+		holder.add_child(l)
+		l.position = mark.position + Vector3(0, 17.0, 3.0)
+	l.omni_range = 24.0 / Workbench.KIT_SCALE
+	l.light_color = Color(color.r, color.g, color.b)
+	l.light_energy = 0.25 + 0.9 * level
+	l.visible = true
+	return left - 1
+
+
+func _led_off(holder: Node, n: int) -> void:
+	for nm in ["LedFloor_%02d", "LedLight_%02d"]:
+		var node := holder.get_node_or_null(nm % n) as Node3D
+		if node != null:
+			node.visible = false
 
 
 func _wash_texture() -> ImageTexture:

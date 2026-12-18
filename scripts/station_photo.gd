@@ -194,6 +194,7 @@ func exit() -> void:
 	_set = null
 	_review = null
 	_guide = null
+	_feet.clear()
 	_spots.clear()
 	_plat = {}
 	_pose()
@@ -225,7 +226,50 @@ func _undim_room(restore_ambient := true) -> void:
 		_saved_ambient = -1.0
 
 
+var _feet: Array[MeshInstance3D] = []
+var _feet_t := 0.0
+
+
+## Contact shadows where the model really touches its platform: one soft quad under every part whose underside is at the lowest
+## level of the CURRENT pose (feet, claws, a tail tip on the floor), refreshed a few times a second so posing moves them.
+func _update_feet() -> void:
+	var level := int(Graphics.s.get("contact", 2))
+	if not is_instance_valid(_model) or not is_instance_valid(_set) or _model.get_child_count() == 0:
+		return
+	var to_room := hub.room.global_transform.affine_inverse()
+	var base := _model.position.y
+	var low := 1e9
+	var boxes: Array = []
+	for mi in _model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.visible or m.mesh == null:
+			continue
+		var a: AABB = to_room * m.global_transform * m.get_aabb()
+		boxes.append(a)
+		low = minf(low, a.position.y)
+	var used := 0
+	if level > 0 and low < 1e8:
+		for a in boxes:
+			var bb := a as AABB
+			if bb.position.y > low + 0.7 or used >= 16:
+				continue
+			if used >= _feet.size():
+				var q := ContactShadow.make(_set)
+				q.name = "FootContact"
+				_feet.append(q)
+			var q2 := _feet[used]
+			ContactShadow.fit(q2, Vector3(bb.get_center().x, base + 0.04, bb.get_center().z), 0.0, Vector2(bb.size.x, bb.size.z), maxf(bb.position.y - base, 0.0), 0.55 if level < 3 else 0.65, level, 3.0)
+			used += 1
+	for i in range(used, _feet.size()):
+		if is_instance_valid(_feet[i]):
+			_feet[i].visible = false
+
+
 func process(_dt: float) -> void:
+	_feet_t -= _dt
+	if _feet_t <= 0.0:
+		_feet_t = 0.25
+		_update_feet()
 	if is_instance_valid(_guide):
 		_guide.queue_redraw()
 	if hub._settle <= 0.0:
@@ -398,6 +442,7 @@ func _rebuild_set() -> void:
 	for c in _set.get_children():
 		_set.remove_child(c)
 		c.queue_free()
+	_feet.clear()
 	_spots.clear()
 	_sweep_mat = null
 	_panel_mat = null
@@ -453,17 +498,29 @@ func _build_props() -> void:
 		_set.add_child(n)
 
 
+const CASTER_ORDER := [0, 2, 1, 3]            # which studio lights get a shadow map first when the preset allows only some
+
+
+func _on_quality() -> void:
+	if not is_instance_valid(_set):
+		return
+	for sp in _spots:
+		if is_instance_valid(sp):
+			Graphics.tune_spot(sp as SpotLight3D, 1.6, 0.6)
+	_apply_lights()
+
+
 func _build_lights() -> void:
 	_spots.clear()
 	for i in 4:
 		var sp := SpotLight3D.new()
 		sp.name = "Light_" + String(PhotoSet.LIGHT_NAMES[i])
 		sp.spot_attenuation = 0.8
-		sp.shadow_blur = 1.6
-		sp.shadow_bias = 0.04
+		Graphics.tune_spot(sp, 1.6, 0.6)
 		_set.add_child(sp)
 		_spots.append(sp)
 	_apply_lights()
+	Graphics.listen(_on_quality)
 
 
 func set_backdrop(i: int) -> bool:
@@ -492,7 +549,7 @@ func _apply_lights() -> void:
 		var dir := target - sp.position
 		var up := Vector3.UP if absf(dir.normalized().y) < 0.98 else Vector3(0, 0, 1)
 		sp.transform = Transform3D(Basis.looking_at(dir, up), sp.position)
-		sp.shadow_enabled = shadows and (i == 0 or i == 2)             # two shadow casters at most
+		sp.shadow_enabled = shadows and CASTER_ORDER.find(i) < Graphics.effective_casters(Graphics.s)       # key and overhead first
 	if _env != null:
 		_env.ambient_light_energy = ambient
 	for pair in [["softbox_light_2", 0], ["softbox_light", 1]]:        # the one at larger x is on the viewer's left
@@ -1003,8 +1060,15 @@ func take() -> void:
 	if drawn:
 		await RenderingServer.frame_post_draw
 	AudioManager.get_or_create(hub.get_tree()).cue("shutter")
-	var tex := hub.get_viewport().get_texture()
-	var img: Image = tex.get_image() if drawn and tex != null else null
+	var img: Image = null
+	if drawn:
+		img = await _hq_capture(r)                       # the real lit scene again at a higher quality: same camera, lights, pose, props
+	var cropped := img != null
+	var k := 1.0
+	if img == null:
+		var tex := hub.get_viewport().get_texture()
+		img = tex.get_image() if drawn and tex != null else null
+		k = float(img.get_width()) / hub.get_viewport().get_visible_rect().size.x if img != null else 1.0
 	hub.set_chrome(true)
 	if is_instance_valid(_guide):
 		_guide.visible = true
@@ -1012,12 +1076,59 @@ func take() -> void:
 	if img == null or img.is_empty():                    # no renderer (headless checks)
 		img = Image.create(64, 64, false, Image.FORMAT_RGB8)
 	else:
-		var k := float(img.get_width()) / hub.get_viewport().get_visible_rect().size.x
-		img = img.get_region(Rect2i(Vector2i(r.position * k), Vector2i(r.size * k)))
+		if not cropped:                                       # the high quality path already cut the frame out
+			img = img.get_region(Rect2i(Vector2i(r.position * k), Vector2i(r.size * k)))
 		img.convert(Image.FORMAT_RGB8)
 	shot = img
 	_score = score(r)
 	_show_review()
+
+
+## Photograph at a better quality than the live preview, without touching gameplay settings for more than a moment: a second,
+## larger SubViewport shares the same World3D (so the lights, shadows, pose, props, backdrop and the model's own paint are exactly
+## what the preview shows), uses a copy of the preview camera, 4x/8x MSAA, a bigger shadow map and the finest shadow filter, renders
+## once, and is freed. Returns the picture already cropped to the frame, or null (headless, or the preset's photo scale is 1).
+func _hq_capture(r: Rect2) -> Image:
+	var k := clampf(float(Graphics.s.get("photo_hq", 1.0)), 1.0, 3.0)
+	var vp := hub.get_viewport()
+	var base := vp.get_visible_rect().size
+	var cap := 2048.0 if Graphics.is_web() else 3840.0
+	k = minf(k, cap / maxf(base.x, 1.0))
+	if k <= 1.05:
+		return null
+	var cam := hub.rig.camera
+	var sv := SubViewport.new()
+	sv.size = Vector2i((base * k).round())
+	sv.world_3d = vp.world_3d
+	sv.own_world_3d = false
+	sv.transparent_bg = false
+	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	sv.msaa_3d = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}.get(Graphics.effective_photo_msaa(Graphics.s), Viewport.MSAA_2X)
+	sv.positional_shadow_atlas_size = maxi(int(Graphics.s.get("atlas", 2048)), 4096 if not Graphics.is_web() else 2048)
+	var c := Camera3D.new()
+	c.fov = cam.fov
+	c.near = cam.near
+	c.far = cam.far
+	c.keep_aspect = cam.keep_aspect
+	c.projection = cam.projection
+	c.h_offset = cam.h_offset
+	c.v_offset = cam.v_offset
+	c.environment = cam.environment
+	sv.add_child(c)
+	hub.add_child(sv)
+	c.global_transform = cam.global_transform
+	c.current = true
+	var q := int(Graphics.s.get("filter", 2))
+	Graphics._shadow_filters(mini(q + 1, 5), int(Graphics.s.get("dir_atlas", 2048)))    # a finer shadow edge for this one picture
+	for i in 3:
+		await hub.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img: Image = sv.get_texture().get_image()
+	Graphics._shadow_filters(q, int(Graphics.s.get("dir_atlas", 2048)))
+	sv.queue_free()
+	if img == null or img.is_empty():
+		return null
+	return img.get_region(Rect2i(Vector2i(r.position * k), Vector2i(r.size * k)))
 
 
 func _screen_box() -> Rect2:

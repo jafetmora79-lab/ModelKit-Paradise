@@ -93,7 +93,6 @@ var _pan := false
 var _save_timer: Timer
 var _loading := false
 var _shadows: Dictionary = {}           # PhysObj -> [quad, footprint]
-var _shadow_tex: ImageTexture
 var _lost_t := 0.0
 var _book_vp: SubViewport
 var _spread: MeshInstance3D
@@ -248,27 +247,17 @@ func _make(uid: String, kind: String, mass: float, bounce: float, friction: floa
 	return o
 
 
-## A soft blob under every object, on the mat.
+## Contact shadow under every loose object (see ContactShadow): footprint shaped and turned with the object, faint and wide when
+## lifted, dark where it rests. The real shadows come from the desk lamp's shadow map; this only grounds the thin contact line.
 func _shadow_for(o: PhysObj) -> Array:
-	if _shadow_tex == null:
-		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-		for y in 32:
-			for x in 32:
-				var e := Vector2((x - 15.5) / 16.0, (y - 15.5) / 16.0).length()
-				img.set_pixel(x, y, Color(0, 0, 0, clampf((1.0 - e) * 1.6, 0.0, 1.0) * 0.42))
-		_shadow_tex = ImageTexture.create_from_image(img)
-	var q := MeshInstance3D.new()
-	var m := QuadMesh.new()
-	m.orientation = PlaneMesh.FACE_Y
-	q.mesh = m
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _shadow_tex
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	q.material_override = mat
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	main.add_child(q)
-	return [q, Vector3.ZERO, -1]
+	var q := ContactShadow.make(main)
+	return [q, Vector3.ZERO, -1, Vector3.ZERO, Transform3D.IDENTITY, 0]
+
+
+func _contact_strength(kind: String) -> float:
+	var lv := int(Graphics.s.get("contact", 2))
+	var base := 0.34 if (kind == "manual" or kind == "bag") else (0.5 if kind == "part" else 0.46)
+	return base * [0.0, 0.85, 1.0, 1.1][clampi(lv, 0, 3)]
 
 
 func _update_shadows() -> void:
@@ -276,12 +265,16 @@ func _update_shadows() -> void:
 		if not is_instance_valid(o) or o.is_queued_for_deletion():
 			(_shadows[o][0] as Node).queue_free()
 			_shadows.erase(o)
+	var level := int(Graphics.s.get("contact", 2))
 	for o in _objs.values():
 		if not _shadows.has(o):
 			_shadows[o] = _shadow_for(o)
 		var rec: Array = _shadows[o]
 		var q := rec[0] as MeshInstance3D
 		var p := o as PhysObj
+		q.visible = level > 0 and p.visible and not p.has_meta("stowed")
+		if not q.visible:
+			continue
 		if rec[2] != p.get_child_count():       # footprint from the collision shapes, redone when they change
 			rec[2] = p.get_child_count()
 			var all := AABB()
@@ -292,14 +285,24 @@ func _update_shadows() -> void:
 					all = b if first else all.merge(b)
 					first = false
 			rec[1] = all.size
+			rec[3] = all.get_center()
+			rec[5] = -1                           # force a refit
+		if p.sleeping and rec[5] == 1 and not p.held:
+			continue                              # at rest and already fitted: nothing moves, nothing to redo
 		var size: Vector3 = rec[1]
 		var bas := p.global_basis
-		var w := absf(bas.x.x) * size.x + absf(bas.y.x) * size.y + absf(bas.z.x) * size.z
-		var d := absf(bas.x.z) * size.x + absf(bas.y.z) * size.y + absf(bas.z.z) * size.z
-		var lift := clampf(p.global_position.y * 0.05, 0.0, 0.5)
-		q.visible = p.visible and not p.has_meta("stowed")
-		q.global_position = Vector3(p.global_position.x, FLOOR_Y + 0.006, p.global_position.z)
-		q.scale = Vector3(w * (1.2 + lift), 1.0, d * (1.2 + lift))
+		var upright := bas.y.y > 0.75
+		var yaw := 0.0
+		var foot := Vector2.ZERO
+		if upright:
+			yaw = atan2(bas.x.z * -1.0, bas.x.x)
+			foot = Vector2(size.x, size.z)
+		else:                                     # lying on its side: the axis-aligned shadow of the rotated box
+			foot = Vector2(absf(bas.x.x) * size.x + absf(bas.y.x) * size.y + absf(bas.z.x) * size.z, absf(bas.x.z) * size.x + absf(bas.y.z) * size.y + absf(bas.z.z) * size.z)
+		var centre: Vector3 = p.global_transform * (rec[3] as Vector3)
+		var height := p.global_position.y - _depth_below(p) - FLOOR_Y
+		ContactShadow.fit(q, Vector3(centre.x, FLOOR_Y + 0.006, centre.z), yaw, foot, height, _contact_strength(p.kind), level, 6.0, size.y * (1.0 if upright else 0.7), true)
+		rec[5] = 1 if height < 0.15 else 0
 
 
 func _shape_bounds(sh: Shape3D) -> AABB:

@@ -128,7 +128,7 @@ func _take(o: PhysObj) -> void:
 	_home_xf[o] = o.global_transform
 	o.set_held(true)
 	o.collision_mask = 0
-	o.collision_layer = PhysObj.LAYER_OBJ
+	o.collision_layer = Workbench.LAYER_FOCUS
 
 
 func _give_back(o, instant := false) -> void:
@@ -213,7 +213,6 @@ func enter_pair(a: PhysObj, b: PhysObj) -> void:
 	wb._base = a
 	_take(a)
 	_take(b)
-	_park_others([a, b])
 	_layout(true)
 	if wb.asm.between(a.get_meta("members"), b.get_meta("members")).is_empty():
 		wb.say("These two do not connect - click another piece to swap it in, Esc to cancel")
@@ -437,30 +436,8 @@ func next_piece() -> void:
 	_offer(o)
 
 
-# ------------------------------------------------------------------ parking the rest of the bench
-
-var _parked: Array = []
-
-
-## While two pieces are matched (or one is inspected) everything else on the desk just lies there: switching those bodies
-## off removes ~50 simulated bodies from every physics tick (10-25 ms a frame on a modest PC) and they cannot be nudged.
-func _park_others(keep: Array) -> void:
-	_unpark_others()
-	for k in wb._objs:
-		var o := wb._objs[k] as PhysObj
-		if keep.has(o) or o.freeze or o.held or o.has_meta("binned"):
-			continue
-		o.freeze = true
-		_parked.append(o)
-
-
-func _unpark_others() -> void:
-	for o in _parked:
-		if is_instance_valid(o) and not o.held and not o.anchored:
-			o.freeze = false
-			o.sleeping = false
-	_parked = []
-
+# Focused pieces use a private collision layer. Bench bodies never collide with
+# that layer, so moving the pair cannot push or reposition the rest of the bench.
 
 # ------------------------------------------------------------------ inspection
 
@@ -472,7 +449,6 @@ func enter_inspect(o: PhysObj) -> void:
 	subject = o
 	_view = [wb.rig.target, wb.rig.distance, wb.rig.yaw, wb.rig.pitch]
 	_take(o)
-	_park_others([o])
 	var at := Workbench.BUILD_AT
 	at.y = maxf(5.0, radius(o) + 1.0)
 	_move_to(o, at)
@@ -500,7 +476,6 @@ func leave(go_home := true, instant := false) -> void:
 	_give_back(mover, instant)
 	_give_back(base, instant)
 	_give_back(subject, instant)
-	_unpark_others()
 	mover = null
 	base = null
 	subject = null
@@ -520,7 +495,7 @@ func leave(go_home := true, instant := false) -> void:
 # happen in the physics tick (a transform set from an input callback is overwritten by the physics step).
 
 func _hit(pos: Vector2) -> PhysObj:
-	var h := wb._ray(pos)
+	var h := wb._ray(pos, Workbench.LAYER_FOCUS)
 	return null if h.is_empty() else h["collider"] as PhysObj
 
 

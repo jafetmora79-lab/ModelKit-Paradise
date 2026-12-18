@@ -250,7 +250,7 @@ func _make(uid: String, kind: String, mass: float, bounce: float, friction: floa
 ## Contact shadow under every loose object (see ContactShadow): footprint shaped and turned with the object, faint and wide when
 ## lifted, dark where it rests. The real shadows come from the desk lamp's shadow map; this only grounds the thin contact line.
 func _shadow_for(o: PhysObj) -> Array:
-	var q := ContactShadow.make(main)
+	var q := ContactShadow.make(main, o.kind == "part" or o.kind == "nippers")
 	return [q, Vector3.ZERO, -1, Vector3.ZERO, Transform3D.IDENTITY, 0]
 
 
@@ -301,7 +301,7 @@ func _update_shadows() -> void:
 			foot = Vector2(absf(bas.x.x) * size.x + absf(bas.y.x) * size.y + absf(bas.z.x) * size.z, absf(bas.x.z) * size.x + absf(bas.y.z) * size.y + absf(bas.z.z) * size.z)
 		var centre: Vector3 = p.global_transform * (rec[3] as Vector3)
 		var height := p.global_position.y - _depth_below(p) - FLOOR_Y
-		ContactShadow.fit(q, Vector3(centre.x, FLOOR_Y + 0.006, centre.z), yaw, foot, height, _contact_strength(p.kind), level, 6.0, size.y * (1.0 if upright else 0.7), true)
+		ContactShadow.fit(q, Vector3(centre.x, FLOOR_Y + 0.006, centre.z), yaw, foot, height, _contact_strength(p.kind) * 0.75, level, 6.0, size.y * (1.0 if upright else 0.7), false)
 		rec[5] = 1 if height < 0.15 else 0
 
 
@@ -1831,6 +1831,7 @@ func _on_part_cut(key: String) -> void:
 	var now := mi.global_transform
 	var o := _make_cluster("p:" + key, c, now * (Transform3D(Basis.IDENTITY, -c) * t).affine_inverse())
 	_add_member(o, key)
+	_keep_part_on_mat(o)
 	if runner:
 		o.add_collision_exception_with(runner)
 	o.linear_velocity = Vector3.ZERO      # no automatic motion after a cut; gravity does the rest
@@ -1857,6 +1858,7 @@ func _add_member(o: PhysObj, key: String) -> void:
 	mi.transform = Transform3D(Basis.IDENTITY, -c) * (kit.targets[key] as Transform3D)
 	mi.visible = true
 	mi.material_overlay = null
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	o.add_hull(mi.mesh, mi.transform)
 	var s := mi.get_aabb().size
 	var members: Dictionary = o.get_meta("members")
@@ -2773,9 +2775,17 @@ func _physics_process(dt: float) -> void:
 				_held.global_basis = Basis(q.slerp(f.basis.orthonormalized().get_rotation_quaternion(), 1.0 - exp(-10.0 * dt)))
 		if _held.kind == "part":
 			slide_move(_held, next - before)
+			if mode != "pair" and mode != "inspect":
+				_keep_part_on_mat(_held)
 		else:
 			_held.global_position = next
 		_hold_vel = (_held.global_position - before) / maxf(dt, 0.001)
+	# Constrain only loose cut parts; leave packaging, tools and focused assembly alone.
+	if mode != "pair" and mode != "inspect":
+		for part in _clusters():
+			var p := part as PhysObj
+			if p != _held and not p.freeze and not p.sleeping and not p.has_meta("stowed") and not p.has_meta("binned"):
+				_keep_part_on_mat(p)
 	_lost_t += dt
 	if _lost_t > 1.0:
 		_lost_t = 0.0
@@ -2787,13 +2797,45 @@ func _physics_process(dt: float) -> void:
 				o.rest()
 
 
-## Recovery: bring loose parts and runners into rows in front of the camera.
+## Keep the rotated footprint of a cut part inside the mat.
+func _keep_part_on_mat(p: PhysObj) -> void:
+	if p.kind != "part":
+		return
+	var local := _bounds_of(p)
+	if not local.has_volume():
+		return
+	var bounds: AABB = p.global_transform * local
+	var dx := 0.0
+	var dz := 0.0
+	if bounds.size.x <= MAT.size.x:
+		dx = clampf(0.0, MAT.position.x - bounds.position.x, MAT.end.x - bounds.end.x)
+	else:
+		dx = MAT.get_center().x - bounds.get_center().x
+	if bounds.size.z <= MAT.size.y:
+		dz = clampf(0.0, MAT.position.y - bounds.position.z, MAT.end.y - bounds.end.z)
+	else:
+		dz = MAT.get_center().y - bounds.get_center().z
+	if absf(dx) + absf(dz) < 0.0001:
+		return
+	p.global_position += Vector3(dx, 0.0, dz)
+	if not p.held:
+		var v := p.linear_velocity
+		if dx != 0.0 and v.x * dx < 0.0:
+			v.x = 0.0
+		if dz != 0.0 and v.z * dz < 0.0:
+			v.z = 0.0
+		p.linear_velocity = v
+
+
+## Recovery: bring loose cut parts onto the mat.
 func gather() -> void:
 	var parts := _clusters()
 	var i := 0
 	for o in parts:
 		if o != _held and not o.has_meta("stowed") and _container_under(o.global_position, null) == null:
-			o.global_position = Vector3(clampf(rig.target.x + 8.0 - (i % 7) * 2.6, -HALF_X + 2, HALF_X - 2), 2.0, clampf(rig.target.z - 4.0 + (i / 7) * 2.8, -HALF_Z + 2, HALF_Z - 2))
+			var mid := MAT.get_center()
+			o.global_position = Vector3(mid.x + ((i % 7) - 3) * 2.6, 2.0, clampf(mid.y - 8.0 + (i / 7) * 2.8, MAT.position.y + 1.0, MAT.end.y - 1.0))
+			_keep_part_on_mat(o)
 			o.rest()
 			o.sleeping = false
 			i += 1

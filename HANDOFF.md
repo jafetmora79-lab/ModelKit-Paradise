@@ -788,3 +788,9 @@ Owner: parts must never come apart when posed; head up/down/left/right, jaw, leg
 New: `Head:jaw` (open) for cheetah, hellhorn, ironcrest, ironjaw, rex, riftspine, shatterback (the kits whose mesh has a separate jaw part; wolf, bull, hyena, lion, panther, rhino, lobster, scorpion have none); the neck excludes the jaw; tails get one joint per part (up to 5) with sway left/right and lift down/up; slider labels say what they do ("look left / right", "swing back / forward", "splay in / out"). 243 joints in total. Presets got jaw angles and gentler tail angles (they now add up over up to 5 tail joints).
 Limits are tighter where parts interlock (e.g. bull/panther hips, panther head): that is the "never break" rule, not a bug. Tuning knobs: `tau`, the 0.06 inside limit and the 0.70 box shrink in `calibrate.py`.
 Checks: articulation_test (15 kits, 243 joints), stations_test, smoke wolf/rhino pass. Not looked at in a window. Also in this commit: photo framing now accounts for the photograph frame covering only part of the view (`_frame_values`), `tests/photo_shots.gd` (windowed screenshot script, first two shots showed colour lights working before the framing fix; the re-shoot was not run).
+
+
+## Props and nippers (2026-12-18)
+- `scripts/nippers.gd` rebuilt after a single-blade hobby nipper: slim jaws (blade + anvil), crossed neck, graphite grips with cyan band and ribs, domed pivot screw, stopper pin. Same API (`opening`, tip at origin, extends -z).
+- Photo props are now Blender GLBs `assets/props/photo_*.glb` (12 props: added Barrier, Pallet, Tyres, Jerry cans; `MAX_PROPS` 10), built by `tools/blender/photo_props.py`; `PhotoSet.build_prop` loads them and falls back to the old code props. `tests/prop_preview.gd` renders nippers and props (windowed, isolated copy only).
+- Tested: stations_test, smoke wolf+rhino. Not tested: web (Compatibility) look of the props, nippers in the live bench camera beyond the preview.

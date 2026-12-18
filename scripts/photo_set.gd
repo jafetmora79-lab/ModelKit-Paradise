@@ -88,9 +88,12 @@ static func light_from_data(d: Variant, fallback: Dictionary) -> Dictionary:
 
 
 const PLATFORMS := ["None", "Round plinth", "Hex plinth", "Rock slab", "Steel grate", "Sand mound", "Hangar plate", "Display riser", "Floor panel"]
-const PROPS := ["Crates", "Barrels", "Cones", "Rocks", "Sandbags", "Antenna", "Cactus", "Light bars"]
+const PROPS := ["Crates", "Barrels", "Cones", "Rocks", "Sandbags", "Antenna", "Cactus", "Light bars", "Barrier", "Pallet", "Tyres", "Jerry cans"]
+## Modelled in Blender (tools/blender/photo_props.py): bevelled, miniature proportions, flat materials. The code below is the fallback.
+const PROP_FILES := {"Crates": "Crates", "Barrels": "Barrels", "Cones": "Cones", "Rocks": "Rocks", "Sandbags": "Sandbags", "Antenna": "Antenna",
+	"Cactus": "Cactus", "Light bars": "Lightbars", "Barrier": "Barrier", "Pallet": "Pallet", "Tyres": "Tyres", "Jerry cans": "JerryCans"}
 const PROP_SLOTS := ["Off", "Left", "Right", "Back left", "Back right", "Front left", "Front right"]
-const MAX_PROPS := 8
+const MAX_PROPS := 10
 const PROP_BASE := {"Crates": 1.0, "Barrels": 1.0, "Cones": 1.0, "Rocks": 0.75, "Sandbags": 0.6, "Antenna": 0.6, "Cactus": 0.7, "Light bars": 0.6}
 
 const HANGAR_DOME := """
@@ -469,6 +472,15 @@ static func build_platform(name: String, foot: Vector2) -> Dictionary:
 ## A diorama prop standing on y = 0, 2 - 8 cm across (miniature proportions next to a 1/72 model), built from primitives with bevels,
 ## ribs and bands. The returned node is scaled by PROP_BASE; the caller multiplies the player's own scale on top.
 static func build_prop(name: String) -> Node3D:
+	var path := "res://assets/props/photo_%s.glb" % String(PROP_FILES.get(name, ""))
+	if PROP_FILES.has(name) and ResourceLoader.exists(path):
+		var ps = load(path)
+		if ps is PackedScene:
+			var m := (ps as PackedScene).instantiate() as Node3D
+			m.name = "Prop_" + name
+			for mi in m.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			return m
 	var r := Node3D.new()
 	r.name = "Prop_" + name
 	_casts = true

@@ -3,7 +3,7 @@ name: Windows playable ZIP
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/windows-zip.yml']
+    paths: ['.github/workflows/windows-zip.yml', 'scripts/**', 'tests/focus_isolation_test.gd']
   workflow_dispatch:
 
 permissions:

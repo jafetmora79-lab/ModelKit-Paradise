@@ -846,3 +846,15 @@ The 12 Blender-generated `photo_*.glb` props were replaced by the owner's 22 min
 models per prop name (Crates, Barrels, ... Jerry cans), so saved sets and the prop list are unchanged. The LED bar's RGB diffuser is given a
 cyan emission in code. pck grows by about 5.5 MB (PNG textures in the GLBs). Checks: `tests/prop_check.gd`, `tests/prop_sheet.gd` (windowed
 sheet), `tests/env_shots.gd` (windowed desert and industrial photos). The old `tools/blender/photo_props.py` is history only.
+
+### Four 3D photography environments (2026-12-18) - newest
+Astra's finished dioramas are in `assets/photo_env/{industrial_hangar,desert_wasteland,jurassic_valley,frozen_frontier}.glb` and appear under
+"Places" in the photo station as **Hangar 3D, Desert Wasteland, Jurassic Valley, Frozen Frontier** (`PhotoSet.BACKDROPS`, `env: "glb_<file>"`,
+all `need: 0` = unlocked for playtesting; set real `need` values later). `PhotoSet._build_glb_env` only scales them x100 (metres to studio cm),
+turns them 180 degrees (they open toward glTF +Z, the studio camera looks from -Z), switches shadow casting off for hangar walls/ribs/ducts and adds
+a gradient sky dome behind. Geometry, UVs, textures and materials are untouched. Origin = middle of the 33 x 21 cm clear posing surface, so models,
+platforms, props, camera limits, pose editor and the Modelgram capture work unchanged. The old tent studio and the older procedural Hangar/Desert
+places remain. Foot contact shadows in the studio are now round and softer.
+Checks: `stations_test` PASS; `tests/env_shots.gd` (windowed, showcase save: lion/bull/rex/wolf through the real capture path, ~16-20 ms/frame on the RX550,
+vsync on), `tests/env_view.gd` (diagnostic). **Cost:** the four GLBs add about 21 MB to the pck (PNG textures, slate shared by jurassic and frozen
+is stored twice) - shrink before release if download size matters. Not tested: web build look, other models/angles, FPS on weak machines.

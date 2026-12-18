@@ -254,11 +254,11 @@ func _update_feet() -> void:
 			if bb.position.y > low + 0.7 or used >= 16:
 				continue
 			if used >= _feet.size():
-				var q := ContactShadow.make(_set)
+				var q := ContactShadow.make(_set, true)
 				q.name = "FootContact"
 				_feet.append(q)
 			var q2 := _feet[used]
-			ContactShadow.fit(q2, Vector3(bb.get_center().x, base + 0.04, bb.get_center().z), 0.0, Vector2(bb.size.x, bb.size.z), maxf(bb.position.y - base, 0.0), 0.55 if level < 3 else 0.65, level, 3.0)
+			ContactShadow.fit(q2, Vector3(bb.get_center().x, base + 0.04, bb.get_center().z), 0.0, Vector2(bb.size.x, bb.size.z) * 0.7, maxf(bb.position.y - base, 0.0) + 1.5, 0.42 if level < 3 else 0.5, level, 3.0)
 			used += 1
 	for i in range(used, _feet.size()):
 		if is_instance_valid(_feet[i]):

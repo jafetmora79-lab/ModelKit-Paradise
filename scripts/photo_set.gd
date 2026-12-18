@@ -20,6 +20,9 @@ const BACKDROPS := [
 	{"name": "Mint", "need": 40, "floor": Color(0.78, 0.92, 0.86), "wall": Color(0.62, 0.86, 0.78)},
 	{"name": "Industrial Hangar", "need": 0, "env": "hangar"},
 	{"name": "Desert Frontier", "need": 100, "env": "desert"},
+	# Complete 3D dioramas (Astra), about 60 x 42 x 20 cm with a 33 x 21 cm clear posing surface at the origin. Unlocked for playtesting.
+	{"name": "Hangar 3D", "need": 0, "env": "glb_industrial_hangar"}, {"name": "Desert Wasteland", "need": 0, "env": "glb_desert_wasteland"},
+	{"name": "Jurassic Valley", "need": 0, "env": "glb_jurassic_valley"}, {"name": "Frozen Frontier", "need": 0, "env": "glb_frozen_frontier"},
 	{"name": "Pure black", "need": 0, "color": Color(0.03, 0.03, 0.035)},
 	{"name": "Neutral grey", "need": 0, "color": Color(0.46, 0.47, 0.49)},
 	{"name": "Beige", "need": 0, "color": Color(0.84, 0.77, 0.64)},
@@ -354,6 +357,9 @@ static func build_tent(parent: Node3D, centre: Vector3, sweep_col: Color, panel_
 
 ## A whole place around the tent: a dome, a floor, set dressing and (desert) a low sun. `kind` is "hangar" or "desert".
 static func build_env(parent: Node3D, centre: Vector3, kind: String) -> void:
+	if kind.begins_with("glb_"):
+		_build_glb_env(parent, centre, kind.substr(4))
+		return
 	var dome := MeshInstance3D.new()
 	var sph := SphereMesh.new()
 	sph.radius = 150.0
@@ -382,6 +388,54 @@ static func build_env(parent: Node3D, centre: Vector3, kind: String) -> void:
 		_desert_dressing(parent, centre)
 	else:
 		_hangar_dressing(parent, centre)
+
+
+## A finished 3D diorama from assets/photo_env (GLB in metres, Y up, origin at the middle of the posing surface). Geometry, UVs, textures
+## and materials are untouched; only the scale (metres to the studio's centimetres), the shadow flags and a far backdrop are set here.
+static func _build_glb_env(parent: Node3D, centre: Vector3, file: String) -> void:
+	var path := "res://assets/photo_env/%s.glb" % file
+	if not ResourceLoader.exists(path):
+		return
+	var inst := (load(path) as PackedScene).instantiate() as Node3D
+	inst.name = "Diorama_" + file
+	inst.scale = Vector3.ONE * 100.0
+	inst.rotation.y = PI                                # the dioramas open toward glTF +Z; the studio camera looks from -Z
+	inst.position = centre
+	parent.add_child(inst)
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var n := String(m.name)
+		var wall := n.begins_with("Wall_") or n.begins_with("Ribs") or n.begins_with("Ducts") or n.begins_with("VentBank") or n.begins_with("Shutter") or n.begins_with("BlastFrame")
+		# the studio lights stand about where the hangar walls are: walls would only shade the whole set, so they do not cast
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if wall else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var sky := MeshInstance3D.new()                    # what the camera sees beyond the cutaway: a soft dark-to-light gradient dome
+	var sph := SphereMesh.new()
+	sph.radius = 150.0
+	sph.height = 300.0
+	sph.radial_segments = 32
+	sph.rings = 16
+	sky.mesh = sph
+	var sm := ShaderMaterial.new()
+	sm.shader = _shader("glb_sky", GLB_SKY)
+	var tint: Array = ({"industrial_hangar": [Color(0.05, 0.06, 0.08), Color(0.22, 0.25, 0.30)], "desert_wasteland": [Color(0.55, 0.40, 0.28), Color(0.95, 0.80, 0.62)],
+		"jurassic_valley": [Color(0.10, 0.20, 0.14), Color(0.55, 0.72, 0.55)], "frozen_frontier": [Color(0.18, 0.26, 0.36), Color(0.78, 0.88, 0.97)]}.get(file, [Color(0.1, 0.1, 0.1), Color(0.5, 0.5, 0.5)]) as Array)
+	sm.set_shader_parameter("low", tint[0])
+	sm.set_shader_parameter("high", tint[1])
+	sky.material_override = sm
+	sky.position = centre
+	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(sky)
+
+
+const GLB_SKY := """
+shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_opaque, fog_disabled;
+uniform vec4 low : source_color = vec4(0.1, 0.1, 0.1, 1.0);
+uniform vec4 high : source_color = vec4(0.6, 0.6, 0.6, 1.0);
+varying float h;
+void vertex() { h = clamp(VERTEX.y / 150.0 * 0.5 + 0.35, 0.0, 1.0); }
+void fragment() { ALBEDO = mix(low.rgb, high.rgb, smoothstep(0.1, 0.9, h)); }
+"""
 
 
 static func _rand(i: int, salt: int) -> float:

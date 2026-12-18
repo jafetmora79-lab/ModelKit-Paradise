@@ -464,7 +464,7 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 
 ## Scorpion with painted three-piece legs is IN THE GAME (32 parts; replaces "legs one solid piece")
 - `paint_cut.py ... export` + `paint_install.py` (run once; needs the old one-piece-leg files from git to redo). Parts `Leg_<n>_<L|R>_{Tip,Middle,Upper}`.
-- Body, tail, claws, palms unchanged. Upper legs keep the old mount pins. The unpainted pincer shoulder shells that had been filed under the front legs moved to `Pincer_*_Arm`. Bag re-baked.
+- Body, tail, claws, palms unchanged. Upper legs keep the old mount pins. The unpainted pincer shoulder shells that had been filed under the front legs moved to `Pincer_*_Arm`. Bag NOT re-baked: `tools/bake_bags.gd` fails on current code (`main.wf` is Nil) and hangs, so `assets/bags/scorpion.res` still matches the old runner layout.
 - PASS: smoke wolf/rhino/scorpion, connector (31 joints), verified_graph, assembled bounds = model.
 - `play_test -- scorpion` FAILS ("snip failed: Chassis_Body"), identically on the previous commit dcfd937: not investigated, so scorpion cutting is unverified.
 - Not checked in game: cutting legs, pair assembly, peg fit; old saves with a scorpion in progress (reset it). `blueprint_export.py` would overwrite this with one-piece legs: do not re-run it for scorpion.
@@ -931,6 +931,18 @@ Next: smooth borders into Voronoi/plane cutters, exact Boolean cuts, pegs/holes,
   kits - owner chose Windows zip; CLAUDE.md not edited.
 - Tests: smoke phantom/wolf/rhino PASS, articulation_test phantom PASS (not run for all 15 kits). kit_audit.py not applicable (it
   reads kitpipe output). Not tested: Windows run, real build-through on the bench by hand, the other four mechas (wait for approval).
+
+## Scorpion engineering refinement (2026-12-18, merged to main)
+- `tools/kitpipe/scorpion_refine.py [--apply]` (numpy only, run once on the 32-part scorpion; zero Meshy credits). 34 parts / 33 joints (was 32 / 31).
+- 1. Claw fingers: the movable finger is its own source shell -> `Pincer_L_Finger`, `Pincer_R_Finger` (no cut), hinge axle (marker type "axle", r 0.1) into the palm.
+- 2. Pincer arm mounts: the old pins were rods 1.39 (L) / 0.74 (R) long through air; re-seated at the real arm/body contact (0.45 long, r 0.15, new socket tube).
+- 3. Missing sockets added: Leg_3_R_Upper -> body, Leg_1_R_Tip and Leg_2_R_Tip -> middle.
+- Fidelity: every original face identical in position, normal and UV (480 old connector faces removed, 1560 connector faces added). Bag NOT re-baked: `tools/bake_bags.gd` fails on current code (`main.wf` is Nil) and hangs, so `assets/bags/scorpion.res` still matches the old runner layout.
+- Picture: `docs/scorpion/refine_before_after.png` (right = before, the old arm rod is visible; left = after).
+- PASS: smoke scorpion, connector_test scorpion (33), verified_graph_test scorpion. Smoke wolf/rhino PASS after the merge. NOT run: play_test, in-game look.
+- Remaining: all other joints are plain round pins (no keyed pins, parts can spin); 9 leg joints have only partial socket walls; tail tree is not a chain
+  (Tail_5 and Tail_4 both on Tail_3; Tail_6 and Tail_7 both on Tail_4); source shells interpenetrate, so collision checks are noisy; the arm pin axes are not
+  mirror-symmetric (taken from the local contact). Old saves with a scorpion in progress should be reset.
 
 ### NEURAL FRAME update (session 2) - colour rule for any palette; NF-02 Ravager at checkpoint (a)
 - Owner approved Phantom checkpoint (d) and the shoulder fix, then asked for the colour fix and Ravager.

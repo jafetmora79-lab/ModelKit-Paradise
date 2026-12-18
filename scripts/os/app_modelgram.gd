@@ -8,6 +8,8 @@ const PEOPLE := {
 	"fossil_fern": ["Fern", "dinosaur collector", Color("#7a9e5c")], "gunmetal_gus": ["Gus", "custom painter", Color("#7d8799")],
 	"beastframe_bea": ["Bea", "mechanical animals", Color("#c2774b")], "nippers_ned": ["Ned", "clean cuts, every time", Color("#4f8fb3")],
 	"sprue_queen": ["Ada", "kit stash keeper", Color("#a062a8")], "topcoat_tina": ["Tina", "matte everything", Color("#b85c6e")],
+	"kitbash_kai": ["Kai", "kitbashing", Color("#c9a23f")], "pegleg_pia": ["Pia", "tight joints", Color("#4fa38f")],
+	"glossy_gabe": ["Gabe", "gloss and light", Color("#5f7fd1")], "newbuilder_noor": ["Noor", "first kits", Color("#d1756f")],
 }
 ## [author, kit, picture, game minutes before the game began, likes, caption, tags, comments]
 const POSTS := [

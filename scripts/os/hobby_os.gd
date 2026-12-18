@@ -23,6 +23,9 @@ var _overlay: Control            # notification panel
 var _toast: PanelContainer
 var _toast_left := 0.0
 var _clock: Label
+var _wall: Control
+var _wall_tex: Texture2D
+const WALL_PATH := "user://wallpaper.png"
 
 
 func setup(station: StationComputer) -> void:
@@ -37,6 +40,11 @@ func setup(station: StationComputer) -> void:
 	var wall := Control.new()
 	wall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wall = wall
+	if FileAccess.file_exists(WALL_PATH):
+		var img := Image.load_from_file(WALL_PATH)
+		if img != null and not img.is_empty():
+			_wall_tex = ImageTexture.create_from_image(img)
 	wall.draw.connect(_wallpaper.bind(wall))
 	wall.resized.connect(wall.queue_redraw)
 	add_child(wall)
@@ -73,8 +81,59 @@ func setup(station: StationComputer) -> void:
 	refresh()
 
 
+## The player's own picture as the desktop background (kept at most 1920 wide, saved beside the game's other data).
+func set_wallpaper(img: Image) -> void:
+	if img == null or img.is_empty():
+		notify("That picture could not be opened", false)
+		return
+	if img.get_width() > 1920:
+		img.resize(1920, int(img.get_height() * 1920.0 / img.get_width()), Image.INTERPOLATE_LANCZOS)
+	img.save_png(WALL_PATH)
+	_wall_tex = ImageTexture.create_from_image(img)
+	_wall.queue_redraw()
+	notify("Desktop picture changed", false)
+
+
+func clear_wallpaper() -> void:
+	if FileAccess.file_exists(WALL_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(WALL_PATH))
+	_wall_tex = null
+	_wall.queue_redraw()
+
+
+## Opens the system's own file picker (in the browser: the page's file chooser).
+func choose_wallpaper() -> void:
+	var filters := PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp,*.bmp;Pictures"])
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.mkWall = ''; var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = function() { var f = i.files[0]; if (!f) return; var r = new FileReader(); r.onload = function() { window.mkWall = r.result; }; r.readAsDataURL(f); }; i.click();", true)
+		for n in 120:
+			await get_tree().create_timer(0.5).timeout
+			var got := str(JavaScriptBridge.eval("window.mkWall || ''", true))
+			if got != "":
+				var comma := got.find(",")
+				var bytes := Marshalls.base64_to_raw(got.substr(comma + 1))
+				var img := Image.new()
+				var head := got.substr(0, comma)
+				var err := img.load_jpg_from_buffer(bytes) if "jpeg" in head or "jpg" in head else (img.load_webp_from_buffer(bytes) if "webp" in head else img.load_png_from_buffer(bytes))
+				set_wallpaper(img if err == OK else null)
+				return
+	elif DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+		DisplayServer.file_dialog_show("Choose a desktop picture", "", "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, filters,
+			func(ok: bool, paths: PackedStringArray, _f: int):
+				if ok and not paths.is_empty():
+					set_wallpaper.call_deferred(Image.load_from_file(paths[0])))
+	else:
+		notify("This computer cannot open a file picker", false)
+
+
 func _wallpaper(w: Control) -> void:
 	var s := w.size
+	if _wall_tex != null:
+		var ts := _wall_tex.get_size()
+		var k := maxf(s.x / ts.x, s.y / ts.y)
+		w.draw_texture_rect_region(_wall_tex, Rect2(Vector2.ZERO, s), Rect2((ts - s / k) * 0.5, s / k))
+		w.draw_rect(Rect2(Vector2.ZERO, s), Color(0.03, 0.05, 0.09, 0.42))       # keeps the text readable over any picture
+		return
 	w.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]),
 		PackedColorArray([Color("#101a2b"), Color("#17263d"), Color("#0c131f"), Color("#0a1019")]))
 	# a quiet engineering drawing: rings and runner lines

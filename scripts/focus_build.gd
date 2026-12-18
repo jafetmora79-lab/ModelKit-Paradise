@@ -37,6 +37,7 @@ var base: PhysObj                    # pair: held still, receives
 var mover: PhysObj                   # pair: the active piece, moved and rotated by the player
 var subject: PhysObj                 # inspect
 var state := ""                      # "" | "red" | "yellow" | "green"
+var docking := false                 # the connectors are close and lined up: the two pieces may overlap (peg into socket)
 var joint: Dictionary = {}
 var _home_xf: Dictionary = {}        # PhysObj -> where it was taken from
 var _view: Array = []
@@ -190,24 +191,21 @@ func enter_pair(a: PhysObj, b: PhysObj) -> void:
 ## The pair is brought to the middle of the real cutting mat and lifted a little; every other piece stays where it lies.
 ## The first entry sets an overhead view; later offers keep whatever view the player has (no zooming out and back in).
 func _layout(first := true) -> void:
+	# Every time (first entry, a swapped-in piece, after a join) both pieces go back to the middle of the mat, side by side
+	# as the camera sees them and raised clear of it, and the camera centres on them: nothing wanders off screen.
 	var yaw := VIEW_YAW if first else wb.rig.yaw
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var ra := radius(base)
-	var rb := radius(mover) if _usable(mover) else 1.0
+	var rb := radius(mover) if _usable(mover) else 0.0
 	var gap := ra + rb + 0.6
-	var at: Vector3
-	if first:
-		var mid := Workbench.MAT.get_center()
-		at = Vector3(mid.x, maxf(2.6, maxf(ra, rb) + 1.2), mid.y)
-		_move_to(base, at - right * gap * 0.5)
-		if _usable(mover):
-			_move_to(mover, at + right * gap * 0.5)
-		var dist := clampf((gap + ra + rb) * 1.5 + 3.0, 7.0, 34.0)       # close-up: the pair and its connectors fill the view
-		wb.rig.go(at, dist, VIEW_YAW, VIEW_PITCH)
-	else:
-		at = center(base)
-		if _usable(mover):
-			_move_to(mover, at + right * gap)
+	var mid := Workbench.MAT.get_center()
+	var at := Vector3(mid.x, maxf(2.6, maxf(ra, rb) + 1.2), mid.y)
+	var half := 0.5 if _usable(mover) else 0.0
+	_move_to(base, at - right * gap * half)
+	if _usable(mover):
+		_move_to(mover, at + right * gap * 0.5)
+	var dist := clampf((gap + ra + rb) * 1.5 + 3.0, 7.0, 34.0)       # close-up: the pair and its connectors fill the view
+	wb.rig.go(at, dist, yaw, VIEW_PITCH if first else wb.rig.pitch)
 
 
 ## The two roles trade places where they are: nothing jumps, the camera stays.
@@ -255,6 +253,17 @@ func _offer(o: PhysObj) -> void:
 		wb.say("Drag it to the assembly. Right-drag turns it, middle-drag orbits, wheel zooms")
 
 
+## While two pieces are being joined each is solid to the other, until they are lined up to plug together.
+func solid_partner(o: PhysObj) -> PhysObj:
+	if wb.mode != "pair" or docking or _busy:
+		return null
+	if o == mover and _usable(base):
+		return base
+	if o == base and _usable(mover):
+		return mover
+	return null
+
+
 func _frame_error() -> float:
 	var a := wb._frame(mover).basis.orthonormalized()
 	var b := wb._frame(base).basis.orthonormalized()
@@ -265,6 +274,7 @@ func _frame_error() -> float:
 func _judge(dt: float) -> void:
 	state = ""
 	joint = {}
+	docking = false
 	if wb.mode != "pair" or not _usable(mover) or not _usable(base) or _busy:
 		return
 	var cam := wb.rig.camera
@@ -293,7 +303,15 @@ func _judge(dt: float) -> void:
 	var apart := pa.distance_to(pb)
 	if best_d > 130.0 and apart > 2.5:
 		return
-	state = "green" if ang <= (12.0 if strict else 28.0) and best_d < (25.0 if strict else 50.0) and apart < (0.6 if strict else 1.5) else "yellow"
+	docking = ang < 50.0 and apart < 1.0 + 0.3 * (radius(base) + radius(mover))
+	# while the mouse drags, the depth along the view is solved for the player (below), so only the sideways miss counts:
+	# the colour then tells good or bad as the piece moves, exactly as it does with the keys
+	var miss := apart
+	if _drag:
+		var view_axis := -cam.global_basis.z
+		var off := pb - pa
+		miss = (off - view_axis * off.dot(view_axis)).length()
+	state = "green" if ang <= (12.0 if strict else 28.0) and best_d < (25.0 if strict else 50.0) and miss < (0.6 if strict else 1.5) else "yellow"
 	# gentle help only once it is already nearly right: turn about the connector, never from far off
 	if _drag or _spin_on != null:
 		_no_assist = false
@@ -322,6 +340,7 @@ func _join() -> void:
 		if wb.mode != "pair" or not _usable(base):
 			return
 		wb._base = base
+		_layout(false)                           # the joined piece goes back to the middle, ready for the next one
 		var done := _new_modules()
 		_flash = 0.9
 		if done != "":
@@ -451,12 +470,19 @@ func handle(event: InputEvent) -> void:
 					_press_obj = _hit(e.position)
 					if wb.mode == "inspect":
 						_spin_on = subject
+					elif e.double_click and not _busy and wb.mode == "pair" and _usable(_press_obj) and (_press_obj == mover or _press_obj == base):
+						var look := _press_obj                 # double-click: look at this piece closely
+						_drag = false
+						leave(false, true)
+						enter_inspect(look)
 					elif not _busy and (_press_obj == mover or _press_obj == base) and _usable(_press_obj):
 						if _press_obj == base and _usable(mover):
 							_swap_roles()                  # clicking the other piece makes it the active one
-						_drag = true
-						_plane = center(mover)
-						_grab = _plane - _mouse_on_plane(e.position)
+						var who := active()                # after a join there is one piece left: it can be moved too
+						_drag = who != null
+						if who != null:
+							_plane = center(who)
+							_grab = _plane - _mouse_on_plane(e.position)
 				else:
 					if wb.mode == "inspect":
 						_spin_on = null
@@ -480,9 +506,9 @@ func handle(event: InputEvent) -> void:
 					if up and _usable(tgt):
 						rig.target = rig.target.lerp(center(tgt), 0.25)       # zoom in toward the piece being worked, not the old centre
 					rig.distance = clampf(rig.distance * (0.88 if up else 1.14), 1.5, 60.0)
-					if _drag and _usable(mover):                               # zooming mid-drag: the piece stays put, the grab is re-measured
+					if _drag and _usable(active()):                            # zooming mid-drag: the piece stays put, the grab is re-measured
 						rig._apply()
-						_plane = center(mover)
+						_plane = center(active())
 						_grab = _plane - _mouse_on_plane(_mouse)
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
@@ -558,10 +584,10 @@ func _physics_process(dt: float) -> void:
 		if _spin_rel != Vector2.ZERO:
 			spin_drag(_spin_on, _spin_rel)
 			_spin_rel = Vector2.ZERO
-	if _drag and _usable(mover) and not _busy:
+	if _drag and _usable(active()) and not _busy:
 		var want := _mouse_on_plane(_mouse) + _grab
-		var now := center(mover)
-		wb.slide_move(mover, (want - now) * (1.0 - exp(-30.0 * dt)))
+		var now := center(active())
+		wb.slide_move(active(), (want - now) * (1.0 - exp(-30.0 * dt)))
 
 
 func _process(dt: float) -> void:

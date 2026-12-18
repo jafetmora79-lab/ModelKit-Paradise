@@ -42,6 +42,8 @@ var _fold: Button                  # hide / show the station panel
 var _folded := false
 var _tags := {}                  # station id -> floating label over its furniture
 var _limits := [50.0, 600.0]
+var _anchor := Vector3.ZERO         # the point a station looks at; panning cannot wander far from it
+var _pan_range := 1e9
 var _settle := 0.0
 var _press := Vector2.INF
 var _hidden: Array[Node3D] = []  # furniture moved out of the camera's way while at a station
@@ -116,6 +118,8 @@ func to_bench() -> void:
 	_ui.visible = false
 	rig.camera.h_offset = 0.0
 	rig.enabled = false
+	rig.min_distance = 2.0
+	rig.max_distance = 90.0
 	main._hud.visible = true
 	refresh_world()
 	var v := wf.home_view()
@@ -162,6 +166,10 @@ func _hide_shell(hide: bool) -> void:
 
 func _fly(v: Array) -> void:
 	_limits = [v[4], v[5]]
+	_anchor = (v[0] as Vector3) / Workbench.KIT_SCALE
+	_pan_range = float(v[5]) * 0.35 / Workbench.KIT_SCALE
+	rig.min_distance = float(v[4]) / Workbench.KIT_SCALE
+	rig.max_distance = float(v[5]) / Workbench.KIT_SCALE
 	_settle = 0.7
 	rig.enabled = true
 	rig.go((v[0] as Vector3) / Workbench.KIT_SCALE, float(v[1]) / Workbench.KIT_SCALE, v[2], v[3])
@@ -282,6 +290,7 @@ func _process(dt: float) -> void:
 		rig.distance = clampf(rig.distance, _limits[0] / Workbench.KIT_SCALE, _limits[1] / Workbench.KIT_SCALE)
 		rig.pitch = clampf(rig.pitch, -0.05, 1.35)
 		rig.target = rig.target.clamp(Vector3(-340, -76, -330) / Workbench.KIT_SCALE, Vector3(340, 120, 95) / Workbench.KIT_SCALE)
+		rig.target = _anchor + (rig.target - _anchor).limit_length(_pan_range)
 	var vp := get_viewport().get_visible_rect().size
 	var free := station.panel_width() if station != null else 0.0
 	var wpp := 2.0 * rig.distance * tan(deg_to_rad(rig.camera.fov) * 0.5) / maxf(vp.y, 1.0)

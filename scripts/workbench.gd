@@ -365,6 +365,10 @@ func _env_exclude(o: PhysObj) -> Array[RID]:
 				_ex.append(x.get_rid())
 	var out: Array[RID] = _ex.duplicate()
 	out.append(o.get_rid())
+	if focus_build != null:
+		var partner := focus_build.solid_partner(o)
+		if partner != null:
+			out.erase(partner.get_rid())
 	return out
 
 
@@ -1282,13 +1286,36 @@ func leave_mode(go_home := true) -> void:
 		_changed()
 
 
-## Where a runner waits after cutting: on the wood in front of the mat, clear of the pieces it dropped.
+## Where a runner waits after cutting: the first free place on the desk, front strip first, clear of everything lying
+## there and never over the desk edge. If the desk is full it is dropped from above the pile and lands on top of it.
 func _parked(runner: PhysObj) -> Transform3D:
-	var n := 0
+	var basis := runner.global_basis
+	var lb := Transform3D(basis, Vector3.ZERO) * _bounds_of(runner)
+	var half := Vector2(lb.size.x, lb.size.z) * 0.5 + Vector2(0.7, 0.7)
+	var low := FLOOR_Y + _depth_below(runner) + 0.15
+	var taken: Array[Rect2] = []
+	var top := 0.0
 	for o in _objs.values():
-		if o != runner and (o as PhysObj).kind == "runner" and (o as PhysObj).global_position.z < -17.0:
-			n += 1
-	return Transform3D(runner.global_basis, Vector3(14.0 - 14.0 * (n % 3), 0.8 + 1.2 * (n / 3), -23.0))
+		var p := o as PhysObj
+		if p == runner or p.has_meta("stowed") or p.has_meta("binned") or not p.visible or p.global_position.y > 6.0:
+			continue
+		var wb := (p.global_transform * _bounds_of(p))
+		if wb.size == Vector3.ZERO:
+			continue
+		taken.append(Rect2(Vector2(wb.position.x, wb.position.z), Vector2(wb.size.x, wb.size.z)).grow(0.3))
+		top = maxf(top, wb.end.y)
+	var keep_out := BIN_R + 2.0                      # the waste bin is not a parking place: anything left there is thrown away
+	taken.append(Rect2(Vector2(BIN_AT.x, BIN_AT.z) - Vector2.ONE * keep_out, Vector2.ONE * 2.0 * keep_out))
+	var z := -HALF_Z + half.y + 0.8
+	while z < HALF_Z - half.y - 0.8:
+		var x := -HALF_X + half.x + 1.0
+		while x < HALF_X - half.x - 1.0:
+			var r := Rect2(Vector2(x, z) - half, half * 2.0)
+			if not taken.any(func(t: Rect2): return t.intersects(r)):
+				return Transform3D(basis, Vector3(x, low, z))
+			x += 2.5
+		z += 2.5
+	return Transform3D(basis, Vector3(0.0, top + (low - FLOOR_Y) + 3.0, -HALF_Z * 0.5))
 
 
 # ------------------------------------------------------------------ deliberate transfers
@@ -1836,6 +1863,13 @@ func input(event: InputEvent) -> bool:
 			KEY_Q: _roll(0.26)
 			KEY_E: _roll(-0.26)
 			KEY_G: gather()
+			KEY_I:
+				var look: PhysObj = _held if _held != null else (focus_build.sel[0] if not focus_build.sel.is_empty() else _selected)
+				if look != null and is_instance_valid(look) and look.kind == "part":
+					if look == _held:
+						_held = null
+						look.set_held(false)
+					focus_build.enter_inspect(look)
 			KEY_H: _toggle_ghosts()
 			_: return event.keycode != KEY_C          # the old station keys do nothing on the bench
 		return true

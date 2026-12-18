@@ -8,6 +8,8 @@ extends Node3D
 @export var pitch := 0.25
 
 var camera: Camera3D
+var min_distance := 2.0          # the room and the stations set their own range; the bench keeps these
+var max_distance := 90.0
 var enabled := true:
 	set(v):
 		enabled = v
@@ -74,9 +76,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_MIDDLE:
 				_panning = event.pressed
 			MOUSE_BUTTON_WHEEL_UP:
-				distance = maxf(2.0, distance * 0.9)
+				distance = maxf(min_distance, distance * 0.9)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				distance = minf(90.0, distance * 1.1)
+				distance = minf(max_distance, distance * 1.1)
 	elif event is InputEventMouseMotion:
 		if _orbiting:
 			yaw -= event.relative.x * 0.006

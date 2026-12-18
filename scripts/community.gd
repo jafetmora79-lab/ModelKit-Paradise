@@ -3,8 +3,8 @@ extends RefCounted
 ## The simulated hobby community: six regulars who post as game time passes and react to the player's pictures.
 ## Posts are derived from the game clock (same clock, same posts), so nothing has to be stored.
 
-const EVERY := 240.0             # game minutes between community posts
-const KEEP := 12
+const EVERY := 120.0             # game minutes between community posts
+const KEEP := 28
 ## handle -> kits they build, and how they write
 const MEMBERS := {
 	"fossil_fern": {"kits": ["rex", "ironcrest", "riftspine", "shatterback", "hellhorn"], "tags": "#dinokit #snapfit",
@@ -19,8 +19,19 @@ const MEMBERS := {
 		"captions": ["From the stash: finally built.", "Found room for %s on the shelf.", "One down, nine boxes to go."]},
 	"topcoat_tina": {"kits": ["hellhorn", "panther", "rhino", "hyena"], "tags": "#mattefinish #studioshot",
 		"captions": ["Topcoat day.", "%s, matte and happy.", "No shine, no problem."]},
+	"kitbash_kai": {"kits": ["lobster", "scorpion", "wolf", "rex", "riftspine"], "tags": "#kitbash #customparts",
+		"captions": ["Swapped the tail on %s. Worth it.", "Bashing leftovers again.", "%s with a few extras."]},
+	"pegleg_pia": {"kits": ["cheetah", "hyena", "panther", "shatterback"], "tags": "#pegfit #tightjoints",
+		"captions": ["Every peg clicked. Every one.", "%s, fully posed.", "Joints that actually hold."]},
+	"glossy_gabe": {"kits": ["lion", "bull", "ironcrest", "hellhorn"], "tags": "#gloss #lightbox",
+		"captions": ["Gloss coat cured overnight.", "%s catching the light.", "Softbox test shot."]},
+	"newbuilder_noor": {"kits": ["wolf", "rhino", "lion"], "tags": "#beginner #firstkit",
+		"captions": ["My first %s! Be kind.", "Took all weekend but it is done.", "Is it normal to be this proud?"]},
 }
-const REMARKS := ["Great build!", "Love the pose.", "That is going on my list.", "Clean work.", "Shelf goals."]
+const REMARKS := ["Great build!", "Love the pose.", "That is going on my list.", "Clean work.", "Shelf goals.", "The paint on this!", "Which kit is that?",
+	"Saving this for later.", "Nice angle.", "How long did the build take?", "Those joints are tight.", "Following you for more."]
+const REACH := {"fossil_fern": 1.2, "gunmetal_gus": 1.0, "beastframe_bea": 1.4, "nippers_ned": 0.7, "sprue_queen": 1.1, "topcoat_tina": 1.3,
+	"kitbash_kai": 0.9, "pegleg_pia": 0.8, "glossy_gabe": 1.5, "newbuilder_noor": 0.4}
 
 
 static func _rng(key: String) -> RandomNumberGenerator:
@@ -41,14 +52,14 @@ static func posts(clock: float) -> Array:
 		var kit: String = spec["kits"][r.randi() % spec["kits"].size()]
 		var caption: String = spec["captions"][r.randi() % spec["captions"].size()]
 		var title := String(KitDefs.get_def(kit)["title"])
+		var age := clock - s * EVERY
 		var comments := []
-		for i in 1 + r.randi() % 2:
+		for i in mini(1 + int(age / 90.0), 4):          # a post gathers comments as time passes
 			var other: String = names[r.randi() % names.size()]
 			if other != who:
 				comments.append([other, REMARKS[r.randi() % REMARKS.size()]])
-		var age := clock - s * EVERY
 		out.append({"key": "g%d" % s, "who": who, "mine": false, "kit": kit, "art": "cover" if r.randf() < 0.65 else "side",
-			"likes": int((40 + r.randi() % 190) * clampf(0.2 + age / 1440.0, 0.2, 1.0)),
+			"likes": int((30 + r.randi() % 160) * float(REACH.get(who, 1.0)) * (1.0 - exp(-age / 300.0)) + 1.0 + age / 60.0),
 			"caption": caption % title if caption.contains("%s") else caption, "tags": spec["tags"], "stamp": s * EVERY,
 			"comments": comments})
 	return out

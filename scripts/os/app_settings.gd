@@ -35,6 +35,12 @@ func build(root: VBoxContainer) -> void:
 	var sizes := OsUi.flow(t)
 	for spec in [["Small", 1.0], ["Medium", 1.15], ["Large", 1.35]]:
 		OsUi.chip(sizes, spec[0], is_equal_approx(os.pc.text_scale(), spec[1]), os.pc.set_text_scale.bind(spec[1])).name = "Text" + spec[0]
+	var w := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(w, "Desktop picture", "Muted")
+	OsUi.label(w, "Use any picture from this computer as the background of HobbyOS.", "", true)
+	var wr := OsUi.flow(w)
+	OsUi.button(wr, "Choose picture", os.choose_wallpaper, "Primary").name = "ChoosePicture"
+	OsUi.button(wr, "Default background", os.clear_wallpaper).name = "DefaultPicture"
 	var s := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(s, "Sound", "Muted")
 	OsUi.label(s, "Volumes are in the pause menu at the workbench (Esc).", "", true)

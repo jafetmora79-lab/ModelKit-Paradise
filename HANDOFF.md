@@ -692,3 +692,18 @@ Teleporting could still fling loose items in 4 of 40 forced trials; a normal dro
 - Nobody has played the economy for balance; prices and pay are first guesses.
 - Mouse was tested with synthetic clicks natively, not by hand or in the browser build.
 - Tutorial still deferred.
+
+## Playtest fixes (2026-12-17, after the owner's first PC session)
+- Camera: the room view could not zoom out (`OrbitCamera` capped at 90, the room starts further out); each view now sets
+  `rig.min_distance/max_distance`, and panning is limited to a radius around the station (`_pan_range`).
+- Cut runners park on the first free spot of the desk (`Workbench._parked`), never over the edge, never in the bin.
+- Focused assembly (`focus_build.gd`): the joined piece can be dragged; the pair is re-centred on the mat after a swap and after a
+  join; pieces are solid to each other until their connectors are lined up (`docking`); the mouse drag now shows green
+  while moving (depth is auto-solved, only the sideways miss counts); double-click in pair mode or key I inspects a piece.
+- HobbyOS: Settings > Desktop picture (any image from the PC; the browser uses its file chooser). Modelgram has ten regulars,
+  a post every 2 game hours and likes that grow with a post's age.
+- **Not done / waiting on the owner:** trash can model (Meshy credits need approval), better walls/floor/roof (needs a plan),
+  tool uses (sanding etc.: plan given in chat). Not verified by hand: all of the above in play; the mouse-colour fix and
+  collision were not simulated, only the existing tests were run.
+- The local `Kit Builder` save folder holds stale test data (runners marked thrown away by an earlier bug): use New game.
+

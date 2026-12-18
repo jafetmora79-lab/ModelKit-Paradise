@@ -194,6 +194,11 @@ func _run() -> void:
 
 	# a runner left in the box is put away with the cover, and comes back
 	var rn: PhysObj = wb._objs.values().filter(func(o): return o.kind == "runner")[0]
+	var roster := []
+	for o in wb._objs.values():
+		if o.kind == "runner":
+			roster.append("%s binned=%s stowed=%s vis=%s" % [o.uid, o.has_meta("binned"), o.has_meta("stowed"), o.visible])
+	print("DIAG runners: station was %s; %s" % [st.uid, roster])
 	# clear the empty bags and booklet out first: teleporting a runner on top of them makes the physics engine fling
 	# one over the rim, and the cover then rightly refuses to close
 	for o in wb._objs.values():
@@ -208,6 +213,8 @@ func _run() -> void:
 	check(blk == null, "nothing sticks out of the box (%s)" % ("" if blk == null else blk.uid))
 	check(wb._try_close(lid), "cover accepted over the box")
 	await wait(1.2)
+	if not (wb.lid_on and rn.has_meta("stowed") and not rn.visible):
+		printerr("DIAG cover: lid_on %s runner %s at %s box at %s within %s stowed %s visible %s binned %s" % [wb.lid_on, rn.uid, rn.global_position, wb._objs["box"].global_position, wb._within(wb._objs["box"], rn.global_position), rn.has_meta("stowed"), rn.visible, rn.has_meta("binned")])
 	check(wb.lid_on and rn.has_meta("stowed") and not rn.visible, "cover slid on and stows the contents")
 
 	# lifting the cover: straight up until clear of the walls, only then sideways

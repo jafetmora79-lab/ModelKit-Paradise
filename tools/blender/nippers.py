@@ -4,7 +4,7 @@ Variants: basic (double blade, red grips), precision (double blade, slim jaws, b
           pro (single blade + flat anvil, black grips with cyan accents).
 
 Anatomy (dimensions in mm, pivot-relative design space: x across, z along the tool, jaws toward +z, y = pivot axis):
-  * overall 120 mm, cutting tip 25 mm in front of the pivot (compact angled jaws, not plier jaws)
+  * overall 120 mm, cutting tip 22 mm in front of the pivot (compact angled jaws, not plier jaws)
   * two forged steel plates in a lap joint: each plate is half thickness inside the shoulder disc (radius 9) and full
     thickness outside it, so the plates stack on the pivot axis and rotate about the SAME axis
   * each plate = jaw + shoulder + tang that crosses the pivot, so each handle is part of the jaw on the opposite side
@@ -164,30 +164,50 @@ def resample(poly, step):
 
 
 # ------------------------------------------------------------------ the plate (jaw + shoulder + tang)
-def jaw_outline(v, side, role):
-    """Jaw polygon on the +x side, then mirrored by `side`. role: 'blade' (double or single blade) or 'anvil'."""
+HEEL = 9.5  # clear of the lap joint
+
+
+def jaw_blank(name, side, v, role, steel):
+    """Loft the working end onto the forged root. Sections are in mm from the pivot.
+    The edge runs to G(0, 0, TIPZ). The gate seats 3 mm back along this edge.
+    """
     w = v["jaw_w"]
-    inner = 0.03
-    pts = [(inner, 0.0)]
-    if role == "anvil":
-        pts += [(inner, TIPZ - 0.5), (1.1, TIPZ - 0.3), (2.7 * w, TIPZ - 1.0)]
-        top_w = 2.7 * w
-        z_top = TIPZ - 1.0
-    elif v["blade"] == "double":
-        pts += [(inner, TIPZ - 2.4), (0.24, TIPZ), (2.7 * w, TIPZ - 4.0)]
-        top_w, z_top = 2.7 * w, TIPZ - 4.0
-    else:                                                                    # single blade: flat inner face, long outer bevel
-        pts += [(inner, TIPZ), (3.1 * w, TIPZ - 5.8)]
-        top_w, z_top = 3.1 * w, TIPZ - 5.8
-    # outer flank: smooth widening toward the shoulder
-    n = 9
-    for k in range(1, n + 1):
-        t = k / n
-        z = z_top + (4.12 - z_top) * t
-        x = top_w + (8.0 - top_w) * (t ** 1.15)
-        pts.append((x, z))
-    pts += [(6.0, 0.0)]
-    return [(side * x, z) for x, z in pts]
+    root = [(0.03, 0), (0.03, HEEL), (5.8, HEEL), (6.9, 6.3), (8, 4.12), (6, 0)]
+    jaw = prism(name, [(side*x, z) for x, z in root], -H, H, steel)
+    bm = bmesh.new()
+    bm.from_mesh(jaw.data)
+    cap = next(f for f in bm.faces if all(abs(p.co.y - G(0, 0, HEEL).y) < 1e-6 for p in f.verts))
+    prev = [min(cap.verts, key=lambda p: (p.co - G(side*x, y, HEEL)).length)
+            for x, y in [(0.03, -H), (5.8, -H), (5.8, H), (0.03, H)]]
+    bm.faces.remove(cap)
+    # Width, spine thickness and grind differ by tier. No vertical land at the edge.
+    anvil = role == "anvil"
+    if anvil:
+        stations = [(11.8, 4.6, 2.2), (16, 3.15, 1.95), (20.8, 1.6, 1.36), (TIPZ, 1.06, 1.08)]
+    elif v["blade"] == "single":
+        stations = [(11.8, 4.2, 1.48), (16, 2.8, 0.94), (20.8, 1.16, 0.42), (TIPZ, 0.68, 0.26)]
+    else:
+        stations = [(11.8, 4.9*w, 2.18*w), (16, 3.5*w, 1.68*w*w),
+                    (20.8, 1.8*w, 0.91*w*w), (TIPZ, 1.18*w, 0.62*w*w)]
+    for z, width, h in stations:
+        # Flat sole, relieved outside corner, spine, then the ground face.
+        # The anvil instead has a vertical bearing face with a chamfer above it.
+        section = [(0, 0), (width, 0), (width, 0.73*h), (0.87*width, h)]
+        section.append((0, 0.76*h) if anvil else (0.65*width, h))
+        ring = [bm.verts.new(G(side*x, y, z)) for x, y in section]
+        if len(prev) == 4:
+            bm.faces.new((prev[-1], ring[3], ring[4]))
+            prev.append(prev[-1])
+        for k in range(5):
+            if prev[k-1] != prev[k]:
+                bm.faces.new((prev[k-1], prev[k], ring[k], ring[k-1]))
+        prev = ring
+    bm.faces.new(prev)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    assert all(e.is_manifold for e in bm.edges)
+    bm.to_mesh(jaw.data)
+    bm.free()
+    return jaw
 
 
 HANDLE = [(-4.0, -8.1), (-5.4, -18.0), (-7.2, -32.0), (-8.6, -50.0), (-9.0, -70.0), (-8.4, -86.0), (-7.6, -96.0)]
@@ -212,53 +232,9 @@ def tang_outline(side, hw=3.0, z_end=-72.0):
 
 
 
-def section_prism(name, pts, a0, a1, mapper, material):
-    """Extrude a 2D section along a third axis. mapper(u, v, w) -> design (x, y, z)."""
-    bm = bmesh.new()
-    lo = [bm.verts.new(G(*mapper(u, v, a0))) for u, v in pts]
-    hi = [bm.verts.new(G(*mapper(u, v, a1))) for u, v in pts]
-    n = len(pts)
-    bm.faces.new(lo)
-    bm.faces.new(hi)
-    for i in range(n):
-        bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return new_obj(name, bm, material)
-
-
-def grind(o, side, v, role, steel):
-    """Machined cutting geometry on a plate's jaw: (1) the jaw thins toward the tip (a shallow wedge on the flat faces), (2) a ground
-    bevel runs along the inner cutting edge so the metal tapers to a thin edge. Double blade: both faces; single blade: one face
-    (the other stays flat for flush cuts); anvil: flat, only a small relief chamfer on the inner edge."""
-    xi = side * 0.03
-    z_end = TIPZ + 1.0
-    jobs = []                                              # (face sign, edge height, facet width, taper tip height or None)
-    if role == "anvil":
-        jobs = [(+1, H - 0.45, 1.3, None)]
-    elif v["blade"] == "double":
-        jobs = [(+1, 0.26, 3.6, 0.6), (-1, 0.26, 3.6, 0.6)]
-    else:
-        jobs = [(+1, 0.22, 3.9, 0.55)]
-    k = 0
-    for sy, ye, wid, ytip in jobs:
-        k += 1
-        # ground facet along the inner edge: remove the material above the sloped plane from (inner edge, ye) to (inner edge + wid, H)
-        xg = side * (0.03 + wid)
-        pts = [(xi, sy * ye), (xg, sy * H), (xg, sy * (H + 2.0)), (xi - side * 0.4, sy * (H + 2.0)), (xi - side * 0.4, sy * ye)]
-        c = section_prism(o.name + "_facet%d" % k, pts, 10.0, z_end, lambda u, w, z: (u, w, z), steel)
-        boolean(o, c, "DIFFERENCE")
-        bpy.data.objects.remove(c)
-        if ytip is not None:                               # thinning toward the tip
-            zs = 9.0
-            ytop = sy * (H + (ytip - H) * (z_end - zs) / (TIPZ - zs))
-            pts = [(zs, sy * H), (z_end, ytop), (z_end, sy * (H + 2.0)), (zs, sy * (H + 2.0))]
-            c = section_prism(o.name + "_taper%d" % k, pts, side * -0.3, side * 10.0, lambda u, w, x: (x, w, u), steel)
-            boolean(o, c, "DIFFERENCE")
-            bpy.data.objects.remove(c)
-
 def plate(name, side, role, v, steel, upper):
     """One steel half: jaw + tang + half-thickness shoulder disc. upper=True stacks the disc on +y."""
-    jaw = prism(name + "_jaw", jaw_outline(v, side, role), -H, H, steel)
+    jaw = jaw_blank(name + "_jaw", side, v, role, steel)
     tang = prism(name + "_tang", tang_outline(side), -H, H, steel)
     boolean(jaw, tang, "UNION")
     bpy.data.objects.remove(tang)
@@ -271,8 +247,22 @@ def plate(name, side, role, v, steel, upper):
     boolean(jaw, sh, "UNION")
     bpy.data.objects.remove(sh)
     jaw.name = name
-    grind(jaw, side, v, role, steel)
     bevel(jaw, 0.22, 2, 36)
+    # Keep the shoulder fillet off the machined faces, especially the tip.
+    mod = jaw.modifiers[-1]
+    mod.limit_method = "WEIGHT"
+    bm = bmesh.new()
+    bm.from_mesh(jaw.data)
+    weight = bm.edges.layers.float.new("bevel_weight_edge")
+    bm.normal_update()
+    for e in bm.edges:
+        if min(p.co.y for p in e.verts) > G(0, 0, HEEL).y + 1e-6 and e.calc_face_angle(0) > math.radians(36):
+            e[weight] = 1
+    for f in bm.faces:
+        if any(p.co.y < G(0, 0, HEEL).y - 1e-6 for p in f.verts):
+            f.smooth = False
+    bm.to_mesh(jaw.data)
+    bm.free()
     return jaw
 
 
@@ -424,7 +414,7 @@ def build(vname):
     piv = G(0, 0, 0)
 
     objs = {"A": [], "B": []}
-    for key, side, role, upper in (("A", +1, "blade", True), ("B", -1, "anvil", False)):
+    for key, side, role, upper in (("A", +1, "blade", True), ("B", -1, "anvil" if v["blade"] == "single" else "blade", False)):
         p = plate("Plate" + key, side, role, v, steel, upper)
         objs[key].append(p)
         sleeve, path, total, s0 = grip_sleeve("Grip" + key, side, v, rubber)
@@ -599,8 +589,9 @@ def check(halves, legs, v):
     for key in "AB":
         pl = bpy.data.objects["Plate" + key].evaluated_get(dg)
         vs = [pl.matrix_world @ q.co for q in pl.data.vertices]
-        tip = [q for q in vs if q.y < 0.15 * S * 36.6 * 0.0 + 0.02]       # near the cutting tip (y_b ~ 0)
-        xs = [q.x for q in tip] or [0.0]
+        for z in (11.8, 16, 20.8, TIPZ):
+            assert any((q - G(0, 0, z)).length < 1e-5 for q in vs), "missing flush edge"
+        xs = [q.x for q in vs if q.y < 1e-5]
         gap[key] = (min(xs), max(xs))
     print("  closed tip x-range A %.3f..%.3f mm, B %.3f..%.3f mm" % (gap["A"][0] / S, gap["A"][1] / S, gap["B"][0] / S, gap["B"][1] / S))
     ok &= gap["A"][0] / S > -0.2 and gap["B"][1] / S < 0.2                  # no overlap past the centre line
@@ -750,6 +741,7 @@ def main():
             continue
         v, halves, legs, apex = build(vname)
         ok = check(halves, legs, v)
+        assert ok
         pose(halves, legs, 0.0)
         keyframes(halves, legs)
         bpy.context.scene.frame_set(1)

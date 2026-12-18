@@ -1543,8 +1543,11 @@ func _jaws_at(half: Node3D, at_override := Vector3.INF) -> Transform3D:
 	z = z - axis * z.dot(axis)
 	z = z.normalized() if z.length() > 0.2 else Vector3.DOWN
 	var x := axis.cross(z).normalized()
-	var want := Basis(x, z.cross(x), z).rotated(z, 0.7)       # rolled so the gap reads from above
-	return Transform3D(want, at - want * TIP)
+	# The flat sole faces the part and the bevel faces the waste. Seat the stalk
+	# 3 mm back from the point, on the edge, at the original selected cut position.
+	var want := Basis(-x, -z.cross(x), z)
+	var contact := TIP - Vector3.BACK * (3.0 / 36.6) * _nippers.scale.z
+	return Transform3D(want, at - want * contact)
 
 
 # ------------------------------------------------------------------ cutting mode

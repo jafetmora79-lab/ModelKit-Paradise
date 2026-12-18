@@ -803,3 +803,9 @@ Checks: articulation_test (15 kits, 243 joints), stations_test, smoke wolf/rhino
 - Checked: Blender (hinge mismatch 0.0000 mm at 5 openings, edges meet on x=0, no unparented mesh), Godot (hinge mismatch ~1e-7 units), stations_test, smoke wolf+rhino, cutting_test, workbench_test PASS. Not checked: appearance on the live bench camera and in the web build.
 
 - Nipper jaw refinement: `grind()` in `tools/blender/nippers.py` adds machined cutting geometry (jaw thins toward the tip, a ground bevel along the inner edge tapering to a thin edge; double blade on both faces, single blade on one face with a flat outer face, anvil flat with a small relief chamfer). Outline, tip, dimensions, pivot, spring, animation unchanged.
+
+## Flush-cut nippers (after aa3dc38)
+- Replaced the inner wall with a lofted bevel ending on the flat sole. Basic and Precision now have opposing blades. Pro has one blade and a flat bearing face. At 6 mm behind its tip the blade spine is 0.94 mm thick and the anvil is 1.95 mm thick.
+- Blender 4.3.2 generated the plates. Only the two plate mesh buffers in each original GLB were replaced to preserve the original Blender 5.2 assembly, materials and clips. A full generator run re-exports the assembly too.
+- Workbench._jaws_at faces the sole toward the part and puts the selected point 3 mm behind the tip. No changes to timing, quality, sanding, audio or ownership. The normal model still defaults to basic. For the pro close-up the test set Nippers.variant before loading the scene.
+- Checked Blender open/closed, side, front and section, and a real Wolf gate in Godot 4.5 Compatibility. Smoke wolf/rhino and cutting_test wolf passed. Headless shutdown produced resource warnings. Windows x64 export requires both exe and pck. Windows gameplay and manual feel remain untested.

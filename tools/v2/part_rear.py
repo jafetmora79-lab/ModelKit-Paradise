@@ -18,6 +18,9 @@ SPEC = [
     (41, 41, "R41_Toe_outer",     0.004, False, [37, 48], "proxy"),
 ]
 
+def _remainder_faces(o, isl):
+    g = set(_guard_faces(o, isl)); return [f for f in isl[3] if f not in g]
+
 def _guard_faces(o, isl):
     """shell 3 is two edge-connected pieces: a clean closed block (the olive rear knee guard, 112 faces) and the 742-face fused remainder."""
     import numpy as np
@@ -44,4 +47,6 @@ def build_all(o, isl, px, built):
         ys = [me.vertices[v].co.y for fi in isl[sid] for v in me.polygons[fi].vertices]; ymin = min(ys)
         ob, uvf = P.build_bar(o, isl, px, sid, "r%d" % tid, name, ymin + 0.012, ymin + 0.002, wall, ["r%d_outer_ref" % n for n in nb], fuse=fuse, cav_mode=cm, **({'exact': ['R33_Hip_cap', 'R14_Thigh_plate', 'R74_Hip_skirt', 'R95_Hip_block']} if tid == 16 else ({'exact': ['R33_Hip_cap'], 'clr': 0.0009} if tid == 3000 else {})))
         built["R%d" % tid] = ob
+    ob = L.extract(o, _remainder_faces(o, isl), 'R03_Lower_leg_AS_IS')   # NOT manufactured: original fused shell, kept so the model is complete
+    built['R3'] = ob
     return built

@@ -1,0 +1,29 @@
+"""Build the three Phase 2A leg parts from the master.  blender -b -P tools/v2/build_parts.py -- <out_dir> [parts...]"""
+import sys, os, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy, v2lib as L
+args = sys.argv[sys.argv.index("--")+1:]
+out = args[0]; which = args[1:] or ["01", "02", "04"]
+os.makedirs(out, exist_ok=True)
+o = L.load_master(); isl = L.islands(o); px = L.texture_px()
+built = {}
+if "01" in which:
+    import part01_plate as P1
+    ob, uvf = P1.build(o, isl, px); built["01"] = ob
+if "04" in which:
+    import part04_band as P4
+    ob, uvf = P4.build(o, isl, px, built); built["04"] = ob
+if "02" in which:
+    import part02_housing as P2
+    ob, uvf = P2.build(o, isl, px, built); built["02"] = ob
+report = {}
+for k, ob in built.items():
+    if k.endswith('_outer'): continue
+    L.cleanup(ob); L.finish(ob); report[k] = L.qc(ob, ob.name)
+    print("QC", json.dumps(report[k]))
+json.dump(report, open(os.path.join(out, "qc.json"), "w"), indent=1)
+keep = {ob.name for k, ob in built.items() if not k.endswith('_outer')} | {o.name}
+for ob in list(bpy.data.objects):
+    if ob.name not in keep: bpy.data.objects.remove(ob, do_unlink=True)   # helper solids / cut tools
+o.hide_render = True; o.hide_viewport = True
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "parts.blend"))

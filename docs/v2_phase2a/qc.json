@@ -1,0 +1,50 @@
+{
+ "01": {
+  "verts": 518,
+  "faces": 459,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 0.000388,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 205,
+  "uv_flat_colour_faces": 318,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "01_Shoulder_plate"
+ },
+ "04": {
+  "verts": 80,
+  "faces": 74,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 0.000143,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 32,
+  "uv_flat_colour_faces": 68,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "04_Thigh_armor_band"
+ },
+ "02": {
+  "verts": 682,
+  "faces": 529,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 0.000603,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 332,
+  "uv_flat_colour_faces": 375,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "02_Hip_housing"
+ }
+}

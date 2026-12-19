@@ -57,3 +57,10 @@ Generated from geometry + `connections.json` by `tools/kitpipe/manual_page.py`.
 1. Classify parts frame / armor (size, thickness, connection count).
 2. Run `leg_experiment.py`'s flow per module: contact_patch -> spec by part class -> build -> checks -> metadata.
 3. Review sheet per module, not per part.
+
+## V2.1 results (validation pass, branch exp/manufacturing-v2)
+- Generation: about 7 s for all joints (build + hole cuts + validation); 9.5 s including renders and the game export. Zero Meshy credits.
+- Library: boss depth/diameter ladders (a boss must lie inside the ORIGINAL part, else a smaller boss / smaller peg / shifted site is tried, else the joint is refused and stays flush), chamfered collar and countersink, one plastic texel, sliver removal after the cut, strict `validate()` (dimensions, clearance, entry angle, insertion-path sweep, seating, walls, no exterior protrusion), `order_valid()`, retaining cap as its own part (`build_cap`).
+- Lion: 4 joints built and validated (keyed D peg leg->chassis, dual-peg foot armor, keyed head part, dual-peg body/top mount). The game's connector_test passes on the experimental kit (18 joints) and smoke lion/wolf pass.
+- Blocked on real lion parts: axle + cap. All four pivot candidates fail (thin parts: no boss fits, or oblique entry). The axle + separate cap is proven on a block model (`v2_selftest.py`, 17 checks).
+- The game snaps parts by target transforms, not by connector geometry, so it cannot reject a wrong-key fit; that rejection is checked geometrically in `v2_selftest.py`.

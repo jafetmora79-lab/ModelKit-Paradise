@@ -1,50 +1,61 @@
-"""Parametric connector library (Manufacturing Standard V2, see docs/MANUFACTURING_STANDARD_V2.md). Runs inside Blender (bpy), reuses the helpers' conventions of kit_build.py / kit_add_pegs.py.
-All lengths are in the kit's game units. `ax` is the INSERTION axis: from the child (peg) toward the parent (socket).
-  contact_patch(child, parent)      -> where the two parts really touch (centre on each part, surface normal, gap)
-  build_connection(...)             -> male (boss + land + peg) for the child, female (socket boss + bore) for the parent, hole cut in the parent skin
-  compatible_axes(axes)             -> do several connectors of one part share an assembly direction
-  metadata(...)                     -> one record per connection for validation / manuals / hints / posing
-Nothing here knows about a particular kit."""
+"""Parametric connector library (Manufacturing Standard V2.1, see docs/MANUFACTURING_STANDARD_V2.md). Runs inside Blender (bpy).
+All lengths are game units. `ax` is the INSERTION axis: from the child (peg) into the parent (socket).
+  contact_patch      where the two parts really touch -> centre, insertion axis (sign decided by which side is parent material), major direction
+  build_connection   boss + chamfered collar + keyed/round peg (child), socket boss + bore + chamfered countersink (parent), guarded localized hole cut
+  build_cap          retaining cap as its OWN part (head + push-in pin) for an axle stub with a blind bore
+  validate           mechanical fit: dimensions, clearance, axis, insertion-path collision sweep, seating, walls, exterior protrusion
+  compatible_axes    one-direction assembly check for several connectors on one part
+  metadata           one record per connection
+Only localized primitive-solid operations are used; the Meshy meshes are never rebuilt."""
 import math
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, asdict
 import numpy as np
 import bpy, bmesh
-from mathutils import Vector, Matrix, kdtree
+from mathutils import Vector, kdtree
 from mathutils.bvhtree import BVHTree
+
+PLASTIC = None   # (u, v) of the kit's neutral plastic texel; set with set_plastic()
 
 
 @dataclass
 class ConnSpec:
     kind: str = "dpeg"            # dpeg | dual | axle
-    diameter: float = 0.30        # peg diameter
+    diameter: float = 0.30
     depth: float = 0.55           # insertion depth beyond the parent's surface
-    clearance: float = 0.04       # socket is this fraction of d larger (per side)
-    chamfer: float = 0.25         # entry cone, fraction of d
-    key_flat: float = 0.35        # D flat offset from the axis, fraction of d (dpeg)
-    boss_d: float = 2.4           # boss diameter in d
-    boss_h: float = 0.85          # boss height in d (embedded in the part, 0.35 d stands proud)
+    clearance: float = 0.04       # socket radius is larger than the peg by this fraction of d
+    chamfer: float = 0.25         # entry cone / tip chamfer, fraction of d
+    key_flat: float = 0.35        # D flat offset from the axis (fraction of d, dpeg)
+    boss_d: float = 2.4           # boss diameter in d (auto-shrunk until it lies inside the part)
+    boss_h: float = 0.85          # boss depth inside the part, in d
     min_wall: float = 0.3         # minimum surrounding material, in d
     dual_gap: float = 2.6         # distance between the two pegs of a dual mount, in d
-    key_dir: tuple = (0.0, 0.0, 1.0)   # preferred key direction (projected on the plane normal to the axis)
+    key_dir: tuple = (0.0, 0.0, 1.0)
+    cap: bool = False             # axle only: stub + separate retaining cap
 
     def as_dict(self): return asdict(self)
 
 
-# ---------------------------------------------------------------- geometry helpers
+# ------------------------------------------------------------------ small helpers
+def set_plastic(albedo_path):
+    """neutral grey texel of the real albedo: every new surface uses exactly this one texel (clean uniform plastic, nothing stretched)"""
+    global PLASTIC
+    img = bpy.data.images.load(albedo_path); w, h = img.size; px = np.array(img.pixels[:]).reshape(h, w, 4)[:, :, :3]
+    mx, mn = px.max(2), px.min(2); sat = (mx - mn) / (mx + 1e-6); m = (sat < 0.15) & (mx > 0.12) & (mx < 0.4); ys, xs = np.nonzero(m)
+    med = np.median(px[ys, xs], axis=0); k = np.argmin(np.abs(px[ys, xs] - med).sum(1)); PLASTIC = ((xs[k] + 0.5) / w, (ys[k] + 0.5) / h); bpy.data.images.remove(img)
+    return PLASTIC
+
 def frame_of(ax, hint=(0, 0, 1)):
-    ax = np.asarray(ax, float); ax = ax / np.linalg.norm(ax); h = np.asarray(hint, float)
-    side = np.cross(ax, h)
+    ax = np.asarray(ax, float); ax = ax / np.linalg.norm(ax); h = np.asarray(hint, float); side = np.cross(ax, h)
     if np.linalg.norm(side) < 1e-6: side = np.cross(ax, [1, 0, 0])
     side = side / np.linalg.norm(side); up = np.cross(side, ax); return side, up / np.linalg.norm(up)
 
-def circle(n=28): return [(math.cos(a), math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
-def d_profile(flat, n=28):
-    """unit circle with a flat chord at x = flat (|flat| < 1): the 'D' of a keyed peg"""
-    a0 = math.acos(max(-0.95, min(0.95, flat))); pts = [(math.cos(a), math.sin(a)) for a in np.linspace(a0, 2 * math.pi - a0, n)]
-    return pts
+def circle(n=32): return [(math.cos(a), math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
+def d_profile(flat, n=32):
+    """unit circle with a flat chord at x = flat: the 'D' of a keyed peg"""
+    a0 = math.acos(max(-0.95, min(0.95, flat))); return [(math.cos(a), math.sin(a)) for a in np.linspace(a0, 2 * math.pi - a0, n)]
 
-def prism(origin, ax, side, up, poly, stations, radius):
-    """loft a 2D profile (unit coordinates) along ax. stations = [(t, scale)] ; returns a Blender object with end caps"""
+def prism(origin, ax, side, up, poly, stations, radius, name="c"):
+    """loft a 2D unit profile along ax; stations = [(t, scale)]; closed with end caps"""
     bm = bmesh.new(); rings = []
     for t, sc in stations:
         rings.append([bm.verts.new(Vector(origin) + Vector(ax) * t + (Vector(side) * x + Vector(up) * y) * radius * sc) for x, y in poly])
@@ -52,8 +63,8 @@ def prism(origin, ax, side, up, poly, stations, radius):
     for r0, r1 in zip(rings[:-1], rings[1:]):
         for i in range(n): bm.faces.new((r0[i], r0[(i + 1) % n], r1[(i + 1) % n], r1[i]))
     bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    me = bpy.data.meshes.new("c"); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new("c", me); bpy.context.scene.collection.objects.link(ob); return ob
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
 
 def boolean(a, b, op="DIFFERENCE", delete=True):
     md = a.modifiers.new("b", "BOOLEAN"); md.operation = op; md.solver = "EXACT"; md.object = b
@@ -66,7 +77,7 @@ def merge_objects(objs):
     bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); return objs[0]
 
 def plastic_uv(ob, pt):
-    """UV of the original vertex nearest to pt: new surfaces take ONE texel of the part's own colour (never a stretched exterior texture)."""
+    if PLASTIC is not None: return PLASTIC
     me = ob.data; kd = kdtree.KDTree(len(me.vertices))
     for v in me.vertices: kd.insert(v.co, v.index)
     kd.balance(); _, vi, _ = kd.find(Vector(pt)); uv = me.uv_layers.active
@@ -75,8 +86,7 @@ def plastic_uv(ob, pt):
     return (0.5, 0.5)
 
 def finish(ob, uv, name):
-    me = ob.data; me.name = name; ob.name = name
-    layer = me.uv_layers.new(name="UVMap")
+    me = ob.data; me.name = name; ob.name = name; layer = me.uv_layers.new(name="UVMap")
     for l in me.loops: layer.data[l.index].uv = uv
     for p in me.polygons: p.use_smooth = False
     return ob
@@ -84,54 +94,73 @@ def finish(ob, uv, name):
 def bvh_of(ob):
     me = ob.data; me.calc_loop_triangles(); return BVHTree.FromPolygons([v.co[:] for v in me.vertices], [tuple(t.vertices) for t in me.loop_triangles], epsilon=0.0)
 
+def bvh_from(verts, tris): return BVHTree.FromPolygons([tuple(v) for v in verts], tris, epsilon=0.0)
+
 def enclosed(p, bvh, far=100.0):
-    dirs = [Vector(v) for v in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
-    return sum(bvh.ray_cast(Vector(p) + d * 1e-5, d, far)[0] is not None for d in dirs)
+    return sum(bvh.ray_cast(Vector(p) + Vector(d) * 1e-5, Vector(d), far)[0] is not None for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)))
+
+def ring_pts(o, ax, side, up, rad, t, n=8):
+    return [np.asarray(o) + ax * t + (side * math.cos(a) + up * math.sin(a)) * rad for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]
 
 
-# ---------------------------------------------------------------- placement from real mating geometry
-def contact_patch(child, parent, tol=0.12, fallback=None):
-    """Child vertices within `tol` of the parent surface = the real mating patch. Returns centre on the child (cc), on the parent (cp), the insertion
-    axis (child -> parent = the parent surface normal reversed so that it points into the parent), the gap along it and the patch size."""
-    bp = bvh_of(parent); pts = []; nrm = []; onp = []
+# ------------------------------------------------------------------ placement from real mating geometry
+def contact_patch(child, parent, parent_bvh, tol=0.12, fallback=None, d=0.25, trust_marker=False):
+    """Child vertices within `tol` of the parent surface = the mating patch. The insertion axis is the surface normal with its sign chosen by which side
+    holds parent material; when the patch is small/curved (axis disagrees >30 deg with the kit's analysed marker) the marker axis is used and flagged."""
+    pts = []; onp = []; nrm = []
     for v in child.data.vertices:
-        loc, n, idx, d = bp.find_nearest(v.co)
-        if loc is not None and d < tol: pts.append(v.co[:]); onp.append(loc[:]); nrm.append(n[:])
-    if len(pts) >= 12:
-        pts = np.array(pts); onp = np.array(onp); nm = np.array(nrm).mean(0); nm = nm / np.linalg.norm(nm)
-        cc = pts.mean(0); cp = onp.mean(0)
-        if enclosed(cp + nm * 0.05, bp) >= 4: nm = -nm              # make the axis point INTO the parent (the side the parent material lies on)
-        elif enclosed(cp - nm * 0.05, bp) < 4 and np.dot(cp - cc, nm) < 0: nm = -nm
-        ev = np.linalg.eigvalsh(np.cov((pts - cc).T)); size = float(2 * math.sqrt(max(ev[-1], 1e-12)))
-        return dict(source="contact_patch", cc=cc, cp=cp, axis=nm, gap=float(np.dot(cp - cc, nm)), patch_n=len(pts), patch_size=size)
-    if fallback is None: return None
-    ax = np.asarray(fallback["d"], float); ax /= np.linalg.norm(ax); c = np.asarray(fallback["p"], float)
-    return dict(source="fallback_marker", cc=c, cp=c, axis=ax, gap=0.0, patch_n=len(pts), patch_size=0.0)
+        loc, n, idx, dist = parent_bvh.find_nearest(v.co)
+        if loc is not None and dist < tol: pts.append(v.co[:]); onp.append(loc[:]); nrm.append(n[:])
+    fb = None
+    if fallback is not None: fb = np.asarray(fallback["d"], float); fb = fb / np.linalg.norm(fb)
+    if len(pts) < 12:
+        if fb is None: return None
+        c = np.asarray(fallback["p"], float); return dict(source="fallback_marker", cc=c, cp=c, axis=fb, gap=0.0, patch_n=len(pts), patch_size=0.0, major=frame_of(fb)[0], angle_to_marker=0.0)
+    pts = np.array(pts); onp = np.array(onp); nm = np.array(nrm).mean(0); nm = nm / np.linalg.norm(nm); cc = pts.mean(0); cp = onp.mean(0)
+    score = lambda a: sum(enclosed(cp + a * k * d, parent_bvh) for k in (0.4, 0.8, 1.2))
+    sp, sm = score(nm), score(-nm); ax = nm if sp > sm else -nm
+    if abs(sp - sm) <= 2 and fb is not None: ax = nm if float(nm @ fb) > 0 else -nm
+    ang = math.degrees(math.acos(max(-1, min(1, float(ax @ fb))))) if fb is not None else 0.0; src = "contact_patch"
+    if fb is not None and ang > 30 and trust_marker: ax = fb; src = "contact_patch+marker_axis"
+    cov = np.cov((pts - cc).T); ev, evec = np.linalg.eigh(cov); maj = evec[:, -1] - ax * float(evec[:, -1] @ ax); maj = maj / np.linalg.norm(maj) if np.linalg.norm(maj) > 1e-6 else frame_of(ax)[0]
+    return dict(source=src, cc=cc, cp=cp, axis=ax, gap=float((cp - cc) @ ax), patch_n=len(pts), patch_size=float(2 * math.sqrt(max(ev[-1], 1e-12))), major=maj, angle_to_marker=round(ang, 1))
 
 def compatible_axes(axes, max_deg=35.0):
-    """one-direction assembly: every insertion axis of a part must lie within max_deg of the mean axis"""
-    a = np.array([np.asarray(x) / np.linalg.norm(x) for x in axes]); m = a.mean(0); m /= np.linalg.norm(m)
+    """one-direction assembly: every insertion axis of a part lies within max_deg of the mean axis"""
+    a = np.array([np.asarray(x, float) / np.linalg.norm(x) for x in axes]); m = a.mean(0); m /= np.linalg.norm(m)
     worst = max(math.degrees(math.acos(max(-1, min(1, float(x @ m))))) for x in a); return worst <= max_deg, worst
 
+def far_exit(parent_bvh, start, ax, maxlen=3.0):
+    """distance along ax to the LAST surface crossing within maxlen (far side of the parent) or None"""
+    pos = Vector(start); tot = 0.0; last = None
+    for _ in range(8):
+        h = parent_bvh.ray_cast(pos, Vector(ax), maxlen - tot)
+        if h[0] is None: break
+        tot += h[3] + 1e-4; last = tot; pos = h[0] + Vector(ax) * 1e-4
+    return last
 
-# ---------------------------------------------------------------- build
-def _guarded_hole(parent, cutter, snapshot_ok_area_factor=4.0):
-    """cut the socket bore through the parent's skin with an exact boolean; refuse (restore) if it re-cuts a lot of the visible surface"""
-    me = parent.data; snap = me.copy(); n0 = len(me.polygons); a0 = sum(p.area for p in me.polygons)
-    co = np.array([v.co[:] for v in cutter.data.vertices]); lo, hi = co.min(0) - 1e-4, co.max(0) + 1e-4
-    carea = sum(p.area for p in cutter.data.polygons)
-    boolean(parent, cutter, "DIFFERENCE", delete=False)
-    me1 = parent.data; a1 = sum(p.area for p in me1.polygons); ok = (len(me1.polygons) - n0) < 400 and abs(a1 - a0) <= carea
-    if ok:
-        carry_normals(snap, parent)
-        bpy.data.meshes.remove(snap); return True
-    parent.data = snap; bpy.data.meshes.remove(me1); return False
 
-def bmesh_volume(ob):
-    bm = bmesh.new(); bm.from_mesh(ob.data); v = bm.calc_volume(); bm.free(); return v
+# ------------------------------------------------------------------ localized geometry operations
+def remove_slivers(ob, center, radius, max_faces=30):
+    """delete tiny loose islands left around a boolean cut (irregular fragments); only islands near the cut"""
+    bm = bmesh.new(); bm.from_mesh(ob.data); bm.faces.ensure_lookup_table(); seen = set(); kill = []
+    for f in bm.faces:
+        if f.index in seen: continue
+        comp = [f]; seen.add(f.index); st = [f]
+        while st:
+            g = st.pop()
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen: seen.add(h.index); comp.append(h); st.append(h)
+        if len(comp) <= max_faces:
+            c = sum((x.calc_center_median() for x in comp), Vector()) / len(comp)
+            if (c - Vector(center)).length < radius: kill += comp
+    n = len(kill)
+    if kill: bmesh.ops.delete(bm, geom=kill, context="FACES")
+    bm.to_mesh(ob.data); bm.free(); ob.data.update(); return n
 
 def carry_normals(old_me, ob):
-    """after a boolean: custom normals of untouched loops come from the nearest original vertex, new faces use their flat normal"""
+    """after a boolean: untouched loops keep the nearest original vertex's custom normal, new faces use their flat normal"""
     kd = kdtree.KDTree(len(old_me.vertices)); onr = {}
     for v in old_me.vertices: kd.insert(v.co, v.index)
     kd.balance()
@@ -139,12 +168,20 @@ def carry_normals(old_me, ob):
     me = ob.data; out = []
     for poly in me.polygons:
         for li in poly.loop_indices:
-            co = me.vertices[me.loops[li].vertex_index].co; _, vi, d = kd.find(co)
-            out.append(Vector(onr[vi]) if d < 1e-4 and vi in onr else Vector(poly.normal))
+            co = me.vertices[me.loops[li].vertex_index].co; _, vi, dd = kd.find(co)
+            out.append(Vector(onr[vi]) if dd < 1e-4 and vi in onr else Vector(poly.normal))
     me.normals_split_custom_set(out); me.update()
 
+def guarded_hole(parent, cutter, center, radius):
+    """cut the bore through the parent's skin with an exact boolean on a small primitive; refuse (restore) if it changes more surface than the cutter itself"""
+    me = parent.data; snap = me.copy(); n0 = len(me.polygons); a0 = sum(p.area for p in me.polygons); carea = sum(p.area for p in cutter.data.polygons)
+    boolean(parent, cutter, "DIFFERENCE", delete=False); cut = remove_slivers(parent, center, radius)
+    me1 = parent.data; a1 = sum(p.area for p in me1.polygons); ok = (len(me1.polygons) - n0) < 400 and abs(a1 - a0) <= carea
+    if ok: carry_normals(snap, parent); bpy.data.meshes.remove(snap); return True, cut
+    parent.data = snap; bpy.data.meshes.remove(me1); return False, 0
+
 def attach(part, solids):
-    """join solids into the part keeping the part's custom normals (new faces flat)"""
+    """join solids into the part keeping its custom normals (new faces flat)"""
     if not solids: return part
     nrm = [Vector(n.vector) for n in part.data.corner_normals]; mat = part.data.materials[0] if len(part.data.materials) else None
     for s in solids:
@@ -152,49 +189,147 @@ def attach(part, solids):
         for poly in s.data.polygons: nrm += [Vector(poly.normal)] * poly.loop_total
     ob = merge_objects([part] + list(solids)); ob.data.normals_split_custom_set(nrm); ob.data.update(); return ob
 
-def build_connection(child, parent, patch, spec: ConnSpec, key_dir=None):
-    """Create male (child) and female (parent) for one connection. Returns dict(male=[objs], female=[objs], record=dict). The objects are NOT yet joined: call attach()."""
-    d = spec.diameter; ax = np.asarray(patch["axis"], float); cc = np.asarray(patch["cc"], float); gap = max(patch["gap"], 0.0)
-    side, up = frame_of(ax, key_dir or spec.key_dir); r = d / 2; cl = 1 + 2 * spec.clearance
-    uv_c = plastic_uv(child, cc); uv_p = plastic_uv(parent, patch["cp"]); male = []; female = []; cutters = []; rec_pegs = []
+def fit_boss(orig_bvh, o, ax, side, up, d, spec, r_boss0, cands):
+    """largest boss (1.0, .8, .65, .5 of nominal) with a depth from cands [(t1, t2, H)] whose rim rings lie inside the ORIGINAL part (no poke-through)."""
+    for k in (1.0, 0.8, 0.65, 0.5):
+        rad = r_boss0 * k
+        if rad < 0.5 * d * (1 + 2 * spec.min_wall) - 1e-9: break
+        for t1, t2, H in cands:
+            pts = ring_pts(o, ax, side, up, rad, t1) + ring_pts(o, ax, side, up, rad, t2)
+            if np.mean([enclosed(p, orig_bvh) >= 3 for p in pts]) >= 0.85: return rad, k, H
+    return None, 0, None
+
+def find_site(bvh_c, bvh_p, cc, ax, side, up, d, spec, offs, s0, end_depth, thr_end):
+    """search the mating patch (small in-plane shifts, nearest first) for the first site where the child boss AND the parent socket boss fit for every peg of the connector"""
+    grid = sorted([(a * 0.06 * d / 0.2, b * 0.06 * d / 0.2) for a in range(-3, 4) for b in range(-3, 4)], key=lambda x: x[0] ** 2 + x[1] ** 2)
+    hs = [h for h in (spec.boss_h, 0.6, 0.4, 0.25)]; why = dict(child=0, parent=0)
+    for da, db in grid:
+        c2 = cc + side * da + up * db; fits = []
+        for off in offs:
+            o = c2 + side * off
+            rb, kb, H = fit_boss(bvh_c, o, ax, side, up, d, spec, spec.boss_d * d / 2, [(-0.25 * h * d, -h * d, h) for h in hs])
+            if rb is None: why['child'] += 1; break
+            rs, ks, _ = fit_boss(bvh_p, o, ax, side, up, d, spec, 0.8 * spec.boss_d * d / 2, [(s0 + 0.5 * d, thr_end if thr_end else s0 + end_depth, None)])
+            if rs is None: why['parent'] += 1; break
+            fits.append((rb, kb, H, rs, ks))
+        else: return c2, fits, why
+    return None, None, why
+
+
+# ------------------------------------------------------------------ build
+def _build(child, parent, patch, spec, bvh_child0, bvh_parent0, key_dir=None, through=None, with_cap=False):
+    """male (child) + female (parent) solids for one connection. through = distance (from cc) where the axle leaves the far side of the parent."""
+    d = spec.diameter; r = d / 2; ax = np.asarray(patch["axis"], float); cc = np.asarray(patch["cc"], float); gap = min(max(patch["gap"], 0.0), 0.3)
+    kd = key_dir or spec.key_dir; side, up = frame_of(ax, kd)
+    if spec.kind == "dual": side = np.asarray(patch["major"], float); up = np.cross(ax, side); up /= np.linalg.norm(up)
+    uv_c = plastic_uv(child, cc); uv_p = plastic_uv(parent, patch["cp"]); cl = 1 + 2 * spec.clearance; ch = spec.chamfer
     offs = [0.0] if spec.kind != "dual" else [-spec.dual_gap * d / 2, spec.dual_gap * d / 2]
+    key = d_profile(spec.key_flat * 2) if spec.kind in ("dpeg",) else circle()
+    male = []; female = []; cutters = []; pegs = []; probes = []; info = dict(boss_scale=None, sboss_scale=None)
+    thr = through is not None; s0 = gap
+    c2, fits, why = find_site(bvh_child0, bvh_parent0, cc, ax, side, up, d, spec, offs, s0, spec.depth, (through - 0.1 * d) if thr else None)
+    if c2 is None: return dict(error=f"no_room (thin part): child boss failed at {why['child']} sites, parent socket at {why['parent']} of 49")
+    patch["cc"] = c2; cc = c2
     for k, off in enumerate(offs):
-        o = cc + side * off
-        peg_poly = d_profile(spec.key_flat * 2) if spec.kind == "dpeg" else circle()
-        tip = gap + spec.depth
-        peg_st = [(0.2 * d, 1.0), (tip - spec.chamfer * d, 1.0), (tip, 0.7)]
-        boss = prism(o, ax, side, up, circle(), [(-spec.boss_h * d + 0.35 * d, 1.0), (0.35 * d, 1.0)], spec.boss_d * r)           # boss: solid cylinder, flat land proud by 0.35 d
-        land = prism(o, ax, side, up, circle(), [(0.15 * d, 1.0), (0.35 * d, 1.0)], spec.boss_d * r * 1.12)                        # flat mating land (wider than the boss)
-        peg = prism(o, ax, side, up, peg_poly, peg_st, r)
-        if spec.kind == "axle":
-            head = prism(o, ax, side, up, circle(), [(0.05 * d, 1.0), (0.35 * d, 1.0)], 0.95 * d); cap = prism(o, ax, side, up, circle(), [(tip - 0.1 * d, 1.0), (tip + 0.25 * d, 1.0)], 0.78 * d)
-            m = merge_objects([boss, land, peg, head, cap])
-        else: m = merge_objects([boss, land, peg])
-        male.append(finish(m, uv_c, f"male{k}"))
-        # socket: boss behind the parent's skin, D bore with clearance + entry chamfer, hole cut through the skin
-        s0 = gap; bore_poly = d_profile(spec.key_flat * 2) if spec.kind == "dpeg" else circle()
-        sboss = prism(o, ax, side, up, circle(), [(s0 - 0.15 * d, 1.0), (s0 + spec.depth + 0.5 * d, 1.0)], 1.0 * spec.boss_d * r * 0.8)
-        bore_st = [(s0 - 0.6 * d, 1 + spec.chamfer + 0.04), (s0, 1 + spec.chamfer + 0.04), (s0 + spec.chamfer * d, cl), (s0 + spec.depth + 0.1 * d, cl)]
-        bore = prism(o, ax, side, up, bore_poly, bore_st, r)
-        bore2 = prism(o, ax, side, up, bore_poly, bore_st, r)
-        boolean(sboss, bore, "DIFFERENCE"); female.append(finish(sboss, uv_p, f"female{k}")); cutters.append(finish(bore2, uv_p, f"cutter{k}"))
-        rec_pegs.append(dict(offset=float(off), position=(o).tolist(), tip=(o + ax * tip).tolist()))
-    return dict(male=male, female=female, cutters=cutters, pegs=rec_pegs, side=side.tolist(), up=up.tolist())
+        rb, kb, H, rs, ks = fits[k]; o = cc + side * off; tip = gap + spec.depth if not thr else through + (0.62 * d if with_cap else 0.0)
+        end = (through if thr else s0 + spec.depth + 0.5 * d)
+        info["boss_scale"], info["sboss_scale"], info["boss_depth_d"] = kb, ks, H
+        boss = prism(o, ax, side, up, circle(), [(-H * d, 1.0), (0.0, 1.0)], rb, "boss")
+        collar = prism(o, ax, side, up, circle(), [(0.0, 1.0), (0.07 * d, 1.0), (0.13 * d, 0.86)], rb, "collar")        # chamfered land: the only new surface that meets the neighbour
+        st = [(0.05 * d, 1.18), (0.2 * d, 1.0)]
+        if thr and with_cap: st += [(through - 0.01 * d, 1.0), (through, 0.85), (tip - 0.1 * d, 0.85), (tip, 0.74)]
+        elif thr: st += [(tip - ch * d, 1.0), (tip, 0.72)]
+        else: st += [(tip - ch * d, 1.0), (tip, 0.7)]
+        peg = prism(o, ax, side, up, key, st, r, "peg")
+        if thr and with_cap:                                         # blind bore in the stub end for the cap's pin
+            pd = 0.55 * d; sb = prism(o, ax, side, up, circle(), [(tip - pd, 1.0), (tip + 0.2 * d, 1.0)], 0.2 * d * 1.1, "sb"); boolean(peg, sb)
+        probe = peg.copy(); probe.data = peg.data.copy(); bpy.context.scene.collection.objects.link(probe); probes.append(probe)
+        m = merge_objects([boss, collar, peg]); male.append(finish(m, uv_c, f"male{k}"))
+        sboss = prism(o, ax, side, up, circle(), [(s0 + 0.05 * d, 1.0), (end, 1.0)], rs, "sboss")
+        if thr: bst = [(s0 - 0.6 * d, 1 + ch + 0.04), (s0, 1 + ch + 0.04), (s0 + ch * d, cl), (through - ch * d, cl), (through, 1 + ch + 0.04), (through + 0.6 * d, 1 + ch + 0.04)]
+        else: bst = [(s0 - 0.6 * d, 1 + ch + 0.04), (s0, 1 + ch + 0.04), (s0 + ch * d, cl), (s0 + spec.depth + 0.1 * d, cl)]
+        bore = prism(o, ax, side, up, key, bst, r, "bore"); bore2 = prism(o, ax, side, up, key, bst, r, "cutter")
+        boolean(sboss, bore); female.append(finish(sboss, uv_p, f"female{k}")); cutters.append(finish(bore2, uv_p, f"cutter{k}"))
+        pegs.append(dict(offset=float(off), position=o.tolist(), tip=(o + ax * tip).tolist(), seat=(o + ax * s0).tolist(), exit=(o + ax * through).tolist() if thr else None))
+    return dict(male=male, female=female, cutters=cutters, pegs=pegs, probes=probes, side=side.tolist(), up=up.tolist(), key=("D" if spec.kind == "dpeg" else "round"), ax=ax, info=info, tip_t=tip)
 
-def checks(child, parent, patch, spec, built):
-    """wall material around the base (child) and the socket (parent), clearance, entry chamfer"""
-    d = spec.diameter; ax = np.asarray(patch["axis"]); side, up = frame_of(ax, spec.key_dir); bc = bvh_of(child); bp = bvh_of(parent); res = []
-    for pg in built["pegs"]:
-        o = np.asarray(pg["position"]); ring = lambda t, k: [o + ax * t + (side * math.cos(a) + up * math.sin(a)) * k * d for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
-        wc = float(np.mean([enclosed(x, bc) >= 3 for x in ring(-0.3 * d, 1.0 + spec.min_wall)])); wp = float(np.mean([enclosed(x, bp) >= 3 for x in ring(patch["gap"] + spec.depth * 0.5, 1.0 + spec.min_wall)]))
-        res.append(dict(wall_child=round(wc, 2), wall_parent=round(wp, 2)))
-    return dict(per_peg=res, clearance_per_side=round(spec.clearance * d, 4), entry_chamfer=round(spec.chamfer * d, 4))
+def build_connection(child, parent, patch, spec, bvh_child0, bvh_parent0, key_dir=None, through=None, with_cap=False):
+    """try the nominal diameter, then 0.8 and 0.65 of it (thin parts), keeping depth >= 1.2 r; the spec actually used is returned in built['spec']"""
+    import dataclasses
+    last = None
+    for f in (1.0, 0.8, 0.65):
+        s2 = dataclasses.replace(spec, diameter=round(spec.diameter * f, 4), depth=round(max(spec.depth * f, 0.6 * spec.diameter * f), 4)); p2 = dict(patch)
+        b = _build(child, parent, p2, s2, bvh_child0, bvh_parent0, key_dir, through, with_cap)
+        if "error" not in b: patch["cc"] = p2["cc"]; b["spec"] = s2; b["scale"] = f; return b
+        last = b
+    return last
 
-def metadata(cid, parent, child, spec, patch, built, chk, part_ids, depends_on, articulated, hole_cut, retaining_cap=False, explode=3.0):
-    ax = np.asarray(patch["axis"]); up = built["up"]
-    return dict(id=cid, parent=parent, child=child, parent_id=part_ids[parent], child_id=part_ids[child], type=spec.kind, spec=spec.as_dict(),
-                position=[round(float(x), 4) for x in patch["cc"]], orientation=dict(insertion_axis=[round(float(x), 4) for x in ax], key_direction=[round(float(x), 4) for x in up], up=[round(float(x), 4) for x in up]),
+def build_cap(tip_point, ax, d, name):
+    """retaining cap as an independent part: chamfered head + push-in pin. Sits at tip_point (centre of the stub end) on the far side, pin points back along -ax."""
+    side, up = frame_of(ax, (0, 0, 1)); r = d / 2
+    head = prism(tip_point, ax, side, up, circle(), [(0.0, 1.05), (0.2 * d, 1.05), (0.3 * d, 0.84)], r, "head")
+    pin = prism(tip_point, ax, side, up, circle(), [(-0.5 * d, 0.3), (-0.4 * d, 0.4), (0.01 * d, 0.4)], r, "pin")
+    cap = merge_objects([head, pin]); finish(cap, PLASTIC or (0.5, 0.5), name); return cap
+
+
+# ------------------------------------------------------------------ validation
+def sweep_overlap(probe, parent_bvh, ax, t_start, steps=16):
+    """move the peg probe from t_start (exploded) to 0 (seated) along -ax; the steps where it intersects the parent"""
+    me = probe.data; me.calc_loop_triangles(); base = np.array([v.co[:] for v in me.vertices]); tris = [tuple(t.vertices) for t in me.loop_triangles]; bad = []
+    for t in np.linspace(t_start, 0.0, steps):
+        shifted = base - np.asarray(ax) * t
+        if bvh_from(shifted, tris).overlap(parent_bvh): bad.append(round(float(t), 3))
+    return bad
+
+def validate(parent_final, patch, spec, built, bvh_child0, bvh_parent0, explode=1.2, cap=False):
+    """mechanical fit report. Every check is a hard pass/fail with fixed thresholds."""
+    d = spec.diameter; r = d / 2; ax = np.asarray(patch["axis"], float); bp = bvh_of(parent_final); res = {}; fails = []
+    side, up = np.asarray(built["side"]), np.asarray(built["up"]); thr = built["pegs"][0]["exit"] is not None
+    cl_meas = []; pd_meas = []
+    for pg, probe in zip(built["pegs"], built["probes"]):
+        o = np.asarray(pg["position"]); pv = np.array([v.co[:] for v in probe.data.vertices]); rel = pv - o; axl = rel @ ax; perp = np.linalg.norm(rel - np.outer(axl, ax), axis=1)
+        lo = 0.2 * d - 1e-4; hi = built["tip_t"] - spec.chamfer * d + 1e-4
+        if thr and cap: hi = float(np.linalg.norm(np.asarray(pg["exit"]) - o)) + 1e-4
+        ax_sel = (axl > lo) & (axl < hi); pm = float(perp[ax_sel].max()) if ax_sel.any() else float(perp.max()); sel = ax_sel & (perp > 0.92 * pm); pd_meas.append(2 * pm)
+        pts = pv[sel][::max(1, int(sel.sum() // 60))]
+        cl_meas.append(min(bp.find_nearest(Vector(p))[3] for p in pts) if len(pts) else float("nan"))
+    nominal = spec.clearance * d; res["peg_diameter"] = round(min(pd_meas), 4); res["clearance_min"] = round(min(cl_meas), 4); res["clearance_nominal"] = round(nominal, 4)
+    if not (0.5 * nominal <= min(cl_meas) <= 1.8 * nominal): fails.append("clearance")
+    o0 = np.asarray(built["pegs"][0]["position"]); h = bp.ray_cast(Vector(o0 - ax * 0.6), Vector(ax), 1.5)
+    ang = math.degrees(math.acos(max(-1, min(1, abs(float(np.asarray(h[1]) @ ax)))))) if h[0] is not None else 0.0; res["entry_surface_angle_deg"] = round(ang, 1)
+    if ang > 40: fails.append("entry_angle")
+    bad = []
+    for pr in built["probes"]: bad += sweep_overlap(pr, bp, ax, spec.depth + explode)
+    res["path_collisions"] = len(bad)
+    if bad: fails.append("path_collision")
+    if not thr:
+        tip = np.asarray(built["pegs"][0]["tip"]); h2 = bp.ray_cast(Vector(tip), Vector(ax), 1.0); room = float(h2[3]) if h2[0] is not None else float("nan")
+        res["seat_room_behind_tip"] = round(room, 4)
+        if not (room > 0 and room <= 0.35 * d + 1e-6): fails.append("seating")
+    else: res["seat_room_behind_tip"] = None
+    rr = r * (1 + 2 * spec.min_wall)
+    wc = np.mean([enclosed(p, bvh_child0) >= 3 for pg in built["pegs"] for p in ring_pts(pg["position"], ax, side, up, rr, -0.25 * built["info"]["boss_depth_d"] * d)])
+    wp = np.mean([enclosed(p, bvh_parent0) >= 3 for pg in built["pegs"] for p in ring_pts(pg["position"], ax, side, up, rr, max(patch["gap"], 0) + 0.6 * spec.depth)])
+    res["wall_child"], res["wall_parent"] = round(float(wc), 2), round(float(wp), 2)
+    if wc < 0.85: fails.append("wall_child")
+    if wp < 0.85: fails.append("wall_parent")
+    if not thr:
+        prot = [p for pg in built["pegs"] for p in ring_pts(pg["tip"], ax, side, up, 0.7 * r, -0.05 * d)]
+        ok = np.mean([enclosed(p, bvh_parent0) >= 3 for p in prot]); res["tip_inside_parent"] = round(float(ok), 2)
+        if ok < 0.85: fails.append("tip_protrudes")
+    else: res["tip_inside_parent"] = "through (capped)"
+    res["fails"] = fails; res["pass"] = not fails; return res
+
+def order_valid(recs, order):
+    """assembly order check: a connection may only happen after every connection it depends_on (e.g. the cap after its axle, the limb after its parts)"""
+    pos = {cid: i for i, cid in enumerate(order)}
+    return all(d in pos and pos[d] < pos[r["id"]] for r in recs if r["id"] in pos for d in r.get("depends_on", []))
+
+def metadata(cid, parent, child, spec, patch, built, val, part_ids, depends_on, articulated, hole_cut, retaining_cap=None, explode=1.2, kind=None, note=""):
+    ax = np.asarray(patch["axis"]); up = built["up"]; far = float(spec.depth + explode)
+    return dict(id=cid, parent=parent, child=child, parent_id=part_ids.get(parent), child_id=part_ids.get(child), type=kind or spec.kind, note=note, spec=spec.as_dict(),
+                position=[round(float(x), 4) for x in patch["cc"]], orientation=dict(insertion_axis=[round(float(x), 4) for x in ax], key_direction=[round(float(x), 4) for x in up], key=built["key"]),
                 insertion_direction=[round(float(x), 4) for x in ax], assembled_transform=[[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
-                exploded_offset=[round(float(x), 4) for x in (-ax * (spec.depth + explode))], depends_on=depends_on, articulated=articulated, retaining_cap=retaining_cap,
-                placement_source=patch["source"], patch=dict(points=patch["patch_n"], size=round(patch["patch_size"], 3), gap=round(patch["gap"], 4)),
-                pegs=built["pegs"], checks=dict(chk, hole_cut=hole_cut))
+                exploded_offset=[round(float(x), 4) for x in (-ax * far)], depends_on=depends_on, articulated=articulated, retaining_cap=retaining_cap,
+                placement_source=patch["source"], patch=dict(points=patch["patch_n"], size=round(patch["patch_size"], 3), gap=round(patch["gap"], 4), angle_to_marker=patch.get("angle_to_marker")),
+                pegs=built["pegs"], validation=val, hole_cut=hole_cut)

@@ -32,12 +32,17 @@ def lumps(bm, crease=-0.45, min_faces=30):
         if cnt: j = max(cnt, key=cnt.get); comps[j] += c; comps[i] = []
     return [c for i, c in enumerate(comps) if i in big and len(c) >= min_faces]
 
-def lump_rebuild(obj, speck_diag=0.15, texture=True, cuts=4, snap=0.05):
+def lump_rebuild(obj, speck_diag=0.15, texture=True, cuts=4, snap=0.05, protect=()):
+    """protect = [(p0, p1, radius)] capsules (existing pegs/sockets): faces inside them are kept exactly as they are."""
     me = obj.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5); uvl = bm.loops.layers.uv.verify()
     for c in rp.shells(bm):
         vs = [v.co for f in c for v in f.verts]
         if (Vector(map(max, zip(*vs))) - Vector(map(min, zip(*vs)))).length < speck_diag: bmesh.ops.delete(bm, geom=c, context="FACES")
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS"); L = lumps(bm)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    def _cap(q, a, b):
+        ab = b - a; s = max(0.0, min(1.0, (q - a).dot(ab) / max(ab.dot(ab), 1e-9))); return (q - (a + ab * s)).length
+    pf = {f for f in bm.faces if any(_cap(f.calc_center_median(), Vector(a), Vector(b)) < r for a, b, r in protect)}
+    L = [[f for f in c if f not in pf] for c in lumps(bm)]; L = [c for c in L if len(c) >= 12]
     pc = sum((v.co for v in bm.verts), Vector()) / len(bm.verts); kd = kdtree.KDTree(len(bm.faces)); uvs = []
     for i, f in enumerate(bm.faces):
         if (f.calc_center_median() - pc).dot(f.normal) > 0: kd.insert(f.calc_center_median(), i)
@@ -69,7 +74,12 @@ def lump_rebuild(obj, speck_diag=0.15, texture=True, cuts=4, snap=0.05):
             for l, u in zip(f.loops, us): l[ouvl].uv = fl or u
             f.smooth = True
         bmesh.ops.recalc_face_normals(out, faces=out.faces[:]); print("SNAP", snapped, "of", len(out.verts))
-    log = {"lumps": len(L), "lump_faces": [i[0] for i in info], "hull_faces": sum(i[1] for i in info), "boundary": sum(1 for e in out.edges if e.is_boundary), "shells": len(rp.shells(out)), "nonmanifold": sum(1 for e in out.edges if len(e.link_faces) > 2)}
+    if pf:      # existing pegs / sockets stay as they were
+        m = {}
+        for f in pf:
+            nf = out.faces.new([m.setdefault(v, out.verts.new(v.co)) for v in f.verts]); nf.smooth = f.smooth
+            for lo, ln in zip(f.loops, nf.loops): ln[ouvl].uv = lo[uvl].uv
+    log = {"protected": len(pf), "lumps": len(L), "lump_faces": [i[0] for i in info], "hull_faces": sum(i[1] for i in info), "boundary": sum(1 for e in out.edges if e.is_boundary), "shells": len(rp.shells(out)), "nonmanifold": sum(1 for e in out.edges if len(e.link_faces) > 2)}
     out.to_mesh(me); out.free(); bm.free(); me.update(); return log
 
 if __name__ == "__main__": rp.run(lump_rebuild)

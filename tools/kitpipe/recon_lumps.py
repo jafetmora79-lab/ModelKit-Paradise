@@ -6,7 +6,7 @@ import numpy as np
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
 from mathutils import Vector, kdtree
-sys.path.insert(0, os.path.join(sys.argv[-3], "tools", "kitpipe")); import recon_part as rp
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import recon_part as rp
 
 def lumps(bm, crease=-0.45, min_faces=30):
     bar = {e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle_signed(0) < crease}; seen = {}; comps = []

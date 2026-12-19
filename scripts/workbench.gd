@@ -2078,62 +2078,21 @@ func _celebrate(o: PhysObj) -> void:
 
 func _show_panel() -> void:
 	_close_panel()
-	var mid := CenterContainer.new()
-	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
-	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(mid)
-	_panel = mid
-	var frame := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.06, 0.08, 0.13, 0.94)
-	st.border_color = Color(1.0, 0.65, 0.2)
-	st.set_border_width_all(3)
-	st.set_corner_radius_all(10)
-	st.set_content_margin_all(22)
-	frame.add_theme_stylebox_override("panel", st)
-	mid.add_child(frame)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	v.custom_minimum_size = Vector2(340, 0)
-	frame.add_child(v)
-	var secs := int(_build_time)
-	for line in [["MODEL COMPLETE", 26], [String(def["title"]), 20], ["Parts assembled: %d" % kit.total(), 15], ["Completion: 100%", 15],
-			["Build time: %d min %02d s" % [secs / 60, secs % 60] if secs > 0 else "Build time: not recorded", 15]]:
-		var l := Label.new()
-		l.text = line[0]
-		l.add_theme_font_size_override("font_size", line[1])
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(l)
-	var ratings := VBoxContainer.new()          # craftsmanship ratings
-	ratings.name = "Ratings"
-	v.add_child(ratings)
 	var q := quality_summary()
 	sync_quality()
-	for line in [["Build quality: %s  %s  (%d / 100)" % [q["rating"], GateQuality.rating_name(q["rating"]), q["score"]], 17],
-			["Cutting accuracy %d    Finish after cleanup %d    Assembly 100" % [q["cutting"], q["score"]], 14],
-			["Gates: %d perfect, %d good, %d corrected rough, %d rough" % [q["perfect"], q["good"], q["corrected"], q["rough"]], 13],
-			["Nubs left: %d    Stress marks: %d    Damage: %d    Over-sanded: %d" % [q["residue"], q["close"], q["damage"], q["blemish"]], 13],
-			["Hold a piece: V trims, hold F and rub to sand. Photos and Modelgram popularity never change this rating", 12]]:
-		var ql := Label.new()
-		ql.text = line[0]
-		ql.add_theme_font_size_override("font_size", line[1])
-		ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ratings.add_child(ql)
-	for pair in [["Customize and paint", func(): _close_panel(); display_model()],
-			["Photography mode", func():
-				_close_panel()
-				display_model()
-				if kit.finish_pending():
-					say("Finish the paint first, then press Photo")
-				else:
-					main._on_photo()],
-			["Display it in the cabinet", func(): _close_panel(); main.on_display_model()],
-			["Continue at the bench", func(): _close_panel(); _home()]]:
-		var b := Button.new()
-		b.text = pair[0]
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(pair[1])
-		v.add_child(b)
+	var actions := [["Customize and paint", func(): _close_panel(); display_model()],
+		["Photography mode", func():
+			_close_panel()
+			display_model()
+			if kit.finish_pending():
+				say("Finish the paint first, then press Photo")
+			else:
+				main._on_photo()],
+		["Display it in the cabinet", func(): _close_panel(); main.on_display_model()],
+		["Continue at the bench", func(): _close_panel(); _home()]]
+	var card := CompleteScreen.make(def, kit.total(), int(_build_time), q, actions)
+	_hud.add_child(card)
+	_panel = card
 
 
 func _close_panel() -> void:

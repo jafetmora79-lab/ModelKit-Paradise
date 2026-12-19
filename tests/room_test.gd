@@ -36,7 +36,7 @@ func _run() -> void:
 	check(room.kit_slots().size() >= 10, "kit shelf has kit slots (%d)" % room.kit_slots().size())
 	var meshes := room.find_children("*", "MeshInstance3D", true, false).size()
 	check(meshes < 400, "room mesh count stays web-friendly (%d)" % meshes)
-	for p in ["day", "evening", "rain"]:
+	for p in ["day", "evening", "night", "rain"]:
 		room.apply_preset(p, main._env, bench.fill_light, bench.lamp_spot)
 		check(room.preset == p and bench.fill_light.light_energy > 0.1, "preset %s applies" % p)
 	room.apply_preset("day", main._env, bench.fill_light, bench.lamp_spot)

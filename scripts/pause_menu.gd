@@ -106,7 +106,7 @@ func attach_room(room: HobbyRoom, env: Environment, fill: OmniLight3D, spot: Spo
 	var presets := HBoxContainer.new()
 	presets.add_theme_constant_override("separation", 6)
 	_vbox.add_child(presets)
-	for p in ["day", "evening", "rain"]:
+	for p in ["day", "evening", "night", "rain"]:
 		var b := Button.new()
 		b.text = p.capitalize()
 		b.focus_mode = Control.FOCUS_NONE

@@ -43,6 +43,26 @@ static func panel_style(alpha := 0.94) -> StyleBoxFlat:
 	return sb
 
 
+## The big reward / completion card: deeper panel, a bright cyan top edge.
+static func reward_panel() -> StyleBoxFlat:
+	var sb := panel_style(0.97)
+	sb.border_color = BRASS
+	sb.set_border_width_all(1)
+	sb.border_width_top = 4
+	sb.set_corner_radius_all(14)
+	sb.set_content_margin_all(22)
+	sb.shadow_size = 18
+	return sb
+
+
+## A round grade badge in the grade's colour.
+static func badge(c: Color) -> StyleBoxFlat:
+	var sb := box(c, 42, 0, c.lightened(0.35), 3)
+	sb.shadow_color = Color(c.r, c.g, c.b, 0.35)
+	sb.shadow_size = 12
+	return sb
+
+
 static func _btn(theme: Theme, type: String, base: String, bg: Color, border: Color, hover_bg: Color, press_bg: Color, text: Color, press_text: Color, margin := 10) -> void:
 	if type != base:
 		theme.set_type_variation(type, base)
@@ -51,7 +71,9 @@ static func _btn(theme: Theme, type: String, base: String, bg: Color, border: Co
 	theme.set_stylebox("pressed", type, box(press_bg, 8, margin, BRASS, 1))
 	theme.set_stylebox("hover_pressed", type, box(press_bg.lightened(0.08), 8, margin, BRASS, 2))
 	theme.set_stylebox("disabled", type, box(CHAR_LIGHT, 8, margin, Color(0.22, 0.23, 0.23), 1))
-	theme.set_stylebox("focus", type, StyleBoxEmpty.new())
+	var ring := box(Color(0, 0, 0, 0), 8, margin, Color(0.85, 0.97, 1.0), 2)      # keyboard focus: a clear light ring
+	ring.draw_center = false
+	theme.set_stylebox("focus", type, ring)
 	theme.set_color("font_color", type, text)
 	theme.set_color("font_hover_color", type, Color.WHITE)
 	theme.set_color("font_pressed_color", type, press_text)
@@ -65,6 +87,10 @@ static func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = 14
 	_btn(t, "Button", "Button", MOSS, Color(SAGE.r, SAGE.g, SAGE.b, 0.5), MOSS_LIGHT, BRASS, CREAM, CHARCOAL)
+	_btn(t, "Primary", "Button", BRASS, Color(0.8, 0.97, 1.0), BRASS.lightened(0.18), BRASS_DARK, CHARCOAL, CREAM, 14)
+	t.set_font_size("font_size", "Primary", 20)
+	t.set_color("font_hover_color", "Primary", CHARCOAL)
+	t.set_color("font_disabled_color", "Primary", Color(0.45, 0.46, 0.45))
 	_btn(t, "Danger", "Button", Color(0.30, 0.15, 0.13), DANGER, Color(0.45, 0.20, 0.16), DANGER, CREAM, CREAM)
 	_btn(t, "TitleButton", "Button", MOSS, SAGE, MOSS_LIGHT, BRASS, CREAM, CHARCOAL, 16)
 	t.set_font_size("font_size", "TitleButton", 20)

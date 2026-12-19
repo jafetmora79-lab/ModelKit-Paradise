@@ -24,6 +24,51 @@ O = [x for x in bpy.data.objects if x.type == "MESH"][0]; me = O.data
 assert np.allclose(np.array(O.matrix_world), np.eye(4), atol=1e-6)
 diag = float(np.linalg.norm(np.array(an["bbox"][1]) - np.array(an["bbox"][0])))
 poly_part, pc, _l, _i = kitpipe.polygon_parts(me, an, cfg)
+def exact_split(me, poly_part, isl_of):
+    """Cut borders are real planes: split every triangle that crosses a neck/plane cut EXACTLY on the plane (bmesh bisect, no removal) so each part's border is a flat planar loop
+    (the polygon partition alone leaves triangles whole on one side = jagged wedges, and the cap then fills that jagged loop). Face data (UVs, normals) is interpolated by the bisect.
+    Only fused islands that are actually cut are touched; every other polygon stays as it is. Returns (new poly_part, planes)."""
+    planes = []
+    iso = {d["id"]: d for d in an["islands"]}
+    for k, cl_ in cfg.get("necks", {}).items():
+        iid = int(k)
+        if not cl_ or iid not in iso or "profile" not in iso[iid]: continue
+        pr = iso[iid]["profile"]; ax = np.array(pr["axis"]); org = np.array(pr["origin"]); NB = len(pr["perim"]) - 1
+        for c in cl_: planes.append((iid, org + ax * (pr["t0"] + (pr["t1"] - pr["t0"]) * int(c["bin"]) / NB), ax))
+    for c in cfg.get("corrections", {}).get("plane_cuts", []): planes.append((int(c["island"]), np.array(c["origin"], float), np.array(c["normal"], float) / np.linalg.norm(c["normal"])))
+    if not planes: return poly_part, planes
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    li = bm.faces.layers.int.new("isl"); lp = bm.faces.layers.int.new("part")
+    for f in bm.faces: f[li] = int(isl_of[f.index]); f[lp] = int(poly_part[f.index])
+    for iid, o_, n_ in planes:
+        fs = [f for f in bm.faces if f[li] == iid]
+        if not fs: continue
+        ge = list({e for f in fs for e in f.edges}); gv = list({v for f in fs for v in f.verts})
+        bmesh.ops.bisect_plane(bm, geom=gv + ge + fs, dist=1e-6, plane_co=Vector(o_.tolist()), plane_no=Vector(n_.tolist()))
+    bm.faces.ensure_lookup_table(); n_old = len(poly_part)
+    isl_new = np.array([f[li] for f in bm.faces]); part_new = np.array([f[lp] for f in bm.faces])
+    bm.to_mesh(me); bm.free(); me.update()
+    return part_new, planes, isl_new
+_split = exact_split(me, poly_part, _i)
+if len(_split) == 3:
+    poly_part_old = poly_part; poly_part, _planes, _i = _split
+    # re-assign the split pieces by the SAME rule polygon_parts uses (neck bin by centroid / plane_cuts side): now exact because no triangle straddles a plane any more
+    nv_ = len(me.vertices); co_ = np.empty(nv_ * 3); me.vertices.foreach_get("co", co_); co_ = co_.reshape(-1, 3)
+    npoly_ = len(me.polygons); lp_ = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", lp_); st_ = np.empty(npoly_, int); tt_ = np.empty(npoly_, int)
+    me.polygons.foreach_get("loop_start", st_); me.polygons.foreach_get("loop_total", tt_); pc = np.array([co_[lp_[s:s + t]].mean(0) for s, t in zip(st_, tt_)])
+    island_part = {i: int(p) for p, v in cfg["parts"].items() for i in v["islands"]}; iso_ = {d["id"]: d for d in an["islands"]}
+    for iid, nk in {int(k): v for k, v in cfg.get("necks", {}).items() if v}.items():
+        ix = np.where(_i == iid)[0]
+        if not len(ix): continue
+        pr = iso_[iid]["profile"]; ax = np.array(pr["axis"]); org = np.array(pr["origin"]); NB = len(pr["perim"]) - 1; edges_ = [0] + [c["bin"] for c in nk] + [NB]
+        tt2 = (pc[ix] - org) @ ax; b = np.clip(((tt2 - pr["t0"]) / (pr["t1"] - pr["t0"] + 1e-12) * NB).astype(int), 0, NB - 1)
+        seg = np.array([max(j for j in range(len(edges_) - 1) if edges_[j] <= bb_) for bb_ in b])
+        for k in set(seg): poly_part[ix[seg == k]] = island_part.get(1000 * (iid + 1) + int(k), island_part.get(iid, -1))
+    _cuts = cfg.get("corrections", {}).get("plane_cuts", [])
+    if _cuts and cfg.get("parts"):
+        _piece, _ = kitpipe.apply_cuts(_i, pc, _cuts)
+        for pid in set(_piece[_piece >= 0].tolist()): poly_part[_piece == pid] = island_part.get(pid, -1)
+    print("exact_split: planes", len(_planes), "polygons", npoly_, "(was", len(poly_part_old), ")")
 P_ = {int(k): v for k, v in cfg["parts"].items()}; assert (poly_part >= 0).all(), f"{(poly_part < 0).sum()} polygons without part"
 mod_of = {p: v["module"] for p, v in P_.items()}; name_of = {p: v["name"] for p, v in P_.items()}
 lap("load")

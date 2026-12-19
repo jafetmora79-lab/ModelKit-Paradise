@@ -79,6 +79,22 @@
   "uv_stretch_faces_gt4x": 1,
   "label": "R16_Hip_housing"
  },
+ "R3000": {
+  "verts": 152,
+  "faces": 136,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 0.000175,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 112,
+  "uv_flat_colour_faces": 46,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "R54_Knee_guard"
+ },
  "R37": {
   "verts": 160,
   "faces": 231,

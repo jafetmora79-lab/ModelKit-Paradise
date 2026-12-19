@@ -100,6 +100,23 @@ static func load_settings() -> void:
 		for k in base:
 			if not s.has(k):
 				s[k] = base[k]
+	_cap_weak_gpu()
+
+
+## Entry-level cards (RX 5xx, integrated graphics ...) cannot hold Ultra or High: measured on an RX 550, Ultra is several times slower than
+## Medium and the game feels frozen. Once, on the first start with this check, such a card is put back on Medium (the player can raise it again).
+static func _cap_weak_gpu() -> void:
+	if is_web() or bool(s.get("weak_checked", false)):
+		return
+	s["weak_checked"] = true
+	var name := RenderingServer.get_video_adapter_name().to_lower()
+	var weak := false
+	for m in ["rx 5", "rx550", "rx 550", "rx560", "rx 460", "rx 470", "rx 480", "intel", "uhd", "vega", "gt 7", "gt 10", "gtx 9", "gtx 10", "mx1", "mx2"]:
+		if name.contains(m):
+			weak = true
+	if weak and (s.get("preset", "") == "Ultra" or s.get("preset", "") == "High"):
+		preset("Medium")
+	save()
 
 
 static func save() -> void:

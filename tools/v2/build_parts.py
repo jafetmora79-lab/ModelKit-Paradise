@@ -16,9 +16,17 @@ if "04" in which:
 if "02" in which:
     import part02_housing as P2
     ob, uvf = P2.build(o, isl, px, built); built["02"] = ob
+if "03" in which:
+    import part03_hiphub as P3
+    ob, uvf = P3.build(o, isl, px, built); built["03"] = ob
+if "05" in which:
+    import part05_kneehub as P5
+    ob, uvf = P5.build(o, isl, px, built); built["05"] = ob
 report = {}
 for k, ob in built.items():
     if k.endswith('_outer'): continue
+    for p_ in ob.data.polygons: p_.material_index = 0      # booleans with material-less cutters add empty slots (render white)
+    while len(ob.data.materials) > 1: ob.data.materials.pop(index=len(ob.data.materials)-1)
     L.cleanup(ob); L.finish(ob); report[k] = L.qc(ob, ob.name)
     print("QC", json.dumps(report[k]))
 json.dump(report, open(os.path.join(out, "qc.json"), "w"), indent=1)

@@ -439,3 +439,9 @@ def bake_texture(target, src, ref, fill_rgb, size=1024, path=None, tol=3e-5, ext
     if path: img.filepath_raw = path; img.file_format = "PNG"; img.save()
     img.pack()
     return len(ext)
+
+
+def flat_plane_faces(ob, y, uvco, tol=1e-5):
+    """flat-colour every face whose vertices all lie on the plane Y=y (open-back rims coincide with the reference cap, so mark_new_surfaces keeps their garbage UVs)"""
+    bm = bmesh.new(); bm.from_mesh(ob.data); fs = [f for f in bm.faces if all(abs(v.co.y - y) < tol for v in f.verts)]
+    set_uv(bm, fs, uvco); bm.to_mesh(ob.data); bm.free(); return len(fs)

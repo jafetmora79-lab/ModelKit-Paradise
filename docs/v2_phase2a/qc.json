@@ -46,5 +46,37 @@
   "uv_flat_colour_faces": 373,
   "uv_stretch_faces_gt4x": 0,
   "label": "02_Hip_housing"
+ },
+ "03": {
+  "verts": 554,
+  "faces": 505,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 0.000191,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 84,
+  "uv_flat_colour_faces": 334,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "03_Hip_hub"
+ },
+ "05": {
+  "verts": 720,
+  "faces": 555,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 0.000261,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 335,
+  "uv_flat_colour_faces": 336,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "05_Knee_hub"
  }
 }

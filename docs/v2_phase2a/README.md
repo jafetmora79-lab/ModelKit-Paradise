@@ -39,3 +39,12 @@ against the original (sheets `*_orig_vs_new_*.jpg`).
 * The band is a clean swept bar: the master's extra facets/bevels are simplified. Its albedo is baked, so it uses its own texture file (not the shared kit atlas); some dark smears from the original's hidden inner surfaces appear on faces that are never visible.
 * Not yet checked against the not-yet-made parts (hubs 28/31, knee hub 7): contact analysis says they touch only the housing outer face / lower front; keep-out volume for the knee link is respected by the housing.
 * Interior colours are flat plastic colours, plate interior cream, housing interior dark grey.
+
+## Parts 03 and 05 (added)
+Contact sheet: `parts_03_05_hubs.jpg` (five parts assembled; original vs new for each hub). `qc.json` now has all five parts.
+**03 Hip hub** (master shell 28): the visible outer ring cap rebuilt as a hollow axle-head cap (round pocket, boss) with an axle (r .016, bore .0164) that runs through the housing bore along Y
+and ends in a chamfered tip (y .099) for the chassis boss (reserved). Back plane 0.7 mm off the housing outer face. The loose inner cap (shell 31) is not a separate part: the axle tip replaces it.
+**05 Knee hub** (master shell 7): original exterior kept; inner end opened into a hollow pocket (lower half; the upper half stays solid because the housing and hip cap bite into the master hub),
+axle tube + blind bore (r .0124, stops short of the outer face art). The master hub overlaps the housing and the hip cap, so it is cut to their envelopes with 0.4 mm clearance.
+QC: all five parts manifold, closed, 1 component, 0 self-intersections; mutual interference between all 10 pairs: 0.
+Not covered: part numbering 03-05 was read as 03 hip hub and 05 knee hub (04 is the band, already done). The knee hub's far end and the axle bore have no mating part yet.

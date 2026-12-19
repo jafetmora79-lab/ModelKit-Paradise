@@ -42,6 +42,8 @@ print('DESPIKE', sum(v[0] for v in SPIKES.values()), sum(v[1] for v in SPIKES.va
 # cut_fins() tried here: no visible effect (the wedges are solid corners of the cut, not thin sheets) - left out
 TRIM = {n_: cl.trim_and_cap(o_, protect=PROT.get(n_, ())) for n_, o_ in part.items()}
 print('TRIM', {k: v for k, v in TRIM.items() if v['peeled'] or v['shards'] or v['caps']})
+FLOAT = {n_: cl.drop_floaters(o_, protect=PROT.get(n_, ())) for n_, o_ in part.items() if not n_.startswith('Head_')}
+print('FLOATERS', {k: v for k, v in FLOAT.items() if v})
 print('TRIMSUM', sum(v['peeled'] for v in TRIM.values()), sum(v['shards'] for v in TRIM.values()), sum(v['caps'] for v in TRIM.values()), sum(v['open_after'] for v in TRIM.values()))
 ob = dict(part); bvh0 = {n: cl.bvh_of(o) for n, o in ob.items()}; before = {n: o.data.copy() for n, o in ob.items()}
 for o in flat.values(): o.hide_render = True
@@ -69,7 +71,7 @@ def prep(m):
     d0 = min(0.28, max(0.14, 2 * m["r"]))
     patch0 = cl.contact_patch(ob[c], ob[p], bvh0[p], fallback=m, d=d0, trust_marker=(m["type"] == "axle"))
     if patch0 is not None and c not in CLIPPED:
-        fr = cl.planar_clip(ob[c], patch0["cp"], patch0["axis"]); row["clip"] = round(fr, 3)
+        fr = cl.planar_clip(ob[c], patch0["cp"], patch0["axis"], max_frac=0.3); row["clip"] = round(fr, 3)
         if fr: CLIPPED[c] = fr; bvh0[c] = cl.bvh_of(ob[c]); patch0 = cl.contact_patch(ob[c], ob[p], bvh0[p], fallback=m, d=d0, trust_marker=(m["type"] == "axle"))
     return row, patch0, d0
 def attempt(m, row, patch0, spec, level, kind1, d0):

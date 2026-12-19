@@ -483,10 +483,12 @@ def planar_clip(obj, cp, ax, back=0.02, max_frac=0.18):
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     be = [e for e in bm.edges if e.is_boundary and abs((e.verts[0].co - co).dot(ax)) < 1e-4 and abs((e.verts[1].co - co).dot(ax)) < 1e-4]
     if be:
-        new = bmesh.ops.holes_fill(bm, edges=be, sides=200)["faces"]; uvl = bm.loops.layers.uv.verify()
+        uvl = bm.loops.layers.uv.verify(); nb = [l[uvl].uv.copy() for e in be for f in e.link_faces for l in f.loops if l.vert in e.verts]
+        cuv = (sorted(u[0] for u in nb)[len(nb) // 2], sorted(u[1] for u in nb)[len(nb) // 2]) if nb else PLASTIC        # cap = colour of the surface it closes (solid same-colour plastic)
+        new = bmesh.ops.holes_fill(bm, edges=be, sides=200)["faces"]
         for f in new:
             f.smooth = False
-            for l in f.loops: l[uvl].uv = PLASTIC
+            for l in f.loops: l[uvl].uv = cuv
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(me); bm.free(); me.update(); return outer / tot
 
@@ -522,3 +524,22 @@ def cut_fins(obj, thick=0.05, reach=0.55, protect=(), max_frac=0.2):
             for l in f.loops: l[uvl].uv = PLASTIC
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(me); bm.free(); me.update(); return area / tot
+
+
+def drop_floaters(obj, max_faces=24, max_diag=0.3, protect=()):
+    """Delete tiny loose fragments (a few faces, small bounding box) that float next to a part: torn shards, not detail. Returns faces removed."""
+    import bmesh
+    me = obj.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5); seen = set(); kill = []
+    for f in list(bm.faces):
+        if f in seen: continue
+        st = [f]; seen.add(f); c = []
+        while st:
+            x = st.pop(); c.append(x)
+            for e in x.edges:
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); st.append(g)
+        if len(c) > max_faces or len(c) == len(bm.faces): continue
+        xs = [v.co for x in c for v in x.verts]; diag = (Vector(map(max, zip(*xs))) - Vector(map(min, zip(*xs)))).length
+        if diag < max_diag and not any((v.co - q).length < 0.45 for x in c for v in x.verts for q in protect): kill += c
+    if kill: bmesh.ops.delete(bm, geom=kill, context="FACES"); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    n = len(kill); bm.to_mesh(me); bm.free(); me.update(); return n

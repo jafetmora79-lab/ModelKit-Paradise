@@ -31,10 +31,27 @@ def _env(names, d):
 def _F(isl, sid):
     return list(isl[sid]) if isinstance(sid, int) else [f for k in sid for f in isl[k]]
 
+def _repair(ob):
+    """exact self-union of a shell with an inverted sub-block can leave a few non-manifold edges: weld, drop the faces on them, refill"""
+    for _ in range(5):
+        _keep_largest(ob)
+        bm = bmesh.new(); bm.from_mesh(ob.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=2e-6)
+        bad = [e for e in bm.edges if not e.is_manifold and not e.is_boundary or len(e.link_faces) > 2]
+        if not bad and not any(e.is_boundary for e in bm.edges): bm.free(); return
+        fs = list({f for e in bad for f in e.link_faces})
+        if fs: bmesh.ops.delete(bm, geom=fs, context='FACES')
+        for v in [v for v in bm.verts if not v.link_faces]: bm.verts.remove(v)
+        bo = [e for e in bm.edges if e.is_boundary]
+        if bo: bmesh.ops.holes_fill(bm, edges=bo, sides=0)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(ob.data); bm.free()
+
 def _solid(o, isl, sid, uvf, cut, back, fuse):
     ob = L.extract(o, _F(isl, sid), "s" + str(sid)); bm = bmesh.new(); bm.from_mesh(ob.data)
+    if any(e.is_boundary for e in bm.edges):      # open fused shells (rear lower-leg cluster): close the holes before the cut
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     L.close_back(bm, cut, back, flat_uv_co=uvf); bm.to_mesh(ob.data); bm.free()
-    if fuse: _selfunion(ob)
+    if fuse: _selfunion(ob); _repair(ob)
     return ob
 
 def _keep_largest(ob):
@@ -60,11 +77,20 @@ def _ref(ob, name):
     r = ob.copy(); r.data = ob.data.copy(); bpy.context.scene.collection.objects.link(r); r.name = name
     r.hide_render = True; r.hide_viewport = True; return r
 
-def build_bar(o, isl, px, sid, tag, name, cut, back, wall, nbrs, decimate=0.25, fuse=False, cav_sid=None, exact=(), clr=None, extra=(), cav_extra=0.0003):
+def build_bar(o, isl, px, sid, tag, name, cut, back, wall, nbrs, decimate=0.25, fuse=False, cav_sid=None, exact=(), clr=None, extra=(), cav_extra=0.0003, cav_mode='proxy'):
     clr = C.CLEAR if clr is None else clr
     uvf, col = L.flat_uv(o, _F(isl, sid), px)
     ob = _solid(o, isl, sid, uvf, cut, back, fuse); outer = _ref(ob, tag + "_outer_ref")
-    cav = L.shrink_proxy(_solid(o, isl, cav_sid or sid, uvf, cut, back - 0.012, fuse), wall, decimate=decimate)
+    cs = _solid(o, isl, cav_sid or sid, uvf, cut, back - 0.012, fuse)
+    if cav_mode == 'hull':       # convex housings: cavity = scaled convex hull (a shrunk proxy of a fused shell folds)
+        import numpy as np
+        bmh = bmesh.new(); bmh.from_mesh(cs.data); bmesh.ops.convex_hull(bmh, input=bmh.verts[:], use_existing_faces=False)
+        co = np.array([v.co[:] for v in bmh.verts]); c0 = (co.min(0) + co.max(0)) / 2; sz = co.max(0) - co.min(0)
+        for v in bmh.verts:
+            for ax in (0, 2): v.co[ax] = c0[ax] + (v.co[ax] - c0[ax]) * max(0.3, (sz[ax] - 2 * wall) / sz[ax])
+        bmh.to_mesh(cs.data); bmh.free(); cav = cs
+    elif cav_mode == 'none': cav = None
+    else: cav = L.shrink_proxy(cs, wall, decimate=decimate)
     e = _env(nbrs, clr); ex = [bpy.data.objects[n] for n in exact]
     if e is not None:
         _dbg(ob, 'solid'); L.boolean(ob, e, "DIFFERENCE"); _dbg(ob, 'env')
@@ -73,8 +99,9 @@ def build_bar(o, isl, px, sid, tag, name, cut, back, wall, nbrs, decimate=0.25, 
         for nm, dd in extra: L.boolean(ob, _env([nm], dd), 'DIFFERENCE')
         _dbg(ob, 'extra')
         ec = _env(nbrs, clr + wall + cav_extra)
-        L.boolean(cav, ec, "DIFFERENCE")
-    L.boolean(ob, cav, "DIFFERENCE"); ob.name = name
+        if cav is not None: L.boolean(cav, ec, "DIFFERENCE")
+    if cav is not None: L.boolean(ob, cav, "DIFFERENCE")
+    ob.name = name
     print("DROPPED_SLIVERS", name, _keep_largest(ob))
     n = L.mark_new_surfaces(ob, outer, uvf); L.flat_plane_faces(ob, back, uvf)
     _ref(ob, tag + "_final")

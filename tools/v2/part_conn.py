@@ -44,3 +44,8 @@ def connect_all(built):
     connect(g["09"], g["08"], 0.0016)
     connect(g["10"], g["09"], 0.02)
     connect(g["11"], g["09"], 0.02)
+
+def connect_rear(built):
+    g = built
+    for a, b, rad in (("R33", "R16", 0.0016), ("R16", "R14", 0.0016), ("R74", "R16", 0.0016), ("R95", "R16", 0.0016), ("R48", "R37", 0.02), ("R41", "R37", 0.02)):
+        if a in g and b in g: connect(g[a], g[b], rad, also_cut=[g['R95']] if a == 'R33' else ([g['R33']] if a == 'R95' else []))

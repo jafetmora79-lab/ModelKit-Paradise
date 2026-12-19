@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, bmesh, v2lib as L
 blend, out = sys.argv[sys.argv.index("--")+1:][:2]
 bpy.ops.wm.open_mainfile(filepath=blend)
-parts = [o for o in bpy.data.objects if o.name[:2].isdigit() and o.type == 'MESH']
+parts = [o for o in bpy.data.objects if (o.name[:2].isdigit() or (o.name[0] == 'R' and o.name[1:3].isdigit())) and o.type == 'MESH']
 for o in parts:
     o.name = o.name + "_L"
     r = o.copy(); r.data = o.data.copy(); bpy.context.scene.collection.objects.link(r); r.name = o.name[:-2] + "_R"

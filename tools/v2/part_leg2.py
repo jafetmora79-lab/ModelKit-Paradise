@@ -60,7 +60,7 @@ def _ref(ob, name):
     r = ob.copy(); r.data = ob.data.copy(); bpy.context.scene.collection.objects.link(r); r.name = name
     r.hide_render = True; r.hide_viewport = True; return r
 
-def build_bar(o, isl, px, sid, tag, name, cut, back, wall, nbrs, decimate=0.25, fuse=False, cav_sid=None, exact=(), clr=None, extra=()):
+def build_bar(o, isl, px, sid, tag, name, cut, back, wall, nbrs, decimate=0.25, fuse=False, cav_sid=None, exact=(), clr=None, extra=(), cav_extra=0.0003):
     clr = C.CLEAR if clr is None else clr
     uvf, col = L.flat_uv(o, _F(isl, sid), px)
     ob = _solid(o, isl, sid, uvf, cut, back, fuse); outer = _ref(ob, tag + "_outer_ref")
@@ -72,7 +72,7 @@ def build_bar(o, isl, px, sid, tag, name, cut, back, wall, nbrs, decimate=0.25, 
         _dbg(ob, 'exact')
         for nm, dd in extra: L.boolean(ob, _env([nm], dd), 'DIFFERENCE')
         _dbg(ob, 'extra')
-        ec = _env(nbrs, clr + wall + 0.0003)
+        ec = _env(nbrs, clr + wall + cav_extra)
         L.boolean(cav, ec, "DIFFERENCE")
     L.boolean(ob, cav, "DIFFERENCE"); ob.name = name
     print("DROPPED_SLIVERS", name, _keep_largest(ob))
@@ -100,7 +100,7 @@ def build_hub(o, isl, px, sid, tag, name, cx, cz, cut, back, pocket_r, tube_r, b
     return ob, uvf
 
 def build06(o, isl, px, built):
-    return build_bar(o, isl, px, 54, "06", "06_Knee_guard", 0.118, 0.108, 0.005, ["05_outer_ref", "02_outer_ref", "03_outer_ref"])
+    return build_bar(o, isl, px, 54, "06", "06_Knee_guard", 0.118, 0.108, 0.005, ["05_outer_ref", "02_outer_ref", "03_outer_ref"], cav_extra=0.004)
 
 def build07(o, isl, px, built):
     return build_bar(o, isl, px, 13, "07", "07_Shin_plate", 0.101, 0.091, 0.005, ["05_outer_ref", "06_outer_ref", "02_outer_ref", "03_outer_ref"], fuse=True)

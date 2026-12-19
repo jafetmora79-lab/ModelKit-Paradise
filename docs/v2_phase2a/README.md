@@ -65,3 +65,8 @@ Build everything: `CONN=1 V2_OUT=<dir> blender -b -P tools/v2/build_parts.py -- 
 **Connectors** (round pegs r .006, length .009, socket clearance .0004/side; position and axis measured from the finished parts): 06 to 05, 07 to 05, 07 to 08 (the foot also gets a clearance hole for this peg), 09 to 08, 10 to 09, 11 to 09.
 QC: all eleven parts closed, manifold, 1 component, 0 self-intersections; interference between all 55 pairs: 0.
 Known limits: the foot's second block is a remnant, the guard has a notch where the knee hub bites into it (see 06), toe pegs sit on whatever surface faces the foot in the master (placement not yet reviewed for how it looks or snaps in game scale), no UV/texture rework for the new inner faces beyond flat colour, nothing imported into Godot.
+
+## Mirror and fixes (added)
+`both_front_legs_mirrored.jpg`: left leg and its mirror (right leg). `tools/v2/mirror_legs.py <parts.blend> <out.glb>` writes both legs (suffix _L/_R); mirrored parts keep QC (closed, positive volume, 0 self-intersections). The 5.5 MB GLB is not committed (no game integration yet). Only the front pair is covered: rear legs were never inspected.
+Guard (06): cavity now stays 4 mm further from the neighbours, so the wall near the knee hub is thicker (QC unchanged).
+Not fixed: the foot's second block is still the trimmed remnant (a convex-hull rebuild created overlaps and was dropped); the knee hub (05) has a saddle cut where the housing sits on it, and one hairline see-through slit in that cut (two clearance cuts meet), seen only from above at the inner end.

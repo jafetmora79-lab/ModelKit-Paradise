@@ -78,5 +78,53 @@
   "uv_flat_colour_faces": 336,
   "uv_stretch_faces_gt4x": 0,
   "label": "05_Knee_hub"
+ },
+ "06": {
+  "verts": 187,
+  "faces": 188,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 9.8e-05,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 99,
+  "uv_flat_colour_faces": 95,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "06_Knee_guard"
+ },
+ "07": {
+  "verts": 354,
+  "faces": 358,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 0.000279,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 155,
+  "uv_flat_colour_faces": 42,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "07_Shin_plate"
+ },
+ "08": {
+  "verts": 584,
+  "faces": 545,
+  "non_manifold_edges": 0,
+  "open_boundary_edges": 0,
+  "loose_verts_edges": 0,
+  "zero_area_faces": 0,
+  "components": 1,
+  "signed_volume": 0.000276,
+  "flipped_normals": false,
+  "self_intersecting_tri_pairs": 0,
+  "hard_edges_gt60": 214,
+  "uv_flat_colour_faces": 282,
+  "uv_stretch_faces_gt4x": 0,
+  "label": "08_Ankle_hub"
  }
 }

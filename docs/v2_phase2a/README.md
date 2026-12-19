@@ -48,3 +48,12 @@ and ends in a chamfered tip (y .099) for the chassis boss (reserved). Back plane
 axle tube + blind bore (r .0124, stops short of the outer face art). The master hub overlaps the housing and the hip cap, so it is cut to their envelopes with 0.4 mm clearance.
 QC: all five parts manifold, closed, 1 component, 0 self-intersections; mutual interference between all 10 pairs: 0.
 Not covered: part numbering 03-05 was read as 03 hip hub and 05 knee hub (04 is the band, already done). The knee hub's far end and the axle bore have no mating part yet.
+
+## Parts 06, 07, 08 (added)
+Sheet: `parts_06_08_guard_shin_ankle.jpg` (top row: all eight parts assembled; then original / new outboard / new inboard). `qc.json` has all eight parts. Code: `tools/v2/part_leg2.py`.
+**06 Knee guard** (shell 54): original exterior, inner end opened into a hollow shell (wall .005), trimmed to clear 05, 02, 03 (clearance .0004).
+**07 Shin plate** (shell 13, a fused cluster with 56 self-intersections in the master): fused clean, same hollow recipe, trimmed to clear 05, 06, 02, 03.
+**08 Ankle hub** (shell 8): same recipe as the knee hub (pocket on the lower half, axle tube r .019, blind bore r .011), trimmed to clear 07.
+QC: all eight parts closed, manifold, 1 component, 0 self-intersections; interference between all 28 pairs: 0.
+Known limits: the master knee hub bites into the dark end of the guard, so the guard has a visible notch there (clearance cut, not a mating feature yet).
+No connectors (pegs/sockets) between 05-06-07-08 yet; the foot shells (35, 49) are not built and were not trimmed against.

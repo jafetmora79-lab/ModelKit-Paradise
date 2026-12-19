@@ -1205,3 +1205,7 @@ Generate (neutral pose, separated limbs, mirrored one side) -> split into parts 
 
 ### How to rebuild the test builds (scratchpad may be cleared)
 Isolated copy of the project (copy repo to a scratch folder), in it: `scripts/kit_defs.gd` set the kit prices/followers to 0, `project.godot` change `config/name` (separate save slot), `export_presets.cfg` exclude_filter to drop heavy kits' `*.glb`/`*_albedo.png`; run `godot --headless --import`, tests (`smoke_test`, `connector_test`, `cutting_test` with `-- <kit>`), then `godot --headless --export-pack "Windows" out.pck`; no Windows export template is installed, so copy an existing `build/pc/ModelKitParadise/ModelKitParadise.exe` next to the pck renamed to the same base name. Godot: `C:\Users\Themo\Downloads\godot45\editor\Godot_v4.5-stable_win64_console.exe`; Blender 5.2 at `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`. Remote viewer limit: files <= 30 MiB, split zips into 28 MiB parts.
+
+
+## V2 manufacturing experiment (branch exp/manufacturing-v2)
+Rhino left front leg, parts 01-08 built by scripts in tools/v2 (build_parts.py), docs/v2_phase2a. All QC clean, zero interference. Remaining: connectors for 05-08, foot parts, other legs/body, game integration. Not on main.

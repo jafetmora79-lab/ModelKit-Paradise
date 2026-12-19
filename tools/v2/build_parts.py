@@ -22,6 +22,10 @@ if "03" in which:
 if "05" in which:
     import part05_kneehub as P5
     ob, uvf = P5.build(o, isl, px, built); built["05"] = ob
+if any(k in which for k in ("06", "07", "08")):
+    import part_leg2 as P6
+    for k, fn in (("06", P6.build06), ("07", P6.build07), ("08", P6.build08)):
+        if k in which: ob, uvf = fn(o, isl, px, built); built[k] = ob
 report = {}
 for k, ob in built.items():
     if k.endswith('_outer'): continue

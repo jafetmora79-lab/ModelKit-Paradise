@@ -1402,9 +1402,10 @@ func sand_stroke(at: Array = []) -> void:
 	if not todo.is_empty():
 		var pick: Array = at
 		if pick.is_empty():
-			pick = _nearest_todo(o, get_viewport().get_mouse_position(), 1e9)
+			pick = _nearest_todo(o, get_viewport().get_mouse_position(), 130.0)
 		if pick.is_empty():
-			pick = todo[0]
+			say("Move the mouse onto a cyan dot (a spot that needs sanding), then press F")
+			return
 		var k: String = pick[0]
 		var r: Dictionary = quality[k][pick[1]]
 		_sand_dust(k, r)
@@ -1480,6 +1481,38 @@ func _sand_dust(key: String, r: Dictionary) -> void:
 
 
 var _rub_px := 0.0
+var _sand_mark: MeshInstance3D
+
+
+## A cyan dot on the spot F would sand (nearest the cursor), only while that piece has spots left and a sander is owned.
+func _update_sand_mark() -> void:
+	var at := []
+	var o := _quality_target() if mode != "cut" and owns_sander() else null
+	if o != null:
+		at = _nearest_todo(o, get_viewport().get_mouse_position(), 130.0)
+	if at.is_empty():
+		if _sand_mark != null:
+			_sand_mark.visible = false
+		return
+	if _sand_mark == null:
+		_sand_mark = MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.09
+		sp.height = 0.18
+		_sand_mark.mesh = sp
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(0.2, 0.9, 1.0, 0.65)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.no_depth_test = true
+		m.render_priority = 5
+		_sand_mark.material_override = m
+		_sand_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		main.add_child(_sand_mark)
+	var mi := kit.parts.get(at[0]) as MeshInstance3D
+	var pa: Array = quality[at[0]][at[1]]["p"]
+	_sand_mark.global_position = mi.global_transform * Vector3(pa[0], pa[1], pa[2])
+	_sand_mark.visible = true
 
 
 ## The marked spot of piece `o` nearest to the mouse on screen ([key, index]); empty when none is within `max_d` pixels.
@@ -2849,6 +2882,7 @@ func _process(dt: float) -> void:
 	_tick_bin(dt)
 	_tick_pads(dt)
 	_update_shadows()
+	_update_sand_mark()
 	_camera_guard()
 	if finish != "" and not done and not _celebrated:
 		_build_time += dt

@@ -1175,3 +1175,7 @@ Open: C2 axle patch is small (23 pts); exploded render hides the leg behind the 
 - `Kit.connector_fit()` (scripts/kit.gd): peg tilt / D-key roll / dual-peg roll check for markers with "v2"; used in `_after_move` and `end_drag`. `tests/connector_fit_test.gd` PASS (target ok, 6 deg ok, wrong key/tilt rejected).
 - Isolated test build only: kit data/GLBs live in docs/v2_experiment/full_lion; the production lion assets are unchanged. Windows zip built from the scratch copy (project name "Lion V2 Pilot", lion free there), not committed.
 - NOT tested: windowed playthrough, in-game manual visuals, web build. play_test/workbench_test/regression_test fail headless on wolf too (environment), so they say nothing.
+
+## V2 component-quality experiment (hind-leg blocks, branch exp/manufacturing-v2)
+- `tools/kitpipe/recon_part.py` + `recon_sheet.py`: per-part reconstruction experiment (weld, drop specks, plane-fit and flatten each open boundary loop, flat cap in neighbour colour). Sheet: `docs/v2_experiment/recon/hind_block01_recon_sheet.png`. Game kit NOT changed.
+- Finding: the open backs on `Hind_Leg_L/R_Block_01` exist before V2 (kit_build keeps caps only when enclosed); the shells are also fused armour lumps with no clean boundary. Planar loop capping seals R (0 open edges) but distorts rims (move up to 0.45) and leaves a dark recess; L keeps 86 open edges and spiky rims. Not good enough: needs per-lump separation plus hull/solid fill, or a manual Blender pass.

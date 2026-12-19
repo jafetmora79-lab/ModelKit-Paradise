@@ -1576,6 +1576,8 @@ func sync_quality() -> void:
 	var m: Dictionary = main.col.model(String(main.col.builds.get(def["id"], "")))
 	if m.is_empty():
 		return
+	if kit.paint_pending() and (done or _all_joined()):
+		return                                  # a kit to be painted gets its rating only once it is painted
 	var s := quality_summary()
 	m["q"] = {"score": s["score"], "rating": s["rating"]}
 	main.col.save()
@@ -2102,8 +2104,11 @@ func _progress() -> void:
 			kit.placed[key] = members.size() > 1
 		if members.size() == kit.parts.size() and not done:
 			_display_btn.visible = true
-			say("Every part is on the model - press Display model when you are ready")
-			if not _celebrated and not _loading:
+			if kit.paint_pending():
+				say("Every part is on the model - press Display model, then paint it. It counts as complete (and is scored) after the paint")
+			else:
+				say("Every part is on the model - press Display model when you are ready")
+			if not _celebrated and not _loading and not kit.paint_pending():
 				_celebrated = true
 				_celebrate.call_deferred(o)
 	while active_step < kit.steps().size() and step_done(active_step):
@@ -2112,6 +2117,21 @@ func _progress() -> void:
 
 
 ## The last part went on: fanfare, a look at the model, and the choice of what to do with it. Once per build.
+## A kit that is painted is not complete (no score, no stream payout, no rating) until the last paint step is done.
+func _celebrate_after_paint() -> void:
+	if _celebrated or _loading or not done or kit == null or kit.paint_pending():
+		return
+	_celebrated = true
+	_celebrate.call_deferred(null)           # the model is already on display: no cluster to fly the camera to
+
+
+func _all_joined() -> bool:
+	for o in _clusters():
+		if (o.get_meta("members") as Dictionary).size() == kit.parts.size():
+			return true
+	return false
+
+
 func _celebrate(o: PhysObj) -> void:
 	leave_mode(false)
 	sounds.fanfare()
@@ -2879,6 +2899,7 @@ func _toggle_ghosts() -> void:
 
 
 func _process(dt: float) -> void:
+	_celebrate_after_paint()
 	_tick_bin(dt)
 	_tick_pads(dt)
 	_update_shadows()
@@ -3268,7 +3289,7 @@ func load_save() -> bool:
 		_open_book()
 	if d.get("done", false):
 		done = true
-		_celebrated = true
+		_celebrated = bool(d.get("celebrated", false)) or not bool((d.get("paint", {}) as Dictionary).get("enabled", false))
 		_display_btn.visible = false
 		kit.finish_assembly()
 	kit.import_state({"paint": d.get("paint", {}), "stickers": d.get("stickers", {})})

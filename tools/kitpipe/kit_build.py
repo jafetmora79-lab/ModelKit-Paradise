@@ -293,10 +293,12 @@ def part_object(p):
         except Exception:
             res = bmesh.ops.holes_fill(b_, edges=ce, sides=64); newf = res.get("faces", [])
         uvl = b_.loops.layers.uv.active
+        _nb = [l[uvl].uv.copy() for e in ce if e.is_valid for f in e.link_faces if f not in newf for l in f.loops if l.vert in e.verts]
+        _nb = _nb or [Vector(GREY)]; cap_uv = (float(np.median([u[0] for u in _nb])), float(np.median([u[1] for u in _nb])))      # cap takes the colour of the surface it closes (solid same-colour plastic, no black void)
         hidden_caps = all(enclosed(Vector(f.calc_center_median())) >= 5 for f in newf)               # a cap is only kept if it lies INSIDE the model (never changes the outside)
         if not hidden_caps: bmesh.ops.delete(b_, geom=newf, context="FACES"); CAP_REJECTED.append(name_of[p]); newf = []
         for f in newf:
-            for l in f.loops: l[uvl].uv = GREY
+            for l in f.loops: l[uvl].uv = cap_uv
         ncap = len(newf)
     bmesh.update_edit_mesh(ob.data); bpy.ops.object.mode_set(mode="OBJECT"); ob["cap_faces"] = ncap
     return ob

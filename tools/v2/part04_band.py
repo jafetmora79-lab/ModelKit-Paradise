@@ -61,9 +61,9 @@ def build(o, isl, px, built):
         L.boolean(bar, _dilate(pl, C.CLEAR, "t_plate"), "DIFFERENCE")
         L.boolean(cav, _dilate(pl, C.CLEAR + WALL, "t_plate_w"), "DIFFERENCE")
     L.boolean(bar, cav, "DIFFERENCE")
-    bar.data.materials.clear(); bar.data.materials.append(o.data.materials[0])
-    nt, nf = L.transfer_uv(bar, src, only_faces_on=outer, max_dist=0.006, flat_uv_co=uv_flat, skip_axis_y=0.6)
-    print("band uv transferred faces", nt, "flat", nf)
+    fill = np.mean([L.face_color(o, f, px) for f in src_faces], axis=0)
+    n_ext = L.bake_texture(bar, src, outer, fill, size=1024, path=os.path.join(os.environ.get("V2_OUT", "."), "band_albedo.png"))
+    print("band baked exterior faces", n_ext)
     bpy.data.objects.remove(src, do_unlink=True)
     return bar, uv_flat
 

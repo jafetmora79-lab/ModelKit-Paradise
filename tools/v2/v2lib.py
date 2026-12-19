@@ -387,3 +387,55 @@ def prism(name, center, a, b, length, chamfer=0.003):
     bm.faces.new(r0[::-1]); bm.faces.new(r1); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
+
+
+def bake_texture(target, src, ref, fill_rgb, size=1024, path=None, tol=3e-5, extrusion=0.012, max_ray=0.03):
+    """Give a manufactured part its own small albedo by baking the original surface (src, with the master material) onto it.
+    Exterior faces (lying on ref) get a box-mapped UV atlas (6 tiles); all other faces map to one flat-colour patch in the corner.
+    Cycles 'selected to active' diffuse-colour bake; misses keep the fill colour."""
+    me = target.data
+    bm = bmesh.new(); bm.from_mesh(me)
+    rb = bmesh.new(); rb.from_mesh(ref.data); bmesh.ops.triangulate(rb, faces=rb.faces[:]); rt = BVHTree.FromBMesh(rb)
+    uvl = bm.loops.layers.uv.verify()
+    def on_ref(f):
+        return all((rt.find_nearest(v.co)[3] or 0.0) < tol for v in f.verts)
+    ext = [f for f in bm.faces if on_ref(f)]
+    xs = [v.co for f in ext for v in f.verts]
+    mn = Vector((min(c.x for c in xs), min(c.y for c in xs), min(c.z for c in xs))); mx = Vector((max(c.x for c in xs), max(c.y for c in xs), max(c.z for c in xs)))
+    ext_set = set(ext)
+    def tile(f):
+        n = f.normal; a = max(range(3), key=lambda i: abs(n[i])); return a*2 + (0 if n[a] >= 0 else 1)
+    def proj(co, a):
+        i, j = [(1, 2), (0, 2), (0, 1)][a]            # x-normal -> (y,z); y-normal -> (x,z); z-normal -> (x,y)
+        return (co[i]-mn[i])/max(mx[i]-mn[i], 1e-9), (co[j]-mn[j])/max(mx[j]-mn[j], 1e-9)
+    for f in bm.faces:
+        if f in ext_set:
+            t = tile(f); a = t//2; col, row = t % 3, t//3
+            for l in f.loops:
+                u, v = proj(l.vert.co, a)
+                l[uvl].uv = ((col + 0.03 + 0.94*u)/3*0.94, (row + 0.03 + 0.94*v)/2*0.94)
+        else:
+            for l in f.loops: l[uvl].uv = (0.97, 0.97)
+    bm.to_mesh(me); bm.free()
+    img = bpy.data.images.new(target.name + "_albedo", size, size)
+    px_ = np.empty((size, size, 4), np.float32); px_[..., :3] = np.array(fill_rgb)[:3]; px_[..., 3] = 1; img.pixels = px_.ravel()
+    mat = bpy.data.materials.new(target.name + "_mat"); mat.use_nodes = True
+    nt = mat.node_tree; tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = img
+    nt.links.new(tex.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    nt.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.6
+    me.materials.clear(); me.materials.append(mat)
+    nt.nodes.active = tex
+    sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 1
+    sc.render.bake.use_selected_to_active = True; sc.render.bake.cage_extrusion = extrusion; sc.render.bake.max_ray_distance = max_ray
+    sc.render.bake.margin = 6; sc.render.bake.use_clear = False
+    sc.render.bake.use_pass_direct = False; sc.render.bake.use_pass_indirect = False; sc.render.bake.use_pass_color = True
+    for ob in bpy.context.scene.objects: ob.select_set(False)
+    src.select_set(True); target.select_set(True); bpy.context.view_layer.objects.active = target
+    bpy.ops.object.bake(type='DIFFUSE')
+    # flat-colour corner patch for interior / cut faces
+    q = np.array(img.pixels[:]).reshape(size, size, 4)
+    k = int(size*0.94) + 2
+    q[k:, k:, :3] = np.array(fill_rgb)[:3]; img.pixels = q.ravel()
+    if path: img.filepath_raw = path; img.file_format = "PNG"; img.save()
+    img.pack()
+    return len(ext)

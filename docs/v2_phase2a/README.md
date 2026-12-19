@@ -19,7 +19,7 @@ plate rim / band relief cut with clearance. Reads complete on its own.
 **04 Band** (revised): the complete olive armour piece of master shell 0 (137 connected faces; the first version used only ~100 and came out too thin and too short).
 Spine and thickness were measured from the piece's silhouette (centre line per row/column), so length, bend and thickness now follow the master: lower end (.451,-.090),
 bend near (.470,.019), upper end (.352,.040), thickness .032 / .035 / .038 / .024. Hollow, open lower end (sleeve over the housing tab), closed upper end.
-Exterior UVs are transferred from the original faces. Where the master band runs under the plate, the band is cut to the plate envelope (0.4 mm clearance) with the wall kept behind the cut.
+Texture: the original olive surface (wear, edge highlights, grey top cap) is baked (Cycles, selected-to-active) onto the band's exterior with a box-mapped 6-tile UV atlas into its own 1024 px albedo `band_albedo.png`; interior and cut faces map to one flat olive patch. Reproduced by `L.bake_texture` in `build_parts.py`. Where the master band runs under the plate, the band is cut to the plate envelope (0.4 mm clearance) with the wall kept behind the cut.
 **Boundary changes (documented):** (1) inboard face pulled in 2.6 mm (y width .0555 instead of .0577) to clear the housing rim plane; (2) band cut to the plate envelope where they overlap in the master.
 The band has no connector at the top; it is held by the sleeve/tab at the bottom and sits under the plate rim.
 
@@ -36,6 +36,6 @@ Assembled mutual interference (plate-housing, plate-band, housing-band): 0 trian
 against the original (sheets `*_orig_vs_new_*.jpg`).
 
 ## Known limits / open questions
-* The band is a clean swept bar: the master's extra facets/bevels are simplified, and the olive art is transferred only on the outer faces (interior and sidewalls are flat olive).
+* The band is a clean swept bar: the master's extra facets/bevels are simplified. Its albedo is baked, so it uses its own texture file (not the shared kit atlas); some dark smears from the original's hidden inner surfaces appear on faces that are never visible.
 * Not yet checked against the not-yet-made parts (hubs 28/31, knee hub 7): contact analysis says they touch only the housing outer face / lower front; keep-out volume for the knee link is respected by the housing.
 * Interior colours are flat plastic colours, plate interior cream, housing interior dark grey.

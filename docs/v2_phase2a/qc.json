@@ -27,8 +27,8 @@
   "flipped_normals": false,
   "self_intersecting_tri_pairs": 0,
   "hard_edges_gt60": 61,
-  "uv_flat_colour_faces": 77,
-  "uv_stretch_faces_gt4x": 0,
+  "uv_flat_colour_faces": 44,
+  "uv_stretch_faces_gt4x": 1,
   "label": "04_Thigh_armor_band"
  },
  "02": {

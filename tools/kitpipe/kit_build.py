@@ -212,7 +212,7 @@ def build_connector(c):
     cyl = lambda t0, t1, rad, lat=0.0: solid("cyl", at((t0 + t1) / 2, lat), ax, rad, t1 - t0)
     pin0, pin1 = ta - 0.4 * r, tb + dp
     if t == "tabs": lats, pr, br, orr, fr = (-1.8 * r, 1.8 * r), 0.6 * r, 0.68 * r, 0.95 * r, 2.7 * r
-    else: lats, pr, br, orr, fr = (0.0,), r, 1.12 * r, 1.5 * r, RH[t] * r if t != "keyed" else 1.6 * r
+    else: lats, pr, br, orr, fr = (0.0,), r, 1.12 * r, 1.5 * r, (1.12 * r if c.get("forced") else RH[t] * r if t != "keyed" else 1.6 * r)   # forced pegs: plain tube, no wide brim (a brim would show on thin open shells)
     male = [cyl(ta - 0.5 * r, ta + 0.1 * r, fr)] + [cyl(pin0, pin1, pr, l) for l in lats]
     outer = [cyl(tb - 0.2 * r, tb + dp + 0.35 * r, orr, l) for l in lats]; bore = [cyl(tb - 0.4 * r, tb + dp + 0.05 * r, br, l) for l in lats]; cut = [cyl(tb - 0.7 * r, tb + 0.3 * r, br, l) for l in lats]
     if t == "keyed":                                                                              # key rib on the pin, matching slot in the socket
@@ -319,6 +319,12 @@ def hole_cut(p, cutter, c, male, female):
     repair_new_faces(ob, snap, p, before); bpy.data.meshes.remove(snap); h = HOLES.setdefault(name_of[p], dict(holes=0, original_polygons_cut_or_removed=0, removed_area=0.0)); h["holes"] += 1; h["original_polygons_cut_or_removed"] += len(gone); h["removed_area"] = round(h["removed_area"] + (area0 - area1), 5)
     return True
 # ------------------------------------------------------------------ refine + validate every connection
+_OPEN = {}
+def open_edge_near(p, pt, rad):
+    """True if the part's own surface has an OPEN boundary edge (torn Meshy shell) within rad of pt: a peg there would stand on a ragged hole."""
+    if p not in _OPEN:
+        bm_ = bmesh.new(); bm_.from_mesh(part_ob[p].data); _OPEN[p] = np.array([((e.verts[0].co + e.verts[1].co) / 2)[:] for e in bm_.edges if len(e.link_faces) < 2]).reshape(-1, 3); bm_.free()
+    a_ = _OPEN[p]; return bool(len(a_) and (np.linalg.norm(a_ - np.asarray(pt), axis=1) < rad).any())
 FORCE_PEGS = bool(cfg.get("force_pegs")) or os.environ.get("KB_FORCE_PEGS") == "1"; PEG_R = (0.009, 0.016)  # source units; game scale is x10 for the lion, so 0.09 to 0.16 in game units (wolf median 0.14)
 report = []; extra = {}; cutters = {}
 lat = 0 if (an["bbox"][1][0] - an["bbox"][0][0]) < (an["bbox"][1][1] - an["bbox"][0][1]) else 1; mid = (an["bbox"][1][lat] + an["bbox"][0][lat]) / 2
@@ -363,15 +369,21 @@ for c in sorted(conns, key=lambda c: (order.get(mod_of[c["child"]], 9), c["child
             rr_ = float(min(max(r * 1.6, PEG_R[0]), PEG_R[1])) * rm_
             for dm_ in (2.4, 1.8, 1.3, 1.05):
                 tip_ = pos + ax * (dm_ * rr_); ring_ = [tip_ + (side_ * np.cos(a_) + up_ * np.sin(a_)) * 1.6 * rr_ for a_ in np.linspace(0, 2 * np.pi, 8, endpoint=False)]
+                base_ = [pos - ax * 0.5 * rr_ + (side_ * np.cos(a_) + up_ * np.sin(a_)) * f_ * rr_ for f_ in (0.0, 0.8) for a_ in np.linspace(0, 2 * np.pi, 8, endpoint=False)]
+                if np.mean([enclosed(x_, PB[c["child"]]) >= 3 for x_ in base_]) < 0.75 or open_edge_near(c["child"], pos, 1.8 * rr_): continue        # the peg must grow out of SOLID material of its own part (not float next to a thin plate / stand on an open shell)
                 if enclosed(tip_, PB[c["parent"]]) >= 4 and np.mean([enclosed(x_, PB[c["parent"]]) >= 3 for x_ in ring_]) >= 0.75: sol_ = (rr_, dm_); break
             if sol_: break
         if sol_:
-            r = sol_[0]; c["type"] = "keyed"; c["radius"] = r
+            r = sol_[0]; c["type"] = "keyed"; c["radius"] = r; c["forced"] = True
+            cup_ = [pos + ax * (f_ * sol_[1] * r) + (side_ * np.cos(a_) + up_ * np.sin(a_)) * 1.7 * r for f_ in (0.0, 0.5, 1.0, 1.2) for a_ in np.linspace(0, 2 * np.pi, 8, endpoint=False)]
+            c["cup_ok"] = bool(np.mean([enclosed(x_, PB[c["parent"]]) >= 3 for x_ in cup_]) >= 0.9)                  # the socket cup must be fully inside the parent, else it would show as a stub on thin / open shells
             c["fit"] = dict(ta=-0.25 * r, tb=0.0, depth=sol_[1] * r, gap=0.0, child_hosted=1.0, parent_hosted=1.0, covered=1.0); c["length"] = float((sol_[1] + 1.8) * r); fitd = c["fit"]
             v.update(type="keyed", forced=True, geometry=True, valid=False, anchored=True, fail_reasons={}); forced = True
     if v["geometry"]:
         male, female, cutter = build_connector(c)
-        if not hole_cut(c["parent"], cutter, c, male, female):
+        if forced and not c.get("cup_ok"):                                                              # peg only: no socket cup, no hole (parent shell is too thin / open to hide one)
+            bpy.data.objects.remove(female); female = None; v["hole_open"] = False; v["socket"] = False
+        elif not hole_cut(c["parent"], cutter, c, male, female):
             if forced or (FORCE_PEGS and c["type"] != "axle"):                                          # hole could not be cut safely: keep peg + socket cup (hidden inside the parent), no hole in the visible shell
                 v["hole_open"] = False; v["forced"] = True; v["valid"] = False
             else:
@@ -380,8 +392,10 @@ for c in sorted(conns, key=lambda c: (order.get(mod_of[c["child"]], 9), c["child
         else: v["hole_open"] = True
         bpy.data.objects.remove(cutter)
     if v["geometry"]:
-        male.name = f"male|{name_of[c['child']]}|{name_of[c['parent']]}"; female.name = f"female|{name_of[c['child']]}|{name_of[c['parent']]}"
-        extra.setdefault(c["child"], []).append(male); extra.setdefault(c["parent"], []).append(female)
+        male.name = f"male|{name_of[c['child']]}|{name_of[c['parent']]}"
+        if female is not None: female.name = f"female|{name_of[c['child']]}|{name_of[c['parent']]}"
+        extra.setdefault(c["child"], []).append(male)
+        if female is not None: extra.setdefault(c["parent"], []).append(female)
         f_ = c["fit"]; c["pin_tip"] = [float(x) for x in pos + ax * (f_["tb"] + f_["depth"])]; c["pin_base"] = [float(x) for x in pos + ax * f_["ta"]]; c["hole"] = [float(x) for x in pos + ax * f_["tb"]]
 lap("validate+connectors")
 def export(path, objs, **kw):

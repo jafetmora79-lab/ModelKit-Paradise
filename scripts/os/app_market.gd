@@ -145,7 +145,7 @@ func _fill_grid() -> void:
 	if ids.is_empty():
 		OsUi.label(_grid_box, "No kits match.", "Muted")
 		return
-	var g := OsUi.grid(_grid_box, clampi(int((os.size.x - 90.0) / 232.0), 2, 5))
+	var g := OsUi.grid(_grid_box, clampi(int((os.size.x - 90.0) / 292.0), 2, 4))
 	for id in ids:
 		var def := KitDefs.get_def(id)
 		var c := OsUi.card(g, OsUi.SURFACE, 8)

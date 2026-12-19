@@ -83,7 +83,7 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 	var bl := Label.new()
 	bl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bl.text = letter
-	bl.add_theme_font_size_override("font_size", 60)
+	bl.add_theme_font_size_override("font_size", 60 if not compact else 42)
 	bl.add_theme_font_override("font", UiStyle.F_HEAD)
 	bl.add_theme_color_override("font_color", col)
 	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

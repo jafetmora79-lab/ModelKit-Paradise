@@ -26,6 +26,7 @@ var _toast: PanelContainer
 var _toast_left := 0.0
 var _clock: Label
 var _wall: Control
+var _pad: MarginContainer
 var _wall_tex: Texture2D
 const WALL_PATH := "user://wallpaper.png"
 
@@ -70,6 +71,7 @@ func setup(station: StationComputer) -> void:
 	_dock.alignment = BoxContainer.ALIGNMENT_CENTER
 	var pad := MarginContainer.new()
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pad = pad
 	for side in ["left", "right", "top", "bottom"]:
 		pad.add_theme_constant_override("margin_" + side, 10)
 	row.add_child(pad)
@@ -183,6 +185,10 @@ func refresh() -> void:
 	var old := _find_scroll(_body)
 	if old != null:
 		at = old.scroll_vertical
+	var tight := 4 if size.y < 340.0 else 10          # small windows: less padding, so the body is never taller than the screen
+	for side in ["top", "bottom"]:
+		_pad.add_theme_constant_override("margin_" + side, tight)
+	_body.add_theme_constant_override("separation", 4 if size.y < 340.0 else 8)
 	_fill_status()
 	_fill_dock()
 	OsUi.clear(_body)
@@ -235,7 +241,7 @@ func _fill_dock() -> void:
 		b.name = "Dock_" + (id if id != "" else "home")
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = spec[0]
-		var d := 34.0 if size.y < 380.0 else 46.0
+		var d := 30.0 if size.y < 340.0 else (36.0 if size.y < 420.0 else 46.0)
 		b.custom_minimum_size = Vector2(d, d)
 		b.theme_type_variation = "Ghost"
 		var icon := UiStyle.tile(TILES[id], int(d - 4.0))
@@ -255,7 +261,7 @@ func _fill_dock() -> void:
 
 func _desktop() -> void:
 	var strip := PanelContainer.new()
-	strip.add_theme_stylebox_override("panel", UiStyle.tex_box("panel_frame_amber", [26, 26, 26, 26], [26, 6, 26, 6]))
+	strip.add_theme_stylebox_override("panel", UiStyle.tex_box("panel_frame_amber", [26, 26, 26, 26], [30, 15, 30, 15]))
 	_body.add_child(strip)
 	var gr := OsUi.hbox(strip, 12)
 	var gk := OsUi.label(gr, "NEXT OBJECTIVE", "Money")
@@ -269,27 +275,27 @@ func _desktop() -> void:
 	_body.add_child(center)
 	var g := OsUi.grid(center, 3, 14)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var short := size.y < 340.0
+	var short := size.y < 420.0
 	for id in APPS:
 		var spec: Array = APPS[id]
 		var b := Button.new()
 		b.name = "App_" + id
 		b.theme_type_variation = "AppCard"
-		b.custom_minimum_size = Vector2(200, 92 if short else 128)
+		b.custom_minimum_size = Vector2(200, 82 if short else 128)
 		var v := VBoxContainer.new()
 		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		v.offset_left = 10
 		v.offset_right = -10
-		v.offset_top = 8
-		v.offset_bottom = -16
+		v.offset_top = 6
+		v.offset_bottom = -20 if short else -16
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		v.add_child(UiStyle.tile(TILES[id], 48 if short else 64))
+		v.add_child(UiStyle.tile(TILES[id], 38 if short else 64))
 		var n := OsUi.label(v, String(spec[0]).to_upper())
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.add_theme_font_override("font", UiStyle.F_HEAD)
-		n.add_theme_font_size_override("font_size", 20)
+		n.add_theme_font_size_override("font_size", 16 if short else 20)
 		if not short:
 			OsUi.label(v, spec[1], "Muted").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect(open.bind(id))

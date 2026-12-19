@@ -506,7 +506,7 @@ func _refresh() -> void:
 	for c in _bar.get_children():
 		c.queue_free()
 	# narrow windows: text only and smaller, or the last buttons fall off the edge
-	var narrow := _root.get_viewport_rect().size.x < 1000.0
+	var narrow := _root.get_viewport_rect().size.x < 1260.0
 	var items := [] if current == "room" else [["Room (Esc)", "back", show_room]]
 	for id in STATIONS:
 		items.append([STATIONS[id][0], id, go.bind(id) if id != current else Callable()])

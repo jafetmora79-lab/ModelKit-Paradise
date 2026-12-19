@@ -57,18 +57,40 @@ func add_box(center: Vector3, size: Vector3, basis_ := Basis.IDENTITY) -> Collis
 	return cs
 
 
-## Convex hull of the visible mesh. Collision margin is cut from the engine default (0.04, a visible gap in these units),
-## and tiny pieces keep their true hull (no inflated minimum box) so they rest on their real surface.
+## Keep the original mass and centre calculations. Use the same collision surface
+## for loose and focused parts so floor checks and contacts stay cheap after cuts.
 const MARGIN := 0.004
+
+
+static func _contact_hull(hull: ConvexPolygonShape3D) -> ConvexPolygonShape3D:
+	# Extreme points in 26 directions preserve all six axis bounds.
+	var points := hull.points
+	if points.size() <= 26:
+		return hull
+	var support := PackedVector3Array()
+	for i in 27:
+		if i == 13:
+			continue
+		var axis := Vector3(i % 3 - 1, (i / 3) % 3 - 1, i / 9 - 1)
+		var best := points[0]
+		for p in points:
+			if p.dot(axis) > best.dot(axis):
+				best = p
+		if not support.has(best):
+			support.append(best)
+	if support.size() < 4:
+		return hull
+	var proxy := ConvexPolygonShape3D.new()
+	proxy.points = support
+	proxy.margin = hull.margin
+	return proxy
 
 
 func add_hull(mesh: Mesh, xf: Transform3D) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
-	var bb := mesh.get_aabb()
-	var small := minf(bb.size.x, minf(bb.size.y, bb.size.z)) < 0.16
 	var shape := mesh.create_convex_shape(true, false)
 	shape.margin = MARGIN
-	cs.shape = shape
+	cs.shape = _contact_hull(shape)
 	cs.transform = xf
 	add_child(cs)
 	_add_com(xf * _hull_centre(shape), maxf(_hull_volume(shape), 1e-6))

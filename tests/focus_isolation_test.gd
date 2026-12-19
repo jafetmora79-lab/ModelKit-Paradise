@@ -34,6 +34,9 @@ func run() -> void:
 	for piece in [a, b]:
 		for shape in wb._shapes_of(piece):
 			hulls[shape] = shape.shape
+			if shape.shape is ConvexPolygonShape3D and shape.shape.points.size() > 26:
+				printerr("Dense loose shape would slow the periodic floor check")
+				failures += 1
 	wb.focus_build.enter_pair(a, b)
 	for shape in hulls:
 		if shape.shape is ConvexPolygonShape3D and shape.shape.points.size() > 26:

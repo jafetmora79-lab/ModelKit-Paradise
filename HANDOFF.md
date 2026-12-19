@@ -50,7 +50,7 @@ Engine: Godot 4.5, GDScript. Ships as a **web build** (Compatibility renderer). 
 ## State (last updated at handoff)
 | Area | Status |
 |---|---|
-| Bench performance | RX 550 measurements and focused collision fix in the final section |
+| Bench performance | RX 550 measurements and loose and focused collision fixes in the last two sections |
 | Build loop | Physical Workbench V2 (see last section); older notes below describe the retired station flow |
 | Kits | Wolf (27 parts, free starter, stickers) and Rhino (29 parts, $250 + 20 followers, no stickers). Both are original-geometry cuts with the original Meshy texture |
 | Paint | Airbrush reveals the original texture per part group (shader). Wolf + rhino |
@@ -1128,3 +1128,11 @@ BAG carry      p50   6.4 p95   7.6 max   30.3 ms | process 25.96 physics 1.03 gp
 BAG tear       p50   6.3 p95   7.3 max   23.0 ms | process 20.59 physics 0.76 gpu 5.59 ms | cpu 1.65 draws 997 sh 0 callback 1.131
 BAG pair       p50   6.7 p95   9.8 max   31.9 ms | process 26.88 physics 3.27 gpu 5.86 ms | cpu 1.90 draws 1276 sh 553 callback 0.017
 ~~~
+
+## Wolf runner C and HobbyLive follow-up (2026-12-18)
+
+- Supersedes the loose-hull restoration note above. PhysObj now computes the same 26-direction contact hull once per cut member. Focus and release share it. Full geometry still supplies mass bounds and centre. Visible meshes and real shadows unchanged. Contacts near curved edges can be less exact.
+- Repro in a renamed copy, Godot 4.5 fixed 60 simulation steps, Wolf prepainted. Take A, B and C in order, cut every gate 40 steps apart, wait 120 steps per runner. Toggle Go Live at C vs stay offline. Headless wall time per step (median / worst ms over the 120 after C): live 16.65 / 131.14 to 0.93 / 18.75, offline 17.16 / 156.51 to 0.89 / 22.21. Windowed Forward+ Medium RX 550 after fix, 14 live C cuts, worst 33.12 ms, then median 10.24 ms.
+- The periodic support check using body_test_motion took 11-21 ms per sleeping C part on the floor. Overlapping Wolf head/chest stress test, one query 782 to 8 ms offline and 777 to 5 ms live. Go Live alone did not explain the stall. No streaming or payout changes.
+- Verify normal play on larger piles and other kits if symptoms recur. No browser export. Wolf and Rhino smoke, focus isolation, mat and stream bench tests PASS.
+- Stations printed PASS, then crashed at shutdown with 0xC0000005 as previously observed.

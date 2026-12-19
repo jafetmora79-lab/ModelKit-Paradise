@@ -7,24 +7,23 @@ from mathutils import Vector
 import v2lib as L
 import connectors as C
 
-# measured from the master (XZ plane, master units)
-_C = (0.462, -0.020); _d_in = Vector((_C[0]-0.457, _C[1]+0.055)).normalized(); _d_out = Vector((0.392-_C[0], 0.033-_C[1])).normalized()
-CORNER_R = 0.013      # the sharp bend is split in two smaller turns (chunky chamfered corner like the master)
-TOP_TRIM = 0.6    # fraction of the upper segment kept: the master band runs into the plate; in the kit it stops just short of the plate rim
-_TOP = (_C[0] + (0.392-_C[0])*TOP_TRIM, _C[1] + (0.033-_C[1])*TOP_TRIM)
-SPINE = [(0.452, -0.090), (0.457, -0.055), (_C[0]-_d_in.x*CORNER_R, _C[1]-_d_in.y*CORNER_R), (_C[0]+_d_out.x*CORNER_R, _C[1]+_d_out.y*CORNER_R), _TOP]
-THICK = [0.025, 0.027, 0.034, 0.034, 0.029]
-Y_CENTER, Y_WIDTH = 0.1458, 0.0577
+# measured from the master (XZ plane, master units): silhouette of the connected olive armour piece of shell 0 (137 faces), centre line per row/column
+_P0, _P1, _C, _TOP = (0.451, -0.090), (0.461, -0.030), (0.470, 0.019), (0.352, 0.040)
+_d_in = (Vector(_C) - Vector(_P1)).normalized(); _d_out = (Vector(_TOP) - Vector(_C)).normalized()
+CORNER_R = 0.014      # the bend is split in two smaller turns (chunky chamfered corner like the master)
+SPINE = [_P0, _P1, (_C[0]-_d_in.x*CORNER_R, _C[1]-_d_in.y*CORNER_R), (_C[0]+_d_out.x*CORNER_R, _C[1]+_d_out.y*CORNER_R), _TOP]
+THICK = [0.032, 0.035, 0.038, 0.036, 0.024]
+Y_CENTER, Y_WIDTH = 0.1472, 0.0555   # master .1169-.1746; inboard face pulled 2.6 mm in to clear the housing rim plane (y .117)
 CHAMFER = 0.0055
 WALL = 0.0085
 
 def band_source_faces(o, isl, px):
     me = o.data
-    leg = [fi for fi in isl[0] if (lambda c: c.x > 0.24 and c.y > 0.07 and c.z < 0.12)(me.polygons[fi].center)]
+    leg = [fi for fi in isl[0] if (lambda c: c.x > 0.352 and c.y > 0.07 and c.z < 0.14)(me.polygons[fi].center)]
     ol = set()
     for fi in leg:
         r, g, b = L.face_color(o, fi, px) ** (1/2.2)
-        if max(r, g, b) >= 0.25 and g > b*1.5 and r > b*1.3 and g >= r*0.85 and me.polygons[fi].area > 2e-5: ol.add(fi)
+        if g > b*1.25 and r > b*1.15 and g >= r*0.8 and max(r, g, b) > 0.2: ol.add(fi)
     # largest connected set
     key = lambda v: tuple(np.round(np.array(me.vertices[v].co)*1e4).astype(int))
     vf = {}
@@ -42,20 +41,29 @@ def band_source_faces(o, isl, px):
         if len(c) > len(best): best = c
     return best
 
+def _dilate(ob, d, name):
+    t = ob.copy(); t.data = ob.data.copy(); bpy.context.scene.collection.objects.link(t); t.name = name
+    bpy.context.view_layer.objects.active = t
+    md = t.modifiers.new("d", "DISPLACE"); md.direction = 'NORMAL'; md.strength = d; md.mid_level = 0.0
+    bpy.ops.object.modifier_apply(modifier="d"); t.hide_render = True; t.hide_viewport = True; return t
+
 def build(o, isl, px, built):
     src_faces = band_source_faces(o, isl, px)
     src = L.extract(o, src_faces, "band_src")
     uv_flat, col = L.flat_uv(o, src_faces, px)
-    bar, outer = L.sweep_shell("04_Thigh_armor_band", SPINE, THICK, Y_CENTER, Y_WIDTH, CHAMFER, WALL)
+    outer = L.sweep_bar("04_outer_ref", SPINE, THICK, Y_CENTER, Y_WIDTH, CHAMFER)
+    outer.hide_render = True; outer.hide_viewport = True; built["04_outer"] = outer
+    cut = _dilate(outer, C.CLEAR, "04_cut_tool")            # envelope used by the housing (untrimmed band)
+    cav = L.sweep_bar("cav", SPINE, [t-2*WALL for t in THICK], Y_CENTER, Y_WIDTH-2*WALL, max(CHAMFER-0.4*WALL, 0.002), extra_start=0.03, end_trim=WALL)
+    bar = L.sweep_bar("04_Thigh_armor_band", SPINE, THICK, Y_CENTER, Y_WIDTH, CHAMFER)
+    pl = bpy.data.objects.get("01_outer_ref")
+    if pl is not None:          # the master band runs under the plate: conform to the plate envelope (clearance) and keep a wall behind the cut
+        L.boolean(bar, _dilate(pl, C.CLEAR, "t_plate"), "DIFFERENCE")
+        L.boolean(cav, _dilate(pl, C.CLEAR + WALL, "t_plate_w"), "DIFFERENCE")
+    L.boolean(bar, cav, "DIFFERENCE")
     bar.data.materials.clear(); bar.data.materials.append(o.data.materials[0])
     nt, nf = L.transfer_uv(bar, src, only_faces_on=outer, max_dist=0.006, flat_uv_co=uv_flat, skip_axis_y=0.6)
     print("band uv transferred faces", nt, "flat", nf)
-    built["04_outer"] = outer; outer.hide_render = True
-    outer.name = "04_outer_ref"; outer.hide_viewport = True
-    tool = outer.copy(); tool.data = outer.data.copy(); bpy.context.scene.collection.objects.link(tool); tool.name = "04_cut_tool"
-    bpy.context.view_layer.objects.active = tool
-    md = tool.modifiers.new("d", "DISPLACE"); md.direction = 'NORMAL'; md.strength = C.CLEAR; md.mid_level = 0.0
-    bpy.ops.object.modifier_apply(modifier="d"); tool.hide_render = True; tool.hide_viewport = True
     bpy.data.objects.remove(src, do_unlink=True)
     return bar, uv_flat
 

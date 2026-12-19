@@ -16,10 +16,12 @@ flat seat pad and two round pegs (r .0075, length .016, axis -Z) with bosses ins
 **02 Hip housing** (master shells 39 + 63, rebuilt as ONE part): octagon body hollow with open back (rim plane y=.117), axle boss with through bore on the hip axis (reserved
 for the hip axle: shaft r .016, bore r .0164), three ribs, solid top block with flat seat + two peg sockets for the plate, blade tab that the band slips over,
 plate rim / band relief cut with clearance. Reads complete on its own.
-**04 Band**: the clean olive bar of master shell 0 only (~100 of the 450 faces); the other ~350 faces in that area are chassis, shards and cream wing plate and were NOT used.
-Rebuilt as a swept chamfered bar along the measured spine; hollow, open lower end (sleeve over the housing tab), closed upper end.
-**Boundary change (documented):** the master band runs into the plate; in the kit its upper end is shortened to 60 % of the upper segment so it stops just short of the plate rim
-(`TOP_TRIM` in `part04_band.py`). It has no connector at the top: it only rests near the plate and is held by the sleeve/tab at the bottom.
+**04 Band** (revised): the complete olive armour piece of master shell 0 (137 connected faces; the first version used only ~100 and came out too thin and too short).
+Spine and thickness were measured from the piece's silhouette (centre line per row/column), so length, bend and thickness now follow the master: lower end (.451,-.090),
+bend near (.470,.019), upper end (.352,.040), thickness .032 / .035 / .038 / .024. Hollow, open lower end (sleeve over the housing tab), closed upper end.
+Exterior UVs are transferred from the original faces. Where the master band runs under the plate, the band is cut to the plate envelope (0.4 mm clearance) with the wall kept behind the cut.
+**Boundary changes (documented):** (1) inboard face pulled in 2.6 mm (y width .0555 instead of .0577) to clear the housing rim plane; (2) band cut to the plate envelope where they overlap in the master.
+The band has no connector at the top; it is held by the sleeve/tab at the bottom and sits under the plate rim.
 
 ## Connectors (mating pairs designed together; clearance 0.0004)
 | Pair | Insertion axis | Male | Female | Seated position |
@@ -34,7 +36,6 @@ Assembled mutual interference (plate-housing, plate-band, housing-band): 0 trian
 against the original (sheets `*_orig_vs_new_*.jpg`).
 
 ## Known limits / open questions
-* The band is a clean simplified bar: the original olive art wear is only partly transferred (flat olive on interior and sidewalls). Needs the owner's eye.
-* The band's upper end is 40 % shorter than the master (see above); bringing it back needs a seat on the plate rim.
+* The band is a clean swept bar: the master's extra facets/bevels are simplified, and the olive art is transferred only on the outer faces (interior and sidewalls are flat olive).
 * Not yet checked against the not-yet-made parts (hubs 28/31, knee hub 7): contact analysis says they touch only the housing outer face / lower front; keep-out volume for the knee link is respected by the housing.
 * Interior colours are flat plastic colours, plate interior cream, housing interior dark grey.

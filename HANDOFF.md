@@ -1209,3 +1209,6 @@ Isolated copy of the project (copy repo to a scratch folder), in it: `scripts/ki
 
 ## V2 manufacturing experiment (branch exp/manufacturing-v2)
 Rhino left front leg, parts 01-08 built by scripts in tools/v2 (build_parts.py), docs/v2_phase2a. All QC clean, zero interference. Remaining: connectors for 05-08, foot parts, other legs/body, game integration. Not on main.
+
+## V2 experiment: plastic insides and flat caps (lion only)
+`scripts/solid_inside.gd` + `Kit.SOLID_INSIDE = ["lion"]`: back faces draw as flat plastic, open cuts get a flat cap at load (vertex alpha 0 = plastic). Other kits unchanged. Before/after: `docs/v2_phase2a/lion_solid_inside_before_after.jpg` (left old, right new). Smoke wolf, rhino, lion PASS. Caps are centroid fans: fine on small round cuts, jagged on large wavy ones. Not play-tested in the full game. To enable for more kits add their ids to the list.

@@ -239,7 +239,8 @@ static func _merged_mesh(base: Mesh, extra: Array) -> ArrayMesh:
 
 
 var _albedo_tex: Texture2D
-var _albedo_mat: StandardMaterial3D
+var _albedo_mat: Material
+const SOLID_INSIDE := ["lion"]   # kits whose cut parts get plastic insides and flat caps (see solid_inside.gd)
 
 
 ## Kits made from a textured Meshy model: show the ORIGINAL texture (lossless import, mipmaps, anisotropic filtering).
@@ -249,11 +250,17 @@ func _apply_albedo(mi: MeshInstance3D) -> void:
 		return
 	if _albedo_tex == null:
 		_albedo_tex = load(path)
-		_albedo_mat = StandardMaterial3D.new()
-		_albedo_mat.albedo_texture = _albedo_tex
-		_albedo_mat.roughness = 0.85
-		_albedo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED   # safety net: a part can never look open/see-through
-		_albedo_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if SOLID_INSIDE.has(String(def.get("id", ""))):
+			_albedo_mat = SolidInside.make_material(_albedo_tex)
+		else:
+			var sm := StandardMaterial3D.new()
+			sm.albedo_texture = _albedo_tex
+			sm.roughness = 0.85
+			sm.cull_mode = BaseMaterial3D.CULL_DISABLED   # safety net: a part can never look open/see-through
+			sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			_albedo_mat = sm
+	if SOLID_INSIDE.has(String(def.get("id", ""))):
+		mi.mesh = SolidInside.cap_mesh(mi.mesh)
 	for i in mi.mesh.get_surface_count():
 		mi.set_surface_override_material(i, _albedo_mat)
 

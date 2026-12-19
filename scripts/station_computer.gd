@@ -16,9 +16,9 @@ var _dark: StandardMaterial3D
 var _overlay: TextureRect
 var _wait := -1.0
 var _was_fov := 75.0
-var _lo := Vector3(-301.4, 31.4, -175.2)        # screen bounds, room cm
-var _hi := Vector3(-296.7, 63.2, -94.6)
-var _monitor := AABB(Vector3(-339, 12, -178), Vector3(45, 53, 85))
+var _lo := Vector3(-336.4, 31.4, -175.2)        # screen bounds, room cm
+var _hi := Vector3(-331.7, 63.2, -94.6)
+var _monitor := AABB(Vector3(-374, 12, -178), Vector3(45, 53, 85))
 
 
 ## Make the screen once: the desktop appears on the monitor in the room.

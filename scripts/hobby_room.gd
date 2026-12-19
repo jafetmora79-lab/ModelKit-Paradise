@@ -12,9 +12,9 @@ const MANIFEST := "res://assets/room/manifest.json"
 const SETTINGS_PATH := "user://room.json"
 const FLOOR := -76.0
 const CEIL := 174.0
-const X0 := -340.0
-const X1 := 340.0
-const Z0 := -330.0
+const X0 := -375.0                 # the room grew by about a quarter (was 680 x 425 cm) so every station has air around it
+const X1 := 375.0
+const Z0 := -385.0
 const Z1 := 95.0
 ## The furniture adapts to the gameplay, never the other way round: the desk top is the play area of Workbench (its own
 ## bench-local rectangle, HALF_X x HALF_Z around the origin) plus a 1 cm rim. Replacing the desk model changes none of the physics,
@@ -183,7 +183,7 @@ func _floor_material() -> StandardMaterial3D:
 			var k := tone + (rng.randf() - 0.5) * 0.07
 			if x % (w / 2) < 2 or y % (w / 2) < 2:
 				k *= 0.80                                                       # joint
-			img.set_pixel(x, y, Color(0.44 * k, 0.45 * k, 0.47 * k))
+			img.set_pixel(x, y, Color(0.50 * k, 0.47 * k, 0.43 * k))
 	img.generate_mipmaps()
 	var m := Workshop.std(Color.WHITE, 0.72)
 	m.albedo_texture = ImageTexture.create_from_image(img)
@@ -452,8 +452,8 @@ func movables(slot_key: String) -> Array:
 # ------------------------------------------------------------------ architecture
 
 func _architecture() -> void:
-	var wall := _mat(Color(0.80, 0.81, 0.82), 0.95)
-	var back := _mat(Color(0.20, 0.21, 0.23), 0.9)             # graphite accent wall behind the displays
+	var wall := _mat(Color(0.84, 0.82, 0.78), 0.95)                   # warm neutral
+	var back := _mat(Color(0.34, 0.33, 0.33), 0.9)             # graphite accent wall behind the displays
 	var floor_m := _floor_material()
 	var ceil_m := _mat(Color(0.93, 0.93, 0.92), 0.95)
 	var w := X1 - X0
@@ -483,12 +483,20 @@ func _architecture() -> void:
 	_bx(self, Vector3(1.0, h, d), Vector3(X0 - 0.5, cy, cz), wall)
 	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, cy, cz), wall)
 	# slim skirting and an accent LED strip along the back wall and the left wall (the strip takes the accent colour)
-	var skirt := _mat(Color(0.14, 0.15, 0.16), 0.7)
+	var skirt := _mat(Color(0.93, 0.92, 0.89), 0.6)                   # warm white baseboards
 	_bx(self, Vector3(w, 6.0, 1.0), Vector3(cx, FLOOR + 3.0, Z1 - 0.5), skirt)
 	_bx(self, Vector3(1.0, 6.0, d), Vector3(X0 + 0.5, FLOOR + 3.0, cz), skirt)
 	_bx(self, Vector3(1.0, 6.0, d), Vector3(X1 - 0.5, FLOOR + 3.0, cz), skirt)
-	_noshadow(_bx(self, Vector3(w, 1.2, 0.8), Vector3(cx, FLOOR + 7.0, Z1 - 0.5), _accent_mat))
-	_noshadow(_bx(self, Vector3(w, 1.2, 0.8), Vector3(cx, CEIL - 6.0, Z1 - 0.5), _accent_mat))
+	_noshadow(_bx(self, Vector3(w, 0.6, 0.6), Vector3(cx, CEIL - 6.0, Z1 - 0.5), _accent_mat))      # one thin accent line, high on the back wall
+	_bx(self, Vector3(w, 9.0, 1.0), Vector3(cx, FLOOR + 4.5, Z0 + 0.5), skirt)
+	var plate := _mat(Color(0.95, 0.95, 0.93), 0.5)
+	for o in [[-190.0, Z1 - 0.7, 0.0], [190.0, Z1 - 0.7, 0.0], [X0 + 0.7, -60.0, 90.0], [X0 + 0.7, -190.0, 90.0], [X1 - 0.7, -20.0, 90.0]]:
+		var pl := _bx(self, Vector3(7.0, 11.0, 1.0), Vector3(o[0], FLOOR + 30.0, o[1]), plate)
+		pl.rotation_degrees.y = o[2]
+		_bx(pl, Vector3(1.2, 2.2, 0.3), Vector3(-1.4, 1.8, -0.55), _mat(Color(0.25, 0.25, 0.26), 0.8))
+		_bx(pl, Vector3(1.2, 2.2, 0.3), Vector3(1.4, 1.8, -0.55), _mat(Color(0.25, 0.25, 0.26), 0.8))
+		_bx(pl, Vector3(1.2, 2.2, 0.3), Vector3(-1.4, -1.8, -0.55), _mat(Color(0.25, 0.25, 0.26), 0.8))
+		_bx(pl, Vector3(1.2, 2.2, 0.3), Vector3(1.4, -1.8, -0.55), _mat(Color(0.25, 0.25, 0.26), 0.8))
 	_room_shading(w, d, cx, cz)
 
 
@@ -518,8 +526,6 @@ func _stations() -> void:
 	_grounding()
 	# Unopened model kit storage (right wall)
 	_slot("kit_shelf", Vector3(X1 - 40.0, FLOOR, -70), -90.0, _ph_kit_shelf)
-	# the mobile tool cabinet, beside the main bench
-	_slot("tool_cabinet", Vector3(192, FLOOR, -42), 180.0, _ph_cabinet_cart)
 	# Photography station (front right)
 	_slot("photo_table", Vector3(225, FLOOR, -214), 180.0, _ph_desk.bind(false))
 	var tent := _slot("light_tent", Vector3(225, 0.0, -214), 180.0, _ph_tent)
@@ -531,8 +537,10 @@ func _stations() -> void:
 		var box_at := Vector3(side[0], FLOOR, -288)
 		_softbox_setup(_slot("softbox_light", box_at, side[1], _ph_softbox))
 	_slot("tripod_camera", Vector3(225, FLOOR, -291), 0.0, _ph_tripod)
+	_slot("interior_door", Vector3(X1, FLOOR, -300.0), -90.0, _ph_door)          # decorative, right wall near the front
 	# Computer and community station (left wall, front half)
 	_slot("computer_desk", Vector3(X0 + 40.0, FLOOR, -150), 90.0, _ph_desk.bind(false))
+	_slot("office_chair", Vector3(X0 + 112.0, FLOOR + 0.55, -150), -90.0, _ph_chair)         # the computer has its own chair, with room to pull it out
 	_slot("monitor", Vector3(X0 + 23.0, 12.0, -135), 90.0, _ph_monitor)
 	_slot("pc_tower", Vector3(X0 + 45.0, 0.0, -204.0), 90.0, _ph_tower)
 	_slot("keyboard_mouse", Vector3(X0 + 62.0, 0.0, -135), 90.0, _ph_keyboard)
@@ -562,11 +570,11 @@ func _lights() -> void:
 	_daylight.shadow_enabled = false
 	add_child(_daylight)
 	# subtle accent glow at the display cabinets, the computer station and the kit shelf (short range: never reaches the bench)
-	for p in [Vector3(235, 60, 40), Vector3(X0 + 50.0, 40, -150), Vector3(X1 - 60.0, 60, -70), Vector3(-250, 60, 40)]:
+	for p in [Vector3(235, 60, 40), Vector3(X1 - 60.0, 60, -70)]:           # two instead of four: each omni light costs a measurable ~1 ms at 1080p
 		var o := OmniLight3D.new()
 		o.position = p
 		o.omni_range = 120.0 / Workbench.KIT_SCALE
-		o.light_energy = 0.28
+		o.light_energy = 0.22
 		o.shadow_enabled = false
 		add_child(o)
 		_accent_lights.append(o)
@@ -792,6 +800,10 @@ func _ph_keyboard(r: Node3D, s: Vector3) -> void:
 
 func _ph_mouse(r: Node3D, s: Vector3) -> void:
 	_bx(r, s, Vector3(0, s.y / 2.0, 0), _mat(Color(0.08, 0.08, 0.09), 0.5))
+
+
+func _ph_door(r: Node3D, s: Vector3) -> void:
+	_bx(r, Vector3(s.x, s.z, 6.0), Vector3(0, s.z / 2.0, 0), _mat(Color(0.88, 0.86, 0.82), 0.55))
 
 
 func _ph_cabinet_cart(r: Node3D, s: Vector3) -> void:

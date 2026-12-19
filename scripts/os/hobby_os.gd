@@ -248,10 +248,10 @@ func _fill_dock() -> void:
 		var d := 30.0 if size.y < 340.0 else (36.0 if size.y < 420.0 else 46.0)
 		b.custom_minimum_size = Vector2(d, d)
 		b.theme_type_variation = "Ghost"
-		var icon := UiStyle.tile(TILES[id], int(d - 4.0))
-		icon.position = Vector2(2, 2)
-		icon.size = Vector2(d - 4.0, d - 4.0)
-		icon.modulate = Color.WHITE if id == current else Color(0.82, 0.86, 0.92)
+		var icon := OsIcon.make(String(spec[2]), d - 12.0, Color(0, 0, 0, 0), OsUi.ACCENT if id == current else Color(0.8, 0.84, 0.9))
+		icon.position = Vector2(6, 6)
+		icon.size = Vector2(d - 12.0, d - 12.0)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(icon)
 		if id == current:
 			var mark := ColorRect.new()
@@ -265,7 +265,7 @@ func _fill_dock() -> void:
 
 func _desktop() -> void:
 	var strip := PanelContainer.new()
-	strip.add_theme_stylebox_override("panel", UiStyle.tex_box("panel_frame_amber", [26, 26, 26, 26], [30, 15, 30, 15]))
+	strip.add_theme_stylebox_override("panel", UiStyle.flat_panel(Color(0.13, 0.10, 0.05, 0.9), Color(UiStyle.AMBER, 0.5), [14, 8], 6))
 	_body.add_child(strip)
 	var gr := OsUi.hbox(strip, 12)
 	var gk := OsUi.label(gr, "NEXT OBJECTIVE", "Money")
@@ -297,7 +297,9 @@ func _desktop() -> void:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		v.add_child(UiStyle.tile(TILES[id], 38 if short else 64))
+		var ic := OsIcon.make(String(spec[2]), 30.0 if short else 44.0, spec[3], Color.WHITE)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(ic)
 		var n := OsUi.label(v, String(spec[0]).to_upper())
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.add_theme_font_override("font", UiStyle.F_HEAD)

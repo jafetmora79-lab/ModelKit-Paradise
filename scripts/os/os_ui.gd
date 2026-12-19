@@ -92,14 +92,14 @@ static func theme() -> Theme:
 	t.default_font = UiStyle.F_BODY
 	t.set_type_variation("AppCard", "Button")
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		t.set_stylebox(st, "AppCard", UiStyle.tex_box("panel_frame_cyan" if st.begins_with("hover") else "panel_frame", [26, 26, 26, 26], [10, 8, 10, 8], Color(1.05, 1.05, 1.05) if st != "normal" else Color.WHITE))
-	t.set_stylebox("focus", "AppCard", UiStyle.tex_box("panel_frame_cyan", [26, 26, 26, 26]))
-	_sprite_button(t, "Button", "btn", "btn_hover", "btn_primary", TEXT, Color("#06222a"))
-	_sprite_button(t, "Primary", "btn_primary", "btn_primary", "btn_amber", Color("#06222a"), Color("#2a1700"))
-	_sprite_button(t, "Amber", "btn_amber", "btn_amber", "btn_primary", Color("#2a1700"), Color("#06222a"))
-	_sprite_button(t, "Danger", "btn_danger", "btn_danger", "btn_amber", TEXT, Color("#2a1700"))
-	_sprite_button(t, "Chip", "btn", "btn_hover", "btn_primary", TEXT, Color("#06222a"), [10, 3, 10, 3])
-	t.set_font_size("font_size", "Chip", 14)
+		t.set_stylebox(st, "AppCard", UiStyle.flat_panel(SURFACE_2 if st.begins_with("hover") else SURFACE, Color(ACCENT, 0.7) if st.begins_with("hover") else Color(1, 1, 1, 0.09), [10, 8], 8))
+	t.set_stylebox("focus", "AppCard", UiStyle.flat_panel(Color(0, 0, 0, 0), ACCENT, [10, 8], 8))
+	UiStyle.flat_button(t, "Button", "Button", SURFACE_2, Color(1, 1, 1, 0.12), SURFACE_3, ACCENT_DIM, TEXT, Color.WHITE, 15, [11, 5])
+	UiStyle.flat_button(t, "Primary", "Button", ACCENT, ACCENT, ACCENT.lightened(0.15), ACCENT_DIM, Color("#06222a"), Color.WHITE, 15, [11, 5])
+	UiStyle.flat_button(t, "Amber", "Button", UiStyle.AMBER, UiStyle.AMBER, UiStyle.AMBER.lightened(0.15), Color(0.7, 0.45, 0.05), Color("#2a1700"), Color("#2a1700"), 15, [11, 5])
+	UiStyle.flat_button(t, "Danger", "Button", Color("#3a1b1d"), Color(0.8, 0.3, 0.3, 0.6), Color("#522427"), Color("#7a2c2c"), TEXT, TEXT, 15, [11, 5])
+	UiStyle.flat_button(t, "Chip", "Button", Color(0, 0, 0, 0), Color(1, 1, 1, 0.14), SURFACE_2, ACCENT_DIM, TEXT, Color.WHITE, 14, [10, 3])
+	UiStyle.flat_button(t, "Ghost", "Button", Color(0, 0, 0, 0), Color(0, 0, 0, 0), SURFACE_2, SURFACE_3, TEXT, TEXT, 15, [10, 5])
 	t.set_color("font_color", "Label", TEXT)
 	for v in [["Heading", 19, TEXT], ["Display", 28, TEXT], ["Muted", 12, MUTED], ["Accent", 14, ACCENT], ["Money", 15, ACCENT]]:
 		t.set_type_variation(v[0], "Label")
@@ -111,7 +111,7 @@ static func theme() -> Theme:
 	t.set_font_size("font_size", "Display", 34)
 	t.set_font("font", "Money", UiStyle.F_MONO)
 	t.set_color("font_color", "Money", UiStyle.AMBER)
-	t.set_stylebox("panel", "PanelContainer", UiStyle.tex_box("panel", [24, 24, 24, 24], [18, 14, 18, 14]))
+	t.set_stylebox("panel", "PanelContainer", UiStyle.flat_panel(SURFACE, Color(1, 1, 1, 0.08), [14, 12], 8))
 	for s in ["normal", "focus"]:
 		t.set_stylebox(s, "LineEdit", sb(BG, 8, 10, ACCENT if s == "focus" else LINE, 1))
 	t.set_color("font_color", "LineEdit", TEXT)
@@ -123,8 +123,7 @@ static func theme() -> Theme:
 	t.set_stylebox("slider", "HSlider", track)
 	t.set_stylebox("grabber_area", "HSlider", sb(ACCENT_DIM, 3, 0))
 	t.set_stylebox("grabber_area_highlight", "HSlider", sb(ACCENT, 3, 0))
-	t.set_stylebox("background", "ProgressBar", UiStyle.tex_box("bar_bg", [12, 10, 12, 10]))
-	t.set_stylebox("fill", "ProgressBar", UiStyle.tex_box("bar_cyan", [12, 10, 12, 10]))
+	UiStyle.flat_bar(t, ACCENT)
 	for bar in ["VScrollBar", "HScrollBar"]:
 		t.set_stylebox("scroll", bar, sb(Color(0, 0, 0, 0), 4, 3))
 		for g in ["grabber", "grabber_highlight", "grabber_pressed"]:
@@ -218,7 +217,7 @@ static func space(parent: Node) -> Control:
 static func card(parent: Node, bg := SURFACE, pad := 10, expand := true) -> VBoxContainer:
 	var p := PanelContainer.new()
 	var m := maxi(pad, 8)
-	p.add_theme_stylebox_override("panel", UiStyle.tex_box("panel_grid" if bg == SURFACE_2 else "panel", [24, 24, 24, 24], [m + 8, m + 6, m + 8, m + 6]))
+	p.add_theme_stylebox_override("panel", UiStyle.flat_panel(SURFACE_2 if bg == SURFACE_2 else SURFACE, Color(1, 1, 1, 0.08), [m + 4, m + 2], 8))
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	if expand:
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL

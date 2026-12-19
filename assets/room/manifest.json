@@ -360,7 +360,8 @@
    "used_in": "Beside the main bench",
    "materials": "graphite steel, satin silver top and handles",
    "instances": 1,
-   "enabled": true
+   "enabled": false,
+   "note": "Removed from the room (2026-12-18): its tools live in the workbench Tools station."
   },
   {
    "id": "tool_organizer",
@@ -376,6 +377,23 @@
    "movable": "none",
    "used_in": "Main workbench, back right of the player view",
    "materials": "graphite, brushed silver, rubber, cyan inlays",
+   "instances": 1,
+   "enabled": true
+  },
+  {
+   "id": "interior_door",
+   "name": "Interior door with frame, lever handle and hinges (decorative)",
+   "size": [
+    98,
+    8,
+    208
+   ],
+   "orientation": "room side faces +Z, origin bottom centre",
+   "function": "Decor only",
+   "collision": "none",
+   "movable": "none",
+   "used_in": "right wall, front",
+   "materials": "warm white paint, steel",
    "instances": 1,
    "enabled": true
   }

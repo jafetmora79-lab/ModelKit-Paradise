@@ -21,7 +21,7 @@ func _run() -> void:
 	rig.distance = 160.0 / Workbench.KIT_SCALE * 0.8
 	rig.yaw = PI
 	rig.pitch = 0.05
-	for p in ["rain", "night", "evening", "rain"]:
+	for p in ["day", "rain", "night", "evening", "rain"]:
 		room.apply_preset(p, main._env, main.bench_node.fill_light, main.bench_node.lamp_spot)
 		await create_timer(0.8 if p == "rain" and out.ends_with("mid") else 2.4).timeout
 		root.get_viewport().get_texture().get_image().save_png("%s/win_%s.png" % [out, p])

@@ -613,7 +613,7 @@ func _run() -> void:
 	hub.nippers_away = true
 	hub.refresh_world()
 	var tools: Node = hub.room.get_node_or_null("OwnedTools")
-	check(tools != null and tools.get_child_count() >= 3 and not main.wf._objs["nippers"].visible, "tools in the organizer, nippers put away")
+	check(tools != null and tools.get_child_count() >= 2 and not main.wf._objs["nippers"].visible, "tools in the organizer, nippers put away")
 	hub.nippers_away = false
 	hub.refresh_world()
 	check(main.wf._objs["nippers"].visible, "nippers back on the bench")

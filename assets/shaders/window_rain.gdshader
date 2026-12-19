@@ -36,8 +36,8 @@ vec4 layer(vec2 cm, float cell, float seed) {
 	float h1 = hash(id + seed);
 	float h2 = hash(id + seed + 3.7);
 	float h3 = hash(id + seed + 8.1);
-	if (h1 < 0.60) return vec4(0.0);
-	float r = (0.11 + 0.13 * h2) * cell;                              // radius (cm)
+	if (h1 < 0.72) return vec4(0.0);
+	float r = (0.07 + 0.08 * h2) * cell;                              // radius (cm)
 	// slide: a slow run in short bursts, a different rhythm per drop
 	float run = h3 > 0.62 ? 1.0 : 0.0;
 	float ph = fract(TIME * (0.035 + 0.05 * h2) + h3 * 7.0);
@@ -64,20 +64,20 @@ void fragment() {
 	vec2 s = vec2((UV.x - 0.5) * 192.0, (0.5 - UV.y) * 112.0);
 	vec3 ray = normalize(pos_c - eye_c);
 	vec2 cm = s + vec2(0.0, 40.0);
-	vec4 a = layer(cm, 5.5, 1.0);
-	vec4 b = layer(cm * 1.0 + vec2(17.0, 9.0), 9.5, 6.0);
+	vec4 a = layer(cm, 3.6, 1.0);
+	vec4 b = layer(cm * 1.0 + vec2(17.0, 9.0), 6.2, 6.0);
 	float mask = max(a.x, b.x);
 	vec4 L = b.x > a.x ? b : a;
 	// the lens: inverted, magnified view of the city through the drop (offset -d)
-	vec3 lens = texture(city, city_uv(s + L.yz * 1.4, ray)).rgb;
+	vec3 lens = texture(city, city_uv(s + L.yz * 0.35, ray)).rgb;
 	lens = lens * 0.92;
 	vec3 base = mix(vec3(0.45, 0.52, 0.60), lens, photo);
 	float rim = smoothstep(0.55, 1.0, length(L.yz));
-	vec3 col = mix(base, vec3(0.92, 0.96, 1.0), L.w * 0.18);
-	col *= 1.0 - 0.45 * rim;
+	vec3 col = mix(base, vec3(0.92, 0.96, 1.0), L.w * 0.05);
+	col *= 1.0 - 0.25 * rim;
 	// faint wet haze: very light, so the city stays readable
 	float haze = 0.05 + 0.04 * hash(floor(cm * 0.5));
-	float alpha = clamp(mask * (0.72 * photo + 0.5 * (1.0 - photo)), 0.0, 1.0);
+	float alpha = clamp(mask * (0.32 * photo + 0.3 * (1.0 - photo)), 0.0, 1.0);
 	ALBEDO = col;
 	ALPHA = max(alpha, haze * 0.0) * intensity;
 }

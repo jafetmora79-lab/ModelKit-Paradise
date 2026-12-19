@@ -6,6 +6,7 @@ extends Control
 var sm: StreamManager
 var _panel: PanelContainer
 var _dot: Panel
+var _tag: StyleBoxFlat
 var _state: Label
 var _time: Label
 var _stats: GridContainer
@@ -59,19 +60,22 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 7)
 	v.add_child(head)
-	_dot = Panel.new()
-	_dot.custom_minimum_size = Vector2(12, 12)
+	_dot = Panel.new()                                  # the small red LIVE tag: a pill with the word in it
+	_dot.custom_minimum_size = Vector2(52, 22)
 	_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1.0, 0.16, 0.16)
-	sb.set_corner_radius_all(6)
-	_dot.add_theme_stylebox_override("panel", sb)
+	_tag = StyleBoxFlat.new()
+	_tag.bg_color = Color(0.86, 0.14, 0.16)
+	_tag.set_corner_radius_all(4)
+	_dot.add_theme_stylebox_override("panel", _tag)
 	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(_dot)
-	_state = _label(head, "LIVE")
+	_state = _label(_dot, "LIVE")
+	_state.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_state.add_theme_font_override("font", UiStyle.F_HEAD)
-	_state.add_theme_font_size_override("font_size", 18)
-	_state.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
+	_state.add_theme_font_size_override("font_size", 14)
+	_state.add_theme_color_override("font_color", Color.WHITE)
 	_time = _label(head, "00:00")
 	_time.add_theme_font_override("font", UiStyle.F_MONO)
 	_time.add_theme_font_size_override("font_size", 13)
@@ -141,7 +145,7 @@ func _build() -> void:
 
 func _process(_d: float) -> void:
 	if visible and sm.is_active():
-		_dot.modulate.a = 0.55 + 0.45 * sin(Time.get_ticks_msec() / 1000.0 * 4.0)
+		_dot.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 1000.0 * 3.0)
 
 
 func _refresh() -> void:
@@ -150,8 +154,8 @@ func _refresh() -> void:
 		return
 	var paused := sm.is_paused()
 	_state.text = "PAUSED" if paused else "LIVE"
-	_state.add_theme_color_override("font_color", UiStyle.AMBER if paused else Color(1.0, 0.3, 0.3))
-	_dot.modulate.a = 0.35 if paused else 1.0
+	_tag.bg_color = Color(0.55, 0.38, 0.08) if paused else Color(0.86, 0.14, 0.16)
+	_dot.modulate.a = 1.0
 	_pause.text = "Resume" if paused else "Pause"
 	var t := int(sm.s.get("t", 0.0))
 	_time.text = "%02d:%02d" % [t / 60, t % 60]

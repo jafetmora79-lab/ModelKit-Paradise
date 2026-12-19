@@ -761,12 +761,12 @@ func _clamp_desk(p: Vector3) -> Vector3:
 	return Vector3(clampf(p.x, -HALF_X + box.lid_size().x / 2.0, HALF_X - box.lid_size().x / 2.0), p.y, clampf(p.z, -HALF_Z + box.lid_size().z / 2.0, HALF_Z - box.lid_size().z / 2.0))
 
 
-## The closed box can stand on the rolling tool cabinet when the desk is needed (the cabinet is bought in HobbyHub).
+## The closed box can stand on top of the kit shelves when the desk is needed.
 func toggle_park_box() -> void:
 	var hub = main.get("hub")
 	var cart: Node3D = null
 	if hub != null:
-		cart = hub.room.placed.get("tool_cabinet") as Node3D
+		cart = hub.room.placed.get("kit_shelf") as Node3D
 	var bx := _objs.get("box") as PhysObj
 	if bx == null or _held != null:
 		return
@@ -782,12 +782,12 @@ func toggle_park_box() -> void:
 		_changed()
 		return
 	if cart == null:
-		say("The rolling tool cabinet (HobbyHub) gives the box a place to stand")
+		say("The kit shelves are the box's parking place")
 		return
 	if not lid_on:
 		say("Close the box first: it stands on the cabinet with its cover on")
 		return
-	var ab: AABB = hub.bounds("tool_cabinet")
+	var ab: AABB = hub.bounds("kit_shelf")
 	var top := Vector3(ab.get_center().x, ab.end.y + 0.05, ab.get_center().z)
 	if ab.size.x < box.lid_size().x * 0.8 or ab.size.z < box.lid_size().z * 0.6:
 		top.x = ab.get_center().x                   # a small cabinet top: centred, the box may overhang a little

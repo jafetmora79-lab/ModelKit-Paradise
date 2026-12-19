@@ -7,7 +7,7 @@ extends Station
 const LEVELS := [[9.0, 27.7], [-21.4, 26.3], [40.4, 32.0], [-52.6, 26.9]]
 const Z_FROM := -113.0           # between the uprights
 const Z_TO := -25.0
-const X_FRONT := 265.0           # front edge of the boards (the room side)
+const X_FRONT := 300.0           # front edge of the boards (the room side)
 const DEPTH := 70.0
 const GAP := 1.2
 const MAX_UPRIGHT := 31.4      # tallest box that can stand normally on the roomiest board
@@ -26,7 +26,7 @@ func title() -> String:
 
 
 func view() -> Array:
-	return [Vector3(296, -6, -69), 150.0, -PI / 2.0, 0.17, 60.0, 230.0]
+	return [Vector3(331, -6, -69), 150.0, -PI / 2.0, 0.17, 60.0, 230.0]
 
 
 func panel_width() -> float:

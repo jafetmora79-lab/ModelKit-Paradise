@@ -21,6 +21,10 @@ func sample(name: String, secs: float, each := Callable()) -> void:
 	var last := Time.get_ticks_usec()
 	var dc := 0
 	var pr := 0
+	var gpu := 0.0
+	var cpu := 0.0
+	var ngpu := 0
+	var phys := 0
 	while Time.get_ticks_msec() < t_end:
 		await process_frame
 		var now := Time.get_ticks_usec()
@@ -28,6 +32,11 @@ func sample(name: String, secs: float, each := Callable()) -> void:
 		last = now
 		dc = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		pr = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		var vp := root.get_viewport_rid()
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		ngpu += 1
+		phys = int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))
 		if each.is_valid():
 			each.call(times.size())
 	times = times.slice(3)                    # drop the frames right after a scene change
@@ -40,7 +49,7 @@ func sample(name: String, secs: float, each := Callable()) -> void:
 	for t in times:
 		sum += t
 	var avg := sum / n
-	print("PERF %-14s avg %6.2f ms (%5.1f fps)  p95 %6.2f  max %6.2f  draws %4d  prims %7d  frames %d" % [name, avg, 1000.0 / avg, times[int(n * 0.95)], times[n - 1], dc, pr, n])
+	print("PERF %-14s avg %6.2f ms (%5.1f fps)  p95 %6.2f  max %6.2f  draws %4d  prims %7d  gpu %5.2f cpu %5.2f ms  phys %d  vram %d MB  objs %d" % [name, avg, 1000.0 / avg, times[int(n * 0.95)], times[n - 1], dc, pr, gpu / maxi(ngpu, 1), cpu / maxi(ngpu, 1), phys, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), int(Performance.get_monitor(Performance.OBJECT_COUNT))])
 
 
 func _run() -> void:
@@ -61,6 +70,7 @@ func _run() -> void:
 		Graphics.preset(preset)
 		Graphics.apply(root)
 	print("PERF renderer ", RenderingServer.get_current_rendering_method(), " adapter ", RenderingServer.get_video_adapter_name(), " preset ", Graphics.s.get("preset", "?"))
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	var hub: StationHub = main.hub
 	var wb: Workbench = main.wf
 	var kit: Kit = main.kit
@@ -76,6 +86,10 @@ func _run() -> void:
 		await wait(0.8)
 	await wait(1.0)
 	await sample("bench_idle", 4.0)
+	wb.stream_start()
+	main.stream.on_cut("probe#0", "perfect")
+	await sample("streaming", 4.0)
+	main.stream.end(false)
 	var cuts := 0
 	var key0 := ""
 	if wb._station != null:
@@ -93,6 +107,10 @@ func _run() -> void:
 			col.move(m["uid"], "cabinet", Collection.slot_id(i))
 		i += 1
 	hub.refresh_world()
+	hub.to_bench()
+	hub.show_room()
+	await wait(1.5)
+	await sample("room_overview", 4.0)
 	hub.go("cabinet")
 	await wait(1.5)
 	await sample("cabinet", 4.0)

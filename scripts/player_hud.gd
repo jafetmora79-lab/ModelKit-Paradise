@@ -77,5 +77,5 @@ func update(eco: Economy, placed: int, total: int) -> void:
 	_followers.text = "%d" % eco.followers
 	_rank.text = "%s (%d)" % [eco.rank_name(), eco.reputation()]
 	_bar.max_value = maxf(total, 1)
-	_bar.value = placed
+	UiStyle.ease_bar(_bar, placed)
 	_count.text = "%d / %d parts" % [placed, total]

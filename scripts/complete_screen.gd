@@ -171,7 +171,9 @@ func _score_row(label: String, value: int, col: Color) -> Control:
 	bar.custom_minimum_size = Vector2(120, 18)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.add_theme_stylebox_override("fill", UiStyle.tex_box("bar_amber" if value >= 95 else "bar_cyan", [12, 10, 12, 10]))
+	var fl := UiStyle.flat_panel(UiStyle.AMBER if value >= 95 else UiStyle.BRASS, Color(0, 0, 0, 0), [0, 0], 4)
+	fl.set_border_width_all(0)
+	bar.add_theme_stylebox_override("fill", fl)
 	h.add_child(bar)
 	var n := Label.new()
 	n.text = str(value)

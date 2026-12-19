@@ -1400,7 +1400,11 @@ func sand_stroke(at: Array = []) -> void:
 	var todo := cleanup_list(o)
 	sounds.play("sand", -9.0, randf_range(0.95, 1.1))
 	if not todo.is_empty():
-		var pick: Array = at if not at.is_empty() else todo[0]
+		var pick: Array = at
+		if pick.is_empty():
+			pick = _nearest_todo(o, get_viewport().get_mouse_position(), 1e9)
+		if pick.is_empty():
+			pick = todo[0]
 		var k: String = pick[0]
 		var r: Dictionary = quality[k][pick[1]]
 		_sand_dust(k, r)
@@ -1478,6 +1482,26 @@ func _sand_dust(key: String, r: Dictionary) -> void:
 var _rub_px := 0.0
 
 
+## The marked spot of piece `o` nearest to the mouse on screen ([key, index]); empty when none is within `max_d` pixels.
+func _nearest_todo(o: PhysObj, mouse: Vector2, max_d: float) -> Array:
+	var cam := rig.camera
+	var best := []
+	var best_d := max_d
+	for it in cleanup_list(o):
+		var mi := kit.parts.get(it[0]) as MeshInstance3D
+		if mi == null:
+			continue
+		var pa: Array = quality[it[0]][it[1]]["p"]
+		var wp: Vector3 = mi.global_transform * Vector3(pa[0], pa[1], pa[2])
+		if cam.is_position_behind(wp):
+			continue
+		var d := cam.unproject_position(wp).distance_to(mouse)
+		if d < best_d:
+			best_d = d
+			best = it
+	return best
+
+
 ## Hold F and rub the mouse over the spot: every 90 px of travel near the nub is one stroke. Returns true when consumed.
 func _sanding_input(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -1487,26 +1511,11 @@ func _sanding_input(event: InputEvent) -> bool:
 		if event.keycode == KEY_F and _quality_target() != null and mode != "cut":
 			sand_stroke()
 			return true
-	elif event is InputEventMouseMotion and Input.is_key_pressed(KEY_F) and (mode == "inspect" or mode == "pair" or _held != null):
+	elif event is InputEventMouseMotion and Input.is_key_pressed(KEY_F) and mode != "cut":
 		var o := _quality_target()
 		if o == null or not owns_sander():
 			return false
-		var todo := cleanup_list(o)
-		if todo.is_empty():
-			return false
-		var cam := rig.camera
-		var best := []
-		var best_d := 70.0
-		for it in todo:
-			var mi := kit.parts.get(it[0]) as MeshInstance3D
-			var pa: Array = quality[it[0]][it[1]]["p"]
-			var wp: Vector3 = mi.global_transform * Vector3(pa[0], pa[1], pa[2])
-			if cam.is_position_behind(wp):
-				continue
-			var d := cam.unproject_position(wp).distance_to(event.position)
-			if d < best_d:
-				best_d = d
-				best = it
+		var best := _nearest_todo(o, event.position, 90.0)
 		if best.is_empty():
 			return false
 		_rub_px += (event as InputEventMouseMotion).relative.length()

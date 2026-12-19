@@ -46,6 +46,8 @@ var lid_nested := false              # the removed cover lies upside down on the
 var box_parked := false              # the closed box stands on the rolling tool cabinet
 var manual_out := false
 var done := false
+var stream: StreamManager            # HobbyLive (owned by Main); null in tests that build a bare bench
+var _offline_pay := 0                # what finishing without a stream paid (saved, shown on the completion card)
 
 var _objs: Dictionary = {}              # uid -> PhysObj
 var _bar: Control
@@ -1204,6 +1206,7 @@ func _cut(gate: Dictionary) -> void:
 		_gate = {}
 		kit.clip_gate(key, gate["idx"])
 		_record_cut(key, result, f, info)
+		_stream_cut(key, int(gate["idx"]), result, live)
 		if runner != _station:
 			runner.sleeping = false
 		_changed())
@@ -1406,6 +1409,7 @@ func sand_stroke(at: Array = []) -> void:
 		else:
 			r["s"] = int(r.get("s", 0)) + 1
 		_quality_changed(k)
+		_stream_fix(k, int(pick[1]))
 		if cleanup_list(o).is_empty():
 			_piece_cleaned()
 			say("Clean. Ready for assembly")
@@ -2028,6 +2032,7 @@ func merge(a: PhysObj, b: PhysObj, joint: Dictionary) -> void:
 			_lift_clear(base)
 			base.set_held(false)
 		_progress()
+		_stream_join(joint)
 		_changed())
 
 
@@ -2072,6 +2077,7 @@ func _celebrate(o: PhysObj) -> void:
 		if is_instance_valid(o) and not done:
 			var b := _bounds_of(o)
 			rig.go(o.global_transform * b.get_center(), clampf(b.size.length() * 1.4 + 3.0, 7.0, 34.0), PI + 0.5, 0.5))
+	_stream_finish()
 	_show_panel()
 	_changed()
 
@@ -2090,7 +2096,7 @@ func _show_panel() -> void:
 				main._on_photo()],
 		["Display it in the cabinet", func(): _close_panel(); main.on_display_model()],
 		["Continue at the bench", func(): _close_panel(); _home()]]
-	var card := CompleteScreen.make(def, kit.total(), int(_build_time), q, actions)
+	var card := CompleteScreen.make(def, kit.total(), int(_build_time), q, actions, stream_summary())
 	_hud.add_child(card)
 	_panel = card
 
@@ -2999,7 +3005,7 @@ func _xf(o: Node3D) -> Array:
 
 
 func export_state() -> Dictionary:
-	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "nested": lid_nested, "parked": box_parked, "lid_yaw": box.lid_yaw, "time": _build_time, "q": quality, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
+	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "nested": lid_nested, "parked": box_parked, "lid_yaw": box.lid_yaw, "time": _build_time, "q": quality, "stream": (stream.export_state() if stream != null else {}), "offline_pay": _offline_pay, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	d["stored"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stored"))
@@ -3173,6 +3179,9 @@ func load_save() -> bool:
 		if c.get("boxed", false):
 			o.set_meta("boxed", true)
 	_build_time = float(d.get("time", 0.0))
+	_offline_pay = int(d.get("offline_pay", 0))
+	if stream != null and (d.get("stream", {}) as Dictionary).size() > 0 and not stream.is_live():
+		stream.import_state(d["stream"])
 	_celebrated = bool(d.get("celebrated", false))
 	var bxf := (_objs["box"] as PhysObj).global_transform.affine_inverse()
 	for uid in d.get("stored", []):
@@ -3226,3 +3235,96 @@ func _restore_bags(s: Dictionary, objs: Dictionary) -> void:
 			var o := take_bag(i)
 			_place(o, objs[uid])
 			box.bag_state[i] = states[i]
+
+
+# ------------------------------------------------------------------ HobbyLive hooks (rewards only for real, new actions)
+
+func _cut_id(key: String, gi: int) -> String:
+	return "%s#%d" % [key, gi]
+
+
+func _stream_cut(key: String, gi: int, result: String, live: bool) -> void:
+	var recs: Array = quality.get(key, [])
+	if not recs.is_empty():
+		(recs.back() as Dictionary)["gi"] = gi          # the record remembers which gate it was, for the reward id
+	if stream == null or not live:                      # automatic cuts (old paths) earn nothing
+		return
+	stream.on_cut(_cut_id(key, gi), result)
+
+
+func _stream_fix(key: String, rec_i: int) -> void:
+	if stream == null:
+		return
+	var r: Dictionary = quality[key][rec_i]
+	var res := String(r.get("r", ""))
+	var fixed := (res == "rough" and int(r.get("n", 0)) == 0) or ((res == "close" or res == "damage") and int(r.get("s", 0)) >= 2)
+	if fixed:
+		stream.on_correct(_cut_id(key, int(r.get("gi", rec_i))))
+
+
+func _stream_join(joint: Dictionary) -> void:
+	if stream == null:
+		return
+	stream.on_join("%s|%s" % [joint["a"], joint["b"]])
+	var steps := kit.steps()
+	for i in steps.size():
+		if step_done(i) and i < steps.size() - 1:
+			stream.on_step(str(i), String(steps[i].name))
+
+
+## Everything already finished when the stream starts: never paid retroactively.
+func _stream_seed_ids() -> Array:
+	var ids := []
+	for k in quality:
+		var recs: Array = quality[k]
+		for i in recs.size():
+			var gi := int((recs[i] as Dictionary).get("gi", i))
+			ids.append("cut:" + _cut_id(k, gi))
+			ids.append("fix:" + _cut_id(k, gi))
+	for j in asm.joints:
+		for o in _clusters():
+			var m: Dictionary = o.get_meta("members")
+			if m.has(j["a"]) and m.has(j["b"]):
+				ids.append("join:%s|%s" % [j["a"], j["b"]])
+	for i in kit.steps().size():
+		if step_done(i):
+			ids.append("step:%d" % i)
+	return ids
+
+
+func stream_start() -> void:
+	if stream == null or done:
+		return
+	var kit_id := String(def["id"])
+	var built := 0
+	for m in main.col.models:
+		if String((m as Dictionary).get("kit", "")) == kit_id:
+			built += 1
+	stream.start(kit_id, kit.total(), kit.steps().size(), built, _stream_seed_ids())
+	_changed()
+
+
+func _stream_finish() -> void:
+	if stream == null:
+		return
+	if stream.is_live():
+		var q := quality_summary()
+		stream.on_complete(float(q["score"]), String(q["rating"]), q, int(_build_time))
+	elif _offline_pay == 0 and not (stream.s.has("result") and String(stream.s.get("kit", "")) == String(def["id"])):
+		var q2 := quality_summary()
+		var built := 0
+		for m in main.col.models:
+			if String((m as Dictionary).get("kit", "")) == String(def["id"]):
+				built += 1
+		_offline_pay = StreamManager.offline_payout(String(def["id"]), float(q2["score"]), built)
+		main.economy.money += _offline_pay
+		main.economy.save()
+
+
+## What the completion card shows about the stream ({} when there was none).
+func stream_summary() -> Dictionary:
+	if stream != null and String(stream.s.get("kit", "")) == String(def["id"]) and stream.s.has("result"):
+		return stream.s["result"]
+	if _offline_pay > 0:
+		return {"offline": _offline_pay}
+	return {}

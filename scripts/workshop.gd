@@ -261,6 +261,8 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	set_meta("lamp_at", lamp_at)
 	_solids(lamp_node, wall_z, c.x)
 	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(14, 12) / Workbench.KIT_SCALE if lamp_asset else Vector2(5.5, 5.5))
+	if desk != Rect2():
+		_stream_gear()
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(c.x - mat_rect.size.x / 2.0, 20.0, c.y - 8.0)
 	fill.light_color = Color(0.95, 0.97, 1.0)
@@ -289,6 +291,68 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 		add_child(room)
 		room.build()
 		room.scale = Vector3.ONE / Workbench.KIT_SCALE
+
+
+var _rec_mat: StandardMaterial3D
+var _led_mat: StandardMaterial3D
+var _rec_tw: Tween
+
+
+## HobbyLive's tripod, camera and LED light (a Blender placeholder): in the back-right corner of the desk, outside the mat, aimed at the work.
+func _stream_gear() -> void:
+	var path := "res://assets/props/stream_gear.glb"
+	if not ResourceLoader.exists(path):
+		return
+	var at := Vector3(100.0, 0.0, 36.0) / Workbench.KIT_SCALE
+	var yaw := atan2(100.0, 52.0)                 # the lens faces -z; turn it toward the middle of the mat
+	var g := (load(path) as PackedScene).instantiate() as Node3D
+	g.name = "StreamGear"
+	g.scale = Vector3.ONE / Workbench.KIT_SCALE
+	g.position = at
+	g.rotation.y = yaw
+	add_child(g)
+	var rec := g.find_child("RecLight", true, false) as MeshInstance3D
+	var led := g.find_child("LedPanel", true, false) as MeshInstance3D
+	if rec != null and rec.get_active_material(0) is StandardMaterial3D:
+		_rec_mat = (rec.get_active_material(0) as StandardMaterial3D).duplicate()
+		rec.material_override = _rec_mat
+	if led != null and led.get_active_material(0) is StandardMaterial3D:
+		_led_mat = (led.get_active_material(0) as StandardMaterial3D).duplicate()
+		led.material_override = _led_mat
+	# solid boxes on the bench's collision layer so nothing is pushed through the gear
+	var body := StaticBody3D.new()
+	body.name = "StreamGearSolids"
+	body.collision_layer = PhysObj.LAYER_FLOOR
+	body.collision_mask = 0
+	body.position = at
+	body.rotation.y = yaw
+	add_child(body)
+	for b in [[Vector3(0, 13.0, 0), Vector3(17, 26, 17)], [Vector3(17, 9.0, 0), Vector3(10, 18, 8)]]:
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = (b[1] as Vector3) / Workbench.KIT_SCALE
+		cs.shape = sh
+		cs.position = (b[0] as Vector3) / Workbench.KIT_SCALE
+		body.add_child(cs)
+	set_streaming(false)
+
+
+## Red REC light blinks and the LED panel brightens while a stream is running.
+func set_streaming(on: bool) -> void:
+	if _rec_tw != null and _rec_tw.is_valid():
+		_rec_tw.kill()
+	if _rec_mat != null:
+		_rec_mat.emission_enabled = on
+		_rec_mat.emission = Color(1.0, 0.05, 0.05)
+		_rec_mat.emission_energy_multiplier = 3.0 if on else 0.0
+		if on:
+			_rec_tw = create_tween().set_loops()
+			_rec_tw.tween_property(_rec_mat, "emission_energy_multiplier", 0.4, 0.55)
+			_rec_tw.tween_property(_rec_mat, "emission_energy_multiplier", 3.0, 0.55)
+	if _led_mat != null:
+		_led_mat.emission_enabled = true
+		_led_mat.emission = Color(0.9, 0.96, 1.0)
+		_led_mat.emission_energy_multiplier = 1.6 if on else 0.15
 
 
 func _retune_lamp() -> void:

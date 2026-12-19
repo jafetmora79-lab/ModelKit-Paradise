@@ -20,6 +20,8 @@ var kits_built := 0
 var job_rep := 0             # reputation earned from commissions
 var owned: Array = ["wolf"]
 var posts: Array = []        # newest first
+var stream_meta := {"name": "Builder", "earned": 0.0, "followers": 0, "streams": 0, "history": []}   # HobbyLive lifetime numbers
+var legacy_modelgram_income := false        # the old photo post payouts; off while HobbyLive is the income (posts are kept)
 var _dirty := false
 var _save_timer := 0.0
 
@@ -89,7 +91,7 @@ static func live(post: Dictionary, now: float) -> Dictionary:
 func tick(delta: float) -> bool:
 	var now := Time.get_unix_time_from_system()
 	var changed := false
-	for post in posts:
+	for post in (posts if legacy_modelgram_income else []):
 		var l := live(post, now)
 		var df: int = l["followers"] - int(post["credited_f"])
 		var dm: int = l["money"] - int(post["credited_m"])
@@ -104,6 +106,10 @@ func tick(delta: float) -> bool:
 	if _dirty and _save_timer > 5.0:
 		save()
 	return changed
+
+
+func mark_dirty() -> void:
+	_dirty = true
 
 
 ## Builder reputation and rank. PROVISIONAL (phase 10 owns the real career rules): reputation grows with finished kits and followers.
@@ -130,6 +136,7 @@ func reset_all() -> void:
 	job_rep = 0
 	owned = ["wolf"]
 	posts = []
+	stream_meta = {"name": "Builder", "earned": 0.0, "followers": 0, "streams": 0, "history": []}
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Collection.PATH))
 	for id in KitDefs.IDS:
@@ -164,7 +171,7 @@ func save() -> void:
 	_dirty = false
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"money": money, "followers": followers, "kits_built": kits_built, "job_rep": job_rep, "owned": owned, "posts": posts}))
+		f.store_string(JSON.stringify({"money": money, "followers": followers, "kits_built": kits_built, "job_rep": job_rep, "owned": owned, "posts": posts, "stream": stream_meta}))
 
 
 func load_save() -> void:
@@ -180,6 +187,10 @@ func load_save() -> void:
 		var o = data.get("owned", ["wolf"])
 		if o is Array and not o.is_empty():
 			owned = o
+		var sm = data.get("stream", {})
+		if sm is Dictionary:
+			for k in sm:
+				stream_meta[k] = sm[k]
 		var p = data.get("posts", [])
 		if p is Array:
 			posts = p

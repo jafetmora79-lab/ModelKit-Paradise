@@ -94,6 +94,22 @@ func _run() -> void:
 	var vs := root.get_visible_rect().size
 	var res := "%dx%d" % [vs.x, vs.y]
 	var hub: StationHub = main.hub
+	# HobbyLive: a running stream with chat, and the stream HUD on the bench
+	main.wf.choose_finish("prepainted")
+	main.wf.stream_start()
+	var sm: StreamManager = main.stream
+	for i in 12:
+		sm.on_cut("a%d#0" % i, "perfect")
+	sm.on_step("0", "Left foreleg armour")
+	sm.s["t"] = 3725.0
+	sm.s["viewers"] = 1234
+	await create_timer(0.5).timeout
+	audit(main._stream_hud, res + " stream-hud")
+	main._stream_hud._collapsed = true
+	main._stream_hud._refresh()
+	await create_timer(0.3).timeout
+	audit(main._stream_hud, res + " stream-hud-collapsed")
+	main._stream_hud._collapsed = false
 	hub.to_bench()
 	hub.show_room()
 	await create_timer(0.6).timeout
@@ -113,6 +129,22 @@ func _run() -> void:
 		pc.os.refresh()
 		await create_timer(0.7).timeout
 		audit(pc.os, res + " os:" + (id if id != "" else "desktop"))
+	var lv: AppLive = pc.os.apps["live"]
+	for t in AppLive.TABS:
+		lv.tab = t
+		pc.os.open("live")
+		pc.os.refresh()
+		await create_timer(0.6).timeout
+		audit(pc.os, res + " os:live-" + t)
+	sm.end()
+	for i in 4:
+		sm.s["money"] = 1234.56
+		sm._log_history({"kit": "rex", "money": 1234.56, "followers": 48, "peak": 321, "best": 27, "t": 3725, "rating": "S"}, true)
+	lv.tab = "Past streams"
+	pc.os.open("live")
+	pc.os.refresh()
+	await create_timer(0.6).timeout
+	audit(pc.os, res + " os:live-history-full")
 	var mk: AppMarket = pc.os.apps["market"]
 	mk.detail = "wolf"
 	pc.os.open("market")
@@ -134,7 +166,7 @@ func _run() -> void:
 		await create_timer(0.5).timeout
 		audit(pc.os, res + " os:supply-" + cat)
 	var q := {"rating": "S", "score": 98, "cutting": 99, "perfect": 40, "good": 10, "corrected": 12, "rough": 11, "residue": 12, "close": 13, "damage": 14, "blemish": 15}
-	var card := CompleteScreen.make(KitDefs.get_def("riftspine"), 120, 12345, q, [["Customize and paint", func(): pass], ["Photography mode", func(): pass], ["Display it in the cabinet", func(): pass], ["Continue at the bench", func(): pass]])
+	var card := CompleteScreen.make(KitDefs.get_def("riftspine"), 120, 12345, q, [["Customize and paint", func(): pass], ["Photography mode", func(): pass], ["Display it in the cabinet", func(): pass], ["Continue at the bench", func(): pass]], {"money": 4321.55, "followers": 123, "peak": 4567, "best": 31, "donations": 88.5, "payout": 1200.25, "t": 3725})
 	hub._ui.add_child(card)
 	await create_timer(0.6).timeout
 	audit(card, res + " completion")

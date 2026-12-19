@@ -3,17 +3,21 @@ extends Control
 ## The desktop on the studio computer: wallpaper, status bar, dock, application window and notifications. Laid out for
 ## the ultrawide screen (about 2.5 : 1).
 
-const TILES := {"market": "kitmarket", "supply": "tools", "modelgram": "photo", "collection": "collection", "commissions": "commissions", "settings": "settings", "": "home"}
+const TILES := {"market": "kitmarket", "supply": "tools", "modelgram": "photo", "live": "photo", "collection": "collection", "commissions": "commissions", "settings": "settings", "": "home"}
 
 ## id -> [name, subtitle, icon, tile colour]
 const APPS := {
 	"market": ["KitMarket", "Model kits", "box", Color("#467aa8")],
 	"supply": ["HobbySupply", "Tools & paints", "brush", Color("#568a78")],
-	"modelgram": ["Modelgram", "Social network", "camera", Color("#8b5fbf")],
+	"live": ["HobbyLive", "Livestreaming", "camera", Color("#c0392b")],
+	"modelgram": ["Modelgram", "Legacy feed", "camera", Color("#8b5fbf")],
 	"collection": ["MyCollection", "Your models", "grid", Color("#aa8c46")],
 	"commissions": ["CommissionDesk", "Customer orders", "briefcase", Color("#5968b0")],
 	"settings": ["Settings", "Preferences", "gear", Color("#6b7280")],
 }
+
+## Kept internally until HobbyLive is approved; not shown on the desktop or dock.
+const HIDDEN := ["modelgram"]
 
 var pc: StationComputer
 var current := ""                # "" is the desktop
@@ -36,7 +40,7 @@ func setup(station: StationComputer) -> void:
 	theme = OsUi.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	apps = {"market": AppMarket.new(), "supply": AppSupply.new(), "modelgram": AppModelgram.new(), "collection": AppCollection.new(),
+	apps = {"market": AppMarket.new(), "supply": AppSupply.new(), "live": AppLive.new(), "modelgram": AppModelgram.new(), "collection": AppCollection.new(),
 		"commissions": AppCommissions.new(), "settings": AppSettings.new()}
 	for id in apps:
 		(apps[id] as OsApp).os = self
@@ -226,15 +230,15 @@ func _fill_status() -> void:
 	var unread := pc.hub.col.unread()
 	OsUi.button(_status, str(unread) if unread > 0 else "", _toggle_notes, "Ghost", true, "bell").name = "Notes"
 	OsUi.button(_status, pc.hub.col.social["name"], func():
-		(apps["modelgram"] as AppModelgram).page = "profile"
-		open("modelgram"), "Ghost", true, "user")
+		(apps["live"] as AppLive).tab = "Dashboard"
+		open("live"), "Ghost", true, "user")
 	OsUi.button(_status, "Exit", pc.leave, "Ghost", true, "power").name = "Exit"
 
 
 func _fill_dock() -> void:
 	OsUi.clear(_dock)
 	var ids := [""]
-	ids.append_array(APPS.keys())
+	ids.append_array(APPS.keys().filter(func(k): return not HIDDEN.has(k)))
 	for id in ids:
 		var spec: Array = ["Desktop", "", "home", Color("#26344c")] if id == "" else APPS[id]
 		var b := Button.new()
@@ -277,6 +281,8 @@ func _desktop() -> void:
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var short := size.y < 420.0
 	for id in APPS:
+		if HIDDEN.has(id):
+			continue
 		var spec: Array = APPS[id]
 		var b := Button.new()
 		b.name = "App_" + id

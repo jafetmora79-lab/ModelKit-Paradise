@@ -126,7 +126,7 @@ func panel_width() -> float:
 func enter(arg: Variant) -> void:
 	is_open = true
 	hub.rig.camera.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(hub.rig.camera, "fov", FOV, 0.6)
-	var names := {"Kit store": "market", "Tools and paints": "supply", "Hobby feed": "modelgram", "Collection": "collection"}
+	var names := {"Kit store": "market", "Tools and paints": "supply", "Hobby feed": "live", "Collection": "collection"}
 	if arg is String:
 		os.current = String(names.get(arg, arg if HobbyOs.APPS.has(arg) else ""))
 	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS

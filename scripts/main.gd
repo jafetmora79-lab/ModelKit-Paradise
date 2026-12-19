@@ -14,6 +14,9 @@ var _menu_box: VBoxContainer
 var _menu_stats: Label
 var rig: OrbitCamera
 var economy := Economy.new()
+var stream := StreamManager.new()        # HobbyLive; the active session is saved inside the workbench save
+var _stream_hud: StreamHud
+var _live_btn: Button
 
 var _hud: CanvasLayer
 var _progress_label: Label
@@ -63,6 +66,9 @@ func _ready() -> void:
 	overlay.name = "PerfOverlay"
 	add_child(overlay)
 	economy.load_save()
+	stream.eco = economy
+	stream.name = "StreamManager"
+	add_child(stream)
 	if OS.has_feature("web"):
 		# dev/test hook: index.html?unlock=all grants every kit, index.html?kit=lion starts straight in a kit
 		var q = JavaScriptBridge.eval("location.search")
@@ -484,6 +490,7 @@ func _setup_workflow() -> void:
 	wf = Workbench.new()
 	wf.name = "Workbench"
 	add_child(wf)
+	wf.stream = stream
 	wf.setup(self, kit, rig, def, _hud_root)
 	_hud_margin.visible = false
 	_hud_manual_panel.visible = false
@@ -511,6 +518,10 @@ func _setup_workflow() -> void:
 		get_tree().root.remove_meta("title_seen")
 		get_tree().reload_current_scene())
 	wf.pause_requested.connect(_pause.open_menu)
+	_live_btn = wf.add_tool_button("Go Live", _on_live_button)
+	_stream_hud = StreamHud.make(stream, func(amount: float): wf.sounds.play_synth("cash", -11.0, 1.0 + minf(amount, 8.0) * 0.02))
+	_hud_root.add_child(_stream_hud)
+	stream.state_changed.connect(_refresh_live_button)
 	wf.add_tool_button("Photo", func(): if kit.is_complete() and not kit.finish_pending(): _on_photo() else: _set_status("Finish the build and the paint first"))
 	wf.add_tool_button("Style (C)", _on_style_cycle)
 	wf.add_tool_button("Sound", _toggle_sound)
@@ -522,8 +533,28 @@ func _setup_workflow() -> void:
 	add_child(_status_timer)
 	if not wf.load_save():
 		wf.refresh_coach()
+	_refresh_live_button()
+	_stream_hud._refresh()
 	if wf.finish == "":
 		wf.ask_finish(_hud_root)
+
+
+func _on_live_button() -> void:
+	if stream.is_active():
+		stream.pause()
+	elif stream.is_paused():
+		stream.resume()
+	else:
+		wf.stream_start()
+		wf.say("You are live. Cuts, connections and finished sections earn money and followers")
+
+
+func _refresh_live_button() -> void:
+	var ws := bench_node as Workshop
+	if ws != null:
+		ws.set_streaming(stream.is_active())
+	if _live_btn != null:
+		_live_btn.text = "Pause stream" if stream.is_active() else ("Resume stream" if stream.is_paused() else "Go Live")
 
 
 func _rig_on() -> void:

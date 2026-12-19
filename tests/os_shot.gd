@@ -17,7 +17,7 @@ func _run() -> void:
 	hub.go("computer")
 	await create_timer(1.6).timeout
 	var pc: StationComputer = hub.station
-	for id in ["", "market", "supply", "modelgram", "collection", "commissions"]:
+	for id in ["", "market", "supply", "live", "collection", "commissions"]:
 		pc.os.open(id)
 		pc.os.refresh()
 		await create_timer(0.8).timeout

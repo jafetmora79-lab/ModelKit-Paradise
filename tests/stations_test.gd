@@ -467,6 +467,8 @@ func _run() -> void:
 	await drag(MOUSE_BUTTON_MIDDLE)
 	check([hub.rig.distance, hub.rig.yaw, hub.rig.pitch, hub.rig.target] == cam, "the room camera does not move under the computer")
 	for id in HobbyOs.APPS:
+		if HobbyOs.HIDDEN.has(id):
+			continue                                # Modelgram is kept internally; HobbyLive replaced it on the desktop
 		await tap(pc, "Dock_" + id)
 		check(pc.os.current == id and pc.os._body.get_child_count() > 0, "app %s opens" % id)
 	main.economy.money = 0

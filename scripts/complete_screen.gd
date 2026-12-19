@@ -14,12 +14,12 @@ var _primary: Button
 var _frame: Control
 
 
-static func make(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Array) -> CompleteScreen:
+static func make(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Array, stream := {}) -> CompleteScreen:
 	var s := CompleteScreen.new()
 	s.theme = UiStyle.make_theme()
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	s._build(def, parts, secs, q, actions)
+	s._build(def, parts, secs, q, actions, stream)
 	return s
 
 
@@ -34,9 +34,10 @@ func _process(delta: float) -> void:
 		_pivot.rotation.y = _spin
 
 
-func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Array) -> void:
+func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Array, stream := {}) -> void:
 	var vs: Vector2 = (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size
 	compact = vs.y < 640.0 or vs.x < 900.0
+	var tight := not stream.is_empty() and vs.y < 900.0       # the stream results need the room that the detail lines used
 	PREVIEW = 360 if not compact else clampi(int(vs.y * 0.45), 150, 260)
 	var mid := CenterContainer.new()
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -115,16 +116,21 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 	facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	facts.add_theme_font_size_override("font_size", 12)
 	v.add_child(facts)
-	facts.visible = not compact
+	facts.visible = not compact and not tight
 	var marks := Label.new()
 	marks.text = "Nubs left %d    Stress marks %d    Damage %d    Over-sanded %d" % [q["residue"], q["close"], q["damage"], q["blemish"]]
 	marks.theme_type_variation = "Muted"
 	marks.add_theme_font_size_override("font_size", 12)
 	v.add_child(marks)
-	marks.visible = not compact
+	marks.visible = not compact and not tight
+	_stream_block(v, stream, secs)
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
+	if badge != null:
+		badge.pivot_offset = badge.custom_minimum_size * 0.5
+		badge.scale = Vector2(0.4, 0.4)
+		create_tween().tween_property(badge, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.15)
 	var btns: Container = v
 	if compact:
 		var gb := GridContainer.new()
@@ -231,3 +237,71 @@ func _preview(id: String) -> Control:
 		var cp := Vector3(0, radius * 0.25, dist * 0.8)
 		cam.transform = Transform3D(Basis.looking_at(-cp, Vector3.UP), cp)     # (look_at needs the node in the tree)
 	return svc
+
+
+## HobbyLive results: numbers count up one after another. `stream` is {} (nothing), {"offline": $} or the manager's summary.
+func _stream_block(v: VBoxContainer, stream: Dictionary, secs: int) -> void:
+	if stream.is_empty():
+		return
+	if stream.has("offline"):
+		var l := Label.new()
+		l.text = "Finished without a stream: +$%d. Go live next time to earn far more." % int(stream["offline"])
+		l.theme_type_variation = "Muted"
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", 12)
+		v.add_child(l)
+		return
+	var box := PanelContainer.new()
+	box.name = "StreamResults"
+	box.theme_type_variation = "PanelBlue"
+	v.add_child(box)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 4)
+	box.add_child(inner)
+	var head := Label.new()
+	head.text = "STREAM RESULTS"
+	head.theme_type_variation = "Heading"
+	head.add_theme_font_size_override("font_size", 13)
+	inner.add_child(head)
+	var g := GridContainer.new()
+	g.columns = 3
+	head.visible = not compact
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 3)
+	inner.add_child(g)
+	var cells := [
+		["Total earned", float(stream.get("money", 0.0)), "$%.2f", true],
+		["New followers", float(stream.get("followers", 0)), "+%d", false],
+		["Peak viewers", float(stream.get("peak", 0)), "%d", false],
+		["Best streak", float(stream.get("best", 0)), "%d", false],
+		["Donations", float(stream.get("donations", 0.0)), "$%.2f", false],
+		["Completion bonus", float(stream.get("payout", 0.0)), "$%.2f", false]]
+	if not compact:
+		cells.append(["Build time", float(secs), "", false])
+	var i := 0
+	for c in cells:
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(cell)
+		var n := Label.new()
+		n.text = String(c[0])
+		n.theme_type_variation = "Muted"
+		n.add_theme_font_size_override("font_size", 11)
+		cell.add_child(n)
+		var val := Label.new()
+		val.add_theme_font_override("font", UiStyle.F_MONO)
+		val.add_theme_font_size_override("font_size", 15 if not compact else 13)
+		if bool(c[3]):
+			val.add_theme_color_override("font_color", UiStyle.AMBER)
+		cell.add_child(val)
+		var fmt := String(c[2])
+		var target := float(c[1])
+		val.text = (fmt % 0.0) if fmt != "" else "0:00"
+		var upd := func(f: float):
+			if fmt == "":
+				var t := int(target * f)
+				val.text = "%d:%02d" % [t / 60, t % 60]
+			else:
+				val.text = fmt % (target * f if "$" in fmt else roundf(target * f))
+		create_tween().tween_method(upd, 0.0, 1.0, 0.9).set_delay(0.35 + 0.18 * i).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		i += 1

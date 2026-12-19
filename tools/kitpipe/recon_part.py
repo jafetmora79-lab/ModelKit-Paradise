@@ -74,11 +74,11 @@ def shoot(sc, cam, objs, path, view, gray, size=320, zoom=2.3, center=None):
     cam.location = c + Vector(view).normalized() * 40; cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
     sc.render.resolution_x = sc.render.resolution_y = size; sc.render.filepath = path; bpy.ops.render.render(write_still=True)
 
-if __name__ == "__main__":
+def run(recon_fn=None, out_suffix=""):
     repo, kdir, out = sys.argv[-3:]; os.makedirs(out, exist_ok=True); sc, cam = setup_scene(repo, kdir); NAMES = ["Hind_Leg_L_Block_01", "Hind_Leg_R_Block_01"]
     cur = {n: bpy.data.objects[n] for n in NAMES}; rec = {}
     for n, o in cur.items():
-        r = o.copy(); r.data = o.data.copy(); r.name = n + "_RECON"; sc.collection.objects.link(r); rec[n] = r; print("RECON", n, reconstruct(r))
+        r = o.copy(); r.data = o.data.copy(); r.name = n + "_RECON"; sc.collection.objects.link(r); rec[n] = r; print("RECON", n, (recon_fn or reconstruct)(r))
     group = {s: [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(f"Hind_Leg_{s}_") and not o.name.endswith("_RECON")] for s in "LR"}
     V = (-0.7, -0.8, 0.45)
     for n in NAMES:
@@ -105,3 +105,7 @@ if __name__ == "__main__":
         bpy.context.view_layer.update(); shoot(sc, cam, g, f"{out}/leg{s}_I_exploded.png", V, False, size=420, zoom=3.6, center=c)
         for o in g: o.location = base[o]
     print("DONE")
+
+
+if __name__ == "__main__":
+    run()

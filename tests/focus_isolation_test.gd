@@ -30,7 +30,15 @@ func run() -> void:
 	for o in wb._objs.values():
 		if o != a and o != b:
 			before[o] = o.global_transform
+	var hulls := {}
+	for piece in [a, b]:
+		for shape in wb._shapes_of(piece):
+			hulls[shape] = shape.shape
 	wb.focus_build.enter_pair(a, b)
+	for shape in hulls:
+		if shape.shape is ConvexPolygonShape3D and shape.shape.points.size() > 26:
+			printerr("Dense shape still active during pair drag")
+			failures += 1
 	await wait(1.2)
 	var screen := wb.rig.camera.unproject_position(wb.focus_build.center(a))
 	if wb.focus_build._hit(screen) != a:
@@ -41,6 +49,10 @@ func run() -> void:
 			printerr("Unexpected movement: ", o.uid, " from ", (before[o] as Transform3D).origin, " to ", o.global_position)
 			failures += 1
 	wb.leave_mode()
+	for shape in hulls:
+		if shape.shape != hulls[shape]:
+			printerr("Original collision shape was not restored")
+			failures += 1
 	await wait(1.0)
 	for o in before:
 		if is_instance_valid(o) and o.global_position.distance_to((before[o] as Transform3D).origin) > 1.0:

@@ -50,6 +50,7 @@ Engine: Godot 4.5, GDScript. Ships as a **web build** (Compatibility renderer). 
 ## State (last updated at handoff)
 | Area | Status |
 |---|---|
+| Bench performance | RX 550 measurements and focused collision fix in the final section |
 | Build loop | Physical Workbench V2 (see last section); older notes below describe the retired station flow |
 | Kits | Wolf (27 parts, free starter, stickers) and Rhino (29 parts, $250 + 20 followers, no stickers). Both are original-geometry cuts with the original Meshy texture |
 | Paint | Airbrush reveals the original texture per part group (shader). Wolf + rhino |
@@ -1099,3 +1100,31 @@ Loop: buy kit -> Go Live -> build -> earn money and followers while building -> 
 - **HUD sheet assets (added later 2026-12-18)**: 18 line icons in `assets/ui/icons/` (`UiStyle.glyph(name)`, `glyph_rect`) used by the HobbyOS dock, desktop cards and room-nav buttons; grade shields B/A/S replaced in `assets/ui/sprites/`.
 - **Floating items fix**: `PhysObj` could sleep in mid-air right after release (stale rest timer + zero speed on the first frame). Reset on release, 0.6 s no-sleep grace, plus `Workbench._wake_floaters()` once a second wakes any sleeping/parked loose body with nothing under it. Carry height lowered (+1.6 instead of +3, max 7). Not yet confirmed by the owner in play.
 - **Lag report (2026-12-18)**: the owner's saved preset was Ultra on an RX 550 (GPU 26 ms/frame, 37 fps; Medium is about 10 ms). `Graphics._cap_weak_gpu()` puts weak cards back on Medium once (`weak_checked` flag in graphics.json); raising the preset later is respected. Moving things also costs extra draws (shadow maps redrawn when a caster moves: 1000 -> 1770 draws carrying a bag): unconfirmed which light; `tests/bag_probe.gd`, `light_audit.gd`, `draw_audit.gd` added.
+## RX 550 bench profiling and drag fix (2026-12-18)
+
+Godot 4.5 Windows Forward+, RX550/550, renamed independent clone at ac5aa5a, window requested 1920x1080 (client 1920x1061). Run tests/bag_probe.gd -- Medium or Low in a renamed copy only. Optional second argument audit temporarily disables the lamp shadow for a comparison. The probe drives pickup, a repeated strip refresh, focused drag and then forces a join. It does not emulate every mouse event.
+
+- Focused Wolf Head_Skull vs Body_Chest: intersect_shape 16-19 ms and get_rest_info 303-333 ms per overlap. Catch-up physics compounded the stall. Direct position changes miss this entirely. FREE_ASSEMBLY is false. Merge setup under 0.2 ms. Held pairs now use up to 26 extreme points per convex hull and restore original shapes on return. Slightly less exact edge contact during focus is possible. No visible geometry edits. Slide averaged ~0.94 ms after.
+- Only the Workshop spot cast visible shadows. Disabling its map during Medium carry removed 758 draws but saved only ~0.5 ms GPU. Kept real shadows. Wake checks ~0.1-0.3 ms. No evidence to warrant modifying sleep grace, carry height, HUD or room.
+- Cached static strip data and rest poses. Medium refresh 2.60 -> 1.11 ms. Windowed VSync missed refreshes even at idle. Mailbox fell back to FIFO. Windows Forward+ RX 550 only gets a one-time VSync-off migration and an uncapped Low preset (60 limit still showed 43-66 ms carry spikes). Settings can re-enable either, with possible screen tearing when unsynced. Web settings unchanged.
+- Medium median/p95 frame ms before -> after: carry 16.7/18.7 -> 10.3/11.5, tear 16.4/38.4 -> 9.9/10.9, pair 333.9/2818.6 -> 11.0/13.9. Worst pair frame 2819 -> 27 ms. Occasional unrelated spikes and the earlier launch freeze remain unproven. No sustained multi-second bag freeze reproduced.
+- Checks: wolf and rhino smoke, focus_isolation_test, mat_test and windowed OpenGL Compatibility bag_input_test (Wolf) passed. stations_test printed PASS twice but Godot then logged leaked resources and exited with Windows 0xC0000005 both times. Investigate shutdown separately. No browser export or manual gameplay check. Recheck contact feel with larger assemblies.
+- Raw monitors below are ms, averaged over samples. TIME_PROCESS and TIME_PHYSICS_PROCESS are periodically updated and can miss individual stalls. Use wall time percentiles for responsiveness. Draw counts include shadows (sh). Before VSync on, Low capped at 60. After VSync off and uncapped. The short stalled pair samples included little movement.
+~~~text
+beforeMedium
+BAG carry      p50  16.7 p95  18.7 max   41.3 ms | process 34.55 physics 1.13 gpu 9.40 ms | cpu 2.12 draws 1753 sh 756 callback 0.018
+BAG tear       p50  16.4 p95  38.4 max   45.4 ms | process 42.24 physics 1.06 gpu 9.44 ms | cpu 1.55 draws 997 sh 0 callback 2.602
+BAG pair       p50 333.9 p95 2818.6 max 2818.6 ms | process 45.56 physics 1.10 gpu 12.80 ms | cpu 1.61 draws 1031 sh 360 callback 0.012
+afterMedium
+BAG carry      p50  10.3 p95  11.5 max   23.2 ms | process 23.31 physics 1.29 gpu 9.59 ms | cpu 2.25 draws 1759 sh 762 callback 0.025
+BAG tear       p50   9.9 p95  10.9 max   32.0 ms | process 23.48 physics 0.91 gpu 9.34 ms | cpu 1.59 draws 997 sh 0 callback 1.113
+BAG pair       p50  11.0 p95  13.9 max   27.2 ms | process 30.24 physics 2.92 gpu 10.14 ms | cpu 1.98 draws 1473 sh 708 callback 0.015
+beforeLow
+BAG carry      p50  16.7 p95  17.4 max   34.3 ms | process 28.81 physics 1.24 gpu 5.94 ms | cpu 2.61 draws 1753 sh 756 callback 0.019
+BAG tear       p50  16.7 p95  17.0 max   23.6 ms | process 25.07 physics 1.05 gpu 5.77 ms | cpu 1.70 draws 997 sh 0 callback 2.639
+BAG pair       p50 352.5 p95 2652.4 max 2652.4 ms | process 30.93 physics 72.33 gpu 8.56 ms | cpu 1.42 draws 1032 sh 360 callback 0.011
+afterLow
+BAG carry      p50   6.4 p95   7.6 max   30.3 ms | process 25.96 physics 1.03 gpu 5.80 ms | cpu 2.09 draws 1616 sh 619 callback 0.027
+BAG tear       p50   6.3 p95   7.3 max   23.0 ms | process 20.59 physics 0.76 gpu 5.59 ms | cpu 1.65 draws 997 sh 0 callback 1.131
+BAG pair       p50   6.7 p95   9.8 max   31.9 ms | process 26.88 physics 3.27 gpu 5.86 ms | cpu 1.90 draws 1276 sh 553 callback 0.017
+~~~

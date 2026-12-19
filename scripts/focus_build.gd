@@ -124,6 +124,37 @@ func spin_drag(o: PhysObj, rel: Vector2) -> void:
 	spin(o, Basis(cam.y.normalized(), rel.x * 0.012) * Basis(cam.x.normalized(), rel.y * 0.012))
 
 
+# Dense hull pairs make GodotPhysics contact normals extremely expensive. While
+# both pieces are held, use their support points in 26 directions for queries.
+# Keep the real hull for every loose-body interaction and for mass properties.
+func _focus_hulls(o: PhysObj) -> void:
+	for c: CollisionShape3D in wb._shapes_of(o):
+		var hull := c.shape as ConvexPolygonShape3D
+		if hull == null or c.has_meta("bench_hull"):
+			continue
+		var points := hull.points
+		if points.size() <= 26:
+			continue
+		var support := PackedVector3Array()
+		for i in 27:
+			if i == 13:
+				continue
+			var axis := Vector3(i % 3 - 1, (i / 3) % 3 - 1, i / 9 - 1)
+			var best := points[0]
+			for p in points:
+				if p.dot(axis) > best.dot(axis):
+					best = p
+			if not support.has(best):
+				support.append(best)
+		if support.size() < 4:
+			continue
+		var proxy := ConvexPolygonShape3D.new()
+		proxy.points = support
+		proxy.margin = hull.margin
+		c.set_meta("bench_hull", hull)
+		c.shape = proxy
+
+
 func _take(o: PhysObj) -> void:
 	_home_xf[o] = o.global_transform
 	o.set_held(true)
@@ -134,6 +165,10 @@ func _take(o: PhysObj) -> void:
 func _give_back(o, instant := false) -> void:
 	if o == null or not is_instance_valid(o) or o.is_queued_for_deletion():
 		return
+	for c: CollisionShape3D in wb._shapes_of(o):
+		if c.has_meta("bench_hull"):
+			c.shape = c.get_meta("bench_hull")
+			c.remove_meta("bench_hull")
 	var back: Transform3D = _home_xf.get(o, o.global_transform)
 	_home_xf.erase(o)
 	var done := func():
@@ -223,6 +258,9 @@ func enter_pair(a: PhysObj, b: PhysObj) -> void:
 ## The pair is brought to the middle of the real cutting mat and lifted a little; every other piece stays where it lies.
 ## The first entry sets an overhead view; later offers keep whatever view the player has (no zooming out and back in).
 func _layout(first := true) -> void:
+	_focus_hulls(base)
+	if _usable(mover):
+		_focus_hulls(mover)
 	# Every time (first entry, a swapped-in piece, after a join) both pieces go back to the middle of the mat, side by side
 	# as the camera sees them and raised clear of it, and the camera centres on them: nothing wanders off screen.
 	var yaw := VIEW_YAW if first else wb.rig.yaw

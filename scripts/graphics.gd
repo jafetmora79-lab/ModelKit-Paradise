@@ -101,6 +101,21 @@ static func load_settings() -> void:
 			if not s.has(k):
 				s[k] = base[k]
 	_cap_weak_gpu()
+	# Windowed Vulkan on the RX 550 missed refreshes even with ~9 ms of GPU work.
+	# Migrate independently of weak_checked and respect subsequent VSync choices.
+	if _rx550_windows() and not s.get("rx550_pacing_checked", false):
+		s["rx550_pacing_checked"] = true
+		s["vsync"] = false
+		if s["preset"] == "Low" and s["fps"] == PRESETS["Low"]["fps"]:
+			s["fps"] = 0
+		save()
+
+
+static func _rx550_windows() -> bool:
+	if OS.get_name() != "Windows" or renderer() != "forward_plus":
+		return false
+	var adapter := RenderingServer.get_video_adapter_name().to_lower().replace(" ", "")
+	return adapter.contains("rx550/550") or adapter.ends_with("rx550") or adapter.contains("rx550series")
 
 
 ## Entry-level cards (RX 5xx, integrated graphics ...) cannot hold Ultra or High: measured on an RX 550, Ultra is several times slower than
@@ -131,6 +146,9 @@ static func preset(name: String) -> void:
 	for k in PRESETS[name]:
 		s[k] = PRESETS[name][k]
 	s["preset"] = name
+	# The 60 fps limiter also paced unevenly on this adapter. Manual limits still apply.
+	if name == "Low" and _rx550_windows():
+		s["fps"] = 0
 	if is_web():
 		s["msaa"] = mini(int(s["msaa"]), 2)
 		s["fps"] = 0

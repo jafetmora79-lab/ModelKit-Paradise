@@ -302,6 +302,37 @@ func _normals(v: PackedVector3Array, cols: int) -> PackedVector3Array:
 	return out
 
 
+var _strip_rest: Array[PackedVector3Array] = []
+var _strip_colors := PackedColorArray()
+var _strip_uvs := PackedVector2Array()
+var _strip_indices := PackedInt32Array()
+
+
+## Drape, topology and shading attributes stay fixed throughout a tear.
+func _prepare_strip(rows: int, cols: int) -> void:
+	_strip_colors.resize(cols * rows)
+	_strip_uvs.resize(cols * rows)
+	var z0 := half - STRIP
+	for n in cols:
+		var u := float(n) / STRIP_COLS
+		var edge := minf(u, 1.0 - u) * width
+		for r in rows:
+			var z := z0 + STRIP * float(r) / (rows - 1)
+			var k := r * cols + n
+			_strip_colors[k] = Color(maxf(smoothstep(STRIP - 0.34, STRIP - 0.26, z - z0), 1.0 - smoothstep(0.03, 0.09, edge)),
+				1.0 if r == 0 else 0.0, fposmod((z + half) * 4.5, 1.0))
+			_strip_uvs[k] = Vector2((u - 0.5) * width, z)
+	for r in rows - 1:
+		for n in cols - 1:
+			var a := r * cols + n
+			_strip_indices.append_array([a, a + cols, a + cols + 1, a, a + cols + 1, a + 1])
+	for s in [-1, 1]:
+		var rest := PackedVector3Array()
+		for k in _strip_uvs.size():
+			rest.append(_rest(float(k % cols) / STRIP_COLS, _strip_uvs[k].y, s))
+		_strip_rest.append(rest)
+
+
 ## The strip: columns ahead of the tear front stay on the bag; torn ones form a ribbon from the front that arcs after the
 ## hand, twists and curls, then settles on the bench once it is free.
 func _build_strip(s: int) -> void:
@@ -309,10 +340,9 @@ func _build_strip(s: int) -> void:
 	var cols := STRIP_COLS + 1
 	var verts := PackedVector3Array()
 	verts.resize(cols * rows)
-	var colors := PackedColorArray()
-	colors.resize(cols * rows)
-	var uvs := PackedVector2Array()
-	uvs.resize(cols * rows)
+	if _strip_rest.is_empty():
+		_prepare_strip(rows, cols)
+	var rest := _strip_rest[0 if s < 0 else 1]
 	var z0 := half - STRIP
 	var front := tear * 1.04
 	var lying := clampf(1.0 - grab * 4.0, 0.0, 1.0) if tear >= 0.999 else 0.0
@@ -320,15 +350,11 @@ func _build_strip(s: int) -> void:
 	for n in cols:
 		var u := float(n) / STRIP_COLS
 		var along := 1.0 - u if side > 0 else u
+		if along < front:
+			continue
 		for r in rows:
-			var z := z0 + STRIP * float(r) / (rows - 1)
 			var k := r * cols + n
-			var edge := minf(u, 1.0 - u) * width
-			colors[k] = Color(maxf(smoothstep(STRIP - 0.34, STRIP - 0.26, z - z0), 1.0 - smoothstep(0.03, 0.09, edge)),
-				1.0 if r == 0 else 0.0, fposmod((z + half) * 4.5, 1.0))
-			uvs[k] = Vector2((u - 0.5) * width, z)
-			if along >= front:
-				verts[k] = _posed(u, z, s)
+			verts[k] = _pose_point(rest[k], u)
 	# the ribbon, walked outwards from the front so it keeps its length
 	var u_front := clampf(1.0 - front if side > 0 else front, 0.0, 1.0)
 	var at := _posed(u_front, z0, s)
@@ -363,18 +389,13 @@ func _build_strip(s: int) -> void:
 			var p := at + drop + across * v + rag
 			p.y = maxf(p.y, BagDrape.FLOOR + 0.03) + (0.006 if s > 0 else 0.0)
 			verts[r * cols + n] = p
-	var indices := PackedInt32Array()
-	for r in rows - 1:
-		for n in cols - 1:
-			var a := r * cols + n
-			indices.append_array([a, a + cols, a + cols + 1, a, a + cols + 1, a + 1])
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = _normals(verts, cols)
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_TEX_UV] = _strip_uvs
+	arrays[Mesh.ARRAY_COLOR] = _strip_colors
+	arrays[Mesh.ARRAY_INDEX] = _strip_indices
 	var mesh := _strips[0 if s < 0 else 1].mesh as ArrayMesh
 	mesh.clear_surfaces()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -382,7 +403,10 @@ func _build_strip(s: int) -> void:
 
 ## A strip point that is still attached, with the current grab and stretch.
 func _posed(u: float, z: float, s: int) -> Vector3:
-	var p := _rest(u, z, s)
+	return _pose_point(_rest(u, z, s), u)
+
+
+func _pose_point(p: Vector3, u: float) -> Vector3:
 	var q := p
 	if stretch > 0.0:
 		q += (_stretched(p, u) - p) * stretch

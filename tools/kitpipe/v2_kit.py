@@ -39,6 +39,7 @@ for n_, o_ in part.items():
     k_ = cl.despike(o_, protect=PROT.get(n_, ()))
     if k_[0] or k_[1]: SPIKES[n_] = k_
 print('DESPIKE', sum(v[0] for v in SPIKES.values()), sum(v[1] for v in SPIKES.values()))
+# cut_fins() tried here: no visible effect (the wedges are solid corners of the cut, not thin sheets) - left out
 TRIM = {n_: cl.trim_and_cap(o_, protect=PROT.get(n_, ())) for n_, o_ in part.items()}
 print('TRIM', {k: v for k, v in TRIM.items() if v['peeled'] or v['shards'] or v['caps']})
 print('TRIMSUM', sum(v['peeled'] for v in TRIM.values()), sum(v['shards'] for v in TRIM.values()), sum(v['caps'] for v in TRIM.values()), sum(v['open_after'] for v in TRIM.values()))
@@ -62,54 +63,79 @@ def cleanup(built):
             except ReferenceError: pass
 joints = [m for m in kd["markers"] if not m.get("geometry")]; kept = [m for m in kd["markers"] if m.get("geometry")]
 RES = {}; recs = {}; log = []; CLIPPED = {}
-for m in joints:
-    c, p = m["a"], m["b"]; key = (c, p); t1 = time.time(); row = dict(child=c, parent=p, ids=f"{NUM[c]}->{NUM[p]}", tried=[], result="flush")
-    if c in SNAP_ONLY: row.update(result="flush", reason="snap_only part (by design)"); RES[key] = row; log.append(row); continue
-    d0 = min(0.28, max(0.14, 2 * m["r"])); mk = (mirror(c), mirror(p)); start = 1
-    if mk in RES and RES[mk].get("level"): start = RES[mk]["level"]; d0 = RES[mk].get("d0", d0)
+ALLM = {m["a"]: m for m in kd["markers"]}; ROW = {}
+def prep(m):
+    c, p = m["a"], m["b"]; row = ROW.get(c) or dict(child=c, parent=p, ids=f"{NUM[c]}->{NUM[p]}", tried=[], result="flush"); ROW[c] = row
+    d0 = min(0.28, max(0.14, 2 * m["r"]))
     patch0 = cl.contact_patch(ob[c], ob[p], bvh0[p], fallback=m, d=d0, trust_marker=(m["type"] == "axle"))
     if patch0 is not None and c not in CLIPPED:
         fr = cl.planar_clip(ob[c], patch0["cp"], patch0["axis"]); row["clip"] = round(fr, 3)
         if fr: CLIPPED[c] = fr; bvh0[c] = cl.bvh_of(ob[c]); patch0 = cl.contact_patch(ob[c], ob[p], bvh0[p], fallback=m, d=d0, trust_marker=(m["type"] == "axle"))
-    if patch0 is None: row.update(reason="no contact patch"); RES[key] = row; log.append(row); continue
+    return row, patch0, d0
+def attempt(m, row, patch0, spec, level, kind1, d0):
+    """one build attempt; on failure everything is restored; on success returns an undo token"""
+    c, p = m["a"], m["b"]; key = (c, p); others = {n: b for n, b in bvh0.items() if n not in (c, p)}
+    patch = dict(patch0); snap_c, snap_p = ob[c].data.copy(), ob[p].data.copy(); tag = f"L{level} {spec.kind}"
+    built = cl.build_connection(ob[c], ob[p], patch, spec, bvh0[c], bvh0[p])
+    if "error" in built: row["tried"].append(f"{tag}: {built['error']}"); cleanup(built); return None
+    spec = built["spec"]; hit = cl.neighbors_hit(built["male"], others)
+    if hit: row["tried"].append(f"{tag}: touches neighbour {hit[0]}"); cleanup(built); return None
+    okh = True
+    for cu in built["cutters"]:
+        ok_, _ = cl.guarded_hole(ob[p], cu, patch["cp"], 3 * spec.diameter); okh = okh and ok_; bpy.data.objects.remove(cu)
+    if not okh: ob[p].data = snap_p; row["tried"].append(f"{tag}: hole cut refused by surface guard"); cleanup(built); return None
+    ob[c] = cl.attach(ob[c], built["male"]); ob[p] = cl.attach(ob[p], built["female"])
+    val = cl.validate(ob[p], patch, spec, built, bvh0[c], bvh0[p])
+    if not val["pass"]: ob[c].data = snap_c; ob[p].data = snap_p; row["tried"].append(f"{tag}: validation {','.join(val['fails'])}"); cleanup(built); return None
+    dmg = [k_ for k_, qs in PROTP.items() if k_ in (c, p) for q in qs if min((v.co - q).length for v in ob[k_].data.vertices) > PROT_TOL[(k_, tuple(q))] + 0.05]
+    if dmg: ob[c].data = snap_c; ob[p].data = snap_p; row["tried"].append(f"{tag}: would damage an existing connector on {dmg[0]}"); cleanup(built); return None
+    for pr in built["probes"]: bpy.data.objects.remove(pr)
+    pg = built["pegs"][0]; floor = (np.asarray(pg["seat"]) + np.asarray(patch["axis"]) * (spec.pad * spec.diameter + 0.14 * spec.diameter)) if spec.pad > 0 else np.asarray(pg["seat"])
+    rec = cl.metadata(f"J{len(recs) + 1:02d}", p, c, spec, patch, built, val, NUM, [], False, True, note=f"L{level} {KIND_NAME[spec.kind]}" + (" + reinforcement pad" if spec.pad else ""))
+    rec["floor"] = [round(float(x), 4) for x in floor]; rec["level"] = level; recs[key] = rec
+    old = dict(row); row.update(result=f"L{level} {KIND_NAME[spec.kind]}" + (" + reinforcement pad" if spec.pad else ""), level=level, kind=spec.kind, kind1=kind1, d0=d0, pad=spec.pad, diameter=spec.diameter, validation={k: v for k, v in val.items() if k != "fails"})
+    return (c, p, snap_c, snap_p, key, row, old)
+def undo(u):
+    c, p, sc, sp, key, row, old = u; ob[c].data = sc; ob[p].data = sp; recs.pop(key, None); row.clear(); row.update(old); row["tried"] = list(old["tried"]) + ["rolled back: mirror side could not match"]
+def pin_spec(d, pad): return cl.ConnSpec(kind="pin", diameter=round(d, 4), depth=round(1.6 * d, 4), pad=pad)
+done = set(); PAIRS = []
+for m in joints:
+    c = m["a"]
+    if c in done: continue
+    done.add(c); row, patch0, d0 = prep(m)
+    if c in SNAP_ONLY: row.update(reason="snap_only part (by design)"); continue
+    if patch0 is None: row.update(reason="no contact patch"); continue
+    mc = mirror(c); mo = ALLM.get(mc) if mc else None
+    if mo is not None and mc not in SNAP_ONLY and not mo.get("geometry") and mc in {j["a"] for j in joints}:
+        # flush/flush pair: same connector on both sides, or neither
+        done.add(mc); row2, patch2, d2 = prep(mo)
+        if patch2 is None: row.update(reason="mirror has no contact patch: pair kept flush"); row2.update(reason="no contact patch"); PAIRS.append((c, mc, "flush (mirror no patch)")); continue
+        dd = min(d0, d2); kind1 = "dpeg" if (m["type"] in ("keyed", "axle") or min(patch0["patch_size"], patch2["patch_size"]) < 2.2 * dd) else "dual"
+        for level in range(1, 5):
+            spec = spec_for(level, kind1, dd); u1 = attempt(m, row, patch0, spec, level, kind1, dd)
+            if u1 is None: continue
+            u2 = attempt(mo, row2, patch2, spec, level, kind1, dd)
+            if u2 is None: undo(u1); continue
+            break
+        PAIRS.append((c, mc, row["result"] + " / " + row2["result"])); continue
+    if mo is not None and mo.get("geometry"):
+        # the mirror part already has a real peg: match it (same single round peg), or stay flush
+        dm = 2 * mo["r"] if mo["r"] > 0.05 else d0
+        for level, spec in ((1, pin_spec(dm, 0.0)), (2, pin_spec(dm, 0.3)), (3, spec_for(1, "dpeg", dm)), (4, spec_for(2, "dpeg", dm)), (5, pin_spec(0.8 * dm, 0.3))):
+            if attempt(m, row, patch0, spec, level, spec.kind, dm): break
+        PAIRS.append((c, mc, row["result"] + " / legacy peg")); continue
     kind1 = "dpeg" if (m["type"] in ("keyed", "axle") or patch0["patch_size"] < 2.2 * d0) else "dual"
-    if mk in RES and RES[mk].get("kind1"): kind1 = RES[mk]["kind1"]
-    others = {n: b for n, b in bvh0.items() if n not in (c, p)}
-    for level in range(start, 5):
-        spec = spec_for(level, kind1, d0); patch = dict(patch0); snap_c, snap_p = ob[c].data.copy(), ob[p].data.copy()
-        built = cl.build_connection(ob[c], ob[p], patch, spec, bvh0[c], bvh0[p])
-        if "error" in built: row["tried"].append(f"L{level} {spec.kind}: {built['error']}"); cleanup(built); continue
-        spec = built["spec"]
-        near = [q for q in PROT.get(p, []) + PROT.get(c, []) if min((Vector(q) - Vector(tuple(pg_["position"]))).length for pg_ in built["pegs"]) < 0.9]
-        near = []
-        if near: row["tried"].append(f"L{level} {spec.kind}: too close to an existing connector"); cleanup(built); continue
-        hit = cl.neighbors_hit(built["male"], others)
-        if hit: row["tried"].append(f"L{level} {spec.kind}: touches neighbour {hit[0]}"); cleanup(built); continue
-        okh = True
-        for cu in built["cutters"]:
-            ok_, _ = cl.guarded_hole(ob[p], cu, patch["cp"], 3 * spec.diameter); okh = okh and ok_; bpy.data.objects.remove(cu)
-        if not okh:
-            ob[p].data = snap_p; row["tried"].append(f"L{level} {spec.kind}: hole cut refused by surface guard"); cleanup(built); continue
-        ob[c] = cl.attach(ob[c], built["male"]); ob[p] = cl.attach(ob[p], built["female"])
-        val = cl.validate(ob[p], patch, spec, built, bvh0[c], bvh0[p])
-        if not val["pass"]:
-            ob[c].data = snap_c; ob[p].data = snap_p; row["tried"].append(f"L{level} {spec.kind}: validation {','.join(val['fails'])}"); cleanup(built); continue
-        dmg = [k_ for k_, qs in PROTP.items() if k_ in (c, p) for q in qs if min((v.co - q).length for v in ob[k_].data.vertices) > PROT_TOL[(k_, tuple(q))] + 0.05]
-        if dmg:
-            ob[c].data = snap_c; ob[p].data = snap_p; row["tried"].append(f"L{level} {spec.kind}: would damage an existing connector on {dmg[0]}"); cleanup(built); continue
-        for pr in built["probes"]: bpy.data.objects.remove(pr)
-        pg = built["pegs"][0]; floor = (np.asarray(pg["seat"]) + np.asarray(patch["axis"]) * (spec.pad * spec.diameter + 0.14 * spec.diameter)) if spec.pad > 0 else np.asarray(pg["seat"])
-        rec = cl.metadata(f"J{len(recs) + 1:02d}", p, c, spec, patch, built, val, NUM, [], False, True, note=f"L{level} {KIND_NAME[spec.kind]}" + (" + reinforcement pad" if spec.pad else ""))
-        rec["floor"] = [round(float(x), 4) for x in floor]; rec["level"] = level; recs[key] = rec
-        row.update(result=f"L{level} {KIND_NAME[spec.kind]}" + (" + reinforcement pad" if spec.pad else ""), level=level, kind=spec.kind, kind1=kind1, d0=d0, pad=spec.pad, diameter=spec.diameter, validation={k: v for k, v in val.items() if k != "fails"}); break
-    row["seconds"] = round(time.time() - t1, 1); RES[key] = row; log.append(row)
-    print(f"{NUM[c]}->{NUM[p]}  {row['result']}  ({row['seconds']}s)", "" if row["result"] != "flush" else row["tried"])
+    for level in range(1, 5):
+        if attempt(m, row, patch0, spec_for(level, kind1, d0), level, kind1, d0): break
+for c, row in ROW.items(): row["seconds"] = 0; log.append(row)
+for r_ in log: print(f"{r_['ids']}  {r_['result']}", "" if r_["result"] != "flush" else r_["tried"][:2])
+print("PAIRS", PAIRS)
 T_GEN = time.time() - T0
 # one-direction check per child part
 axes = {}
 for r in recs.values(): axes.setdefault(r["child"], []).append(r["insertion_direction"])
 axis_chk = {k: bool(cl.compatible_axes(v)[0]) for k, v in axes.items()}
-rep = dict(kit=KIT, generation_seconds=round(T_GEN, 1), total_joints=len(kd["markers"]), kept_existing_connectors=len(kept), new_v2_connectors=len(recs), remaining_flush=[r for r in log if r["result"] == "flush"],
+rep = dict(pairs=[list(x) for x in PAIRS], kit=KIT, generation_seconds=round(T_GEN, 1), total_joints=len(kd["markers"]), kept_existing_connectors=len(kept), new_v2_connectors=len(recs), remaining_flush=[r for r in log if r["result"] == "flush"],
            levels={f"L{k}": sum(1 for r in log if r.get("level") == k) for k in (1, 2, 3, 4)}, rows=log, axis_compat_ok=all(axis_chk.values()))
 json.dump(rep, open(out + "/report.json", "w"), indent=1); json.dump(dict(connections=list(recs.values()), part_ids=NUM), open(out + "/connections.json", "w"), indent=1)
 print("GENERATION %.1fs  new %d  kept %d  flush %d" % (T_GEN, len(recs), len(kept), len(rep["remaining_flush"])))

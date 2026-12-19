@@ -489,3 +489,36 @@ def planar_clip(obj, cp, ax, back=0.02, max_frac=0.18):
             for l in f.loops: l[uvl].uv = PLASTIC
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(me); bm.free(); me.update(); return outer / tot
+
+
+def cut_fins(obj, thick=0.05, reach=0.55, protect=(), max_frac=0.2):
+    """Remove thin fins/wedges left at the far ends of a cut part: a face is a fin when it is a one-sided sheet (the ray behind it hits nothing within `thick`, or hits only
+    after a gap) AND lies in the outer `reach` fraction of the part's radius from its centroid, with a protected zone around existing connectors. Holes are capped in plastic.
+    Refused if more than max_frac of the surface area would go. Returns the removed area fraction."""
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    me = obj.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    if not bm.faces: bm.free(); return 0.0
+    tot = sum(f.calc_area() for f in bm.faces); cen = sum((f.calc_center_median() * f.calc_area() for f in bm.faces), Vector()) / tot
+    R = max((v.co - cen).length for v in bm.verts); bm.faces.ensure_lookup_table()
+    bv = BVHTree.FromBMesh(bm); bad = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if (c - cen).length < reach * R: continue
+        if any((c - q).length < 0.45 for q in protect): continue
+        n = f.normal; o = c - n * 1e-4
+        h = bv.ray_cast(o, -n, 4 * thick + 0.5)
+        back = h[3] if h[0] is not None else 99.0
+        # sheet-like: nothing solid right behind it (a closed body would show the opposite wall only far away, a fin shows its back face very close or never)
+        if back < thick or back > 0.9 * R: bad.append(f)
+    area = sum(f.calc_area() for f in bad)
+    if not bad or area / tot > max_frac: bm.free(); return 0.0
+    bmesh.ops.delete(bm, geom=bad, context="FACES"); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    be = [e for e in bm.edges if e.is_boundary]
+    if be:
+        new = bmesh.ops.holes_fill(bm, edges=be, sides=64)["faces"]; uvl = bm.loops.layers.uv.verify()
+        for f in new:
+            f.smooth = False
+            for l in f.loops: l[uvl].uv = PLASTIC
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me); bm.free(); me.update(); return area / tot

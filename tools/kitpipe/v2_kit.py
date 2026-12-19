@@ -44,6 +44,8 @@ TRIM = {n_: cl.trim_and_cap(o_, protect=PROT.get(n_, ())) for n_, o_ in part.ite
 print('TRIM', {k: v for k, v in TRIM.items() if v['peeled'] or v['shards'] or v['caps']})
 FLOAT = {n_: cl.drop_floaters(o_, protect=PROT.get(n_, ())) for n_, o_ in part.items() if not n_.startswith('Head_')}
 print('FLOATERS', {k: v for k, v in FLOAT.items() if v})
+SOLID = {n_: cl.hull_solid(part[n_]) for n_ in ('Head_Block_04', 'Head_Block_05') if n_ in part}
+print('SOLID', SOLID)
 print('TRIMSUM', sum(v['peeled'] for v in TRIM.values()), sum(v['shards'] for v in TRIM.values()), sum(v['caps'] for v in TRIM.values()), sum(v['open_after'] for v in TRIM.values()))
 ob = dict(part); bvh0 = {n: cl.bvh_of(o) for n, o in ob.items()}; before = {n: o.data.copy() for n, o in ob.items()}
 for o in flat.values(): o.hide_render = True

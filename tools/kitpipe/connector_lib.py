@@ -39,8 +39,8 @@ class ConnSpec:
 # ------------------------------------------------------------------ small helpers
 def set_plastic(albedo_path):
     """neutral grey texel of the real albedo: every new surface uses exactly this one texel (clean uniform plastic, nothing stretched)"""
-    global PLASTIC
-    img = bpy.data.images.load(albedo_path); w, h = img.size; px = np.array(img.pixels[:]).reshape(h, w, 4)[:, :, :3]
+    global PLASTIC, ALBEDO_PX
+    img = bpy.data.images.load(albedo_path); w, h = img.size; px = np.array(img.pixels[:]).reshape(h, w, 4)[:, :, :3]; ALBEDO_PX = px
     mx, mn = px.max(2), px.min(2); sat = (mx - mn) / (mx + 1e-6); m = (sat < 0.15) & (mx > 0.12) & (mx < 0.4); ys, xs = np.nonzero(m)
     med = np.median(px[ys, xs], axis=0); k = np.argmin(np.abs(px[ys, xs] - med).sum(1)); PLASTIC = ((xs[k] + 0.5) / w, (ys[k] + 0.5) / h); bpy.data.images.remove(img)
     return PLASTIC
@@ -543,3 +543,65 @@ def drop_floaters(obj, max_faces=24, max_diag=0.3, protect=()):
         if diag < max_diag and not any((v.co - q).length < 0.45 for x in c for v in x.verts for q in protect): kill += c
     if kill: bmesh.ops.delete(bm, geom=kill, context="FACES"); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     n = len(kill); bm.to_mesh(me); bm.free(); me.update(); return n
+
+
+def solidify(obj, small_frac=0.45, max_loop=400):
+    """Torn part -> solid hard-plastic piece: keep the large shells, drop loose fragments (smaller than small_frac of the biggest shell), then close every open boundary loop with a flat
+    cap that takes the colour of the surface next to it. Exterior faces of the kept shells are untouched. Returns (faces dropped, caps added, open edges left)."""
+    import bmesh
+    me = obj.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5); seen = set(); comps = []
+    for f in list(bm.faces):
+        if f in seen: continue
+        st = [f]; seen.add(f); c = []
+        while st:
+            x = st.pop(); c.append(x)
+            for e in x.edges:
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); st.append(g)
+        comps.append(c)
+    big = max(len(c) for c in comps); kill = [f for c in comps if len(c) < small_frac * big for f in c]
+    if kill: bmesh.ops.delete(bm, geom=kill, context="FACES"); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    be = [e for e in bm.edges if e.is_boundary]; caps = 0
+    if be:
+        uvl = bm.loops.layers.uv.verify(); nb = [l[uvl].uv.copy() for e in be for f in e.link_faces for l in f.loops if l.vert in e.verts]
+        cuv = (sorted(u[0] for u in nb)[len(nb) // 2], sorted(u[1] for u in nb)[len(nb) // 2])
+        new = bmesh.ops.holes_fill(bm, edges=be, sides=max_loop)["faces"]; caps = len(new)
+        for f in new:
+            f.smooth = False
+            for l in f.loops: l[uvl].uv = cuv
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    left = sum(1 for e in bm.edges if e.is_boundary); n = len(kill); bm.to_mesh(me); bm.free(); me.update(); return n, caps, left
+
+
+def hull_solid(obj, small_frac=0.45):
+    """Shredded shell -> clean solid: keep the biggest shell(s) and replace the torn mesh by its convex hull (a solid hard-plastic piece). Each hull vertex keeps the UV of the original
+    vertex it came from, so the colour follows the original texture. Only for parts that are visibly shredded (owner-approved)."""
+    import bmesh
+    me = obj.data; bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.verify(); key = lambda c: (round(c.x, 5), round(c.y, 5), round(c.z, 5))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5); seen = set(); comps = []
+    for f in list(bm.faces):
+        if f in seen: continue
+        st = [f]; seen.add(f); c = []
+        while st:
+            x = st.pop(); c.append(x)
+            for e in x.edges:
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); st.append(g)
+        comps.append(c)
+    big = max(len(c) for c in comps); keep = [f for c in comps if len(c) >= small_frac * big for f in c]
+    uvmap = {}
+    for f in keep:
+        for l in f.loops: uvmap.setdefault(key(l.vert.co), l[uvl].uv.copy())
+    kverts = list({v for f in keep for v in f.verts}); drop = [f for f in bm.faces if f not in set(keep)]
+    bmesh.ops.delete(bm, geom=bm.faces[:], context="FACES_ONLY"); r = bmesh.ops.convex_hull(bm, input=kverts)
+    bmesh.ops.delete(bm, geom=[g for g in r["geom_interior"] + r["geom_unused"] if getattr(g, "is_valid", True)], context="VERTS" if False else "FACES_KEEP_BOUNDARY")
+    hull = [g for g in r["geom"] if isinstance(g, bmesh.types.BMFace)]
+    px = ALBEDO_PX; h_, w_ = px.shape[:2]; best = None
+    for u in uvmap.values():       # one flat colour for the whole piece: the most saturated texel the original shell used (the claw colour), not a stripe of the atlas
+        c_ = px[min(h_ - 1, max(0, int(u[1] * h_))), min(w_ - 1, max(0, int(u[0] * w_)))]; s_ = (c_.max() - c_.min()) * c_.max()
+        if best is None or s_ > best[0]: best = (s_, (u[0], u[1]))
+    for f in hull:
+        f.smooth = False
+        for l in f.loops: l[uvl].uv = best[1]
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS"); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    n = len(bm.faces); bm.to_mesh(me); bm.free(); me.update(); return n

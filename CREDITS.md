@@ -83,3 +83,8 @@ Industrial Hangar and Desert Frontier are original procedural scenes (shaders an
 Five Meshy "Mecha" image-to-3D GLBs supplied by the project owner on 2026-12-18 (`source/meshy/nf01_phantom.glb` Black/Tan,
 `nf02_ravager` Red/White, `nf03_bastion` Yellow/Grey, `nf04_velocity` Blue/White, `nf05_eclipse` Purple/White), segmented by
 `tools/mecha/nf_*.py`. Original designs from the owner's prompts. Check Meshy's plan terms (commercial use) before release.
+
+## UI fonts and sprites (2026-12-18)
+- Rajdhani Bold (Indian Type Foundry), Inter (Rasmus Andersson), IBM Plex Mono (IBM): SIL Open Font License 1.1, bundled in `assets/ui/fonts/` with their licence texts (`OFL-*.txt`). Downloaded from the google/fonts repository.
+- `assets/ui/sprites/`: panels, buttons, bars, grade badges and icon tiles cut from three UI sprite sheets supplied by the owner (AI-generated concept sheets on magenta/purple backgrounds) with `tools/ui_extract.py` + `tools/ui_pack.py`. No third-party artwork.
+- City window pictures (`assets/room/view/`): supplied by the owner (AI-generated).

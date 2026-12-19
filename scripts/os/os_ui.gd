@@ -39,11 +39,7 @@ static func sb(bg: Color, radius := 10, pad := 10, border := Color(0, 0, 0, 0), 
 
 
 static func bold() -> Font:
-	if _bold == null:
-		_bold = FontVariation.new()
-		_bold.base_font = ThemeDB.fallback_font
-		_bold.variation_embolden = 0.6
-	return _bold
+	return UiStyle.F_HEAD
 
 
 static func _button(t: Theme, type: String, bg: Color, hover: Color, press: Color, text: Color, border := Color(0, 0, 0, 0)) -> void:
@@ -61,6 +57,28 @@ static func _button(t: Theme, type: String, bg: Color, hover: Color, press: Colo
 	t.set_color("font_disabled_color", type, Color(MUTED, 0.6))
 
 
+## Sprite button (supplied UI sheets, nine-patch). Compact content margins: the desktop is dense.
+static func _sprite_button(t: Theme, type: String, n: String, h: String, pr: String, text: Color, press_text: Color, cm := [12, 5, 12, 5]) -> void:
+	if type != "Button":
+		t.set_type_variation(type, "Button")
+	var m := [13, 10, 13, 10]
+	t.set_stylebox("normal", type, UiStyle.tex_box(n + "_s", m, cm))
+	t.set_stylebox("hover", type, UiStyle.tex_box(h + "_s", m, cm, Color(1.1, 1.1, 1.1)))
+	t.set_stylebox("pressed", type, UiStyle.tex_box(pr + "_s", m, cm, Color(0.9, 0.9, 0.9)))
+	t.set_stylebox("hover_pressed", type, UiStyle.tex_box(pr + "_s", m, cm, Color(1.1, 1.1, 1.1)))
+	t.set_stylebox("disabled", type, UiStyle.tex_box("btn_disabled_s", m, cm))
+	var ring := sb(Color(0, 0, 0, 0), 4, 6, Color(0.9, 0.98, 1.0), 2)
+	ring.draw_center = false
+	t.set_stylebox("focus", type, ring)
+	t.set_color("font_color", type, text)
+	t.set_color("font_hover_color", type, text if text.get_luminance() < 0.3 else Color.WHITE)
+	t.set_color("font_pressed_color", type, press_text)
+	t.set_color("font_hover_pressed_color", type, press_text)
+	t.set_color("font_disabled_color", type, Color(0.72, 0.76, 0.82))
+	t.set_font("font", type, UiStyle.F_HEAD)
+	t.set_font_size("font_size", type, 16)
+
+
 static func theme() -> Theme:
 	if _theme != null:
 		return _theme
@@ -71,14 +89,29 @@ static func theme() -> Theme:
 	_button(t, "Ghost", Color(0, 0, 0, 0), SURFACE_2, SURFACE_3, TEXT)
 	_button(t, "Chip", Color(0, 0, 0, 0), SURFACE_2, ACCENT_DIM, TEXT, LINE)
 	_button(t, "Card", SURFACE, SURFACE_2, SURFACE_2, TEXT, LINE)
+	t.default_font = UiStyle.F_BODY
+	t.set_type_variation("AppCard", "Button")
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		t.set_stylebox(st, "AppCard", UiStyle.tex_box("panel_frame_cyan" if st.begins_with("hover") else "panel_frame", [26, 26, 26, 26], [10, 8, 10, 8], Color(1.05, 1.05, 1.05) if st != "normal" else Color.WHITE))
+	t.set_stylebox("focus", "AppCard", UiStyle.tex_box("panel_frame_cyan", [26, 26, 26, 26]))
+	_sprite_button(t, "Button", "btn", "btn_hover", "btn_primary", TEXT, Color("#06222a"))
+	_sprite_button(t, "Primary", "btn_primary", "btn_primary", "btn_amber", Color("#06222a"), Color("#2a1700"))
+	_sprite_button(t, "Amber", "btn_amber", "btn_amber", "btn_primary", Color("#2a1700"), Color("#06222a"))
+	_sprite_button(t, "Danger", "btn_danger", "btn_danger", "btn_amber", TEXT, Color("#2a1700"))
+	_sprite_button(t, "Chip", "btn", "btn_hover", "btn_primary", TEXT, Color("#06222a"), [10, 3, 10, 3])
+	t.set_font_size("font_size", "Chip", 14)
 	t.set_color("font_color", "Label", TEXT)
 	for v in [["Heading", 19, TEXT], ["Display", 28, TEXT], ["Muted", 12, MUTED], ["Accent", 14, ACCENT], ["Money", 15, ACCENT]]:
 		t.set_type_variation(v[0], "Label")
 		t.set_font_size("font_size", v[0], v[1])
 		t.set_color("font_color", v[0], v[2])
-	t.set_font("font", "Heading", bold())
-	t.set_font("font", "Display", bold())
-	t.set_stylebox("panel", "PanelContainer", sb(Color(BG, 0.93), 12, 14, Color(LINE, 0.9), 1, 8))
+	t.set_font("font", "Heading", UiStyle.F_HEAD)
+	t.set_font("font", "Display", UiStyle.F_HEAD)
+	t.set_font_size("font_size", "Heading", 24)
+	t.set_font_size("font_size", "Display", 34)
+	t.set_font("font", "Money", UiStyle.F_MONO)
+	t.set_color("font_color", "Money", UiStyle.AMBER)
+	t.set_stylebox("panel", "PanelContainer", UiStyle.tex_box("panel", [24, 24, 24, 24], [18, 14, 18, 14]))
 	for s in ["normal", "focus"]:
 		t.set_stylebox(s, "LineEdit", sb(BG, 8, 10, ACCENT if s == "focus" else LINE, 1))
 	t.set_color("font_color", "LineEdit", TEXT)
@@ -90,8 +123,8 @@ static func theme() -> Theme:
 	t.set_stylebox("slider", "HSlider", track)
 	t.set_stylebox("grabber_area", "HSlider", sb(ACCENT_DIM, 3, 0))
 	t.set_stylebox("grabber_area_highlight", "HSlider", sb(ACCENT, 3, 0))
-	t.set_stylebox("background", "ProgressBar", sb(SURFACE_3, 4, 0))
-	t.set_stylebox("fill", "ProgressBar", sb(ACCENT, 4, 0))
+	t.set_stylebox("background", "ProgressBar", UiStyle.tex_box("bar_bg", [12, 10, 12, 10]))
+	t.set_stylebox("fill", "ProgressBar", UiStyle.tex_box("bar_cyan", [12, 10, 12, 10]))
 	for bar in ["VScrollBar", "HScrollBar"]:
 		t.set_stylebox("scroll", bar, sb(Color(0, 0, 0, 0), 4, 3))
 		for g in ["grabber", "grabber_highlight", "grabber_pressed"]:
@@ -184,7 +217,8 @@ static func space(parent: Node) -> Control:
 ## A raised surface; returns the column inside it.
 static func card(parent: Node, bg := SURFACE, pad := 10, expand := true) -> VBoxContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", sb(bg, 12, pad, LINE, 1, 4))
+	var m := maxi(pad, 8)
+	p.add_theme_stylebox_override("panel", UiStyle.tex_box("panel_grid" if bg == SURFACE_2 else "panel", [24, 24, 24, 24], [m + 8, m + 6, m + 8, m + 6]))
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	if expand:
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL

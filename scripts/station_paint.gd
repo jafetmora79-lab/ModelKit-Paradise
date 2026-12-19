@@ -197,19 +197,32 @@ func panel(box: VBoxContainer) -> void:
 	var p := StationHub.row(box)
 	for id in PaintShop.PAINTS:
 		if hub.col.paints.has(id):
-			var b := StationHub.button(p, PaintShop.PAINTS[id][0], func(): apply(id, _whole))
-			var icon := Image.create(14, 14, false, Image.FORMAT_RGB8)
-			icon.fill(PaintShop.colour(id))
-			b.icon = ImageTexture.create_from_image(icon)
+			var sw := Button.new()                         # a real colour swatch: the paint's colour in a metal frame
+			sw.focus_mode = Control.FOCUS_ALL
+			sw.tooltip_text = PaintShop.PAINTS[id][0]
+			sw.custom_minimum_size = Vector2(44, 44)
+			var c := PaintShop.colour(id)
+			for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+				var f := UiStyle.box(c.lightened(0.12) if st.begins_with("hover") else c, 4, 0, Color(0.78, 0.84, 0.92) if st != "focus" else UiStyle.BRASS, 3 if st != "normal" else 2)
+				if st == "focus":
+					f.draw_center = false
+				sw.add_theme_stylebox_override(st, f)
+			sw.pressed.connect(func(): apply(id, _whole))
+			p.add_child(sw)
+	StationHub.label(box, "Hover a swatch for its name. Factory colour restores the original paint.", true)
 	var f := StationHub.row(box)
 	StationHub.button(f, "Factory colour", func(): apply("", _whole))
 	StationHub.button(f, "Restore all factory", func(): apply("", true))
+	box.add_child(HSeparator.new())
 	var s := StationHub.row(box)
-	StationHub.button(s, "Save paint", save)
-	StationHub.button(s, "Discard changes", func():
+	var sv := StationHub.button(s, "Save paint", save)
+	sv.theme_type_variation = "Primary"
+	sv.custom_minimum_size = Vector2(150, 40)
+	var dc := StationHub.button(s, "Discard changes", func():
 		colors = (rec.get("colors", {}) as Dictionary).duplicate()
 		_repaint()
 		hub.say("Changes discarded"))
+	dc.theme_type_variation = "Danger"
 	box.add_child(HSeparator.new())
 	var coat := String(rec.get("topcoat", ""))
 	if rec.has("q"):

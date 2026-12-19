@@ -17,8 +17,49 @@ const BRASS := Color(0.22, 0.775, 0.85)
 const BRASS_DARK := Color(0.11, 0.42, 0.47)
 const DANGER := Color(0.72, 0.28, 0.22)
 
+const SPR := "res://assets/ui/sprites/"
+const F_HEAD := preload("res://assets/ui/fonts/Rajdhani-Bold.ttf")
+const F_BODY := preload("res://assets/ui/fonts/Inter.ttf")
+const F_MONO := preload("res://assets/ui/fonts/IBMPlexMono-Medium.ttf")
+const AMBER := Color(1.0, 0.72, 0.15)
+
 static var _theme: Theme
 static var _icons := {}
+
+
+## Nine-patch from a supplied sprite (assets/ui/sprites, cut from the supplied UI sheets by tools/ui_extract.py + ui_pack.py).
+## `m` = texture margins [left, top, right, bottom] in sprite pixels, `cm` = content margins (default = m).
+static func tex_box(sprite: String, m: Array, cm := [], tint := Color.WHITE) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(SPR + sprite + ".png")
+	sb.texture_margin_left = m[0]
+	sb.texture_margin_top = m[1]
+	sb.texture_margin_right = m[2]
+	sb.texture_margin_bottom = m[3]
+	var c: Array = cm if not cm.is_empty() else m
+	sb.content_margin_left = c[0]
+	sb.content_margin_top = c[1]
+	sb.content_margin_right = c[2]
+	sb.content_margin_bottom = c[3]
+	sb.modulate_color = tint
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	return sb
+
+
+static func sprite(name: String) -> Texture2D:
+	return load(SPR + name + ".png")
+
+
+## An icon tile from the sheet (home, kitmarket, paint, photo, collection, commissions, settings, tools, sanding, heart, comment, trophy, brush, cabinet).
+static func tile(name: String, size := 64) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = load(SPR + "icon_" + name + ".png")
+	r.custom_minimum_size = Vector2(size, size)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
 
 
 static func box(bg: Color, radius := 8, margin := 10, border := Color(0, 0, 0, 0), bw := 0) -> StyleBoxFlat:
@@ -43,24 +84,9 @@ static func panel_style(alpha := 0.94) -> StyleBoxFlat:
 	return sb
 
 
-## The big reward / completion card: deeper panel, a bright cyan top edge.
-static func reward_panel() -> StyleBoxFlat:
-	var sb := panel_style(0.97)
-	sb.border_color = BRASS
-	sb.set_border_width_all(1)
-	sb.border_width_top = 4
-	sb.set_corner_radius_all(14)
-	sb.set_content_margin_all(22)
-	sb.shadow_size = 18
-	return sb
-
-
-## A round grade badge in the grade's colour.
-static func badge(c: Color) -> StyleBoxFlat:
-	var sb := box(c, 42, 0, c.lightened(0.35), 3)
-	sb.shadow_color = Color(c.r, c.g, c.b, 0.35)
-	sb.shadow_size = 12
-	return sb
+## The big reward / completion card (sprite nine-patch).
+static func reward_panel() -> StyleBox:
+	return tex_box("panel_blue", [28, 26, 28, 26], [26, 24, 26, 24])
 
 
 static func _btn(theme: Theme, type: String, base: String, bg: Color, border: Color, hover_bg: Color, press_bg: Color, text: Color, press_text: Color, margin := 10) -> void:
@@ -81,16 +107,35 @@ static func _btn(theme: Theme, type: String, base: String, bg: Color, border: Co
 	theme.set_color("font_disabled_color", type, Color(0.45, 0.46, 0.45))
 
 
+## Button states drawn from the sprite sheets: normal / hover / pressed (also selected) / disabled, plus a keyboard-focus ring.
+static func _sbtn(theme: Theme, type: String, base: String, n: String, h: String, p: String, d: String, text: Color, press_text: Color) -> void:
+	if type != base:
+		theme.set_type_variation(type, base)
+	var m := [18, 13, 18, 13]
+	var cm := [16, 9, 16, 9]
+	theme.set_stylebox("normal", type, tex_box(n, m, cm))
+	theme.set_stylebox("hover", type, tex_box(h, m, cm, Color(1.08, 1.08, 1.08)))
+	theme.set_stylebox("pressed", type, tex_box(p, m, cm, Color(0.88, 0.88, 0.88)))
+	theme.set_stylebox("hover_pressed", type, tex_box(p, m, cm, Color(1.12, 1.12, 1.12)))
+	theme.set_stylebox("disabled", type, tex_box(d, m, cm))
+	var ring := box(Color(0, 0, 0, 0), 4, 8, Color(0.9, 0.98, 1.0), 2)
+	ring.draw_center = false
+	theme.set_stylebox("focus", type, ring)
+	theme.set_color("font_color", type, text)
+	theme.set_color("font_hover_color", type, Color.WHITE if text != Color(0.04, 0.09, 0.12) else text)
+	theme.set_color("font_pressed_color", type, press_text)
+	theme.set_color("font_hover_pressed_color", type, press_text)
+	theme.set_color("font_disabled_color", type, Color(0.55, 0.58, 0.62))
+	theme.set_font("font", type, F_HEAD)
+	theme.set_font_size("font_size", type, 18)
+
+
 static func make_theme() -> Theme:
 	if _theme != null:
 		return _theme
 	var t := Theme.new()
 	t.default_font_size = 14
 	_btn(t, "Button", "Button", MOSS, Color(SAGE.r, SAGE.g, SAGE.b, 0.5), MOSS_LIGHT, BRASS, CREAM, CHARCOAL)
-	_btn(t, "Primary", "Button", BRASS, Color(0.8, 0.97, 1.0), BRASS.lightened(0.18), BRASS_DARK, CHARCOAL, CREAM, 14)
-	t.set_font_size("font_size", "Primary", 20)
-	t.set_color("font_hover_color", "Primary", CHARCOAL)
-	t.set_color("font_disabled_color", "Primary", Color(0.45, 0.46, 0.45))
 	_btn(t, "Danger", "Button", Color(0.30, 0.15, 0.13), DANGER, Color(0.45, 0.20, 0.16), DANGER, CREAM, CREAM)
 	_btn(t, "TitleButton", "Button", MOSS, SAGE, MOSS_LIGHT, BRASS, CREAM, CHARCOAL, 16)
 	t.set_font_size("font_size", "TitleButton", 20)
@@ -99,7 +144,24 @@ static func make_theme() -> Theme:
 	_btn(t, "KitCardLocked", "Button", Color(0.12, 0.12, 0.12), Color(0.28, 0.28, 0.27), Color(0.17, 0.16, 0.15), Color(0.17, 0.16, 0.15), CREAM_DIM, CREAM_DIM, 12)
 	for card in ["KitCard", "KitCardOwned", "KitCardLocked"]:
 		t.set_constant("h_separation", card, 8)
+	_sbtn(t, "Button", "Button", "btn", "btn_hover", "btn_primary", "btn_disabled", CREAM, Color(0.04, 0.09, 0.12))
+	_sbtn(t, "Primary", "Button", "btn_primary", "btn_primary", "btn_amber", "btn_disabled", Color(0.04, 0.09, 0.12), Color(0.12, 0.07, 0.0))
+	t.set_font_size("font_size", "Primary", 22)
+	_sbtn(t, "Amber", "Button", "btn_amber", "btn_amber", "btn_primary", "btn_disabled", Color(0.12, 0.07, 0.0), Color(0.04, 0.09, 0.12))
+	_sbtn(t, "Danger", "Button", "btn_danger", "btn_danger", "btn_amber", "btn_disabled", CREAM, CREAM)
+	_sbtn(t, "TitleButton", "Button", "btn", "btn_hover", "btn_primary", "btn_disabled", CREAM, Color(0.04, 0.09, 0.12))
+	t.set_font_size("font_size", "TitleButton", 24)
+	t.set_font("font", "KitCard", F_BODY)
+	t.set_font("font", "KitCardOwned", F_BODY)
+	t.set_font("font", "KitCardLocked", F_BODY)
+	t.default_font = F_BODY
 	t.set_color("font_color", "Label", CREAM)
+	t.set_font("font", "Heading", F_HEAD)
+	t.set_font("font", "Title", F_HEAD)
+	t.set_font("font", "Money", F_MONO)
+	t.set_type_variation("Mono", "Label")
+	t.set_font("font", "Mono", F_MONO)
+	t.set_color("font_color", "Mono", AMBER)
 	t.set_type_variation("Title", "Label")
 	t.set_font_size("font_size", "Title", 40)
 	t.set_color("font_color", "Title", CREAM)
@@ -110,10 +172,18 @@ static func make_theme() -> Theme:
 	t.set_color("font_color", "Muted", CREAM_DIM)
 	t.set_type_variation("Money", "Label")
 	t.set_color("font_color", "Money", BRASS)
-	t.set_stylebox("panel", "PanelContainer", panel_style())
-	t.set_stylebox("panel", "Panel", panel_style())
-	t.set_stylebox("background", "ProgressBar", box(Color(0.06, 0.07, 0.07), 5, 0))
-	t.set_stylebox("fill", "ProgressBar", box(SAGE, 5, 0))
+	t.set_stylebox("panel", "PanelContainer", tex_box("panel", [24, 24, 24, 24], [18, 16, 18, 16]))
+	t.set_stylebox("panel", "Panel", tex_box("panel", [24, 24, 24, 24]))
+	t.set_type_variation("PanelBlue", "PanelContainer")
+	t.set_stylebox("panel", "PanelBlue", tex_box("panel_blue", [28, 26, 28, 26], [20, 18, 20, 18]))
+	t.set_type_variation("PanelGold", "PanelContainer")
+	t.set_stylebox("panel", "PanelGold", tex_box("panel_gold", [26, 26, 26, 26], [20, 20, 20, 20]))
+	t.set_type_variation("PanelGrid", "PanelContainer")
+	t.set_stylebox("panel", "PanelGrid", tex_box("panel_grid", [24, 24, 24, 24], [14, 14, 14, 14]))
+	t.set_type_variation("Chip", "PanelContainer")
+	t.set_stylebox("panel", "Chip", tex_box("chip", [24, 18, 24, 18], [14, 4, 14, 4]))
+	t.set_stylebox("background", "ProgressBar", tex_box("bar_bg", [12, 10, 12, 10]))
+	t.set_stylebox("fill", "ProgressBar", tex_box("bar_cyan", [12, 10, 12, 10]))
 	# sliders: thin track, brass fill, round knob
 	var track := box(Color(0.06, 0.07, 0.07), 3, 0)
 	track.content_margin_top = 2

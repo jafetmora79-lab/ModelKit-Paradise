@@ -5,11 +5,13 @@ extends Control
 ## Built by Workbench._show_panel; `actions` is [[label, Callable], ...] and the first entry is the primary button.
 
 const GRADE_COL := {"S": Color(1.0, 0.80, 0.25), "A": Color(0.30, 0.85, 0.95), "B": Color(0.45, 0.85, 0.55), "C": Color(0.95, 0.65, 0.25), "D": Color(0.85, 0.40, 0.35)}
-const PREVIEW := 360
+var PREVIEW := 360
+var compact := false
 
 var _pivot: Node3D
 var _spin := 0.0
 var _primary: Button
+var _frame: Control
 
 
 static func make(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Array) -> CompleteScreen:
@@ -21,6 +23,11 @@ static func make(def: Dictionary, parts: int, secs: int, q: Dictionary, actions:
 	return s
 
 
+## True while the pointer is over the card: the wheel must not zoom the 3D camera behind it.
+func blocks(pos: Vector2) -> bool:
+	return _frame != null and _frame.get_global_rect().has_point(pos)
+
+
 func _process(delta: float) -> void:
 	if _pivot != null:
 		_spin += delta * 0.55
@@ -28,20 +35,28 @@ func _process(delta: float) -> void:
 
 
 func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Array) -> void:
+	var vs: Vector2 = (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size
+	compact = vs.y < 640.0 or vs.x < 900.0
+	PREVIEW = 360 if not compact else clampi(int(vs.y * 0.45), 150, 260)
 	var mid := CenterContainer.new()
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(mid)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UiStyle.reward_panel())
+
 	mid.add_child(frame)
+	_frame = frame
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	frame.add_child(row)
-	row.add_child(_preview(String(def["id"])))
+	var pv := PanelContainer.new()
+	pv.theme_type_variation = "PanelGrid"
+	pv.add_child(_preview(String(def["id"])))
+	row.add_child(pv)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
-	v.custom_minimum_size = Vector2(360, 0)
+	v.custom_minimum_size = Vector2(360 if not compact else 300, 0)
 	row.add_child(v)
 	var head := Label.new()
 	head.text = "MODEL COMPLETE"
@@ -50,7 +65,8 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 	v.add_child(head)
 	var title := Label.new()
 	title.text = String(def["title"])
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_override("font", UiStyle.F_HEAD)
 	v.add_child(title)
 	# the grade: big badge plus its name
 	var gr := HBoxContainer.new()
@@ -58,14 +74,18 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 	v.add_child(gr)
 	var letter := String(q["rating"])
 	var col: Color = GRADE_COL.get(letter, UiStyle.BRASS)
-	var badge := PanelContainer.new()
+	var badge := TextureRect.new()
 	badge.name = "GradeBadge"
-	badge.custom_minimum_size = Vector2(84, 84)
-	badge.add_theme_stylebox_override("panel", UiStyle.badge(col))
+	badge.texture = UiStyle.sprite({"S": "grade_s", "A": "grade_a", "B": "grade_b"}.get(letter, "grade_c"))
+	badge.custom_minimum_size = Vector2(120, 98) if not compact else Vector2(84, 68)
+	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var bl := Label.new()
+	bl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bl.text = letter
-	bl.add_theme_font_size_override("font_size", 56)
-	bl.add_theme_color_override("font_color", Color(0.06, 0.08, 0.13))
+	bl.add_theme_font_size_override("font_size", 60)
+	bl.add_theme_font_override("font", UiStyle.F_HEAD)
+	bl.add_theme_color_override("font_color", col)
 	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.add_child(bl)
@@ -95,23 +115,36 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 	facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	facts.add_theme_font_size_override("font_size", 12)
 	v.add_child(facts)
+	facts.visible = not compact
 	var marks := Label.new()
 	marks.text = "Nubs left %d    Stress marks %d    Damage %d    Over-sanded %d" % [q["residue"], q["close"], q["damage"], q["blemish"]]
 	marks.theme_type_variation = "Muted"
 	marks.add_theme_font_size_override("font_size", 12)
 	v.add_child(marks)
+	marks.visible = not compact
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
+	var btns: Container = v
+	if compact:
+		var gb := GridContainer.new()
+		gb.columns = 2
+		gb.add_theme_constant_override("h_separation", 6)
+		gb.add_theme_constant_override("v_separation", 4)
+		v.add_child(gb)
+		btns = gb
 	for i in actions.size():
 		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.text = String(actions[i][0])
 		b.pressed.connect(actions[i][1])
 		if i == 0:
-			b.theme_type_variation = "Primary"
-			b.custom_minimum_size = Vector2(0, 46)
+			b.theme_type_variation = "Amber"
+			b.custom_minimum_size = Vector2(0, 46 if not compact else 38)
 			_primary = b
-		v.add_child(b)
+		if compact:
+			b.add_theme_font_size_override("font_size", 14)
+		btns.add_child(b)
 	if _primary != null:
 		_primary.grab_focus.call_deferred()      # Enter / Space takes the primary action; Tab and arrows reach the rest
 
@@ -129,15 +162,16 @@ func _score_row(label: String, value: int, col: Color) -> Control:
 	bar.max_value = 100
 	bar.value = value
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(120, 12)
+	bar.custom_minimum_size = Vector2(120, 18)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.add_theme_stylebox_override("fill", UiStyle.box(col, 5, 0))
+	bar.add_theme_stylebox_override("fill", UiStyle.tex_box("bar_amber" if value >= 95 else "bar_cyan", [12, 10, 12, 10]))
 	h.add_child(bar)
 	var n := Label.new()
 	n.text = str(value)
 	n.custom_minimum_size = Vector2(34, 0)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	n.theme_type_variation = "Mono"
 	h.add_child(n)
 	return h
 
@@ -147,7 +181,7 @@ func _preview(id: String) -> Control:
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
 	svc.custom_minimum_size = Vector2(PREVIEW, PREVIEW)
-	svc.add_theme_stylebox_override("panel", UiStyle.box(Color(0.04, 0.06, 0.10), 10, 0))
+	
 	var vp := SubViewport.new()
 	vp.size = Vector2i(PREVIEW, PREVIEW)
 	vp.own_world_3d = true
@@ -193,6 +227,7 @@ func _preview(id: String) -> Control:
 		model.position = -bb.get_center()
 		var radius := maxf(bb.size.length() * 0.5, 0.01)
 		var dist := radius / tan(deg_to_rad(cam.fov * 0.5)) * 1.12
-		cam.position = Vector3(0, radius * 0.30, dist)
-		cam.look_at(Vector3(0, -radius * 0.28, 0))
+		cam.keep_aspect = Camera3D.KEEP_WIDTH
+		var cp := Vector3(0, radius * 0.25, dist * 0.8)
+		cam.transform = Transform3D(Basis.looking_at(-cp, Vector3.UP), cp)     # (look_at needs the node in the tree)
 	return svc

@@ -15,6 +15,7 @@ const STATIONS := {
 	"toolcart": ["Tool cabinet", ["tool_cabinet"]],
 }
 
+const TILES := {"bench": "kitmarket", "computer": "home", "paint": "brush", "photo": "photo", "cabinet": "cabinet", "shelves": "collection", "organizer": "tools", "toolcart": "sanding", "back": "home"}
 const ICONS := {"bench": "bench", "computer": "monitor", "paint": "brush", "photo": "camera", "cabinet": "cabinet",
 	"shelves": "shelves", "organizer": "tools", "toolcart": "tools"}
 
@@ -406,6 +407,8 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = OsUi.theme()
 	rig.ui_blocks = func(pos: Vector2) -> bool:
+		if wf != null and is_instance_valid(wf._panel) and wf._panel is CompleteScreen and (wf._panel as CompleteScreen).blocks(pos):
+			return true
 		for c in [_side, _fold, _bar.get_parent()]:
 			if c is Control and (c as Control).is_visible_in_tree() and (c as Control).get_global_rect().has_point(pos):
 				return true
@@ -469,8 +472,8 @@ func _build_ui() -> void:
 	low.anchor_top = 1.0
 	low.anchor_bottom = 1.0
 	low.anchor_right = 1.0
-	low.offset_top = -48
-	low.add_theme_stylebox_override("panel", OsUi.sb(Color(OsUi.BG, 0.9), 0, 8))
+	low.offset_top = -58
+	low.add_theme_stylebox_override("panel", UiStyle.tex_box("panel_frame", [26, 26, 26, 26], [26, 6, 26, 6]))
 	_root.add_child(low)
 	_bar = HBoxContainer.new()
 	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -506,15 +509,19 @@ func _refresh() -> void:
 	var narrow := _root.get_viewport_rect().size.x < 1000.0
 	var items := [] if current == "room" else [["Room (Esc)", "back", show_room]]
 	for id in STATIONS:
-		if id != current:
-			items.append([STATIONS[id][0], ICONS[id], go.bind(id)])
+		items.append([STATIONS[id][0], id, go.bind(id) if id != current else Callable()])
 	_bar.add_theme_constant_override("separation", 3 if narrow else 6)
 	for it in items:
-		var btn := button(_bar, it[0], it[2])
+		var active: bool = it[1] == current
+		var btn := button(_bar, it[0], it[2] if not active else func(): pass)
+		btn.custom_minimum_size = Vector2(0, 40)
+		if active:
+			btn.theme_type_variation = "Primary"          # the station you are at
 		if narrow:
 			btn.add_theme_font_size_override("font_size", 12)
-		else:
-			btn.icon = OsIcon.texture(it[1], OsUi.ACCENT, 16)
+		if not narrow:
+			btn.icon = UiStyle.sprite("icon_" + String(TILES.get(it[1], "home")))
+			btn.add_theme_constant_override("icon_max_width", 28)
 
 
 func refresh_panel() -> void:

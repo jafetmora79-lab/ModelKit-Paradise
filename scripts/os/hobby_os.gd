@@ -3,6 +3,8 @@ extends Control
 ## The desktop on the studio computer: wallpaper, status bar, dock, application window and notifications. Laid out for
 ## the ultrawide screen (about 2.5 : 1).
 
+const TILES := {"market": "kitmarket", "supply": "tools", "modelgram": "photo", "collection": "collection", "commissions": "commissions", "settings": "settings", "": "home"}
+
 ## id -> [name, subtitle, icon, tile colour]
 const APPS := {
 	"market": ["KitMarket", "Model kits", "box", Color("#467aa8")],
@@ -233,12 +235,13 @@ func _fill_dock() -> void:
 		b.name = "Dock_" + (id if id != "" else "home")
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = spec[0]
-		var d := 30.0 if size.y < 380.0 else 38.0
+		var d := 34.0 if size.y < 380.0 else 46.0
 		b.custom_minimum_size = Vector2(d, d)
 		b.theme_type_variation = "Ghost"
-		var icon := OsIcon.make(spec[2], d - 6.0, spec[3])
-		icon.position = Vector2(3, 3)
-		icon.size = Vector2(d - 6.0, d - 6.0)
+		var icon := UiStyle.tile(TILES[id], int(d - 4.0))
+		icon.position = Vector2(2, 2)
+		icon.size = Vector2(d - 4.0, d - 4.0)
+		icon.modulate = Color.WHITE if id == current else Color(0.82, 0.86, 0.92)
 		b.add_child(icon)
 		if id == current:
 			var mark := ColorRect.new()
@@ -251,10 +254,16 @@ func _fill_dock() -> void:
 
 
 func _desktop() -> void:
-	var goal := OsUi.label(_body, "Next: " + Progress.goal(pc.hub.col, pc.hub.eco), "Accent")
+	var strip := PanelContainer.new()
+	strip.add_theme_stylebox_override("panel", UiStyle.tex_box("panel_frame_amber", [26, 26, 26, 26], [26, 6, 26, 6]))
+	_body.add_child(strip)
+	var gr := OsUi.hbox(strip, 12)
+	var gk := OsUi.label(gr, "NEXT OBJECTIVE", "Money")
+	gk.add_theme_font_override("font", UiStyle.F_HEAD)
+	var goal := OsUi.label(gr, Progress.goal(pc.hub.col, pc.hub.eco), "")
 	goal.name = "Goal"
 	goal.clip_text = true
-	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	goal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(center)
@@ -265,18 +274,22 @@ func _desktop() -> void:
 		var spec: Array = APPS[id]
 		var b := Button.new()
 		b.name = "App_" + id
-		b.focus_mode = Control.FOCUS_NONE
-		b.theme_type_variation = "Ghost"
-		b.custom_minimum_size = Vector2(190, 84 if short else 118)
+		b.theme_type_variation = "AppCard"
+		b.custom_minimum_size = Vector2(200, 92 if short else 128)
 		var v := VBoxContainer.new()
 		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		v.offset_left = 10
+		v.offset_right = -10
+		v.offset_top = 8
+		v.offset_bottom = -16
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		v.add_child(OsIcon.make(spec[2], 40 if short else 56, spec[3]))
-		var n := OsUi.label(v, spec[0])
+		v.add_child(UiStyle.tile(TILES[id], 48 if short else 64))
+		var n := OsUi.label(v, String(spec[0]).to_upper())
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		n.add_theme_font_override("font", OsUi.bold())
+		n.add_theme_font_override("font", UiStyle.F_HEAD)
+		n.add_theme_font_size_override("font_size", 20)
 		if not short:
 			OsUi.label(v, spec[1], "Muted").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect(open.bind(id))

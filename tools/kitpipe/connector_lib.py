@@ -31,6 +31,7 @@ class ConnSpec:
     dual_gap: float = 2.6         # distance between the two pegs of a dual mount, in d
     key_dir: tuple = (0.0, 0.0, 1.0)
     cap: bool = False             # axle only: stub + separate retaining cap
+    pad: float = 0.0              # >0: internal reinforcement pad (standoff, in d) that sits in a recess of the PARENT; for thin child parts
 
     def as_dict(self): return asdict(self)
 
@@ -216,6 +217,36 @@ def find_site(bvh_c, bvh_p, cc, ax, side, up, d, spec, offs, s0, end_depth, thr_
     return None, None, why
 
 
+def find_site_pad(bvh_c, bvh_p, cc, ax, side, up, d, spec, offs, s0):
+    """thin child: the reinforcement pad stands off the child's back into a recess of the parent, so the material that must exist is the PARENT's around the recess
+    and floor; the child only needs its back surface at the pad (rim of the pad base mostly inside the child's outline)."""
+    grid = sorted([(a * 0.06 * d / 0.2, b * 0.06 * d / 0.2) for a in range(-3, 4) for b in range(-3, 4)], key=lambda x: x[0] ** 2 + x[1] ** 2); why = dict(child=0, parent=0)
+    for da, db in grid:
+        c2 = cc + side * da + up * db; fits = []
+        for off in offs:
+            o = c2 + side * off; found = None
+            for k in (1.0, 0.8, 0.65):
+                rb = spec.boss_d * d / 2 * k
+                if rb < 0.8 * d - 1e-9: break
+                rw = rb * 1.06 + spec.min_wall * d
+                pp = ring_pts(o, ax, side, up, rw, s0 + 0.5 * spec.pad * d) + ring_pts(o, ax, side, up, rw, s0 + spec.pad * d + spec.depth)
+                if np.mean([enclosed(p, bvh_p) >= 3 for p in pp]) < 0.85: why['parent'] += 1; continue
+                cp_ = ring_pts(o, ax, side, up, 0.9 * rb, 0.0, n=12) + [np.asarray(o)]
+                if np.mean([bvh_c.find_nearest(Vector(p))[3] <= 0.15 * d for p in cp_]) < 0.8: why['child'] += 1; continue      # the pad footprint lies ON the child's back surface (inside its outline)
+                found = (rb, k, spec.pad, rw, 1.0); break
+            if found is None: break
+            fits.append(found)
+        else: return c2, fits, why
+    return None, None, why
+
+def neighbors_hit(solids, others):
+    """names of OTHER parts (original meshes) that the new solids intersect: reinforcement must not interfere with neighbours"""
+    tris = []; verts = []; base = 0
+    for s in solids:
+        s.data.calc_loop_triangles(); verts += [v.co[:] for v in s.data.vertices]; tris += [tuple(base + i for i in tr.vertices) for tr in s.data.loop_triangles]; base += len(s.data.vertices)
+    mine = bvh_from(verts, tris); return [n for n, b in others.items() if mine.overlap(b)]
+
+
 # ------------------------------------------------------------------ build
 def _build(child, parent, patch, spec, bvh_child0, bvh_parent0, key_dir=None, through=None, with_cap=False):
     """male (child) + female (parent) solids for one connection. through = distance (from cc) where the axle leaves the far side of the parent."""
@@ -226,32 +257,44 @@ def _build(child, parent, patch, spec, bvh_child0, bvh_parent0, key_dir=None, th
     offs = [0.0] if spec.kind != "dual" else [-spec.dual_gap * d / 2, spec.dual_gap * d / 2]
     key = d_profile(spec.key_flat * 2) if spec.kind in ("dpeg",) else circle()
     male = []; female = []; cutters = []; pegs = []; probes = []; info = dict(boss_scale=None, sboss_scale=None)
-    thr = through is not None; s0 = gap
-    c2, fits, why = find_site(bvh_child0, bvh_parent0, cc, ax, side, up, d, spec, offs, s0, spec.depth, (through - 0.1 * d) if thr else None)
-    if c2 is None: return dict(error=f"no_room (thin part): child boss failed at {why['child']} sites, parent socket at {why['parent']} of 49")
-    patch["cc"] = c2; cc = c2
+    thr = through is not None; s0 = gap; pad = spec.pad; PADD = pad * d
+    if spec.kind == "tab": key = [(-1.5, -0.5), (1.5, -0.5), (1.5, 0.5), (-1.5, 0.5)]
+    if pad > 0 and not thr: c2, fits, why = find_site_pad(bvh_child0, bvh_parent0, cc, ax, side, up, d, spec, offs, s0)
+    else: c2, fits, why = find_site(bvh_child0, bvh_parent0, cc, ax, side, up, d, spec, offs, s0, spec.depth, (through - 0.1 * d) if thr else None)
+    if c2 is None: return dict(error=f"no_room (thin part): child {why['child']}, parent {why['parent']} of 49 sites")
+    patch["cc"] = c2; cc = c2; collar_t = PADD
     for k, off in enumerate(offs):
-        rb, kb, H, rs, ks = fits[k]; o = cc + side * off; tip = gap + spec.depth if not thr else through + (0.62 * d if with_cap else 0.0)
-        end = (through if thr else s0 + spec.depth + 0.5 * d)
-        info["boss_scale"], info["sboss_scale"], info["boss_depth_d"] = kb, ks, H
-        boss = prism(o, ax, side, up, circle(), [(-H * d, 1.0), (0.0, 1.0)], rb, "boss")
-        collar = prism(o, ax, side, up, circle(), [(0.0, 1.0), (0.07 * d, 1.0), (0.13 * d, 0.86)], rb, "collar")        # chamfered land: the only new surface that meets the neighbour
-        st = [(0.05 * d, 1.18), (0.2 * d, 1.0)]
+        if pad > 0 and not thr: rb, kb, H, rw, ks = fits[k]; rs = rw
+        else: rb, kb, H, rs, ks = fits[k]
+        o = cc + side * off; tip = s0 + PADD + spec.depth if not thr else through + (0.62 * d if with_cap else 0.0)
+        end = (through if thr else tip + 0.5 * d)
+        info["boss_scale"], info["sboss_scale"], info["boss_depth_d"], info["pad"] = kb, ks, (H if pad == 0 else 0.1), pad
+        if pad > 0 and not thr: boss = prism(o, ax, side, up, circle(), [(-0.05 * d, 1.0), (PADD, 1.0)], rb, "boss")
+        else: boss = prism(o, ax, side, up, circle(), [(-H * d, 1.0), (0.0, 1.0)], rb, "boss")
+        collar = prism(o, ax, side, up, circle(), [(collar_t, 1.0), (collar_t + 0.07 * d, 1.0), (collar_t + 0.13 * d, 0.86)], rb, "collar")
+        st = [(collar_t + 0.05 * d, 1.18), (collar_t + 0.2 * d, 1.0)] if spec.kind != "tab" else [(collar_t + 0.1 * d, 1.0)]
         if thr and with_cap: st += [(through - 0.01 * d, 1.0), (through, 0.85), (tip - 0.1 * d, 0.85), (tip, 0.74)]
-        elif thr: st += [(tip - ch * d, 1.0), (tip, 0.72)]
         else: st += [(tip - ch * d, 1.0), (tip, 0.7)]
         peg = prism(o, ax, side, up, key, st, r, "peg")
-        if thr and with_cap:                                         # blind bore in the stub end for the cap's pin
+        if thr and with_cap:
             pd = 0.55 * d; sb = prism(o, ax, side, up, circle(), [(tip - pd, 1.0), (tip + 0.2 * d, 1.0)], 0.2 * d * 1.1, "sb"); boolean(peg, sb)
-        probe = peg.copy(); probe.data = peg.data.copy(); bpy.context.scene.collection.objects.link(probe); probes.append(probe)
+        probe = peg.copy(); probe.data = peg.data.copy(); bpy.context.scene.collection.objects.link(probe)
+        if pad > 0 and not thr:
+            pb = boss.copy(); pb.data = boss.data.copy(); bpy.context.scene.collection.objects.link(pb); probe = merge_objects([probe, pb])
+        probes.append(probe)
         m = merge_objects([boss, collar, peg]); male.append(finish(m, uv_c, f"male{k}"))
         sboss = prism(o, ax, side, up, circle(), [(s0 + 0.05 * d, 1.0), (end, 1.0)], rs, "sboss")
-        if thr: bst = [(s0 - 0.6 * d, 1 + ch + 0.04), (s0, 1 + ch + 0.04), (s0 + ch * d, cl), (through - ch * d, cl), (through, 1 + ch + 0.04), (through + 0.6 * d, 1 + ch + 0.04)]
-        else: bst = [(s0 - 0.6 * d, 1 + ch + 0.04), (s0, 1 + ch + 0.04), (s0 + ch * d, cl), (s0 + spec.depth + 0.1 * d, cl)]
+        if pad > 0 and not thr:
+            floor = s0 + PADD + 0.14 * d; rcut = rb * 1.06
+            rec = prism(o, ax, side, up, circle(), [(s0 - 0.6 * d, 1.0 + 0.04 / (rcut / (d / 2))), (s0, 1.0 + 0.04 / (rcut / (d / 2))), (s0 + 0.1 * d, 1.0), (floor, 1.0)], rcut, "rec"); rec2 = prism(o, ax, side, up, circle(), [(s0 - 0.6 * d, 1.0 + 0.04 / (rcut / (d / 2))), (s0, 1.0 + 0.04 / (rcut / (d / 2))), (s0 + 0.1 * d, 1.0), (floor, 1.0)], rcut, "rec2")
+            bst = [(floor - 0.3 * d, 1 + ch + 0.04), (floor, 1 + ch + 0.04), (floor + ch * d, cl), (tip + 0.1 * d, cl)]
+            boolean(sboss, rec); cutters.append(finish(rec2, uv_p, f"rcut{k}"))
+        elif thr: bst = [(s0 - 0.6 * d, 1 + ch + 0.04), (s0, 1 + ch + 0.04), (s0 + ch * d, cl), (through - ch * d, cl), (through, 1 + ch + 0.04), (through + 0.6 * d, 1 + ch + 0.04)]
+        else: bst = [(s0 - 0.6 * d, 1 + ch + 0.04), (s0, 1 + ch + 0.04), (s0 + ch * d, cl), (tip + 0.1 * d, cl)]
         bore = prism(o, ax, side, up, key, bst, r, "bore"); bore2 = prism(o, ax, side, up, key, bst, r, "cutter")
         boolean(sboss, bore); female.append(finish(sboss, uv_p, f"female{k}")); cutters.append(finish(bore2, uv_p, f"cutter{k}"))
         pegs.append(dict(offset=float(off), position=o.tolist(), tip=(o + ax * tip).tolist(), seat=(o + ax * s0).tolist(), exit=(o + ax * through).tolist() if thr else None))
-    return dict(male=male, female=female, cutters=cutters, pegs=pegs, probes=probes, side=side.tolist(), up=up.tolist(), key=("D" if spec.kind == "dpeg" else "round"), ax=ax, info=info, tip_t=tip)
+    return dict(male=male, female=female, cutters=cutters, pegs=pegs, probes=probes, side=side.tolist(), up=up.tolist(), key=("D" if spec.kind == "dpeg" else "tab" if spec.kind == "tab" else "round"), ax=ax, info=info, tip_t=tip, pad=pad)
 
 def build_connection(child, parent, patch, spec, bvh_child0, bvh_parent0, key_dir=None, through=None, with_cap=False):
     """try the nominal diameter, then 0.8 and 0.65 of it (thin parts), keeping depth >= 1.2 r; the spec actually used is returned in built['spec']"""
@@ -288,7 +331,7 @@ def validate(parent_final, patch, spec, built, bvh_child0, bvh_parent0, explode=
     cl_meas = []; pd_meas = []
     for pg, probe in zip(built["pegs"], built["probes"]):
         o = np.asarray(pg["position"]); pv = np.array([v.co[:] for v in probe.data.vertices]); rel = pv - o; axl = rel @ ax; perp = np.linalg.norm(rel - np.outer(axl, ax), axis=1)
-        lo = 0.2 * d - 1e-4; hi = built["tip_t"] - spec.chamfer * d + 1e-4
+        lo = 0.2 * d + built.get('pad', 0) * d - 1e-4; hi = built["tip_t"] - spec.chamfer * d + 1e-4
         if thr and cap: hi = float(np.linalg.norm(np.asarray(pg["exit"]) - o)) + 1e-4
         ax_sel = (axl > lo) & (axl < hi); pm = float(perp[ax_sel].max()) if ax_sel.any() else float(perp.max()); sel = ax_sel & (perp > 0.92 * pm); pd_meas.append(2 * pm)
         pts = pv[sel][::max(1, int(sel.sum() // 60))]
@@ -308,8 +351,8 @@ def validate(parent_final, patch, spec, built, bvh_child0, bvh_parent0, explode=
         if not (room > 0 and room <= 0.35 * d + 1e-6): fails.append("seating")
     else: res["seat_room_behind_tip"] = None
     rr = r * (1 + 2 * spec.min_wall)
-    wc = np.mean([enclosed(p, bvh_child0) >= 3 for pg in built["pegs"] for p in ring_pts(pg["position"], ax, side, up, rr, -0.25 * built["info"]["boss_depth_d"] * d)])
-    wp = np.mean([enclosed(p, bvh_parent0) >= 3 for pg in built["pegs"] for p in ring_pts(pg["position"], ax, side, up, rr, max(patch["gap"], 0) + 0.6 * spec.depth)])
+    wc = np.mean([enclosed(p, bvh_child0) >= 3 for pg in built["pegs"] for p in ring_pts(pg["position"], ax, side, up, rr, -0.25 * built["info"]["boss_depth_d"] * d)]) if built.get('pad', 0) == 0 else 1.0
+    wp = np.mean([enclosed(p, bvh_parent0) >= 3 for pg in built["pegs"] for p in ring_pts(pg["position"], ax, side, up, rr, max(patch["gap"], 0) + built.get('pad', 0) * d + 0.6 * spec.depth)])
     res["wall_child"], res["wall_parent"] = round(float(wc), 2), round(float(wp), 2)
     if wc < 0.85: fails.append("wall_child")
     if wp < 0.85: fails.append("wall_parent")
@@ -333,3 +376,32 @@ def metadata(cid, parent, child, spec, patch, built, val, part_ids, depends_on, 
                 exploded_offset=[round(float(x), 4) for x in (-ax * far)], depends_on=depends_on, articulated=articulated, retaining_cap=retaining_cap,
                 placement_source=patch["source"], patch=dict(points=patch["patch_n"], size=round(patch["patch_size"], 3), gap=round(patch["gap"], 4), angle_to_marker=patch.get("angle_to_marker")),
                 pegs=built["pegs"], validation=val, hole_cut=hole_cut)
+
+
+def despike(obj, max_len=0.9, min_angle=14.0, passes=3):
+    """Remove spiky sliver shards left on cut faces: a vertex is a spike tip when every face around it is a needle (smallest angle < min_angle,
+    i.e. long and thin) and its edges are long next to its nearest neighbour. The tip is welded onto its nearest neighbour, which flattens the shard
+    into the surface without touching ordinary geometry. Returns the number of tips removed."""
+    import bmesh, math
+    bm = bmesh.new(); bm.from_mesh(obj.data); total = 0
+    lim = math.radians(min_angle)
+    def tri_min_angle(f):
+        vs = [l.vert.co for l in f.loops]; a = []
+        for i in range(len(vs)):
+            u = (vs[i - 1] - vs[i]).normalized(); w = (vs[(i + 1) % len(vs)] - vs[i]).normalized(); a.append(u.angle(w, 3.14))
+        return min(a)
+    for _ in range(passes):
+        merge = {}
+        for v in bm.verts:
+            if not v.link_faces or len(v.link_faces) > 8: continue
+            if not all(len(f.verts) == 3 and tri_min_angle(f) < lim for f in v.link_faces): continue
+            es = sorted(v.link_edges, key=lambda e: e.calc_length())
+            if len(es) < 2 or es[-1].calc_length() > max_len or es[-1].calc_length() < 2.5 * es[0].calc_length(): continue
+            merge[v] = es[0].other_vert(v)
+        if not merge: break
+        done = set()
+        for v, w in merge.items():
+            if v in merge.values() or w in merge or not v.is_valid or not w.is_valid: continue
+            bmesh.ops.pointmerge(bm, verts=[v, w], merge_co=w.co.copy()); total += 1
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:]); 
+    bm.to_mesh(obj.data); bm.free(); obj.data.update(); return total

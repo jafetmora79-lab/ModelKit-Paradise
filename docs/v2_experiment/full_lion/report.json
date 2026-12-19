@@ -1,0 +1,651 @@
+{
+ "kit": "lion",
+ "generation_seconds": 23.3,
+ "total_joints": 39,
+ "kept_existing_connectors": 14,
+ "new_v2_connectors": 3,
+ "remaining_flush": [
+  {
+   "child": "Hind_Leg_L_Block_01",
+   "parent": "Hind_Leg_L_Group_01",
+   "ids": "E03->E02",
+   "tried": [
+    "L1 dual: no_room (thin part): child 38, parent 11 of 49 sites",
+    "L2 dual: no_room (thin part): child 39, parent 59 of 49 sites",
+    "L3 tab: validation clearance,path_collision",
+    "L4 pin: no_room (thin part): child 6, parent 92 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.8
+  },
+  {
+   "child": "Hind_Leg_L_Block_03",
+   "parent": "Hind_Leg_L_Block_01",
+   "ids": "E04->E03",
+   "tried": [
+    "L1 dual: no_room (thin part): child 11, parent 38 of 49 sites",
+    "L2 dual: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 10, parent 39 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Hind_Leg_L_Block_02",
+   "parent": "Hind_Leg_L_Group_02",
+   "ids": "E05->E01",
+   "tried": [
+    "L1 dpeg: validation path_collision",
+    "L2 dpeg: no_room (thin part): child 36, parent 62 of 49 sites",
+    "L3 tab: validation clearance",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.7
+  },
+  {
+   "child": "Hind_Leg_L_Spike_01",
+   "parent": "Hind_Leg_L_Group_01",
+   "ids": "E06->E02",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Hind_Leg_R_Block_01",
+   "parent": "Hind_Leg_R_Group_01",
+   "ids": "F03->F01",
+   "tried": [
+    "L1 dual: validation path_collision",
+    "L2 dual: no_room (thin part): child 46, parent 52 of 49 sites",
+    "L3 tab: hole cut refused by surface guard",
+    "L4 pin: no_room (thin part): child 1, parent 97 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Hind_Leg_R_Disc_01",
+   "parent": "Hind_Leg_R_Block_03",
+   "ids": "F02->F04",
+   "tried": [
+    "L1 dpeg: validation clearance,path_collision",
+    "L2 dpeg: no_room (thin part): child 82, parent 16 of 49 sites",
+    "L3 tab: validation clearance,path_collision",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.7
+  },
+  {
+   "child": "Hind_Leg_R_Plate_01",
+   "parent": "Hind_Leg_R_Group_01",
+   "ids": "F06->F01",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 80, parent 18 of 49 sites",
+    "L3 tab: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L4 pin: no_room (thin part): child 94, parent 4 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Tail_Block_01",
+   "parent": "Chassis_Block_02",
+   "ids": "G04->A02",
+   "tried": [
+    "L1 dpeg: validation path_collision",
+    "L2 dpeg: no_room (thin part): child 5, parent 93 of 49 sites",
+    "L3 tab: validation clearance,path_collision",
+    "L4 pin: no_room (thin part): child 13, parent 85 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.8
+  },
+  {
+   "child": "Tail_Block_02",
+   "parent": "Tail_Block_01",
+   "ids": "G03->G04",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 34, parent 15 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 28, parent 21 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Tail_Block_03",
+   "parent": "Tail_Block_02",
+   "ids": "G02->G03",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 30, parent 19 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 21, parent 28 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Tail_Plate_01",
+   "parent": "Tail_Block_03",
+   "ids": "G01->G02",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 25, parent 24 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 12, parent 37 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Head_Head_01",
+   "parent": "Head_Neck_01",
+   "ids": "B02->B01",
+   "tried": [
+    "L1 dual: no_room (thin part): child 10, parent 39 of 49 sites",
+    "L2 dual: no_room (thin part): child 2, parent 96 of 49 sites",
+    "L3 tab: touches neighbour Head_Spike_02",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.6
+  },
+  {
+   "child": "Head_Spike_02",
+   "parent": "Head_Neck_01",
+   "ids": "B03->B01",
+   "tried": [],
+   "result": "flush",
+   "reason": "snap_only part (by design)"
+  },
+  {
+   "child": "Head_Block_03",
+   "parent": "Head_Head_01",
+   "ids": "B13->B02",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 53, parent 45 of 49 sites",
+    "L3 tab: no_room (thin part): child 47, parent 2 of 49 sites",
+    "L4 pin: no_room (thin part): child 75, parent 23 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.2
+  },
+  {
+   "child": "Head_Block_05",
+   "parent": "Head_Head_01",
+   "ids": "B08->B02",
+   "tried": [
+    "L1 dual: touches neighbour Head_Block_03",
+    "L2 dual: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: touches neighbour Head_Spike_01",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Head_Block_04",
+   "parent": "Head_Head_01",
+   "ids": "B09->B02",
+   "tried": [
+    "L1 dual: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L2 dual: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: validation clearance,path_collision",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.0
+  },
+  {
+   "child": "Head_Spike_01",
+   "parent": "Head_Head_01",
+   "ids": "B14->B02",
+   "tried": [
+    "L1 dual: touches neighbour Head_Block_03",
+    "L2 dual: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: touches neighbour Head_Block_03",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.8
+  },
+  {
+   "child": "Front_Leg_L_Block_02",
+   "parent": "Front_Leg_L_Group_01",
+   "ids": "C02->C01",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 40, parent 9 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 39, parent 10 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Front_Leg_R_Group_01",
+   "parent": "Chassis_Block_01",
+   "ids": "D01->A01",
+   "tried": [
+    "L1 dpeg: touches neighbour Front_Leg_R_Block_02",
+    "L2 dpeg: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: touches neighbour Front_Leg_R_Block_02",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.5
+  },
+  {
+   "child": "Front_Leg_R_Block_02",
+   "parent": "Front_Leg_R_Group_01",
+   "ids": "D02->D01",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 35, parent 14 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 2, parent 96 of 49 sites",
+    "L3 tab: validation path_collision",
+    "L4 pin: no_room (thin part): child 2, parent 96 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Front_Leg_R_Block_01",
+   "parent": "Front_Leg_R_Group_01",
+   "ids": "D03->D01",
+   "tried": [
+    "L1 dual: validation path_collision",
+    "L2 dual: no_room (thin part): child 24, parent 74 of 49 sites",
+    "L3 tab: validation clearance",
+    "L4 pin: no_room (thin part): child 12, parent 86 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Top_Mount_Mount_01",
+   "parent": "Chassis_Block_01",
+   "ids": "H02->A01",
+   "tried": [],
+   "result": "flush",
+   "reason": "snap_only part (by design)"
+  }
+ ],
+ "levels": {
+  "L1": 2,
+  "L2": 0,
+  "L3": 1,
+  "L4": 0
+ },
+ "rows": [
+  {
+   "child": "Chassis_Block_02",
+   "parent": "Chassis_Block_01",
+   "ids": "A02->A01",
+   "tried": [],
+   "result": "L1 keyed D peg",
+   "level": 1,
+   "kind": "dpeg",
+   "kind1": "dpeg",
+   "d0": 0.236,
+   "pad": 0.0,
+   "diameter": 0.1888,
+   "validation": {
+    "peg_diameter": 0.1888,
+    "clearance_min": 0.0053,
+    "clearance_nominal": 0.0076,
+    "entry_surface_angle_deg": 0.0,
+    "path_collisions": 0,
+    "seat_room_behind_tip": 0.0189,
+    "wall_child": 1.0,
+    "wall_parent": 1.0,
+    "tip_inside_parent": 1.0,
+    "pass": true
+   },
+   "seconds": 0.4
+  },
+  {
+   "child": "Hind_Leg_L_Block_01",
+   "parent": "Hind_Leg_L_Group_01",
+   "ids": "E03->E02",
+   "tried": [
+    "L1 dual: no_room (thin part): child 38, parent 11 of 49 sites",
+    "L2 dual: no_room (thin part): child 39, parent 59 of 49 sites",
+    "L3 tab: validation clearance,path_collision",
+    "L4 pin: no_room (thin part): child 6, parent 92 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.8
+  },
+  {
+   "child": "Hind_Leg_L_Block_03",
+   "parent": "Hind_Leg_L_Block_01",
+   "ids": "E04->E03",
+   "tried": [
+    "L1 dual: no_room (thin part): child 11, parent 38 of 49 sites",
+    "L2 dual: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 10, parent 39 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Hind_Leg_L_Block_02",
+   "parent": "Hind_Leg_L_Group_02",
+   "ids": "E05->E01",
+   "tried": [
+    "L1 dpeg: validation path_collision",
+    "L2 dpeg: no_room (thin part): child 36, parent 62 of 49 sites",
+    "L3 tab: validation clearance",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.7
+  },
+  {
+   "child": "Hind_Leg_L_Spike_01",
+   "parent": "Hind_Leg_L_Group_01",
+   "ids": "E06->E02",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Hind_Leg_R_Block_01",
+   "parent": "Hind_Leg_R_Group_01",
+   "ids": "F03->F01",
+   "tried": [
+    "L1 dual: validation path_collision",
+    "L2 dual: no_room (thin part): child 46, parent 52 of 49 sites",
+    "L3 tab: hole cut refused by surface guard",
+    "L4 pin: no_room (thin part): child 1, parent 97 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Hind_Leg_R_Disc_01",
+   "parent": "Hind_Leg_R_Block_03",
+   "ids": "F02->F04",
+   "tried": [
+    "L1 dpeg: validation clearance,path_collision",
+    "L2 dpeg: no_room (thin part): child 82, parent 16 of 49 sites",
+    "L3 tab: validation clearance,path_collision",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.7
+  },
+  {
+   "child": "Hind_Leg_R_Plate_01",
+   "parent": "Hind_Leg_R_Group_01",
+   "ids": "F06->F01",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 80, parent 18 of 49 sites",
+    "L3 tab: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L4 pin: no_room (thin part): child 94, parent 4 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Tail_Block_01",
+   "parent": "Chassis_Block_02",
+   "ids": "G04->A02",
+   "tried": [
+    "L1 dpeg: validation path_collision",
+    "L2 dpeg: no_room (thin part): child 5, parent 93 of 49 sites",
+    "L3 tab: validation clearance,path_collision",
+    "L4 pin: no_room (thin part): child 13, parent 85 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.8
+  },
+  {
+   "child": "Tail_Block_02",
+   "parent": "Tail_Block_01",
+   "ids": "G03->G04",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 34, parent 15 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 28, parent 21 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Tail_Block_03",
+   "parent": "Tail_Block_02",
+   "ids": "G02->G03",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 30, parent 19 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 21, parent 28 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Tail_Plate_01",
+   "parent": "Tail_Block_03",
+   "ids": "G01->G02",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 25, parent 24 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 12, parent 37 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Head_Head_01",
+   "parent": "Head_Neck_01",
+   "ids": "B02->B01",
+   "tried": [
+    "L1 dual: no_room (thin part): child 10, parent 39 of 49 sites",
+    "L2 dual: no_room (thin part): child 2, parent 96 of 49 sites",
+    "L3 tab: touches neighbour Head_Spike_02",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.6
+  },
+  {
+   "child": "Head_Spike_02",
+   "parent": "Head_Neck_01",
+   "ids": "B03->B01",
+   "tried": [],
+   "result": "flush",
+   "reason": "snap_only part (by design)"
+  },
+  {
+   "child": "Head_Block_03",
+   "parent": "Head_Head_01",
+   "ids": "B13->B02",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 53, parent 45 of 49 sites",
+    "L3 tab: no_room (thin part): child 47, parent 2 of 49 sites",
+    "L4 pin: no_room (thin part): child 75, parent 23 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.2
+  },
+  {
+   "child": "Head_Block_05",
+   "parent": "Head_Head_01",
+   "ids": "B08->B02",
+   "tried": [
+    "L1 dual: touches neighbour Head_Block_03",
+    "L2 dual: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: touches neighbour Head_Spike_01",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Head_Block_04",
+   "parent": "Head_Head_01",
+   "ids": "B09->B02",
+   "tried": [
+    "L1 dual: no_room (thin part): child 49, parent 0 of 49 sites",
+    "L2 dual: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: validation clearance,path_collision",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.0
+  },
+  {
+   "child": "Head_Spike_01",
+   "parent": "Head_Head_01",
+   "ids": "B14->B02",
+   "tried": [
+    "L1 dual: touches neighbour Head_Block_03",
+    "L2 dual: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: touches neighbour Head_Block_03",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.8
+  },
+  {
+   "child": "Head_Block_06",
+   "parent": "Head_Head_01",
+   "ids": "B07->B02",
+   "tried": [],
+   "result": "L1 keyed D peg",
+   "level": 1,
+   "kind": "dpeg",
+   "kind1": "dpeg",
+   "d0": 0.18,
+   "pad": 0.0,
+   "diameter": 0.144,
+   "validation": {
+    "peg_diameter": 0.144,
+    "clearance_min": 0.004,
+    "clearance_nominal": 0.0058,
+    "entry_surface_angle_deg": 0.0,
+    "path_collisions": 0,
+    "seat_room_behind_tip": 0.0144,
+    "wall_child": 1.0,
+    "wall_parent": 1.0,
+    "tip_inside_parent": 1.0,
+    "pass": true
+   },
+   "seconds": 0.4
+  },
+  {
+   "child": "Front_Leg_L_Block_02",
+   "parent": "Front_Leg_L_Group_01",
+   "ids": "C02->C01",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 40, parent 9 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 0, parent 98 of 49 sites",
+    "L3 tab: no_room (thin part): child 39, parent 10 of 49 sites",
+    "L4 pin: no_room (thin part): child 0, parent 98 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Front_Leg_R_Group_01",
+   "parent": "Chassis_Block_01",
+   "ids": "D01->A01",
+   "tried": [
+    "L1 dpeg: touches neighbour Front_Leg_R_Block_02",
+    "L2 dpeg: no_room (thin part): child 98, parent 0 of 49 sites",
+    "L3 tab: touches neighbour Front_Leg_R_Block_02",
+    "L4 pin: no_room (thin part): child 98, parent 0 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.5
+  },
+  {
+   "child": "Front_Leg_R_Block_02",
+   "parent": "Front_Leg_R_Group_01",
+   "ids": "D02->D01",
+   "tried": [
+    "L1 dpeg: no_room (thin part): child 35, parent 14 of 49 sites",
+    "L2 dpeg: no_room (thin part): child 2, parent 96 of 49 sites",
+    "L3 tab: validation path_collision",
+    "L4 pin: no_room (thin part): child 2, parent 96 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 1.1
+  },
+  {
+   "child": "Front_Leg_R_Block_01",
+   "parent": "Front_Leg_R_Group_01",
+   "ids": "D03->D01",
+   "tried": [
+    "L1 dual: validation path_collision",
+    "L2 dual: no_room (thin part): child 24, parent 74 of 49 sites",
+    "L3 tab: validation clearance",
+    "L4 pin: no_room (thin part): child 12, parent 86 of 49 sites"
+   ],
+   "result": "flush",
+   "seconds": 0.9
+  },
+  {
+   "child": "Top_Mount_Mount_01",
+   "parent": "Chassis_Block_01",
+   "ids": "H02->A01",
+   "tried": [],
+   "result": "flush",
+   "reason": "snap_only part (by design)"
+  },
+  {
+   "child": "Top_Mount_Cannon_01",
+   "parent": "Top_Mount_Mount_01",
+   "ids": "H01->H02",
+   "tried": [
+    "L1 dual: hole cut refused by surface guard",
+    "L2 dual: no_room (thin part): child 97, parent 1 of 49 sites"
+   ],
+   "result": "L3 tab and slot",
+   "level": 3,
+   "kind": "tab",
+   "kind1": "dual",
+   "d0": 0.14,
+   "pad": 0.0,
+   "diameter": 0.112,
+   "validation": {
+    "peg_diameter": 0.1771,
+    "clearance_min": 0.0022,
+    "clearance_nominal": 0.0045,
+    "entry_surface_angle_deg": 0.0,
+    "path_collisions": 0,
+    "seat_room_behind_tip": 0.0112,
+    "wall_child": 1.0,
+    "wall_parent": 1.0,
+    "tip_inside_parent": 1.0,
+    "pass": true
+   },
+   "seconds": 0.4
+  }
+ ],
+ "axis_compat_ok": true
+}

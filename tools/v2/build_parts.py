@@ -22,10 +22,12 @@ if "03" in which:
 if "05" in which:
     import part05_kneehub as P5
     ob, uvf = P5.build(o, isl, px, built); built["05"] = ob
-if any(k in which for k in ("06", "07", "08")):
+if any(k in which for k in ("06", "07", "08", "09", "10", "11")):
     import part_leg2 as P6
-    for k, fn in (("06", P6.build06), ("07", P6.build07), ("08", P6.build08)):
+    for k, fn in (("06", P6.build06), ("07", P6.build07), ("08", P6.build08), ("09", P6.build09), ("10", P6.build10), ("11", P6.build11)):
         if k in which: ob, uvf = fn(o, isl, px, built); built[k] = ob
+if "CONN" in os.environ:
+    import part_conn as PC; PC.connect_all(built)
 report = {}
 for k, ob in built.items():
     if k.endswith('_outer'): continue

@@ -28,30 +28,60 @@ def _env(names, d):
         else: L.boolean(t, c, "UNION")
     return t
 
+def _F(isl, sid):
+    return list(isl[sid]) if isinstance(sid, int) else [f for k in sid for f in isl[k]]
+
 def _solid(o, isl, sid, uvf, cut, back, fuse):
-    ob = L.extract(o, isl[sid], "s%d" % sid); bm = bmesh.new(); bm.from_mesh(ob.data)
+    ob = L.extract(o, _F(isl, sid), "s" + str(sid)); bm = bmesh.new(); bm.from_mesh(ob.data)
     L.close_back(bm, cut, back, flat_uv_co=uvf); bm.to_mesh(ob.data); bm.free()
     if fuse: _selfunion(ob)
     return ob
+
+def _keep_largest(ob):
+    bm = bmesh.new(); bm.from_mesh(ob.data); seen = set(); comps = []
+    for f in bm.faces:
+        if f in seen: continue
+        st = [f]; c = []; seen.add(f)
+        while st:
+            x = st.pop(); c.append(x)
+            for e in x.edges:
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); st.append(g)
+        comps.append(c)
+    comps.sort(key=len, reverse=True)
+    for c in comps[1:]: bmesh.ops.delete(bm, geom=[f for f in c if f.is_valid], context='FACES')
+    for v in [v for v in bm.verts if not v.link_faces]: bm.verts.remove(v)
+    bm.to_mesh(ob.data); bm.free(); return len(comps) - 1
+
+def _dbg(ob, t):
+    q = L.qc(ob); print('DBG', ob.name, t, round(q['signed_volume'], 6), q['components'])
 
 def _ref(ob, name):
     r = ob.copy(); r.data = ob.data.copy(); bpy.context.scene.collection.objects.link(r); r.name = name
     r.hide_render = True; r.hide_viewport = True; return r
 
-def build_bar(o, isl, px, sid, tag, name, cut, back, wall, nbrs, decimate=0.25, fuse=False, cav_nbrs=None):
-    uvf, col = L.flat_uv(o, isl[sid], px)
+def build_bar(o, isl, px, sid, tag, name, cut, back, wall, nbrs, decimate=0.25, fuse=False, cav_sid=None, exact=(), clr=None, extra=()):
+    clr = C.CLEAR if clr is None else clr
+    uvf, col = L.flat_uv(o, _F(isl, sid), px)
     ob = _solid(o, isl, sid, uvf, cut, back, fuse); outer = _ref(ob, tag + "_outer_ref")
-    cav = L.shrink_proxy(_solid(o, isl, sid, uvf, cut, back - 0.012, fuse), wall, decimate=decimate)
-    e = _env(nbrs, C.CLEAR)
+    cav = L.shrink_proxy(_solid(o, isl, cav_sid or sid, uvf, cut, back - 0.012, fuse), wall, decimate=decimate)
+    e = _env(nbrs, clr); ex = [bpy.data.objects[n] for n in exact]
     if e is not None:
-        L.boolean(ob, e, "DIFFERENCE")
-        L.boolean(cav, _env(nbrs, C.CLEAR + wall + 0.0003), "DIFFERENCE")
+        _dbg(ob, 'solid'); L.boolean(ob, e, "DIFFERENCE"); _dbg(ob, 'env')
+        for x in ex: L.boolean(ob, _ref(x, 'tmp'), 'DIFFERENCE')
+        _dbg(ob, 'exact')
+        for nm, dd in extra: L.boolean(ob, _env([nm], dd), 'DIFFERENCE')
+        _dbg(ob, 'extra')
+        ec = _env(nbrs, clr + wall + 0.0003)
+        L.boolean(cav, ec, "DIFFERENCE")
     L.boolean(ob, cav, "DIFFERENCE"); ob.name = name
+    print("DROPPED_SLIVERS", name, _keep_largest(ob))
     n = L.mark_new_surfaces(ob, outer, uvf); L.flat_plane_faces(ob, back, uvf)
+    _ref(ob, tag + "_final")
     return ob, uvf
 
 def build_hub(o, isl, px, sid, tag, name, cx, cz, cut, back, pocket_r, tube_r, bore_r, bore_end, pocket_end, nbrs, wall=0.006, half=-1):
-    uvf, col = L.flat_uv(o, isl[sid], px)
+    uvf, col = L.flat_uv(o, _F(isl, sid), px)
     ob = _solid(o, isl, sid, uvf, cut, back, False); outer = _ref(ob, tag + "_outer_ref")
     cav = L.cylinder("cav", (cx, back - 0.02, cz), (cx, pocket_end, cz), pocket_r, seg=48)
     e = _env(nbrs, C.CLEAR)
@@ -66,6 +96,7 @@ def build_hub(o, isl, px, sid, tag, name, cx, cz, cut, back, pocket_r, tube_r, b
     L.boolean(ob, L.cylinder("bore", (cx, back - 0.02, cz), (cx, bore_end, cz), bore_r, seg=32), "DIFFERENCE")
     n = L.mark_new_surfaces(ob, outer, uvf); L.flat_plane_faces(ob, back, uvf)
     L.bevel_edges(ob, lambda p: abs(p.y - back) < 1e-5, 0.0006)
+    _ref(ob, tag + "_final")
     return ob, uvf
 
 def build06(o, isl, px, built):
@@ -76,3 +107,15 @@ def build07(o, isl, px, built):
 
 def build08(o, isl, px, built):
     return build_hub(o, isl, px, 8, "08", "08_Ankle_hub", 0.4180, -0.2675, 0.103, 0.093, 0.0265, 0.019, 0.011, 0.205, 0.208, ["07_outer_ref"])
+
+def build09(o, isl, px, built):
+    ob, uvf = build_bar(o, isl, px, (35, 49), "09", "09_Foot", 0.119, 0.109, 0.005, ["08_outer_ref", "07_outer_ref"], fuse=True, cav_sid=35, exact=["07_Shin_plate", "08_Ankle_hub"], clr=0.0009)
+    # a 1 mm tip of the master foot pokes into the shin corner (the shin envelope boolean does not clear it): trim it with a small measured box
+    L.boolean(ob, L.box("tip", (0.3868, 0.1575, -0.2438), (0.008, 0.050, 0.008)), "DIFFERENCE")
+    return ob, uvf
+
+def build10(o, isl, px, built):
+    return build_bar(o, isl, px, 43, "10", "10_Toe_armour_A", 0.097, 0.087, 0.004, ["09_outer_ref"])
+
+def build11(o, isl, px, built):
+    return build_bar(o, isl, px, 46, "11", "11_Toe_armour_B", 0.178, 0.168, 0.004, ["09_outer_ref", "10_outer_ref"], decimate=0.1)

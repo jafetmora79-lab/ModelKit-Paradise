@@ -57,3 +57,11 @@ Sheet: `parts_06_08_guard_shin_ankle.jpg` (top row: all eight parts assembled; t
 QC: all eight parts closed, manifold, 1 component, 0 self-intersections; interference between all 28 pairs: 0.
 Known limits: the master knee hub bites into the dark end of the guard, so the guard has a visible notch there (clearance cut, not a mating feature yet).
 No connectors (pegs/sockets) between 05-06-07-08 yet; the foot shells (35, 49) are not built and were not trimmed against.
+
+## Parts 09, 10, 11 and the lower-leg connectors (added)
+Sheet: `parts_09_11_foot_toes_connectors.jpg` (all eleven parts assembled; foot and toe A shown apart, pegs visible). `qc.json` has all eleven parts. Code: `tools/v2/part_leg2.py` (parts), `tools/v2/part_conn.py` (connectors).
+Build everything: `CONN=1 V2_OUT=<dir> blender -b -P tools/v2/build_parts.py -- <dir> 01 04 02 03 05 06 07 08 09 10 11` (without `CONN` the connectors are skipped).
+**09 Foot** (shells 35 + 49, fused): hollow heel block (35); the second block (49) is mostly hidden inside the ankle/shin in the master, so after clearing 07 and 08 only a ragged remnant of it is left. A 1 mm tip is trimmed by a measured box. **10/11 Toe armour A/B** (43, 46): original exteriors, hollow, trimmed against the foot.
+**Connectors** (round pegs r .006, length .009, socket clearance .0004/side; position and axis measured from the finished parts): 06 to 05, 07 to 05, 07 to 08 (the foot also gets a clearance hole for this peg), 09 to 08, 10 to 09, 11 to 09.
+QC: all eleven parts closed, manifold, 1 component, 0 self-intersections; interference between all 55 pairs: 0.
+Known limits: the foot's second block is a remnant, the guard has a notch where the knee hub bites into it (see 06), toe pegs sit on whatever surface faces the foot in the master (placement not yet reviewed for how it looks or snaps in game scale), no UV/texture rework for the new inner faces beyond flat colour, nothing imported into Godot.

@@ -200,6 +200,25 @@ static func ease_bar(bar: ProgressBar, v: float) -> void:
 	bar.set_meta("tw", tw)
 
 
+## Line icon cut from the supplied HUD sheet (white on transparent: tint it with modulate). Null when the name is unknown.
+static func glyph(name: String) -> Texture2D:
+	var path := "res://assets/ui/icons/%s.png" % name
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## A TextureRect showing glyph(name) at px size, tinted.
+static func glyph_rect(name: String, px: float, tint := Color.WHITE) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = glyph(name)
+	r.custom_minimum_size = Vector2(px, px)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	r.modulate = tint
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
 static func make_theme() -> Theme:
 	if _theme != null:
 		return _theme
@@ -313,7 +332,7 @@ static func icon(name: String) -> ImageTexture:
 
 static func icon_rect(name: String) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = icon(name)
+	r.texture = glyph(name)
 	r.custom_minimum_size = Vector2(20, 20)
 	r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE

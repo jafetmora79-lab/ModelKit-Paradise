@@ -88,3 +88,5 @@ Five Meshy "Mecha" image-to-3D GLBs supplied by the project owner on 2026-12-18 
 - Rajdhani Bold (Indian Type Foundry), Inter (Rasmus Andersson), IBM Plex Mono (IBM): SIL Open Font License 1.1, bundled in `assets/ui/fonts/` with their licence texts (`OFL-*.txt`). Downloaded from the google/fonts repository.
 - `assets/ui/sprites/`: panels, buttons, bars, grade badges and icon tiles cut from three UI sprite sheets supplied by the owner (AI-generated concept sheets on magenta/purple backgrounds) with `tools/ui_extract.py` + `tools/ui_pack.py`. No third-party artwork.
 - City window pictures (`assets/room/view/`): supplied by the owner (AI-generated).
+
+- assets/ui/icons/*.png and assets/ui/sprites/grade_{b,a,s}.png: cut from the owner-supplied "Hobby Studio OS" HUD reference sheet (purple background keyed out, icons converted to white-on-transparent). Owner-provided artwork.

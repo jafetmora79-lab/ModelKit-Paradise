@@ -3,6 +3,8 @@ extends Control
 ## The desktop on the studio computer: wallpaper, status bar, dock, application window and notifications. Laid out for
 ## the ultrawide screen (about 2.5 : 1).
 
+## app id -> icon cut from the HUD sheet (assets/ui/icons); apps without one keep the drawn OsIcon
+const GLYPH := {"": "home", "market": "market", "supply": "supply", "live": "live", "collection": "collection", "commissions": "commissions"}
 const TILES := {"market": "kitmarket", "supply": "tools", "modelgram": "photo", "live": "photo", "collection": "collection", "commissions": "commissions", "settings": "settings", "": "home"}
 
 ## id -> [name, subtitle, icon, tile colour]
@@ -248,9 +250,10 @@ func _fill_dock() -> void:
 		var d := 30.0 if size.y < 340.0 else (36.0 if size.y < 420.0 else 46.0)
 		b.custom_minimum_size = Vector2(d, d)
 		b.theme_type_variation = "Ghost"
-		var icon := OsIcon.make(String(spec[2]), d - 12.0, Color(0, 0, 0, 0), OsUi.ACCENT if id == current else Color(0.8, 0.84, 0.9))
-		icon.position = Vector2(6, 6)
-		icon.size = Vector2(d - 12.0, d - 12.0)
+		var tint := OsUi.ACCENT if id == current else Color(0.8, 0.84, 0.9)
+		var icon: Control = UiStyle.glyph_rect(GLYPH.get(id, ""), d - 14.0, tint) if GLYPH.has(id) else OsIcon.make(String(spec[2]), d - 12.0, Color(0, 0, 0, 0), tint)
+		icon.position = Vector2(7, 7)
+		icon.size = Vector2(d - 14.0, d - 14.0)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(icon)
 		if id == current:
@@ -297,7 +300,7 @@ func _desktop() -> void:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		var ic := OsIcon.make(String(spec[2]), 30.0 if short else 44.0, spec[3], Color.WHITE)
+		var ic: Control = UiStyle.glyph_rect(GLYPH[id], 30.0 if short else 44.0, Color.WHITE) if GLYPH.has(id) else OsIcon.make(String(spec[2]), 30.0 if short else 44.0, spec[3], Color.WHITE)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(ic)
 		var n := OsUi.label(v, String(spec[0]).to_upper())

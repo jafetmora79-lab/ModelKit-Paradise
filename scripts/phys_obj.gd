@@ -115,6 +115,9 @@ func set_held(on: bool) -> void:
 	if on and is_inside_tree():
 		global_transform = global_transform    # tell the kinematic body where it is, or it can snap to the origin when woken
 	if not on:
+		_rest_t = 0.0                            # a stale resting timer used to put a just-released body to sleep in mid-air
+		_calm = 0.0
+		_released_t = Time.get_ticks_msec() / 1000.0
 		if flat_only:
 			var y := global_rotation.y
 			global_rotation = Vector3(0, y, 0)
@@ -135,6 +138,7 @@ func hush(seconds := 0.6) -> void:
 
 var _rest_t := 0.0
 var _calm := 0.0
+var _released_t := 0.0
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -145,6 +149,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.angular_velocity = state.angular_velocity.normalized() * 16.0
 	_speed = v.length()
 	var w := state.angular_velocity.length()
+	if Time.get_ticks_msec() / 1000.0 - _released_t < 0.6 and not held and not anchored:
+		return                                     # just let go: gravity needs a moment to give it speed, never sleep it in the air
 	if (kind == "bag" or kind == "manual") and not held and not anchored:
 		# loose packaging that has stopped moving is parked (kinematic) until somebody picks it up: it was never really at
 		# rest, kept waking everything around it, and costs physics time all session

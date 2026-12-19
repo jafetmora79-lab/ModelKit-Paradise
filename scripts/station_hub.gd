@@ -14,6 +14,7 @@ const STATIONS := {
 	"organizer": ["Tools", ["tool_organizer"]],
 }
 
+const NAV_ICON := {"bench": "tools", "computer": "market", "paint": "paint", "photo": "camera", "cabinet": "trophy", "shelves": "collection", "organizer": "wrench", "back": "home"}
 const TILES := {"bench": "kitmarket", "computer": "home", "paint": "brush", "photo": "photo", "cabinet": "cabinet", "shelves": "collection", "organizer": "tools", "back": "home"}
 const ICONS := {"bench": "bench", "computer": "monitor", "paint": "brush", "photo": "camera", "cabinet": "cabinet",
 	"shelves": "shelves", "organizer": "tools"}
@@ -518,6 +519,10 @@ func _refresh() -> void:
 			btn.theme_type_variation = "Primary"          # the station you are at
 		if narrow:
 			btn.add_theme_font_size_override("font_size", 12)
+		elif NAV_ICON.has(it[1]):
+			btn.icon = UiStyle.glyph(NAV_ICON[it[1]])
+			btn.add_theme_constant_override("icon_max_width", 18)
+			btn.add_theme_color_override("icon_normal_color", Color(0.85, 0.9, 0.96))
 
 
 func refresh_panel() -> void:

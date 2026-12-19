@@ -2549,7 +2549,7 @@ func _pick_up(o: PhysObj) -> void:
 	o.axis_lock_angular_z = false
 	o.set_held(true)
 	_ghost_through(o, true)               # carried above the desk: it never bulldozes anything
-	_hold_h = clampf(o.global_position.y + 3.0, 3.0, 14.0)
+	_hold_h = clampf(o.global_position.y + 1.6, 1.6, 7.0)       # a small lift: carried things stay near the desk
 	if o.kind == "box" or o.kind == "tray":
 		_hold_h = o.global_position.y + 0.4       # big containers slide along the desk instead of hovering
 	var at := _on_plane(_press["at"], _hold_h)
@@ -2755,12 +2755,30 @@ func _physics_process(dt: float) -> void:
 	_lost_t += dt
 	if _lost_t > 1.0:
 		_lost_t = 0.0
+		_wake_floaters()
 		for o in _objs.values():
 			var p: Vector3 = (o as PhysObj).global_position
 			if o != _held and not (o as PhysObj).has_meta("stowed") and not (o as PhysObj).has_meta("binned") and not (o as PhysObj).has_meta("parked") and (p.y < -0.3 or absf(p.x) > HALF_X + 2 or absf(p.z) > HALF_Z + 2):
 				var back := Vector3(p.x, 2.5, p.z) if absf(p.x) < HALF_X and absf(p.z) < HALF_Z else Vector3(randf_range(-3, 3), 4.0, randf_range(-3, 3))
 				o.global_position = back
 				o.rest()
+
+
+## Safety net: a loose body that is asleep (or parked) with nothing under it is woken so gravity brings it down.
+func _wake_floaters() -> void:
+	for o in _objs.values():
+		var p := o as PhysObj
+		if p == _held or p.held or p.anchored or p.has_meta("stowed") or p.has_meta("binned") or p.has_meta("parked") or p.kind == "lid":
+			continue
+		if not (p.sleeping or p.freeze):
+			continue
+		var prm := PhysicsTestMotionParameters3D.new()
+		prm.from = p.global_transform
+		prm.motion = Vector3(0, -0.5, 0)
+		var res := PhysicsTestMotionResult3D.new()
+		if not PhysicsServer3D.body_test_motion(p.get_rid(), prm, res):
+			p.freeze = false
+			p.sleeping = false
 
 
 ## Keep the rotated footprint of a cut part inside the mat.

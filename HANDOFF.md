@@ -1168,3 +1168,10 @@ Standard: `docs/MANUFACTURING_STANDARD_V2.md`. Library: `tools/kitpipe/connector
 Open: C2 axle patch is small (23 pts); exploded render hides the leg behind the chassis; pegs/sockets not yet tested with the game's connector_test; no multi-connector axis conflicts occurred in this leg.
 
 ### V2.1 refinement (branch exp/manufacturing-v2): see docs/MANUFACTURING_STANDARD_V2.md "V2.1 results". Scripts: connector_lib.py, v2_experiment.py (renamed from leg_experiment.py), v2_selftest.py, manual_page.py, contact_sheet.py. Axle + cap blocked on the lion's thin parts; 4 other joints pass strict validation. Whole-lion conversion NOT started (awaits owner approval).
+
+## Manufacturing V2 full-lion pilot (branch exp/manufacturing-v2) - 2026-12-19
+- `tools/kitpipe/v2_kit.py` runs the whole lion: despike + trim/cap (welded analysis), planar clip of each child at its mating plane (hidden geometry, capped flat in plastic), connector fallback chain L1 keyed/dual peg -> L2 smaller peg + internal pad -> L3 tab -> L4 shallow pin -> flush, rollback if a validation fails or an existing connector tip is damaged. ~22 s per kit. Zero Meshy credits.
+- Result: 14 existing + 5 new V2 connectors with real geometry (19 checked by connector_test PASS); 20 joints remain flush (thin shells; list in docs/v2_experiment/full_lion/report.json). Shards remain on mount plate, chassis flaps and some leg parts.
+- `Kit.connector_fit()` (scripts/kit.gd): peg tilt / D-key roll / dual-peg roll check for markers with "v2"; used in `_after_move` and `end_drag`. `tests/connector_fit_test.gd` PASS (target ok, 6 deg ok, wrong key/tilt rejected).
+- Isolated test build only: kit data/GLBs live in docs/v2_experiment/full_lion; the production lion assets are unchanged. Windows zip built from the scratch copy (project name "Lion V2 Pilot", lion free there), not committed.
+- NOT tested: windowed playthrough, in-game manual visuals, web build. play_test/workbench_test/regression_test fail headless on wolf too (environment), so they say nothing.

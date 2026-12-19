@@ -378,30 +378,114 @@ def metadata(cid, parent, child, spec, patch, built, val, part_ids, depends_on, 
                 pegs=built["pegs"], validation=val, hole_cut=hole_cut)
 
 
-def despike(obj, max_len=0.9, min_angle=14.0, passes=3):
-    """Remove spiky sliver shards left on cut faces: a vertex is a spike tip when every face around it is a needle (smallest angle < min_angle,
-    i.e. long and thin) and its edges are long next to its nearest neighbour. The tip is welded onto its nearest neighbour, which flattens the shard
-    into the surface without touching ordinary geometry. Returns the number of tips removed."""
+def despike(obj, max_len=1.2, min_angle=25.0, passes=6, protect=()):
+    """Remove the shards that cutting leaves on separation boundaries. The analysis runs on a WELDED copy of the mesh (the exported mesh is split at UV seams, which hides
+    the real neighbourhood). A vertex is a spike tip when every face around it is a needle (smallest angle < min_angle) and its longest edge is much longer than its shortest;
+    it is welded onto its nearest neighbour. Components made only of needle faces are deleted. The result is applied to the ORIGINAL mesh by moving every vertex that shares a
+    removed tip's position, so UV seams, normals and the exterior surface are untouched. Returns (tips welded, shard faces deleted)."""
     import bmesh, math
-    bm = bmesh.new(); bm.from_mesh(obj.data); total = 0
-    lim = math.radians(min_angle)
-    def tri_min_angle(f):
-        vs = [l.vert.co for l in f.loops]; a = []
-        for i in range(len(vs)):
-            u = (vs[i - 1] - vs[i]).normalized(); w = (vs[(i + 1) % len(vs)] - vs[i]).normalized(); a.append(u.angle(w, 3.14))
-        return min(a)
+    from mathutils import Vector
+    me = obj.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    lim = math.radians(min_angle); moves = {}; killed = 0
+    def needle(f):
+        vs = [l.vert.co for l in f.loops]
+        return len(vs) == 3 and min((vs[i - 1] - vs[i]).angle(vs[(i + 1) % 3], 3.14) for i in range(3)) < lim
+    key = lambda c: (round(c.x, 5), round(c.y, 5), round(c.z, 5))
     for _ in range(passes):
-        merge = {}
+        m2 = {}
         for v in bm.verts:
-            if not v.link_faces or len(v.link_faces) > 8: continue
-            if not all(len(f.verts) == 3 and tri_min_angle(f) < lim for f in v.link_faces): continue
+            if not v.link_faces or len(v.link_faces) > 10 or not all(needle(f) for f in v.link_faces): continue
+            if any((v.co - q).length < 0.45 for q in protect): continue
             es = sorted(v.link_edges, key=lambda e: e.calc_length())
-            if len(es) < 2 or es[-1].calc_length() > max_len or es[-1].calc_length() < 2.5 * es[0].calc_length(): continue
-            merge[v] = es[0].other_vert(v)
-        if not merge: break
-        done = set()
-        for v, w in merge.items():
-            if v in merge.values() or w in merge or not v.is_valid or not w.is_valid: continue
-            bmesh.ops.pointmerge(bm, verts=[v, w], merge_co=w.co.copy()); total += 1
-        bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:]); 
-    bm.to_mesh(obj.data); bm.free(); obj.data.update(); return total
+            if len(es) < 2 or es[-1].calc_length() > max_len or es[-1].calc_length() < 2.0 * es[0].calc_length(): continue
+            m2[v] = es[0].other_vert(v)
+        if not m2: break
+        used = set(m2.values()); n = 0
+        for v, w in m2.items():
+            if v in used or w in m2 or not v.is_valid or not w.is_valid: continue
+            moves[key(v.co)] = w.co.copy(); bmesh.ops.pointmerge(bm, verts=[v, w], merge_co=w.co.copy()); n += 1
+        if n == 0: break
+    # needle-only components
+    seen = set(); dele = []
+    for f in bm.faces:
+        if f in seen: continue
+        st = [f]; seen.add(f); c = []
+        while st:
+            x = st.pop(); c.append(x)
+            for e in x.edges:
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); st.append(g)
+        if len(c) <= 60 and all(needle(x) or x.calc_area() < 1e-5 for x in c): dele += c
+    dkeys = {tuple(key(l.vert.co) for l in f.loops) for f in dele}
+    bm.free()
+    # apply to the original (split) mesh
+    bm = bmesh.new(); bm.from_mesh(me); n = 0
+    for v in bm.verts:
+        k = key(v.co)
+        if k in moves: v.co = moves[k]; n += 1
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+    bad = [f for f in bm.faces if f.is_valid and (tuple(key(l.vert.co) for l in f.loops) in dkeys or f.calc_area() < 1e-9)]
+    killed = len(bad); bmesh.ops.delete(bm, geom=bad, context="FACES")
+    bm.to_mesh(me); bm.free(); me.update(); return n, killed
+
+
+def trim_and_cap(obj, min_angle=25.0, rounds=3, max_loop=48, protect=()):
+    """Clean separation boundary: welds the mesh (per-loop UVs/normals stay), peels needle/degenerate faces that touch an open boundary (the ragged fringe cutting leaves),
+    deletes small open shards, then caps every remaining open boundary loop with a flat-shaded face using the single plastic texel. Interior-only: the visible exterior
+    is not remeshed. Returns dict(peeled, shards, caps, open_after)."""
+    import bmesh, math
+    me = obj.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    lim = math.radians(min_angle)
+    def needle(f):
+        vs = [l.vert.co for l in f.loops]
+        return len(vs) == 3 and (f.calc_area() < 1e-6 or min((vs[i - 1] - vs[i]).angle(vs[(i + 1) % 3], 3.14) for i in range(3)) < lim)
+    peeled = 0
+    for _ in range(rounds):
+        bv = {v for e in bm.edges if e.is_boundary for v in e.verts}
+        bad = [f for f in bm.faces if any(v in bv for v in f.verts) and needle(f) and not any((v.co - q).length < 0.45 for v in f.verts for q in protect)]
+        if not bad: break
+        peeled += len(bad); bmesh.ops.delete(bm, geom=bad, context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    seen = set(); shards = 0
+    for f in list(bm.faces):
+        if not f.is_valid or f in seen: continue
+        st = [f]; seen.add(f); c = []
+        while st:
+            x = st.pop(); c.append(x)
+            for e in x.edges:
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); st.append(g)
+        if len(c) <= 14 and any(e.is_boundary for x in c for e in x.edges):
+            xs = [v.co for x in c for v in x.verts]; diag = (Vector(map(max, zip(*xs))) - Vector(map(min, zip(*xs)))).length
+            if diag < 0.45 and not any((v.co - q).length < 0.45 for x in c for v in x.verts for q in protect): shards += len(c); bmesh.ops.delete(bm, geom=c, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    be = [e for e in bm.edges if e.is_boundary]; caps = 0
+    if be:
+        r = bmesh.ops.holes_fill(bm, edges=be, sides=max_loop); new = r["faces"]; caps = len(new)
+        uvl = bm.loops.layers.uv.verify()
+        for f in new:
+            f.smooth = False
+            for l in f.loops: l[uvl].uv = PLASTIC
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    open_after = sum(1 for e in bm.edges if e.is_boundary)
+    bm.to_mesh(me); bm.free(); me.update(); return dict(peeled=peeled, shards=shards, caps=caps, open_after=open_after)
+
+
+def planar_clip(obj, cp, ax, back=0.02, max_frac=0.18):
+    """Mating surface: the child's geometry beyond its contact plane lies inside the parent (hidden). Cut it away on the plane and cap flat with the plastic texel, so the
+    part ends in a clean planar face instead of a torn fringe. Refused (returns 0) when it would remove more than max_frac of the part's surface area."""
+    import bmesh
+    me = obj.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    ax = Vector(ax).normalized(); co = Vector(cp) - ax * back; tot = sum(f.calc_area() for f in bm.faces)
+    outer = sum(f.calc_area() for f in bm.faces if (f.calc_center_median() - co).dot(ax) > 0)
+    if tot <= 0 or outer / tot > max_frac or outer / tot < 0.005: bm.free(); return 0.0
+    r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=co, plane_no=ax, clear_outer=True)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    be = [e for e in bm.edges if e.is_boundary and abs((e.verts[0].co - co).dot(ax)) < 1e-4 and abs((e.verts[1].co - co).dot(ax)) < 1e-4]
+    if be:
+        new = bmesh.ops.holes_fill(bm, edges=be, sides=200)["faces"]; uvl = bm.loops.layers.uv.verify()
+        for f in new:
+            f.smooth = False
+            for l in f.loops: l[uvl].uv = PLASTIC
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me); bm.free(); me.update(); return outer / tot

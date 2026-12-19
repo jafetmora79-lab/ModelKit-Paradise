@@ -23,12 +23,25 @@ for mat in bpy.data.materials:
     for nd in (mat.node_tree.nodes if mat.node_tree else []):
         if nd.type == "TEX_IMAGE": nd.image = img
 cl.set_plastic(albedo)
+PROT = {}
+for m_ in kd['markers']:
+    if m_.get('geometry'):
+        for k_ in ('tip', 'base', 'p'):
+            if k_ in m_: PROT.setdefault(m_['a'], []).append(Vector(m_[k_])); PROT.setdefault(m_['b'], []).append(Vector(m_[k_]))
+PROTP = {}; PROT_TOL = {}
+for m_ in kd['markers']:
+    if m_.get('geometry') and 'tip' in m_:
+        q_ = Vector(m_['tip'])
+        for k_ in (m_['a'], m_['b']):
+            PROTP.setdefault(k_, []).append(q_); PROT_TOL[(k_, tuple(q_))] = min((v.co - q_).length for v in part[k_].data.vertices) if k_ in part else 0
 SPIKES = {}
 for n_, o_ in part.items():
-    if not n_.startswith('Head_'):
-        k_ = cl.despike(o_, min_angle=20.0, passes=5)
-        if k_: SPIKES[n_] = k_
-print('DESPIKE', sum(SPIKES.values()), SPIKES)
+    k_ = cl.despike(o_, protect=PROT.get(n_, ()))
+    if k_[0] or k_[1]: SPIKES[n_] = k_
+print('DESPIKE', sum(v[0] for v in SPIKES.values()), sum(v[1] for v in SPIKES.values()))
+TRIM = {n_: cl.trim_and_cap(o_, protect=PROT.get(n_, ())) for n_, o_ in part.items()}
+print('TRIM', {k: v for k, v in TRIM.items() if v['peeled'] or v['shards'] or v['caps']})
+print('TRIMSUM', sum(v['peeled'] for v in TRIM.values()), sum(v['shards'] for v in TRIM.values()), sum(v['caps'] for v in TRIM.values()), sum(v['open_after'] for v in TRIM.values()))
 ob = dict(part); bvh0 = {n: cl.bvh_of(o) for n, o in ob.items()}; before = {n: o.data.copy() for n, o in ob.items()}
 for o in flat.values(): o.hide_render = True
 def mirror(n):
@@ -48,13 +61,16 @@ def cleanup(built):
             try: bpy.data.objects.remove(o)
             except ReferenceError: pass
 joints = [m for m in kd["markers"] if not m.get("geometry")]; kept = [m for m in kd["markers"] if m.get("geometry")]
-RES = {}; recs = {}; log = []
+RES = {}; recs = {}; log = []; CLIPPED = {}
 for m in joints:
     c, p = m["a"], m["b"]; key = (c, p); t1 = time.time(); row = dict(child=c, parent=p, ids=f"{NUM[c]}->{NUM[p]}", tried=[], result="flush")
     if c in SNAP_ONLY: row.update(result="flush", reason="snap_only part (by design)"); RES[key] = row; log.append(row); continue
     d0 = min(0.28, max(0.14, 2 * m["r"])); mk = (mirror(c), mirror(p)); start = 1
     if mk in RES and RES[mk].get("level"): start = RES[mk]["level"]; d0 = RES[mk].get("d0", d0)
     patch0 = cl.contact_patch(ob[c], ob[p], bvh0[p], fallback=m, d=d0, trust_marker=(m["type"] == "axle"))
+    if patch0 is not None and c not in CLIPPED:
+        fr = cl.planar_clip(ob[c], patch0["cp"], patch0["axis"]); row["clip"] = round(fr, 3)
+        if fr: CLIPPED[c] = fr; bvh0[c] = cl.bvh_of(ob[c]); patch0 = cl.contact_patch(ob[c], ob[p], bvh0[p], fallback=m, d=d0, trust_marker=(m["type"] == "axle"))
     if patch0 is None: row.update(reason="no contact patch"); RES[key] = row; log.append(row); continue
     kind1 = "dpeg" if (m["type"] in ("keyed", "axle") or patch0["patch_size"] < 2.2 * d0) else "dual"
     if mk in RES and RES[mk].get("kind1"): kind1 = RES[mk]["kind1"]
@@ -63,7 +79,11 @@ for m in joints:
         spec = spec_for(level, kind1, d0); patch = dict(patch0); snap_c, snap_p = ob[c].data.copy(), ob[p].data.copy()
         built = cl.build_connection(ob[c], ob[p], patch, spec, bvh0[c], bvh0[p])
         if "error" in built: row["tried"].append(f"L{level} {spec.kind}: {built['error']}"); cleanup(built); continue
-        spec = built["spec"]; hit = cl.neighbors_hit(built["male"], others)
+        spec = built["spec"]
+        near = [q for q in PROT.get(p, []) + PROT.get(c, []) if min((Vector(q) - Vector(tuple(pg_["position"]))).length for pg_ in built["pegs"]) < 0.9]
+        near = []
+        if near: row["tried"].append(f"L{level} {spec.kind}: too close to an existing connector"); cleanup(built); continue
+        hit = cl.neighbors_hit(built["male"], others)
         if hit: row["tried"].append(f"L{level} {spec.kind}: touches neighbour {hit[0]}"); cleanup(built); continue
         okh = True
         for cu in built["cutters"]:
@@ -74,6 +94,9 @@ for m in joints:
         val = cl.validate(ob[p], patch, spec, built, bvh0[c], bvh0[p])
         if not val["pass"]:
             ob[c].data = snap_c; ob[p].data = snap_p; row["tried"].append(f"L{level} {spec.kind}: validation {','.join(val['fails'])}"); cleanup(built); continue
+        dmg = [k_ for k_, qs in PROTP.items() if k_ in (c, p) for q in qs if min((v.co - q).length for v in ob[k_].data.vertices) > PROT_TOL[(k_, tuple(q))] + 0.05]
+        if dmg:
+            ob[c].data = snap_c; ob[p].data = snap_p; row["tried"].append(f"L{level} {spec.kind}: would damage an existing connector on {dmg[0]}"); cleanup(built); continue
         for pr in built["probes"]: bpy.data.objects.remove(pr)
         pg = built["pegs"][0]; floor = (np.asarray(pg["seat"]) + np.asarray(patch["axis"]) * (spec.pad * spec.diameter + 0.14 * spec.diameter)) if spec.pad > 0 else np.asarray(pg["seat"])
         rec = cl.metadata(f"J{len(recs) + 1:02d}", p, c, spec, patch, built, val, NUM, [], False, True, note=f"L{level} {KIND_NAME[spec.kind]}" + (" + reinforcement pad" if spec.pad else ""))

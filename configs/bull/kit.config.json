@@ -4466,5 +4466,6 @@
     "type": "peg"
    }
   ]
- }
+ },
+ "force_pegs": true
 }

@@ -4524,5 +4524,6 @@
    "with_geometry": 7,
    "path_blocked": 4
   }
- }
+ },
+ "force_pegs": true
 }

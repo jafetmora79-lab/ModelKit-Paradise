@@ -381,8 +381,9 @@ for c in sorted(conns, key=lambda c: (order.get(mod_of[c["child"]], 9), c["child
             v.update(type="keyed", forced=True, geometry=True, valid=False, anchored=True, fail_reasons={}); forced = True
     if v["geometry"]:
         male, female, cutter = build_connector(c)
-        if forced and not c.get("cup_ok"):                                                              # peg only: no socket cup, no hole (parent shell is too thin / open to hide one)
-            bpy.data.objects.remove(female); female = None; v["hole_open"] = False; v["socket"] = False
+        if forced and not c.get("cup_ok"):                                                              # no room for a socket
+            for o_ in (male, female): bpy.data.objects.remove(o_)                                          # a peg without a socket would be a stub: keep the joint flush instead
+            male = female = None; v["geometry"] = v["valid"] = False; v["forced"] = False; v["fail_reasons"] = {"no_room_for_socket": 1}
         elif not hole_cut(c["parent"], cutter, c, male, female):
             if forced or (FORCE_PEGS and c["type"] != "axle"):                                          # hole could not be cut safely: keep peg + socket cup (hidden inside the parent), no hole in the visible shell
                 v["hole_open"] = False; v["forced"] = True; v["valid"] = False

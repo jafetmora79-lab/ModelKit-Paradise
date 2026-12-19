@@ -4428,5 +4428,6 @@
   "Chassis_Block_03",
   "Hind_Leg_L_Block_03",
   "Hind_Leg_R_Block_03"
- ]
+ ],
+ "force_pegs": true
 }

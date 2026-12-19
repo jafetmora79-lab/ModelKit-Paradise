@@ -5783,5 +5783,6 @@
    "with_geometry": 15,
    "path_blocked": 12
   }
- }
+ },
+ "force_pegs": true
 }

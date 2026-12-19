@@ -319,6 +319,7 @@ def hole_cut(p, cutter, c, male, female):
     repair_new_faces(ob, snap, p, before); bpy.data.meshes.remove(snap); h = HOLES.setdefault(name_of[p], dict(holes=0, original_polygons_cut_or_removed=0, removed_area=0.0)); h["holes"] += 1; h["original_polygons_cut_or_removed"] += len(gone); h["removed_area"] = round(h["removed_area"] + (area0 - area1), 5)
     return True
 # ------------------------------------------------------------------ refine + validate every connection
+FORCE_PEGS = bool(cfg.get("force_pegs")) or os.environ.get("KB_FORCE_PEGS") == "1"; PEG_R = (0.009, 0.016)  # source units; game scale is x10 for the lion, so 0.09 to 0.16 in game units (wolf median 0.14)
 report = []; extra = {}; cutters = {}
 lat = 0 if (an["bbox"][1][0] - an["bbox"][0][0]) < (an["bbox"][1][1] - an["bbox"][0][1]) else 1; mid = (an["bbox"][1][lat] + an["bbox"][0][lat]) / 2
 pcen = {p: pc[poly_part == p].mean(0) for p in P_}
@@ -353,11 +354,30 @@ for c in sorted(conns, key=lambda c: (order.get(mod_of[c["child"]], 9), c["child
     v["geometry"] = bool(fitd and v["exterior_safe"] and name_of[c["child"]] not in cfg.get("snap_only", []))                                             # a real physical connector exists only if it is anchored on both walls and its hole is covered
     v["valid"] = bool(v["geometry"] and v["path_free"] and v["axis_believable"])
     c["axis"] = [float(x) for x in ax]; c["validation"] = v; report.append(v)
+    forced = False
+    if FORCE_PEGS and not v["geometry"] and name_of[c["child"]] not in cfg.get("snap_only", []):
+        # wolf-style joint for a flush (surface-fit) connection: a round tube peg with a key rib (anti-rotation) on the child, a socket cup + hole on the parent.
+        # The pipeline found no clean wall to anchor on, so the geometry is placed straight on the contact point: peg base at the contact, tip inside the parent.
+        side_, up_ = frame_of(ax); sol_ = None
+        for rm_ in (1.0, 0.8, 0.65):                                                                   # the whole socket (tip + ring of 1.6 r) must lie INSIDE the parent, otherwise the peg would show through its skin
+            rr_ = float(min(max(r * 1.6, PEG_R[0]), PEG_R[1])) * rm_
+            for dm_ in (2.4, 1.8, 1.3, 1.05):
+                tip_ = pos + ax * (dm_ * rr_); ring_ = [tip_ + (side_ * np.cos(a_) + up_ * np.sin(a_)) * 1.6 * rr_ for a_ in np.linspace(0, 2 * np.pi, 8, endpoint=False)]
+                if enclosed(tip_, PB[c["parent"]]) >= 4 and np.mean([enclosed(x_, PB[c["parent"]]) >= 3 for x_ in ring_]) >= 0.75: sol_ = (rr_, dm_); break
+            if sol_: break
+        if sol_:
+            r = sol_[0]; c["type"] = "keyed"; c["radius"] = r
+            c["fit"] = dict(ta=-0.25 * r, tb=0.0, depth=sol_[1] * r, gap=0.0, child_hosted=1.0, parent_hosted=1.0, covered=1.0); c["length"] = float((sol_[1] + 1.8) * r); fitd = c["fit"]
+            v.update(type="keyed", forced=True, geometry=True, valid=False, anchored=True, fail_reasons={}); forced = True
     if v["geometry"]:
         male, female, cutter = build_connector(c)
         if not hole_cut(c["parent"], cutter, c, male, female):
-            for o_ in (male, female): bpy.data.objects.remove(o_)
-            v["geometry"] = v["valid"] = False; v["fail_reasons"] = {"hole_cut_guard": 1}
+            if forced or (FORCE_PEGS and c["type"] != "axle"):                                          # hole could not be cut safely: keep peg + socket cup (hidden inside the parent), no hole in the visible shell
+                v["hole_open"] = False; v["forced"] = True; v["valid"] = False
+            else:
+                for o_ in (male, female): bpy.data.objects.remove(o_)
+                v["geometry"] = v["valid"] = False; v["fail_reasons"] = {"hole_cut_guard": 1}
+        else: v["hole_open"] = True
         bpy.data.objects.remove(cutter)
     if v["geometry"]:
         male.name = f"male|{name_of[c['child']]}|{name_of[c['parent']]}"; female.name = f"female|{name_of[c['child']]}|{name_of[c['parent']]}"

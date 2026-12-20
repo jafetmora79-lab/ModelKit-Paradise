@@ -1225,3 +1225,11 @@ Do NOT push this to main without the owner's decision. Full report: `docs/magnaf
 
 ## Phase 6B (contact + ownership audit) - newest
 Mandatory rule: every newly connected component must touch (or nearly touch) something already installed. Tools: `tools/magnafit/rollout/contact_audit.py`, `contactlib.py`, `apply_kit.sh`; the exporter corrects ownership (see `docs/magnafit/CONTACT_AUDIT_6B.md`). Run the audit for any kit before installing it. Owner feedback to honour: no visible hollow insides or spiky cuts (hyena fangs), memory `no-hollow-or-spiky-cuts` - NOT yet addressed, separate task. Builds from the first review build are incompatible with the renumbered ids (review save only).
+
+
+## Phase 7 (branch exp/magnafit-phase7) - newest; not merged to main
+* 6D tiny-part rule, debris rule (lobster leg_2_L_2 single-triangle shell excluded, `tools/magnafit/rollout/debris_audit.py`), organizer patch (`tests/organizer_check.gd`) and workshop window upgrade (`tests/window_check.gd`, four presets) are on the rollout/Phase 7 branches.
+* Fused-shell masters (dinos, humanoids): `tools/magnafit/fused/` (face-ownership partition from the old production parts, geodesic limb cuts, flat recessed caps, `rimflat.py`, `fused_qa.py` classifier, `apply_fused.sh` installer with `<kit>_legacy` freeze). Reports: `docs/magnafit/phase7/<kit>_qa.json`.
+* Installed as REVIEW (rim noise on thin cuts, 1.33-1.57 ratio): ironjaw, ironcrest, shatterback, phantom, ravager, bastion, velocity, eclipse (17-21 parts instead of 46-69). BLOCKED, original production unchanged: rex, riftspine, hellhorn (rim roughness 1.69-1.73 after two repair iterations; candidates in build/fused only).
+* Known: rim fuzz at some cut boundaries, generic part names, no cosmetic connectors. workbench_test fails 3 organizer checks on every kit incl. untouched wolf/rhino.
+* Review build: build/MagnaFit_Phase7_Review (Play_Game.bat).

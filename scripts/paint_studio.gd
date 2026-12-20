@@ -21,7 +21,11 @@ var _live := {}                          # module name -> PaintCoat
 
 
 ## "" when this build can use the new workflow, otherwise why not (the kit then keeps its classic paint step).
+static var force_classic := false          # tests of the old whole-model paint step switch the studio off
+
 static func unsupported_reason(wb: Workbench) -> String:
+	if force_classic:
+		return "disabled for this run"
 	var id := String(wb.def["id"])
 	if not PaintData.has_data(id):
 		return "no painting data for this kit"

@@ -9,6 +9,7 @@ var main: Node
 
 
 func _initialize() -> void:
+	PaintStudio.force_classic = true            # this test is about the classic whole-model paint step
 	_run()
 
 

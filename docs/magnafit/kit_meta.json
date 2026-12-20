@@ -1,0 +1,453 @@
+{
+ "master": "lion",
+ "components": {
+  "head_core": {
+   "rest_location": [
+    -0.335694,
+    0.001953,
+    0.088623
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "D"
+  },
+  "crest": {
+   "rest_location": [
+    -0.28003,
+    0.001954,
+    0.181152
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "jaw_blade_L": {
+   "rest_location": [
+    -0.341797,
+    0.073243,
+    -0.009521
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "jaw_blade_R": {
+   "rest_location": [
+    -0.342041,
+    -0.068847,
+    -0.009521
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "shoulder_mount_L": {
+   "rest_location": [
+    -0.181396,
+    0.078613,
+    -0.027343
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "shoulder_plate_L": {
+   "rest_location": [
+    -0.174316,
+    0.119873,
+    0.000244
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "knee_joint_L": {
+   "rest_location": [
+    -0.184814,
+    0.121094,
+    -0.071777
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "shin_armor_L": {
+   "rest_location": [
+    -0.218506,
+    0.128662,
+    -0.14502
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "ankle_roller_L": {
+   "rest_location": [
+    -0.266357,
+    0.139405,
+    -0.196533
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "foot_base_L": {
+   "rest_location": [
+    -0.258789,
+    0.139648,
+    -0.233398
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "toe_armor_L": {
+   "rest_location": [
+    -0.32959,
+    0.144043,
+    -0.220459
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "mane_plate": {
+   "rest_location": [
+    -0.228272,
+    0.001709,
+    0.122559
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  }
+ },
+ "connections": [
+  {
+   "id": "head_core__crest",
+   "part": "head_core",
+   "target": "crest",
+   "type": "magnetic",
+   "local_source": [
+    -0.055175,
+    0.009033,
+    0.040039
+   ],
+   "local_target": [
+    -0.109428,
+    0.007846,
+    -0.053429
+   ],
+   "approach_axis": [
+    -0.7211,
+    0.1026,
+    0.6852
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "crest"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "head_core__jaw_blade_L",
+   "part": "head_core",
+   "target": "jaw_blade_L",
+   "type": "magnetic",
+   "local_source": [
+    -0.030517,
+    0.052246,
+    -0.066894
+   ],
+   "local_target": [
+    -0.02413,
+    -0.018589,
+    0.032288
+   ],
+   "approach_axis": [
+    -0.4321,
+    0.6443,
+    -0.631
+   ],
+   "connection_scale": 0.0638,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "jaw_blade_L"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "head_core__jaw_blade_R",
+   "part": "head_core",
+   "target": "jaw_blade_R",
+   "type": "magnetic",
+   "local_source": [
+    -0.032714,
+    -0.053955,
+    -0.068359
+   ],
+   "local_target": [
+    -0.025799,
+    0.016339,
+    0.032018
+   ],
+   "approach_axis": [
+    -0.439,
+    -0.6501,
+    -0.6203
+   ],
+   "connection_scale": 0.0643,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "jaw_blade_R"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "shoulder_mount_L__shoulder_plate_L",
+   "part": "shoulder_mount_L",
+   "target": "shoulder_plate_L",
+   "type": "magnetic",
+   "local_source": [
+    -0.015136,
+    0.023681,
+    0.014892
+   ],
+   "local_target": [
+    -0.022758,
+    -0.018601,
+    -0.010845
+   ],
+   "approach_axis": [
+    -0.4738,
+    0.7371,
+    0.4818
+   ],
+   "connection_scale": 0.0647,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "shoulder_plate_L"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "shoulder_plate_L__knee_joint_L",
+   "part": "shoulder_plate_L",
+   "target": "knee_joint_L",
+   "type": "magnetic",
+   "local_source": [
+    -0.040772,
+    0.019043,
+    -0.07666
+   ],
+   "local_target": [
+    -0.030037,
+    0.012971,
+    -0.007633
+   ],
+   "approach_axis": [
+    -0.3655,
+    0.2459,
+    -0.8978
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "knee_joint_L"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "knee_joint_L__shin_armor_L",
+   "part": "knee_joint_L",
+   "target": "shin_armor_L",
+   "type": "magnetic",
+   "local_source": [
+    0.002441,
+    0.000244,
+    -0.035889
+   ],
+   "local_target": [
+    0.044186,
+    -0.007324,
+    0.0256
+   ],
+   "approach_axis": [
+    0.0321,
+    0.03,
+    -0.999
+   ],
+   "connection_scale": 0.0877,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "shin_armor_L"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "shin_armor_L__ankle_roller_L",
+   "part": "shin_armor_L",
+   "target": "ankle_roller_L",
+   "type": "magnetic",
+   "local_source": [
+    -0.030762,
+    -0.009766,
+    -0.035888
+   ],
+   "local_target": [
+    0.017677,
+    -0.020495,
+    0.01591
+   ],
+   "approach_axis": [
+    -0.3859,
+    -0.2531,
+    -0.8871
+   ],
+   "connection_scale": 0.0656,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "ankle_roller_L"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "ankle_roller_L__foot_base_L",
+   "part": "ankle_roller_L",
+   "target": "foot_base_L",
+   "type": "magnetic",
+   "local_source": [
+    0.010253,
+    -0.001465,
+    -0.026367
+   ],
+   "local_target": [
+    0.002723,
+    -0.001718,
+    0.010246
+   ],
+   "approach_axis": [
+    0.3089,
+    -0.1051,
+    -0.9453
+   ],
+   "connection_scale": 0.0715,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "foot_base_L"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "foot_base_L__toe_armor_L",
+   "part": "foot_base_L",
+   "target": "toe_armor_L",
+   "type": "magnetic",
+   "local_source": [
+    -0.025635,
+    -0.000244,
+    0.000732
+   ],
+   "local_target": [
+    0.043874,
+    -0.004685,
+    -0.012824
+   ],
+   "approach_axis": [
+    -0.9979,
+    -0.016,
+    0.0628
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "toe_armor_L"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "mane_plate__head_core",
+   "part": "mane_plate",
+   "target": "head_core",
+   "type": "magnetic",
+   "local_source": [
+    0.021973,
+    0.015625,
+    -0.017823
+   ],
+   "local_target": [
+    0.131353,
+    0.016822,
+    0.009316
+   ],
+   "approach_axis": [
+    0.671,
+    0.3997,
+    -0.6245
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "head_core"
+   ],
+   "contact_marking": false
+  }
+ ]
+}

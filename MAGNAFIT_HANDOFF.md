@@ -1,0 +1,7 @@
+# MAGNAFIT handoff (branch exp/magnafit-v1; not merged to main)
+State: phases 1-3 of the MagnaFit brief done for the lion pilot (head, front-left knee/leg, front-left paw). STOP for visual approval before phase 4 (Godot connection system) - report in `docs/magnafit/PHASE_REPORT.md`.
+Run (Blender 5.2): `blender -b -P tools/magnafit/build_pilot.py -- tools/magnafit/recipes/lion_pilot.json <outdir>` then `blender -b <outdir>/pilot.blend -P tools/magnafit/sheets.py -- <recipe> <outdir>` and `blender -b -P tools/magnafit/sheets_orig.py -- <recipe> <outdir>`; tiles in `<outdir>/tiles` get composed into sheets (compose script lives in the session scratchpad, easy to rewrite: PIL grids of the tiles).
+Rules learned: never weld exterior verts (kills custom normals); never set smooth shading; extract keeps face order; `load_master` wipes the Blender scene (render original in a separate run).
+Key finding: lion master is already ~72 separate shells; cutting is rarely needed, grouping + capping is. Check this first for every new kit with `tools/magnafit/audit.py`.
+Open defects: head crown cap visible from above (see report). Next: phase 4 = Godot magnet snapping using `docs/magnafit/kit_meta.json` (rest transform = node location; local_source/local_target in part space).
+Credits: zero Meshy credits used.

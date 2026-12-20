@@ -1261,3 +1261,6 @@ Known: caps at the shoulder/hip/neck label boundaries are non-planar interior fi
 
 ### Connector pilot (branch exp/magnafit-cuts, 189b840 stays the geometry reference)
 connector_pilot.py adds one graphite peg on piece A and a matching recess on piece B for Leg_L_Thigh, Arm_L_Forearm, Leg_L_Shin (sized from connectors.json clearance, peg length also limited by solid depth). All three pieces stay closed/manifold, exterior area unchanged (<1e-10), min distance from connector to exterior 5.4 mm. 33 pieces = 32 joints; 27 have planar connector records, the 5 label-boundary joints (head-torso neck, both shoulders, both hips) have none because those surfaces are non-planar fills.
+
+### Connector rollout (branch exp/magnafit-cuts)
+connectors_all.py + validate_conn.py: 26 concealed peg/socket pairs applied on the 27 planar cut planes (32 candidate piece pairs), 6 skipped (thin or too little depth), 9 pieces use invisible snap markers (neck, shoulders, hips plus halves without a partner). Outputs build/cuts/conn (connectors_applied.json, assembly_manual.json, validation_connectors.json). Pipeline documented in docs/PIPELINE_CUTS.md. Viewer pieces.json carries connectors, markers and paint exclusions; snapping unchanged.

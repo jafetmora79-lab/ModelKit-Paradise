@@ -28,6 +28,10 @@ func back() -> bool:
 
 
 static func art(id: String, which := "cover") -> Texture2D:
+	if which == "cover":
+		var stage := "res://assets/ui/kit_stage/%s.jpg" % id
+		if ResourceLoader.exists(stage):
+			return load(stage)
 	var p := "res://assets/kits/%s/%s_%s.jpg" % [id, id, which]
 	return load(p) if ResourceLoader.exists(p) else null
 

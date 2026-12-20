@@ -3,11 +3,11 @@ exterior deviation from the master, mating caps) -> validation.json next to the 
 import sys, os, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..")); sys.path.insert(0, os.path.join(HERE, "..", "phase8"))
 import bpy, bmesh, numpy as np
-import mlib as M, cutlib as C
+import model as MD, mlib as M, cutlib as C
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 d = os.path.dirname(os.path.abspath(bpy.data.filepath)); R = json.load(open(os.path.join(d, "report.json"))); order = R["order"]; conn = json.load(open(os.path.join(d, "connectors.json")))
-_b = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(M.REPO, "source", "meshy", "nf05_eclipse.glb"))
+_b = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(M.REPO, "source", "meshy", MD.GLB + ".glb"))
 mm = [x for x in bpy.data.objects if x.type == 'MESH' and x not in _b]; mo = mm[0]
 if len(mm) > 1:
     bpy.ops.object.select_all(action='DESELECT')

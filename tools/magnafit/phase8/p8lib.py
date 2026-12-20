@@ -4,7 +4,7 @@ import bpy, bmesh, numpy as np
 from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import limb as LB
 AX = LB.AX
-ALB = os.path.abspath("assets/kits/eclipse/eclipse_albedo.png")
+_K = os.environ.get("MODEL", "eclipse"); ALB = os.path.abspath(f"assets/kits/{_K}/{_K}_albedo.png")
 def mats(me):
     img = bpy.data.images.get("alb") or bpy.data.images.load(ALB); img.name = "alb"
     m0 = bpy.data.materials.get("kit")

@@ -1,13 +1,13 @@
 """blender -b build/cuts/full/eclipse_cuts.blend -P render_full.py -- <outdir> : normals from the master, graphite flat caps, then assembled / original / diff / exploded / loose-piece renders and the GLB export."""
 import sys, os, json
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..")); sys.path.insert(0, os.path.join(HERE, "..", "phase8"))
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..")); sys.path.insert(0, os.path.join(HERE, "..", "phase8"))
 import bpy, numpy as np
-import mlib as M, p8lib as L
+import model as MD, mlib as M, p8lib as L
 from mathutils import Vector
 out = sys.argv[sys.argv.index("--") + 1]; os.makedirs(out, exist_ok=True)
 rep = json.load(open(os.path.join(os.path.dirname(os.path.abspath(bpy.data.filepath)), "report.json"))); order = rep["order"]
 pieces = [bpy.data.objects[n] for n in order]
-_before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(M.REPO, "source", "meshy", "nf05_eclipse.glb"))
+_before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(M.REPO, "source", "meshy", MD.GLB + ".glb"))
 new = [x for x in bpy.data.objects if x.type == 'MESH' and x not in _before]; master = new[0]
 if len(new) > 1:
     bpy.ops.object.select_all(action='DESELECT')

@@ -1264,3 +1264,6 @@ connector_pilot.py adds one graphite peg on piece A and a matching recess on pie
 
 ### Connector rollout (branch exp/magnafit-cuts)
 connectors_all.py + validate_conn.py: 26 concealed peg/socket pairs applied on the 27 planar cut planes (32 candidate piece pairs), 6 skipped (thin or too little depth), 9 pieces use invisible snap markers (neck, shoulders, hips plus halves without a partner). Outputs build/cuts/conn (connectors_applied.json, assembly_manual.json, validation_connectors.json). Pipeline documented in docs/PIPELINE_CUTS.md. Viewer pieces.json carries connectors, markers and paint exclusions; snapping unchanged.
+
+### NF-01 Phantom through the cut pipeline (branch exp/magnafit-cuts)
+cut_model.py (generalised cut_eclipse.py: PCA limb axes, cuts as extent fractions), model.py, batch_model.sh, package_viewer.sh, mk_pieces.py, mk_samples.py. Phantom: 33 pieces, all closed/manifold/connected, 29 connectors applied / 3 skipped, 7 snap markers, review build build/cuts/PhantomCutReview. Slivers: 6 degenerate faces (area<1e-12) in 3 pieces.

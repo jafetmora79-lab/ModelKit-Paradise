@@ -29,3 +29,11 @@ Reference commit: 189b840 (33 pieces). All scripts live in `tools/magnafit/cuts/
 ## Adapting to a new model
 1. Produce labels. 2. Write the `MODS` table (axes, distances, names, parents; dinosaurs: spine chain head-neck-torso-tail, four limbs). 3. Run steps 2-6, read `report.json` failures (a module that cannot close its label boundary is the usual blocker). 4. Review sheets, adjust distances, rerun (about 1 minute per model, no credits).
 Known limits: lengthwise split planes are auto-picked and not hand-checked for fit; label-boundary caps are non-planar interior fills; shin/upper arm are thin so connectors are small or skipped.
+
+## Running another humanoid (done for NF-01 Phantom)
+```
+MODEL=phantom blender -b -P tools/magnafit/cuts/cut_model.py -- build/cuts/phantom/full      # axes from PCA, cuts as fractions of module extent
+MODEL=phantom bash tools/magnafit/cuts/batch_model.sh                                          # validate, render, connectors, validation, samples
+MODEL=phantom bash tools/magnafit/cuts/package_viewer.sh                                       # build/cuts/PhantomCutReview (exe + pck)
+```
+`model.py` maps MODEL to the Meshy file, labels and albedo (eclipse, phantom, ravager, bastion, velocity). First attempt on Phantom gave 33 valid pieces with no tuning (about 2 minutes of cutting).

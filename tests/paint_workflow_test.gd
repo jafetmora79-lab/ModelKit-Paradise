@@ -153,6 +153,12 @@ func _run() -> void:
 			if (boxes[a] as AABB).intersects(boxes[b]):
 				overlap += 1
 	check(overlap == 0, "returned modules do not overlap (%d overlapping pairs)" % overlap)
+	var outside := 0
+	for bx in boxes:
+		if not Workbench.MAT.grow(0.6).encloses(Rect2(Vector2((bx as AABB).position.x, (bx as AABB).position.z), Vector2((bx as AABB).size.x, (bx as AABB).size.z))):
+			outside += 1
+			print("outside mat: ", bx, " mat ", Workbench.MAT)
+	check(outside == 0, "returned modules lie on the cutting mat (%d outside)" % outside)
 	for k in kit.parts:
 		check((kit.parts[k] as MeshInstance3D).material_override == null, "part %s shows its original finish" % k) if k == kit.parts.keys()[0] else null
 	wb.save()

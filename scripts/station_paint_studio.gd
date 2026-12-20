@@ -9,7 +9,7 @@ extends Station
 ## what the player can actually see (no leaking to the far side, no painting through the model).
 
 const CENTRE := Vector3(-285.0, 0.0, 52.0)       # same as StationPaint (room cm)
-const PICK_MAX_W := 960.0
+const PICK_MAX_W := 1280.0
 const HOME_YAW := 0.38
 const HOME_TILT := 0.0
 const START_YAW := 2.8
@@ -28,6 +28,9 @@ var _unit: Node3D
 var _tray_top := 3.0                             # cm above the floor
 var _hood_top := 60.0
 var _tray_d := 40.0
+var _ring_d := 0.0
+var _tray_c := Vector2(CENTRE.x, CENTRE.z)         # centre of the platform, room cm
+var _debug := OS.has_environment("MKP_PAINT_DEBUG")
 var _unit_mat: ShaderMaterial
 var _rough := 0.49
 var _metal := 0.0
@@ -70,11 +73,11 @@ func title() -> String:
 
 
 func view() -> Array:
-	return [CENTRE + Vector3(0, _tray_top + 9.0, 0), 56.0, PI, 0.3, 30.0, 120.0]
+	return [Vector3(_tray_c.x, _tray_top + 9.0, _tray_c.y), 34.0, PI, 0.42, 22.0, 120.0]
 
 
 func panel_width() -> float:
-	return 340.0
+	return 320.0
 
 
 func _st() -> PaintStudio:
@@ -150,6 +153,25 @@ func _measure_booth() -> void:
 		var t: AABB = tray.global_transform * tray.get_aabb()
 		_tray_top = clampf(t.end.y * k, 0.5, 14.0)           # derived from the imported Tray node
 		_tray_d = minf(t.size.x, t.size.z) * k
+		_tray_c = Vector2(t.get_center().x, t.get_center().z) * k
+		# the circular platform is the smallest roughly square surface of the tray mesh: centre the module over it
+		if tray.mesh != null and tray.mesh.get_surface_count() > 1:
+			var best := INF
+			for i in tray.mesh.get_surface_count():
+				var v = tray.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+				if not (v is PackedVector3Array) or (v as PackedVector3Array).is_empty():
+					continue
+				var lo := Vector3(INF, INF, INF)
+				var hi := Vector3(-INF, -INF, -INF)
+				for p in (v as PackedVector3Array):
+					lo = lo.min(p)
+					hi = hi.max(p)
+				var sz := hi - lo
+				if sz.x > 5.0 and sz.z > 5.0 and absf(sz.x - sz.z) < 0.15 * maxf(sz.x, sz.z) and sz.x * sz.z < best and sz.x < 0.85 * (t.size.x / maxf(absf(tray.global_transform.basis.x.x), 0.001)):
+					best = sz.x * sz.z
+					var gc: Vector3 = tray.global_transform * ((lo + hi) * 0.5)
+					_tray_c = Vector2(gc.x, gc.z) * k
+					_ring_d = sz.x * absf(tray.global_transform.basis.x.length()) * k
 	if not first:
 		_hood_top = whole.end.y * k
 
@@ -239,7 +261,7 @@ func _load_module(name: String) -> void:
 	_stand.name = "StudioStand"
 	hub.room.add_child(_stand)
 	_stand.scale = Vector3.ONE * Workbench.KIT_SCALE
-	_stand.position = CENTRE + Vector3(0, _tray_top, 0)
+	_stand.position = Vector3(_tray_c.x, _tray_top, _tray_c.y)
 	_unit = Node3D.new()
 	_stand.add_child(_unit)
 	_unit_mat = _make_mat(coat.texture(), st.module_finished(name))
@@ -267,7 +289,7 @@ func _load_module(name: String) -> void:
 		first = false
 	# fit: no orientation of the module may leave the platform or touch the hood
 	var room_h := maxf(_hood_top - _tray_top, 10.0)
-	var target := minf(_tray_d * 0.74, room_h * 0.72)
+	var target := minf(maxf(_ring_d * 1.15, _tray_d * 0.62), room_h * 0.72)
 	_mag = clampf(target / maxf(_bounds.size.length() * Workbench.KIT_SCALE, 0.001), 0.25, 4.0)
 	active = _first_color(coat)
 	guide = false
@@ -343,6 +365,7 @@ func _request_pick() -> void:
 
 
 func _grab() -> void:
+	var t0 := Time.get_ticks_msec()
 	var img := _pick.get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
 	var raw := img.get_data()
@@ -363,6 +386,12 @@ func _grab() -> void:
 		var v: int = ln[raw[i * 3 + 1]] + 256 * ((t >> 1) & 1)
 		_lookup[i] = v * PaintData.SIZE + u
 	_dirty = _pose_frame > _req_frame
+	if _debug:
+		var valid := 0
+		for v in _lookup:
+			if v >= 0:
+				valid += 1
+		print("pick map ", _lw, "x", _lh, " valid pixels ", valid, " decode ", _decode, " ms ", Time.get_ticks_msec() - t0)
 
 
 func _table() -> PackedByteArray:
@@ -670,13 +699,6 @@ func panel(box: VBoxContainer) -> void:
 	_cards.clear()
 	StationHub.label(box, "%s - painting station" % String(hub.kit.def.get("title", "Kit")))
 	StationHub.label(box, "%d of %d modules painted. Pick one from the tray; you can switch, pause and come back at any time." % [st.finished_count(), st.module_names().size()], true)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	box.add_child(grid)
-	for n in st.module_names():
-		grid.add_child(_card(n))
 	box.add_child(HSeparator.new())
 	if cur != "":
 		_meter = StationHub.label(box, "")
@@ -704,6 +726,13 @@ func panel(box: VBoxContainer) -> void:
 		StationHub.button(r2, "Reset colour", reset_colour)
 		_stat = StationHub.label(box, "", true)
 		_hint = StationHub.label(box, "Left: spray   Right-drag: turn and tilt   Wheel: brush size   Middle: pick colour   1-6: bottles   Shift: touch up every colour", true)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
+	for n in st.module_names():
+		grid.add_child(_card(n))
 	box.add_child(HSeparator.new())
 	var done := st.all_finished()
 	_return_btn = StationHub.button(box, "Return to workbench" if done else "Return to workbench (paint every module first)", _return, done)
@@ -716,9 +745,9 @@ func panel(box: VBoxContainer) -> void:
 func _card(n: String) -> Control:
 	var st := _st()
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(150, 0)
+	v.custom_minimum_size = Vector2(90, 0)
 	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(150, 94)
+	tr.custom_minimum_size = Vector2(90, 56)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -730,7 +759,8 @@ func _card(n: String) -> Control:
 	var pct := int(100.0 * st.module_progress(n))
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.text = "%s%s  %s" % ["> " if n == cur else "", n, "DONE" if st.module_finished(n) else "%d%%" % pct]
+	b.add_theme_font_size_override("font_size", 11)
+	b.text = "%s%s\n%s" % ["> " if n == cur else "", n, "DONE" if st.module_finished(n) else "%d%%" % pct]
 	b.pressed.connect(select_module.bind(n))
 	v.add_child(b)
 	_cards[n] = b
@@ -778,7 +808,7 @@ func _update_cards() -> void:
 		var b := _cards[n] as Button
 		if is_instance_valid(b):
 			var pct := int(100.0 * st.module_progress(n))
-			b.text = "%s%s  %s" % ["> " if n == cur else "", n, "DONE" if st.module_finished(n) else "%d%%" % pct]
+			b.text = "%s%s\n%s" % ["> " if n == cur else "", n, "DONE" if st.module_finished(n) else "%d%%" % pct]
 
 
 # ------------------------------------------------------------------ thumbnails of the tray
@@ -816,7 +846,7 @@ func _thumb(n: String) -> SubViewport:
 		var bb: AABB = (hub.kit.targets[k] as Transform3D) * src.get_aabb()
 		box = bb if first else box.merge(bb)
 		first = false
-	var mag := 5.0 / maxf(box.size.length(), 0.001)
+	var mag := 6.4 / maxf(box.size.length(), 0.001)
 	var rot := Basis(Vector3.UP, 2.5) * Basis(Vector3.RIGHT, 0.0)
 	var bas := (Basis(Vector3.RIGHT, 0.3) * rot).scaled(Vector3.ONE * mag)
 	unit.transform = Transform3D(bas, -(bas * box.get_center()))

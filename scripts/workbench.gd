@@ -3128,29 +3128,57 @@ func _studio_tray(away: bool) -> void:
 			po.rest()
 
 
-## Lay the returned modules out in neat rows on the mat, clear of one another.
+## Lay the returned modules out in neat rows on the mat, clear of one another and of whatever already lies there (manual,
+## runners). Rows start at the far edge, which is where the box stands, and come towards the player.
 func _studio_layout() -> void:
 	var list: Array = _clusters().filter(func(o): return not o.has_meta("stowed") and not o.has_meta("binned"))
+	var obstacles: Array = []
+	for uid in _objs:
+		var o := _objs[uid] as PhysObj
+		if o.kind == "part" or not o.visible or o.has_meta("stowed") or o.has_meta("binned") or uid == "box" or uid == "nippers":
+			continue
+		var bb := _bounds_of(o)
+		if bb.size != Vector3.ZERO:
+			var gb: AABB = (o.global_transform * bb).grow(0.4)
+			obstacles.append(AABB(Vector3(gb.position.x, 0.0, gb.position.z), Vector3(gb.size.x, 4.0, gb.size.z)))
 	var sized: Array = []
 	for o in list:
-		var b: AABB = (o as PhysObj).global_transform * _bounds_of(o)
-		sized.append([o, b])
+		sized.append([o, (o as PhysObj).global_transform * _bounds_of(o)])
 	sized.sort_custom(func(a, c): return (a[1] as AABB).size.x * (a[1] as AABB).size.z > (c[1] as AABB).size.x * (c[1] as AABB).size.z)
-	var gap := 1.2
-	var x := MAT.position.x + 2.0
-	var z := MAT.position.y + 2.0
+	var gap := 1.6
+	var x0 := MAT.position.x + 1.5
+	var x := x0
+	var z := MAT.end.y - 1.5                          # far edge of the row being filled (rows go towards the player)
 	var row_d := 0.0
+	var placed: Array = []
 	for e in sized:
 		var o := e[0] as PhysObj
 		var b := e[1] as AABB
-		if x + b.size.x > MAT.end.x - 2.0:
-			x = MAT.position.x + 2.0
-			z += row_d + gap
-			row_d = 0.0
-		var goal := o.global_position + Vector3(x + b.size.x * 0.5 - b.get_center().x, 0.0, z + b.size.z * 0.5 - b.get_center().z)
+		var spot := Vector3.ZERO
+		var found := false
+		var guard := 0
+		while not found and guard < 400:
+			guard += 1
+			if x + b.size.x > MAT.end.x - 1.5:
+				x = x0
+				z -= row_d + gap
+				row_d = 0.0
+			var cell := AABB(Vector3(x, 0.0, z - b.size.z), Vector3(b.size.x, 4.0, b.size.z))
+			var hit := false
+			for ob in obstacles + placed:
+				if cell.intersects(ob):
+					hit = true
+					break
+			if hit:
+				x += 1.0
+				continue
+			spot = Vector3(x + b.size.x * 0.5, 0.0, z - b.size.z * 0.5)
+			found = true
+		var goal := o.global_position + Vector3(spot.x - b.get_center().x, 0.0, spot.z - b.get_center().z)
 		goal.y = o.global_position.y - b.position.y + FLOOR_Y + 0.15
 		o.global_position = goal
 		o.rest()
+		placed.append(AABB(Vector3(spot.x - b.size.x * 0.5, 0.0, spot.z - b.size.z * 0.5), Vector3(b.size.x, 4.0, b.size.z)).grow(0.3))
 		x += b.size.x + gap
 		row_d = maxf(row_d, b.size.z)
 

@@ -207,15 +207,20 @@ func spray(lookup: PackedInt32Array, w: int, h: int, p: Vector2, r: int, force: 
 				continue
 			var strength := ceili(force * (1.0 - 0.55 * d * d * d))
 			_dab(k, strength)
-			# bridge a texel between sparse samples, never across a colour boundary
-			if k % PaintData.SIZE > 0 and labels[k - 1] == j:
-				_dab(k - 1, strength)
-			if k % PaintData.SIZE < PaintData.SIZE - 1 and labels[k + 1] == j:
-				_dab(k + 1, strength)
-			if k >= PaintData.SIZE and labels[k - PaintData.SIZE] == j:
-				_dab(k - PaintData.SIZE, strength)
-			if k < PaintData.N - PaintData.SIZE and labels[k + PaintData.SIZE] == j:
-				_dab(k + PaintData.SIZE, strength)
+			# bridge the gaps between sparse samples (a pixel can cover several texels): the 8 neighbours of the same colour that are
+			# part of the eligible surface, never across a colour boundary
+			var kx := k % PaintData.SIZE
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if dx == 0 and dy == 0:
+						continue
+					var nx := kx + dx
+					var ny := k / PaintData.SIZE + dy
+					if nx < 0 or ny < 0 or nx >= PaintData.SIZE or ny >= PaintData.SIZE:
+						continue
+					var k2 := ny * PaintData.SIZE + nx
+					if labels[k2] == j and ref[k2] != 0:
+						_dab(k2, strength)
 	if not changed:
 		return false
 	for j in PaintData.COLORS:

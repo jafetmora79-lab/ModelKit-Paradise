@@ -180,7 +180,7 @@ func _run() -> void:
 				if not found.is_empty():
 					bad.append("%s/%s: %s" % [pg[0], pg[1], found[0]])
 				var dock := os.find_child("Dock_settings", true, false) as Control
-				if dock.get_global_rect().end.y > os.size.y + 1.0:
+				if dock != null and dock.get_global_rect().end.y > os.size.y + 1.0:   # the redesigned desktop page has no dock
 					bad.append("%s/%s: the dock runs off the bottom" % [pg[0], pg[1]])
 					break
 			check(bad.is_empty(), "%dx%d text %.2f: screen %s laid out %s %s" % [size.x, size.y, big, pc.screen_rect().size.round(), os.size, "\n     " + "\n     ".join(bad) if not bad.is_empty() else ""])

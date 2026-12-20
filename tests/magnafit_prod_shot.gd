@@ -38,10 +38,18 @@ func _run() -> void:
 	var cam := Camera3D.new()
 	root.add_child(cam)
 	await create_timer(4.0).timeout
-	var c := Vector3(0, 3.0, 0)
+	var box := AABB()
+	var first := true
+	for k in kit.parts:
+		var mi := kit.parts[k] as MeshInstance3D
+		var bb := mi.global_transform * mi.get_aabb()
+		box = bb if first else box.merge(bb)
+		first = false
+	var c := box.get_center()
+	var dist := box.size.length() * 1.05
 	var imgs: Array[Image] = []
 	for yaw in [0.7, PI + 0.7]:
-		cam.global_position = c + Vector3(sin(yaw), 0.35, cos(yaw)) * 17.0
+		cam.global_position = c + Vector3(sin(yaw), 0.3, cos(yaw)) * dist
 		cam.look_at(c, Vector3.UP)
 		for i in 8:
 			await process_frame

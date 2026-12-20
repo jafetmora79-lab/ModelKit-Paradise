@@ -5,7 +5,7 @@ S, out = sys.argv[1:3]
 M = json.load(open(os.path.join(S, "audit/metrics.json"))); A = json.load(open(os.path.join(S, "diag/magenta_attrib.json")))
 P = A["parts"] if "parts" in A else A
 E = json.load(open(os.path.join(S, "diag/edge_vis.json"))) if os.path.exists(os.path.join(S, "diag/edge_vis.json")) else {}
-notes = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes/audit_notes.json")))
+notes = {} if os.environ.get("NO_NOTES") else json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes/audit_notes.json")))
 st = {}; rows = []
 for i, (n, m) in enumerate(M.items(), 1):
     vis = sum(P.get(n, [0])); why = []; status = "PASS"

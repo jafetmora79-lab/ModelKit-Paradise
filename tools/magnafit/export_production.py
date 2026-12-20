@@ -17,7 +17,7 @@ os.makedirs(out, exist_ok=True)
 names = list(R["components"]); comps = {n: bpy.data.objects[n] for n in names}
 for o in bpy.data.objects:
     if o.type == 'MESH': o.hide_render = o.name not in comps; o.hide_viewport = o.name not in comps
-FV = Vector({"-x": (-1, 0, 0), "+x": (1, 0, 0), "-y": (0, -1, 0), "+y": (0, 1, 0)}[fwd]); LEFT = Vector((0, 0, 1)).cross(FV)    # creature's left in master space
+FV = Vector({"-x": (-1, 0, 0), "+x": (1, 0, 0), "-y": (0, -1, 0), "+y": (0, 1, 0)}[fwd]); LEFT = Vector((0, 0, 1)).cross(FV) * (-1 if opt.get('flip') else 1)    # creature's left in master space
 W = {n: np.array([(c.matrix_world @ v.co)[:] for v in c.data.vertices]) for n, c in comps.items()}
 CEN = {n: (w.max(0) + w.min(0)) / 2 for n, w in W.items()}
 allv = np.vstack(list(W.values())); lo, hi = allv.min(0), allv.max(0); ctr = (lo + hi) / 2; ctr[2] = lo[2]

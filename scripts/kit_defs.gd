@@ -27,8 +27,22 @@ static var _pdata := {}
 
 ## MagnaFit rollout: a kit whose parts were re-manufactured keeps a frozen copy of the previous production data ("<id>_legacy").
 ## An unfinished build saved with the old part names keeps using that copy until it is finished or discarded, so no progress is lost.
-const LEGACY_KITS := ["lion"]
+const LEGACY_KITS := ["lion", "rhino", "cheetah", "hyena", "panther", "bull", "scorpion", "lobster"]
 static var _legacy_cache := {}
+
+
+## [previous data, current data] for a re-manufactured kit.
+static func _legacy_pair(id: String) -> Array:
+	match id:
+		"lion": return [LionLegacyKitData.JSON_TEXT, LionKitData.JSON_TEXT]
+		"rhino": return [RhinoLegacyKitData.JSON_TEXT, RhinoKitData.JSON_TEXT]
+		"cheetah": return [CheetahLegacyKitData.JSON_TEXT, CheetahKitData.JSON_TEXT]
+		"hyena": return [HyenaLegacyKitData.JSON_TEXT, HyenaKitData.JSON_TEXT]
+		"panther": return [PantherLegacyKitData.JSON_TEXT, PantherKitData.JSON_TEXT]
+		"bull": return [BullLegacyKitData.JSON_TEXT, BullKitData.JSON_TEXT]
+		"scorpion": return [ScorpionLegacyKitData.JSON_TEXT, ScorpionKitData.JSON_TEXT]
+		"lobster": return [LobsterLegacyKitData.JSON_TEXT, LobsterKitData.JSON_TEXT]
+	return []
 
 
 static func uses_legacy(id: String) -> bool:
@@ -41,8 +55,9 @@ static func uses_legacy(id: String) -> bool:
 	if _legacy_cache.has(id) and _legacy_cache[id][0] == stamp:
 		return _legacy_cache[id][1]
 	var text := FileAccess.get_file_as_string(path)
-	var old: Dictionary = JSON.parse_string(LionLegacyKitData.JSON_TEXT)["numbers"]
-	var cur: Dictionary = JSON.parse_string(LionKitData.JSON_TEXT)["numbers"]
+	var pair := _legacy_pair(id)
+	var old: Dictionary = JSON.parse_string(pair[0])["numbers"]
+	var cur: Dictionary = JSON.parse_string(pair[1])["numbers"]
 	var legacy := false
 	for k in old:
 		if not cur.has(k) and text.contains("\"%s\"" % k):
@@ -59,7 +74,7 @@ static func effective_id(id: String) -> String:
 static func pipeline_data(id: String) -> Dictionary:
 	id = effective_id(id)
 	if not _pdata.has(id):
-		_pdata[id] = JSON.parse_string({"lion_legacy": LionLegacyKitData.JSON_TEXT, "rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
+		_pdata[id] = JSON.parse_string({"lion_legacy": LionLegacyKitData.JSON_TEXT, "rhino_legacy": RhinoLegacyKitData.JSON_TEXT, "cheetah_legacy": CheetahLegacyKitData.JSON_TEXT, "hyena_legacy": HyenaLegacyKitData.JSON_TEXT, "panther_legacy": PantherLegacyKitData.JSON_TEXT, "bull_legacy": BullLegacyKitData.JSON_TEXT, "scorpion_legacy": ScorpionLegacyKitData.JSON_TEXT, "lobster_legacy": LobsterLegacyKitData.JSON_TEXT, "rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
 			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT, "ironjaw": IronjawKitData.JSON_TEXT, "rex": RexKitData.JSON_TEXT,
 			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT,
 			"phantom": PhantomKitData.JSON_TEXT, "ravager": RavagerKitData.JSON_TEXT,

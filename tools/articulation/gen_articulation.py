@@ -54,7 +54,9 @@ def mirror_name(m):
     if m.endswith(" R"): return m[:-2] + " L"
     return ""
 
-def chain(mod_parts, body_c, nseg_fn, fractions):
+FORCE = {}      # (kit, module stem) -> segment count; used by tools/magnafit/rollout/regen_articulation.py to keep L/R chains identical
+
+def chain(mod_parts, body_c, nseg_fn, fractions, force=None):
     """Order parts along the limb axis (from the body outwards) and cut them into segments.
     Returns (segments [[part,...],...], axis d). Parts are never split."""
     cs = [centre(p) for p in mod_parts]
@@ -66,7 +68,7 @@ def chain(mod_parts, body_c, nseg_fn, fractions):
     t0, t1 = min(ts), max(ts)
     span = max(t1 - t0, 1e-6)
     order = sorted(range(len(cs)), key=lambda i: ts[i])
-    n = nseg_fn(len(mod_parts))
+    n = force or nseg_fn(len(mod_parts))
     segs = [[] for _ in range(n)]
     for i in order:
         f = (ts[i] - t0) / span
@@ -117,7 +119,7 @@ def build(kit, parts):
         stem = mod[:-2] if side else mod
         front = stem.startswith("Front") or stem in ("Arm",)
         if stem in ("Front Leg", "Hind Leg", "Rear Leg", "Leg"):
-            segs, d = chain(mp, body_c, lambda n: 1 if n == 1 else (2 if n == 2 else 3), {2: [0.5], 3: [0.38, 0.74]})
+            segs, d = chain(mp, body_c, lambda n: 1 if n == 1 else (2 if n == 2 else 3), {2: [0.5], 3: [0.38, 0.74]}, FORCE.get((kit, stem)))
             kinds = ["hip", "knee", "ankle"]
             par = ""
             for i, seg in enumerate(segs):
@@ -133,7 +135,7 @@ def build(kit, parts):
                 add(jid, mod, kind, par, piv, axes, seg, side)
                 par = jid
         elif stem == "Arm":
-            segs, d = chain(mp, body_c, lambda n: 1 if n == 1 else 2, {2: [0.5]})
+            segs, d = chain(mp, body_c, lambda n: 1 if n == 1 else 2, {2: [0.5]}, FORCE.get((kit, stem)))
             par = ""
             for i, seg in enumerate(segs):
                 if i == 0:
@@ -163,7 +165,7 @@ def build(kit, parts):
                 add(jid, mod, "tail", par, piv, [ax(Y, -lim, lim, "sway left / right", -1), ax(Z, -lim * 0.8, lim, "lift down / up")], seg)
                 par = jid
         elif stem == "Pincer":
-            segs, d = chain(mp, body_c, lambda n: 1 if n == 1 else 2, {2: [0.5]})
+            segs, d = chain(mp, body_c, lambda n: 1 if n == 1 else 2, {2: [0.5]}, FORCE.get((kit, stem)))
             par = ""
             for i, seg in enumerate(segs):
                 if i == 0:
@@ -172,7 +174,7 @@ def build(kit, parts):
                 else:
                     add("%s:claw" % mod, mod, "claw", par, pivot_between(segs[i - 1], seg, d), [ax(Y, -32, 32, "open", -1)], seg, side)
         elif stem in ("Leg 1", "Leg 2", "Leg 3"):
-            segs, d = chain(mp, body_c, lambda n: 1 if n == 1 else 2, {2: [0.5]})
+            segs, d = chain(mp, body_c, lambda n: 1 if n == 1 else 2, {2: [0.5]}, FORCE.get((kit, stem)))
             par = ""
             for i, seg in enumerate(segs):
                 if i == 0:

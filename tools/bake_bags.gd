@@ -18,7 +18,11 @@ func _run() -> void:
 		defs.set("selected", kid)
 		var main = load("res://scenes/main.tscn").instantiate()
 		root.add_child(main)
-		await create_timer(0.3).timeout
+		var waited := 0.0
+		while main.get("wf") == null and waited < 60.0:
+			await create_timer(0.25).timeout
+			waited += 0.25
+		await create_timer(0.5).timeout
 		var box = main.wf.box
 		var res = load("res://scripts/bag_drape.gd").new()
 		var start := Time.get_ticks_msec()

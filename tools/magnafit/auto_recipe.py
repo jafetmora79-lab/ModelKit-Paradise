@@ -53,13 +53,14 @@ for i in range(n): groups.setdefault(find(i), []).append(i)
 # 2. names
 def region_of(c):
     for r in rules["regions"]:
-        if all(r.get(ax) is None or (r[ax][0] <= v <= r[ax][1]) for ax, v in (("x", c[0]), ("y_abs", abs(c[1])), ("z", c[2]))): return r["name"]
+        if all(r.get(ax) is None or (r[ax][0] <= v <= r[ax][1]) for ax, v in (("x", c[0]), ("y", c[1]), ("z", c[2]), ("x_abs", abs(c[0])), ("y_abs", abs(c[1])))): return r["name"]
     return "misc"
 comps = {}; count = {}
 for root_i, mem in sorted(groups.items(), key=lambda kv: -sum(stats[i]["faces"] for i in kv[1])):
     mem.sort(key=lambda i: -stats[i]["faces"])
     c = stats[mem[0]]["centroid"]; reg = region_of(c)
-    side = "C" if abs(c[1]) < 0.012 else ("L" if c[1] > 0 else "R")
+    lat = c[0 if rules.get("lateral", "y") == "x" else 1] * rules.get("left_sign", 1)       # lion legacy: lateral y, +y = "L"
+    side = "C" if abs(lat) < rules.get("center_eps", 0.012) else ("L" if lat > 0 else "R")
     k = count.get((reg, side), 0) + 1; count[(reg, side)] = k
     comps["%s_%s_%d" % (reg, side, k)] = {"shells": mem, "cat": "B" if len(mem) > 1 else ("D" if stats[mem[0]]["faces"] > 3000 else "A")}
 names = list(comps)

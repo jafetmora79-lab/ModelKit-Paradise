@@ -75,6 +75,42 @@ if os.path.exists(_mp):
         for o_ in bpy.data.objects: o_.select_set(False)
         c_.select_set(True); tgt_.select_set(True); bpy.context.view_layer.objects.active = tgt_; bpy.ops.object.join()
         del comps[ch_]; R["components"].pop(ch_, None); MERGED[ch_] = best_[1]; print("MERGED", ch_, "->", best_[1], "gap %.4f" % best_[0])
+# ---- mirrored construction: a region that has a different number of components on its left and right side merges the extra components of the bigger side
+# (those whose reflected position maps onto the same counterpart and that really touch each other). Shell unions only, nothing moved or rebuilt.
+def _join(ch_, tgt_):
+    for o_ in bpy.data.objects: o_.select_set(False)
+    comps[ch_].select_set(True); comps[tgt_].select_set(True); bpy.context.view_layer.objects.active = comps[tgt_]; bpy.ops.object.join()
+    del comps[ch_]; R["components"].pop(ch_, None); MERGED[ch_] = tgt_
+def _sym_merge():
+    FV_ = {"-x": (-1, 0, 0), "+x": (1, 0, 0), "-y": (0, -1, 0), "+y": (0, 1, 0)}[fwd]; LF = Vector((0, 0, 1)).cross(Vector(FV_)) * (-1 if opt.get('flip') else 1)
+    cen = {}; allv_ = []
+    for n_, c_ in comps.items():
+        vv = np.array([(c_.matrix_world @ v_.co)[:] for v_ in c_.data.vertices]); cen[n_] = vv.mean(0); allv_.append(vv)
+    allv_ = np.vstack(allv_); lat = lambda p_: float(Vector(p_).dot(LF)); mid = (lat(allv_[allv_.dot(np.array(LF[:])).argmax()]) + lat(allv_[allv_.dot(np.array(LF[:])).argmin()])) / 2
+    Dm = float(np.linalg.norm(allv_.max(0) - allv_.min(0)))
+    def gap_(a_, b_):
+        o2 = comps[b_]; o2.data.calc_loop_triangles(); t_ = BVHTree.FromPolygons([o2.matrix_world @ v_.co for v_ in o2.data.vertices], [tuple(t.vertices) for t in o2.data.loop_triangles])
+        ds_ = [t_.find_nearest(comps[a_].matrix_world @ v_.co)[3] for v_ in list(comps[a_].data.vertices)[::2]]
+        return min([d_ for d_ in ds_ if d_ is not None] or [9e9])
+    reg = {}
+    for n_ in comps:
+        r_, sd_, ix_ = n_.rsplit("_", 2); reg.setdefault(r_, {}).setdefault(sd_, []).append(n_)
+    for r_, sides in reg.items():
+        if not any(w_ in r_ for w_ in ("leg", "pincer", "claw")) or "L" not in sides or "R" not in sides or len(sides["L"]) == len(sides["R"]): continue      # limbs only; body and head parts keep the approved split
+        sides = {k_: [n_ for n_ in v_ if n_ not in SPLIT] for k_, v_ in sides.items()}
+        if len(sides["L"]) == len(sides["R"]): continue
+        big, small = (sides["L"], sides["R"]) if len(sides["L"]) > len(sides["R"]) else (sides["R"], sides["L"])
+        grp = {}
+        for p_ in big:
+            c_ = cen[p_]; refl = c_ - 2 * (lat(c_) - mid) * np.array(LF[:]); q_ = min(small, key=lambda q: float(np.linalg.norm(cen[q] - refl))); grp.setdefault(q_, []).append(p_)
+        for q_, ps_ in grp.items():
+            while len(ps_) > 1 and len(big) - sum(len(v) - 1 for v in ()) > len(small):
+                pr = min(((gap_(a_, b_), a_, b_) for i_, a_ in enumerate(ps_) for b_ in ps_[i_ + 1:]), key=lambda t: t[0])
+                if pr[0] > 0.0015 * Dm: print("SYM_EXCEPTION", r_, ps_, "do not touch"); break
+                keep_ = max((pr[1], pr[2]), key=lambda n: len(comps[n].data.polygons)); drop_ = pr[2] if keep_ == pr[1] else pr[1]
+                _join(drop_, keep_); ps_.remove(drop_); big.remove(drop_); print("SYM_MERGE", r_, drop_, "->", keep_)
+        if len(big) != len(small): print("SYM_EXCEPTION", r_, "L/R counts", len(sides["L"]), len(sides["R"]), "left unequal")
+if opt.get('sym', '0') == '1': _sym_merge()      # off by default: every merge that succeeded fused shells into a part with a loose sub-shell (audit), see CONTACT_AUDIT_6B + PHASE_6C notes
 names = list(comps)
 FV = Vector({"-x": (-1, 0, 0), "+x": (1, 0, 0), "-y": (0, -1, 0), "+y": (0, 1, 0)}[fwd]); LEFT = Vector((0, 0, 1)).cross(FV) * (-1 if opt.get('flip') else 1)    # creature's left in master space
 W = {n: np.array([(c.matrix_world @ v.co)[:] for v in c.data.vertices]) for n, c in comps.items()}
@@ -213,18 +249,44 @@ def shelf(items, width, size_of):
         if x + w > width and x > 0: x = 0; y += rowh + GAP; rowh = 0
         pos[it] = (x, y); x += w + GAP; rowh = max(rowh, h); maxw = max(maxw, x)
     return pos, maxw, y + rowh
-letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; runners = {m: letters[i] for i, m in enumerate(mods)}
+letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 P_ = list(GN); mod_g = {game[n]: mod_of[n] for n in names}
+# ---- runner organisation (physical, separate from the logical modules): anatomical families by the part's SOURCE region, balanced at region boundaries
+FAMILY = {"Chassis": (0, "Body and structure"), "Head": (1, "Head and armour"), "Pincer": (2, "Claws"), "Front Leg": (2, "Front limbs"), "Leg 1": (3, "Front and middle legs"), "Leg 2": (3, "Front and middle legs"),
+          "Hind Leg": (4, "Rear limbs"), "Leg 3": (4, "Rear legs"), "Top Mount": (5, "Weapons and accessories"), "Tail": (6, "Tail and extra armour")}
+def role_key(n):
+    r_, sd_, ix_ = n.rsplit("_", 2); return (r_, int(ix_) if ix_.isdigit() else 0, sd_)
+fam_of = {}
+for n in names:
+    base_ = RULES["module_of_region"].get(region_of(n), RULES["module_of_region"].get("misc", "Chassis")); base_ = base_.rsplit(" ", 1)[0] if base_.endswith((" L", " R")) else base_
+    fam_of[n] = FAMILY.get(base_, (0, "Body and structure"))
+fams = {}
+for n in names: fams.setdefault(fam_of[n], []).append(n)
+for f_ in [f for f in fams if len(fams[f]) < 3 and f[0] != 0 and any(g[0] == 0 for g in fams)]:      # sparse families ride with the body runner
+    tgt_ = next(g for g in fams if g[0] == 0); fams[tgt_] += fams.pop(f_)
+MAXR = 8; rk_parts = []      # [(runner name, [source names])]
+for f_ in sorted(fams):
+    ns_ = sorted(fams[f_], key=role_key); chunks = [[]]
+    for rg_ in sorted(set(role_key(n)[0] for n in ns_)):
+        grp_ = [n for n in ns_ if role_key(n)[0] == rg_]
+        while len(grp_) > MAXR: chunks.append(grp_[:MAXR]); grp_ = grp_[MAXR:]; chunks.append([])
+        if chunks[-1] and len(chunks[-1]) + len(grp_) > MAXR: chunks.append([])
+        chunks[-1] += grp_
+    chunks = [c for c in chunks if c]
+    if len(chunks) > 1 and len(chunks[-1]) < 3 and len(chunks[-2]) + len(chunks[-1]) <= MAXR + 2: chunks[-2] += chunks[-1]; chunks.pop()      # no tiny last runner
+    for i_, c in enumerate(chunks): rk_parts.append((f_[1] + (" %d" % (i_ + 1) if len(chunks) > 1 else ""), c))
+rks = [r for r, _ in rk_parts]; runners = {r: letters[i] for i, r in enumerate(rks)}
+rk_g = {game[n]: r for r, c in rk_parts for n in c}
 runner_pos = {}
-for m in mods:
-    ps = sorted([p for p in P_ if mod_g[p] == m], key=lambda p: -(BB[p][1][2] - BB[p][0][2]))
+for m in rks:
+    ps = sorted([p for p in P_ if rk_g[p] == m], key=lambda p: -(BB[p][1][2] - BB[p][0][2]))
     pos, w, h = shelf(ps, RUN_W, lambda p: (BB[p][1][0] - BB[p][0][0], BB[p][1][2] - BB[p][0][2])); runner_pos[m] = (pos, max(w - GAP, 1.0), h)
-order_r = sorted(mods, key=lambda m: -runner_pos[m][2])
+order_r = sorted(rks, key=lambda m: -runner_pos[m][2])
 rp, tw, th = shelf(order_r, TRAY_W, lambda m: (runner_pos[m][1] + 0.8, runner_pos[m][2] + 0.8))
 numbers = {}; rects = {}; loc = {}
-for m in mods:
+for m in rks:
     ox, oy = rp[m]; pos, w, h = runner_pos[m]; rects[m] = dict(letter=runners[m], x=ox, y=-(oy + h + 0.8), w=w + 0.8, h=h + 0.8)
-    for i, p in enumerate(sorted(pos, key=lambda p: (pos[p][1], pos[p][0]))): numbers[p] = f"{runners[m]}{i + 1:02d}"
+    for i, p in enumerate(sorted(pos, key=lambda p: role_key(GN[p]))): numbers[p] = f"{runners[m]}{i + 1:02d}"      # numbered in anatomical order: mirrored parts sit side by side
     for p in pos:
         px, py = pos[p]; topz = -(oy + 0.4 + py)
         loc[p] = Vector((ox + 0.4 + px - BB[p][0][0], -(BB[p][1][1] + BB[p][0][1]) / 2, topz - BB[p][1][2]))
@@ -251,14 +313,16 @@ while q:
 steps = []
 for m in mods:
     ps = [n for n in names if mod_of[n] == m]; ps.sort(key=lambda n: numbers[game[n]])
-    lines = [f"Clip {', '.join(numbers[game[n]] for n in ps)} from runner {runners[m]}."]
+    byl = {}
+    for n in ps: byl.setdefault(numbers[game[n]][0], []).append(numbers[game[n]])
+    lines = ["Clip " + " and ".join("%s from runner %s" % (", ".join(sorted(v)), l) for l, v in sorted(byl.items())) + "."]
     inner = sorted([(n, parent[n]) for n in ps if parent[n] and mod_of[parent[n]] == m], key=lambda c: build_idx[c[0]])
     for c_, p_ in inner: lines.append(f"Seat {numbers[game[c_]]} on {numbers[game[p_]]}.")
     ent = [(n, parent[n]) for n in ps if parent[n] and mod_of[parent[n]] != m]
     for c_, p_ in ent: lines.append(f"Fit the finished {m} onto {numbers[game[p_]]} using {numbers[game[c_]]}." if m != mod_of[root] else "")
-    steps.append(dict(module=m, runner=runners[m], parts=[game[n] for n in ps], text=[x for x in lines if x]))
+    steps.append(dict(module=m, runner=" + ".join(sorted(byl)), parts=[game[n] for n in ps], text=[x for x in lines if x]))
 kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
-          runners={m: dict(rects[m], parts=[p for p in P_ if mod_g[p] == m]) for m in mods}, assembly_order=mods, steps=steps, markers=markers)
+          runners={m: dict(rects[m], parts=[p for p in P_ if rk_g[p] == m]) for m in rks}, assembly_order=mods, steps=steps, markers=markers)
 json.dump(kd, open(os.path.join(out, f"{kit_id}.kitdata.json"), "w"), indent=1)
 json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items()}, merged=MERGED, scale=s, ctr=[float(x) for x in ctr]),
           open(os.path.join(out, f"{kit_id}.export_map.json"), "w"), indent=1)

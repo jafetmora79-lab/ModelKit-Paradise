@@ -150,8 +150,8 @@ def _ok_cap(new, loop):
     es = {e for f in new for e in f.edges}
     return all(len(e.link_faces) == 2 for e in es)
 
-LAST_TRIM = [0.0]
-def close_open(bm):
+LAST_TRIM = [0.0]; FAN_USED = [False]
+def close_open(bm, shave=0):
     """close remaining boundary loops (label boundaries etc.) with a proper boundary triangulation in each loop's best-fit plane
     (constrained fill as fallback). Returns (closed copy, loops) or (None, reason). UVs/materials of the exterior are untouched."""
     if not any(e.is_boundary for e in bm.edges): return bm.copy(), 0
@@ -162,7 +162,7 @@ def close_open(bm):
         trimmed += sum(f.calc_area() for f in sp); bmesh.ops.delete(src, geom=sp, context='FACES')
         lv = [v for v in src.verts if not v.link_faces]
         if lv: bmesh.ops.delete(src, geom=lv, context='VERTS')
-    LAST_TRIM[0] = trimmed; bm = src
+    LAST_TRIM[0] = (LAST_TRIM[0] if shave else 0.0) + trimmed; bm = src
     for rule in (1, -1):
         b2 = bm.copy(); b2.verts.ensure_lookup_table(); Lr = directed_loops(b2, rule)
         if Lr is None or any(len(x) < 3 for x in Lr): b2.free(); continue
@@ -171,14 +171,35 @@ def close_open(bm):
             new = ear_cap(b2, lp, newell(lp))
             if new is None or not _ok_cap(new, lp):
                 if new: bmesh.ops.delete(b2, geom=new, context='FACES_ONLY')
+                new = None
+                if new: bmesh.ops.delete(b2, geom=new, context='FACES_ONLY')
                 edges = [e for i in range(len(lp)) for e in lp[i].link_edges if lp[(i + 1) % len(lp)] in e.verts and e.is_boundary]
                 r = bmesh.ops.triangle_fill(b2, use_beauty=True, use_dissolve=False, edges=edges)
                 new = [g for g in r["geom"] if isinstance(g, bmesh.types.BMFace)]
-                if not new: good = False; break
+                if not new or not _ok_cap(new, lp): good = False; break
             for x in new: x.material_index = 1
         if good:
             bmesh.ops.recalc_face_normals(b2, faces=list(b2.faces))
             if is_closed_manifold(b2): return b2, len(Lr)
+        b2.free()
+    if shave < 2:   # last resort: shave one ring of faces along the ragged boundary and retry (area recorded in LAST_TRIM)
+        b3 = bm.copy(); ring = [f for e in b3.edges if e.is_boundary for f in e.link_faces]; ring = list(set(ring))
+        LAST_TRIM[0] += sum(f.calc_area() for f in ring); bmesh.ops.delete(b3, geom=ring, context='FACES')
+        lv = [v for v in b3.verts if not v.link_faces]
+        if lv: bmesh.ops.delete(b3, geom=lv, context='VERTS')
+        return close_open(b3, shave + 1)
+    # final fallback: centroid fans (hidden interior cap, flagged in FAN_USED)
+    for rule in (1, -1):
+        b2 = bm.copy(); b2.verts.ensure_lookup_table(); Lr = directed_loops(b2, rule)
+        if Lr is None: b2.free(); continue
+        try:
+            for lp in Lr:
+                cv = b2.verts.new(sum((v.co for v in lp), Vector()) / len(lp))
+                for i in range(len(lp)):
+                    f = b2.faces.new((lp[(i + 1) % len(lp)], lp[i], cv)); f.material_index = 1
+            bmesh.ops.recalc_face_normals(b2, faces=list(b2.faces))
+            if is_closed_manifold(b2): FAN_USED[0] = True; return b2, len(Lr)
+        except ValueError: pass
         b2.free()
     return None, "could not close label boundary"
 

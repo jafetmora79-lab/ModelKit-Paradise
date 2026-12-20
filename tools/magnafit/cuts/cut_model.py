@@ -43,10 +43,11 @@ def connector(name_a, name_b, co, no, bm_piece):
 def do_module(m):
     t0 = time.time(); b = module(m["label"]); area0 = C.area(b); b, nb = C.close_open(b)
     if b is None: report["failed"].append((m["key"], nb)); return
-    report.setdefault("trimmed_spike_area", {})[m["key"]] = C.LAST_TRIM[0]; area0 -= C.LAST_TRIM[0]
+    report.setdefault("trimmed_spike_area", {})[m["key"]] = C.LAST_TRIM[0]; report.setdefault("fan_fallback", {})[m["key"]] = C.FAN_USED[0]; C.FAN_USED[0] = False; area0 -= C.LAST_TRIM[0]
     ax = m["ax"]; smin = min(v.co.dot(ax) for v in b.verts); cur = b; names = []
     for nm, s in m["cuts"]:
         r = C.best_split(cur, ax * (s + smin), ax, [x * m['ext'] * 0.046 for x in (-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1)])
+        if r is None: r = C.best_split(cur, ax * (s + smin), ax, [x * m['ext'] * 0.02 for x in range(-8, 9) if abs(x) > 2])   # wider search (up to +-16 percent of the module)
         if r is None: report["failed"].append((m["key"], f"cut {nm} {s}: no clean plane in window")); return
         _, res, off = r; up = [p for sd, p in res["pieces"] if not sd][0]; low = [p for sd, p in res["pieces"] if sd][0]
         name = f"{m['key']}_{nm}"; pieces[name] = up; names.append(name); report["cuts"].append(dict(between=[name, None], s=round(s + off, 3), shift=off, loops=res["loops"], cap_area=round(res["cap_area"], 5)))

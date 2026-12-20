@@ -1267,3 +1267,6 @@ connectors_all.py + validate_conn.py: 26 concealed peg/socket pairs applied on t
 
 ### NF-01 Phantom through the cut pipeline (branch exp/magnafit-cuts)
 cut_model.py (generalised cut_eclipse.py: PCA limb axes, cuts as extent fractions), model.py, batch_model.sh, package_viewer.sh, mk_pieces.py, mk_samples.py. Phantom: 33 pieces, all closed/manifold/connected, 29 connectors applied / 3 skipped, 7 snap markers, review build build/cuts/PhantomCutReview. Slivers: 6 degenerate faces (area<1e-12) in 3 pieces.
+
+### Ravager, Bastion, Velocity through the cut pipeline (branch exp/magnafit-cuts)
+All three give 33 valid pieces (closed, manifold, single component; exterior area ratio 1.000000). Pipeline fixes needed: wider plane search when the narrow window has none (Velocity), ring-shave + centroid-fan last-resort fallbacks for label boundaries that cannot be ear-clipped (Ravager Leg_L uses the fan, trimmed area torso 0.026 and left leg 0.014). Connectors: Ravager 29/5 skipped, Bastion 24/8, Velocity 20/12; all pass concealment (>=5.6 mm). Review builds: build/cuts/{Ravager,Bastion,Velocity}CutReview. Degenerate sliver faces (area<1e-12) remain in a few pieces; no other validation flag.

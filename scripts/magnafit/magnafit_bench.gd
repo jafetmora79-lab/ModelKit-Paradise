@@ -46,6 +46,10 @@ var tweens: Dictionary = {}
 
 
 func _ready() -> void:
+	# the standalone review build points this setting at the full lion; the repo project leaves it unset (pilot kit)
+	if ProjectSettings.has_setting("magnafit/kit_dir"):
+		kit_dir = str(ProjectSettings.get_setting("magnafit/kit_dir"))
+		glb_name = str(ProjectSettings.get_setting("magnafit/glb_name", glb_name))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("kit="):
 			kit_dir = a.substr(4)

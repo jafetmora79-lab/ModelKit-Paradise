@@ -14,3 +14,6 @@ Credits: zero Meshy credits used.
 
 ## Phase 5B (done): quality audit of the 38 parts
 See `docs/magnafit/PHASE_5B_REPORT.md`. Run everything: `bash tools/magnafit/run_5b.sh <scratchdir>` (needs the scratch dir with cam.json from diag_views asm). 22 PASS / 15 REVIEW / 1 FAIL (head crown cap still visible, owner decision pending). Next: owner picks the head option, then map to production connectors.
+
+## Phase 5C (done): selective cap correction
+Rule D in `tools/magnafit/prune_caps.py`, rules in `docs/magnafit/MANUFACTURING_RULES.md`, report `PHASE_5C_REPORT.md`. 31 PASS / 7 REVIEW / 0 FAIL. Review build: `build/MagnaFit_Lion_Review.zip` (gitignored; recreate by copying scripts/magnafit, scenes/magnafit_test.tscn, assets/kits/lion_magnafit_full, lion_albedo.png, peg_1/tick_1 into a project with setting magnafit/kit_dir). Next: owner plays the build, then map to production connectors.

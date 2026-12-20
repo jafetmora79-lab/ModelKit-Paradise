@@ -21,9 +21,11 @@ def render(path, ctr, size, view):
     sc.render.resolution_x = sc.render.resolution_y = RES
     az, el = VIEWS[view]; M.cam_view(ctr, size, az, el); sc.render.filepath = path; bpy.ops.render.render(write_still=True)
 orig = {n: [m.diffuse_color[:] for m in comps[n].data.materials] for n in names}
-metrics = {}
+ONLY = set(os.environ.get('ONLY', '').split(',')) - {''}
+mp = os.path.join(ad, 'metrics.json'); metrics = json.load(open(mp)) if (ONLY and os.path.exists(mp)) else {}
 rng = np.random.default_rng(1)
 for n in names:
+    if ONLY and n not in ONLY: continue
     ob = comps[n]; me = ob.data; me.calc_loop_triangles()
     W = ob.matrix_world
     co = np.array([(W @ v.co)[:] for v in me.vertices]); size = float(np.linalg.norm(co.max(0) - co.min(0))) * 0.95

@@ -1,0 +1,42 @@
+{
+ "head_C_1": {
+  "cap_faces": 184,
+  "visible": 35,
+  "removed": 72,
+  "fragments_removed": 2,
+  "cap_faces_left": 110,
+  "removed_area_pct": 46.5
+ },
+ "rear_leg_R_1": {
+  "cap_faces": 108,
+  "visible": 25,
+  "removed": 43,
+  "fragments_removed": 1,
+  "cap_faces_left": 64,
+  "removed_area_pct": 31.0
+ },
+ "rear_leg_L_1": {
+  "cap_faces": 27,
+  "visible": 8,
+  "removed": 15,
+  "fragments_removed": 0,
+  "cap_faces_left": 12,
+  "removed_area_pct": 63.8
+ },
+ "head_C_2": {
+  "cap_faces": 19,
+  "visible": 2,
+  "removed": 4,
+  "fragments_removed": 0,
+  "cap_faces_left": 15,
+  "removed_area_pct": 6.4
+ },
+ "front_leg_L_4": {
+  "cap_faces": 14,
+  "visible": 1,
+  "removed": 4,
+  "fragments_removed": 0,
+  "cap_faces_left": 10,
+  "removed_area_pct": 41.0
+ }
+}

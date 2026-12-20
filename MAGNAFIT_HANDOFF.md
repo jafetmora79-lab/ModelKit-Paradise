@@ -5,3 +5,6 @@ Rules learned: never weld exterior verts (kills custom normals); never set smoot
 Key finding: lion master is already ~72 separate shells; cutting is rarely needed, grouping + capping is. Check this first for every new kit with `tools/magnafit/audit.py`.
 Open defects: head crown cap visible from above (see report). Next: phase 4 = Godot magnet snapping using `docs/magnafit/kit_meta.json` (rest transform = node location; local_source/local_target in part space).
 Credits: zero Meshy credits used.
+
+## Phase 4 (done): Godot bench
+`scenes/magnafit_test.tscn` runs the isolated bench. Maths in `scripts/magnafit/magnafit.gd`, data in `assets/kits/lion_magnafit/` (regenerate: build_pilot.py then export_kit.py). Tests: `godot --headless --path . -s res://tests/magnafit_test.gd` (43 checks, PASS) and `tests/magnafit_shots.gd` (windowed screenshots). Next: owner plays the bench by hand, then phase 5 (whole lion) - needs the head crown cap fixed and the right-side leg mirrored.

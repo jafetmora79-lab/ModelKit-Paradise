@@ -136,5 +136,9 @@
    "mane_plate",
    "head_core"
   ]
+ ],
+ "roots": [
+  "head_core",
+  "shoulder_mount_L"
  ]
 }

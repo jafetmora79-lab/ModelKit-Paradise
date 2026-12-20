@@ -90,7 +90,7 @@ def world_verts(ob): return [ob.matrix_world @ v.co for v in ob.data.vertices]
 def tree(ob):
     me = ob.data; me.calc_loop_triangles(); W = [ob.matrix_world @ v.co for v in me.vertices]
     return BVHTree.FromPolygons(W, [tuple(t.vertices) for t in me.loop_triangles])
-meta = {"master": R["master"], "components": {}, "connections": []}
+meta = {"master": R["master"], "roots": R.get("roots", []), "units_note": "Blender Z-up coordinates; Godot side converts (x,y,z)->(x,z,-y)", "components": {}, "connections": []}
 for name, ob in comps.items():
     meta["components"][name] = {"rest_location": [round(x, 6) for x in ob.location], "rest_rotation": [0, 0, 0], "category": R["components"][name]["cat"]}
 for a, b in R["connections"]:
@@ -116,7 +116,8 @@ for a, b in R["connections"]:
     meta["connections"].append({
         "id": cid, "part": a, "target": b, "type": "magnetic",
         "local_source": [round(x, 6) for x in (A.matrix_world.inverted() @ pA)],
-        "local_target": [round(x, 6) for x in (B.matrix_world.inverted() @ pB)],
+        "local_target": [round(x, 6) for x in (B.matrix_world.inverted() @ pA)],   # seat point: where A's marker sits in B's space at rest (zero error when seated)
+        "contact_point_on_target": [round(x, 6) for x in (B.matrix_world.inverted() @ pB)],
         "approach_axis": [round(-x, 4) for x in pull],
         "connection_scale": round(scale, 4),
         "position_tolerance_ratio": 0.07, "rotation_tolerance_deg": 12, "snap_duration": 0.14,

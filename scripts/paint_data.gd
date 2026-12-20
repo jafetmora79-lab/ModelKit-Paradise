@@ -1,0 +1,191 @@
+class_name PaintData
+extends RefCounted
+## Generated painting data of one kit (assets/paint/<kit>/): the factory palette map, per-module visibility and the camera
+## angles used by "find". It is kept apart from the manufacturing sources and is versioned by a revision of the kit's
+## geometry (part names, module membership, vertex counts, UVs, texture size). Data whose revision or mask version does not
+## match the loaded kit is refused (the kit then keeps its classic paint flow) and must be regenerated with tools/paint.
+##
+## Nothing here knows how many modules a kit has, how many colours a module uses or what its parts are called.
+
+const MASK_VERSION := 1
+const SIZE := 512
+const N := SIZE * SIZE
+const COLORS := 6
+const ANGLES := 12
+
+var kit_id := ""
+var info: Dictionary = {}
+var labels := PackedByteArray()
+var names: Array = []
+var colors: Array = []
+var modules: Array = []                 # [{name, parts}] in the order the visibility maps were baked
+var error := ""
+var _vis := {}                          # module index -> PackedByteArray (1 = an eligible exterior texel)
+var _angles := {}                       # module index -> Array of PackedInt32Array (12 viewpoints)
+var _total := {}                        # module index -> PackedInt32Array(6)
+
+
+static func dir_of(id: String) -> String:
+	return "res://assets/paint/%s/" % id
+
+
+static func has_data(id: String) -> bool:
+	return FileAccess.file_exists(dir_of(id) + "paint.json")
+
+
+## Loads and checks the data of a kit. `meshes`: part name -> Mesh as the game displays it. Null when the kit has none or it is
+## stale; `why` then says so (the result of `last_error`).
+static var last_error := ""
+
+
+static func load_for(id: String, kit_modules: Array, meshes: Dictionary, tex_size: Vector2i) -> PaintData:
+	last_error = ""
+	if not has_data(id):
+		last_error = "no painting data for this kit"
+		return null
+	var d := PaintData.new()
+	d.kit_id = id
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(dir_of(id) + "paint.json"))
+	if not (parsed is Dictionary):
+		last_error = "paint.json unreadable"
+		return null
+	d.info = parsed
+	if int(d.info.get("mask_version", 0)) != MASK_VERSION:
+		last_error = "mask version %s is not %d" % [str(d.info.get("mask_version", "?")), MASK_VERSION]
+		return null
+	d.modules = d.info.get("modules", [])
+	d.names = d.info.get("names", [])
+	d.colors = d.info.get("colors", [])
+	if d.names.size() != COLORS or d.colors.size() != COLORS:
+		last_error = "palette is not %d colours" % COLORS
+		return null
+	# the kit's modules must be exactly the baked ones
+	var want := {}
+	for m in kit_modules:
+		want[String(m["name"])] = (m["parts"] as Array).duplicate()
+		(want[String(m["name"])] as Array).sort()
+	if want.size() != d.modules.size():
+		last_error = "module count differs"
+		return null
+	for m in d.modules:
+		var p: Array = (m["parts"] as Array).duplicate()
+		p.sort()
+		if not want.has(String(m["name"])) or want[String(m["name"])] != p:
+			last_error = "module %s differs from the baked data" % String(m["name"])
+			return null
+	if signature(id, kit_modules, meshes, tex_size) != String(d.info.get("revision", "")):
+		last_error = "kit geometry revision differs from the baked data"
+		return null
+	d.labels = FileAccess.get_file_as_bytes(dir_of(id) + "factory.bin")
+	if d.labels.size() != N:
+		last_error = "factory map missing"
+		return null
+	for i in d.modules.size():
+		if not FileAccess.file_exists(dir_of(id) + "v%d.bin" % i):
+			last_error = "visibility map %d missing" % i
+			return null
+	return d
+
+
+## The module list, meshes and texture size of a kit straight from its data and blockout GLB (for tools and tests).
+static func inputs_for(id: String) -> Dictionary:
+	var kd := KitDefs.pipeline_data(id)
+	var mods := {}
+	for p in kd["modules"]:
+		var mn: String = kd["modules"][p]
+		if not mods.has(mn):
+			mods[mn] = []
+		(mods[mn] as Array).append(String(p))
+	var kit_modules: Array = []
+	for mn in kd.get("assembly_order", mods.keys()):
+		kit_modules.append({"name": mn, "parts": mods[mn]})
+	var scene := (load("res://assets/kits/%s/%s_blockout.glb" % [id, id]) as PackedScene).instantiate() as Node3D
+	var meshes := {}
+	for n in scene.find_children("*", "MeshInstance3D", true, false):
+		meshes[String(n.name)] = (n as MeshInstance3D).mesh
+	var tex := load("res://assets/kits/%s/%s_albedo.png" % [id, id]) as Texture2D
+	return {"modules": kit_modules, "meshes": meshes, "tex": Vector2i(tex.get_width(), tex.get_height()), "scene": scene}
+
+
+## A short fingerprint of everything the masks depend on.
+static func signature(id: String, kit_modules: Array, meshes: Dictionary, tex_size: Vector2i) -> String:
+	var s := "%s|%d|%dx%d|" % [id, MASK_VERSION, tex_size.x, tex_size.y]
+	var by_name := {}
+	for m in kit_modules:
+		for p in m["parts"]:
+			by_name[String(p)] = String(m["name"])
+	var keys: Array = meshes.keys()
+	keys.sort()
+	for k in keys:
+		var mesh := meshes[k] as Mesh
+		var verts := 0
+		var uvsum := 0.0
+		for si in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(si)
+			verts += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			var uv = arr[Mesh.ARRAY_TEX_UV]
+			if uv is PackedVector2Array:
+				for v in (uv as PackedVector2Array):
+					uvsum += v.x * 7.0 + v.y * 13.0
+		s += "%s:%s:%d:%.3f;" % [k, by_name.get(k, "?"), verts, uvsum]
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA1)
+	ctx.update(s.to_utf8_buffer())
+	return ctx.finish().hex_encode().substr(0, 16)
+
+
+func module_index(name: String) -> int:
+	for i in modules.size():
+		if String(modules[i]["name"]) == name:
+			return i
+	return -1
+
+
+## 1 for every texel of module `i` that counts towards its coverage (exterior, reachable).
+func visibility(i: int) -> PackedByteArray:
+	if not _vis.has(i):
+		_vis[i] = FileAccess.get_file_as_bytes(dir_of(kit_id) + "v%d.bin" % i)
+	return _vis[i]
+
+
+## Eligible texels per colour of module `i`. Colours with too little area are zeroed (they are filled automatically).
+func totals(i: int) -> PackedInt32Array:
+	if not _total.has(i):
+		var ref := visibility(i)
+		var t := PackedInt32Array()
+		t.resize(COLORS)
+		var seen := 0
+		for k in N:
+			if ref[k] != 0:
+				t[labels[k]] += 1
+				seen += 1
+		for j in COLORS:
+			if t[j] < maxi(70, int(seen * 0.018)):
+				t[j] = 0
+		_total[i] = t
+	return _total[i]
+
+
+## The 12 candidate viewpoints of module `i`: arrays of texel indices (sampled) per angle.
+func angle_texels(i: int) -> Array:
+	if not _angles.has(i):
+		var out: Array = []
+		var f := FileAccess.open(dir_of(kit_id) + "a%d.bin" % i, FileAccess.READ)
+		var cur := PackedInt32Array()
+		if f != null:
+			while f.get_position() + 4 <= f.get_length() and out.size() < ANGLES:
+				var k := int(f.get_32())
+				if k >= N:
+					out.append(cur)
+					cur = PackedInt32Array()
+				else:
+					cur.append(k)
+		while out.size() < ANGLES:
+			out.append(PackedInt32Array())
+		_angles[i] = out
+	return _angles[i]
+
+
+## yaw, tilt of viewpoint `j` (the same 12 poses the data was baked with)
+static func angle_pose(j: int) -> Vector2:
+	return Vector2(float(j % 6) * PI / 3.0 + 0.15, 0.22 if j < 6 else -1.0)

@@ -1270,3 +1270,6 @@ cut_model.py (generalised cut_eclipse.py: PCA limb axes, cuts as extent fraction
 
 ### Ravager, Bastion, Velocity through the cut pipeline (branch exp/magnafit-cuts)
 All three give 33 valid pieces (closed, manifold, single component; exterior area ratio 1.000000). Pipeline fixes needed: wider plane search when the narrow window has none (Velocity), ring-shave + centroid-fan last-resort fallbacks for label boundaries that cannot be ear-clipped (Ravager Leg_L uses the fan, trimmed area torso 0.026 and left leg 0.014). Connectors: Ravager 29/5 skipped, Bastion 24/8, Velocity 20/12; all pass concealment (>=5.6 mm). Review builds: build/cuts/{Ravager,Bastion,Velocity}CutReview. Degenerate sliver faces (area<1e-12) remain in a few pieces; no other validation flag.
+
+### Dinosaur decision (owner approval, 2026-12-20)
+All six installed dinosaur kits are approved as they are: Rex 53, Riftspine 55, Hellhorn 52, Ironjaw 46, Ironcrest 50, Shatterback 55 (original legacy/production versions with physical pegs on every joint). Do NOT re-cut or replace them; the 20-part Phase 7 REVIEW versions stay uninstalled. The planar-cut pipeline (docs/PIPELINE_CUTS.md) is for the five humanoids only for now.

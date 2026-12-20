@@ -1234,7 +1234,6 @@ Mandatory rule: every newly connected component must touch (or nearly touch) som
 * Known: rim fuzz at some cut boundaries, generic part names, no cosmetic connectors. workbench_test fails 3 organizer checks on every kit incl. untouched wolf/rhino.
 * Review build: build/MagnaFit_Phase7_Review (Play_Game.bat).
 
-<<<<<<< HEAD
 ## Paint It Myself (branch exp/painting-studio-v1, NOT merged)
 
 Status: Lion and Rhino have painting data (`assets/paint/<kit>/`); other kits keep the classic flow. See
@@ -1264,9 +1263,7 @@ Known limits / not tested:
 - Review build: `build/PaintingReview/` (editor exe + .pck + `override.cfg` for isolated saves in `%APPDATA%\ModelKitParadise_PaintingStudio`). Rebuild: copy `tools/export_presets.windows.cfg` to `export_presets.cfg`, then `godot --headless --path . --export-pack "Windows" build/PaintingReview/ModelKitParadise_PaintingReview.pck`.
 - Regenerate painting data (needs a GPU window): `GODOT=/path/to/godot tools/paint/regenerate.sh` rebuilds every kit whose data is outdated (geometry, UV, module split or albedo hash); `tools/paint/regenerate.sh wolf lion` forces named kits. Check without a GPU: `godot --headless --path . -s tools/paint/stale_kits.gd`. Verify everything: `GODOT=... tools/paint/test_all.sh` (about 15 min). Details in `docs/painting/INTEGRATION.md`.
 - Before merging: confirm the owner's playtest, keep `override.cfg` out of the repo, regenerate if any kit geometry changed, re-run `tools/paint/test_all.sh`.
-=======
 ## Workshop title screen (branch exp/workshop-menu-v2, isolated, not merged)
 - Supplied by Workshop-Menu-v2.zip: native 3D title (`workshop/menu.gd`, `studio.gd`, two shaders, `cover.jpg`, `p4.png`, `p7.png`). Assets identical to the game's (wolf blockout and albedo, `city_dusk.jpg`, `nippers_basic.glb`, Rajdhani Bold) are preloaded from their existing paths, not duplicated; workshop/ adds about 0.5 MB.
 - `scripts/title_screen.gd`: only the menu hookup in `_build` changed (adapter), moved into `_on_chosen` (Godot 4.5 cannot parse a `match` inside a multi-line lambda argument); `make(economy)`, `start_game`, the erase confirmation, `Economy.has_save/reset_all` and `AudioPanel` are unchanged. "Keep my game" returns keyboard focus to the menu. Quit is hidden on web (menu builds 3 actions).
 - Tests: `tests/title_menu_test.gd` (headless, isolated saves via untracked `override.cfg`), `tests/title_menu_shots.gd` (windowed screenshot + frame time). Smoke wolf/rhino PASS. Not tested: a real web export in a browser (frame time on web), controller input.
->>>>>>> exp/workshop-menu-v2

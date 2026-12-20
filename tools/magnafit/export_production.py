@@ -89,14 +89,41 @@ for n_ in comps: _cnt[n_.rsplit("_", 1)[0]] = _cnt.get(n_.rsplit("_", 1)[0], 0) 
 _tiny = []
 for n_, c_ in comps.items():
     vv_ = np.array([(c_.matrix_world @ v_.co)[:] for v_ in c_.data.vertices]); lg_ = float((vv_.max(0) - vv_.min(0)).max())
-    if (lg_ < 0.035 * _Dm or len(c_.data.polygons) < 10) and _cnt[n_.rsplit("_", 1)[0]] > 1 and opt.get("mintiny", "1") == "1": _tiny.append(n_)
+    if (lg_ < 0.035 * _Dm or len(c_.data.polygons) < 10) and _cnt[n_.rsplit("_", 1)[0]] > 1 and n_ not in SPLIT and opt.get("mintiny", "1") == "1": _tiny.append(n_)      # split-off shells are deliberate parts
 if _tiny: print("TINY_PARTS", _tiny)
+def _base(n_):
+    b_ = RULES["module_of_region"].get(n_.rsplit("_", 2)[0], RULES["module_of_region"].get("misc", "Chassis")); return b_.rsplit(" ", 1)[0] if b_.endswith((" L", " R")) else b_
+def _enclosed(c_):
+    cen_ = sum((c_.matrix_world @ v_.co for v_ in c_.data.vertices), Vector()) / max(1, len(c_.data.vertices)); hit = 0; dirs_ = [Vector(d_).normalized() for d_ in [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)] if d_ != (0, 0, 0)]
+    for o2 in comps.values():
+        if o2 is not c_: o2.data.calc_loop_triangles()
+    bv_ = [BVHTree.FromPolygons([o2.matrix_world @ v_.co for v_ in o2.data.vertices], [tuple(t.vertices) for t in o2.data.loop_triangles]) for o2 in comps.values() if o2 is not c_]
+    for d_ in dirs_:
+        if any(t_.ray_cast(cen_, d_)[0] is not None for t_ in bv_): hit += 1
+    return hit / len(dirs_)
+_tiny_ok = []; DEBRIS = {}
+for ch_ in list(_tiny):
+    c_ = comps[ch_]; pts = [c_.matrix_world @ v_.co for v_ in c_.data.vertices][::2]; cands_ = []
+    for n2, o2 in comps.items():
+        if n2 == ch_ or n2 == SPLIT.get(ch_) or SPLIT.get(n2) == ch_ or n2 in _tiny: continue
+        if _base(n2) not in (_base(ch_), "Chassis"): continue          # anatomical ownership: never into another limb or the head
+        o2.data.calc_loop_triangles(); t_ = BVHTree.FromPolygons([o2.matrix_world @ v_.co for v_ in o2.data.vertices], [tuple(t.vertices) for t in o2.data.loop_triangles])
+        ds_ = [t_.find_nearest(q_)[3] for q_ in pts]; g_ = min([d_ for d_ in ds_ if d_ is not None] or [9e9]); cands_.append((g_, n2))
+    cands_.sort(); g_, tg_ = cands_[0] if cands_ else (9e9, None)
+    if tg_ and g_ <= 0.004 * _Dm: _tiny_ok.append(ch_)
+    else:
+        enc_ = _enclosed(c_); DEBRIS[ch_] = dict(gap=round(g_ / _Dm, 4) if tg_ else None, enclosed=round(enc_, 2), nearest=tg_)
+        if tg_ and enc_ >= 0.9 and g_ <= 0.02 * _Dm: _tiny_ok.append(ch_); DEBRIS[ch_]["action"] = "hidden inside the hull: kept inside its owner (not visible)"
+        else: DEBRIS[ch_]["action"] = "kept as its own part (no legitimate attachment), flagged"
+if DEBRIS: print("DEBRIS", DEBRIS)
+_tiny = _tiny_ok
 if os.path.exists(_mp) or _tiny:
     for ch_ in (json.load(open(_mp)).get(kit_id, []) if os.path.exists(_mp) else []) + _tiny:
         if ch_ not in comps: continue
         c_ = comps[ch_]; pts = [c_.matrix_world @ v_.co for v_ in c_.data.vertices][::2]; best_ = None
         for n2, o2 in comps.items():
             if n2 == ch_ or n2 == SPLIT.get(ch_) or SPLIT.get(n2) == ch_: continue      # never glue a split-off shell back onto the part it was separated from
+            if ch_ in _tiny and _base(n2) not in (_base(ch_), "Chassis"): continue
             o2.data.calc_loop_triangles(); t_ = BVHTree.FromPolygons([o2.matrix_world @ v_.co for v_ in o2.data.vertices], [tuple(t.vertices) for t in o2.data.loop_triangles])
             g_ = min(t_.find_nearest(q_)[3] for q_ in pts if t_.find_nearest(q_)[3] is not None)
             if best_ is None or g_ < best_[0]: best_ = (g_, n2)
@@ -353,7 +380,7 @@ for m in mods:
 kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
           runners={m: dict(rects[m], parts=[p for p in P_ if rk_g[p] == m]) for m in rks}, assembly_order=mods, steps=steps, markers=markers)
 json.dump(kd, open(os.path.join(out, f"{kit_id}.kitdata.json"), "w"), indent=1)
-json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items() if k in game}, merged=MERGED, scale=s, ctr=[float(x) for x in ctr]),
+json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items() if k in game}, merged=MERGED, debris=DEBRIS, scale=s, ctr=[float(x) for x in ctr]),
           open(os.path.join(out, f"{kit_id}.export_map.json"), "w"), indent=1)
 print("REASSIGNED", {game[k]: v for k, v in reassigned.items()})
 print("EXPORT_PROD", kit_id, "parts", len(names), "modules", len(mods), "markers", len(markers), "modules with >1 entry:", list(bad))

@@ -242,5 +242,21 @@
 "thin walls 8%"
 ],
 "vis_px": 0
+},
+"Front_Leg_L_Block_03": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (11% ray-parity)",
+"thin walls 3%"
+],
+"vis_px": 0
+},
+"Front_Leg_L_Block_04": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (11% ray-parity)",
+"thin walls 3%"
+],
+"vis_px": 0
 }
 }

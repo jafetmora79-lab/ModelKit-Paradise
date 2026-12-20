@@ -210,6 +210,14 @@
 ],
 "vis_px": 0
 },
+"leg_2_L_2": {
+"status": "REVIEW",
+"why": [
+"3 open source edges (hidden seam)",
+"very low detail slab (1 faces)"
+],
+"vis_px": 0
+},
 "Chassis_Block_10": {
 "status": "PASS",
 "why": [],

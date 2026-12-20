@@ -94,7 +94,7 @@ def housing(bm, fr, sl, CS, RAD, ang, s0, s1, k=0.8, collars=(), ribs=(), panels
         c, r = sec(s); prism(bm, fr, c, r * 1.03, s - 0.004, c, r * 1.03, s + 0.004, 3)
     return sec
 
-def mount_pad(bm, fr, sec, s, point_w, size=0.016, depth_over=0.006, mat=2):
+def mount_pad(bm, fr, sec, s, point_w, size=(0.024, 0.010), depth_over=0.006, mat=3):
     """hidden pad: box from inside the housing to `point_w` (a point on the plate's inner surface)"""
     c, r = sec(s); axis_pt = fr.W(c[0], c[1], s); d = (axis_pt - point_w); dp = d - fr.ax * d.dot(fr.ax); L = dp.length
     if L < 1e-5: return None
@@ -102,7 +102,8 @@ def mount_pad(bm, fr, sec, s, point_w, size=0.016, depth_over=0.006, mat=2):
     start = L - rin + depth_over                                  # length from the plate point toward the axis, deep enough to overlap the housing
     centre = point_w - rad * (start / 2)                          # rad points toward the plate: from point toward axis is -rad
     tang = rad.cross(fr.ax).normalized(); 
-    box(bm, fr, centre, rad, tang, fr.ax, (start, size, size), mat)
+    w, h = size if isinstance(size, tuple) else (size, size)
+    box(bm, fr, centre, rad, tang, fr.ax, (start, w, h), mat, 0.0016)
     return start
 
 def hinge(bm, fr, s0, s1, CS, RAD, ang, sl, pivot_dir, k=0.82):
@@ -114,7 +115,7 @@ def hinge(bm, fr, s0, s1, CS, RAD, ang, sl, pivot_dir, k=0.82):
     cen = fr.W(c[0], c[1], sm); L = s1 - s0; cheek_t = half_w * 0.22; pr = min(half_t * 0.9, L * 0.40)
     # interface blocks (flat planes top and bottom)
     for s in (s0 + 0.008, s1 - 0.008):
-        prism(bm, fr, c, np.full(8, 1.0) * np.minimum(half_w, half_t) * 1.18 * 0 + np.array([half_w * 1.04 if i % 2 else half_t * 1.04 for i in range(8)]) * 0.92, s - 0.008, c, np.array([half_w * 1.04 if i % 2 else half_t * 1.04 for i in range(8)]) * 0.92, s + 0.008, 2)
+        prism(bm, fr, c, np.full(8, 1.0) * np.minimum(half_w, half_t) * 1.18 * 0 + np.array([half_w * 1.04 if i % 2 else half_t * 1.04 for i in range(8)]) * 0.82, s - 0.008, c, np.array([half_w * 1.04 if i % 2 else half_t * 1.04 for i in range(8)]) * 0.82, s + 0.008, 2)
     # cheeks
     for sg in (-1, 1):
         box(bm, fr, cen + pd * sg * (half_w - cheek_t / 2), tg, fr.ax, pd, (half_t * 1.7, L * 0.78, cheek_t), 2, 0.0025)

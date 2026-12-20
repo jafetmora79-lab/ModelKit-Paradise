@@ -177,23 +177,56 @@ def grow(S, faces_all, f_l, n=2):
     return S
 FR = MC.Frame(L.AX, OFF, (1, 0, 0))
 pieces = {}; stats = {}; plate_inner = {}; report = {}
-def shell_plate(bp, name, T=0.0062, smooth_n=9):
-    """constant-thickness plate: smoothed-normal inward offset, flat rim wall, reversed inner skin (neutral plastic)"""
-    bp.normal_update(); nrm = {v: v.normal.copy() for v in bp.verts}
-    for _ in range(smooth_n):
+def shell_plate(bp, name, T=0.0062):
+    """independent interior lining: a Taubin-smoothed low-frequency copy of the exterior, offset by T along heavily smoothed normals,
+    pinned to a constant-thickness rim (with a small tangential chamfer) and bridged to the preserved exterior by a clean rim wall"""
+    bp.normal_update(); verts = list(bp.verts); nrm = {v: v.normal.copy() for v in verts}
+    ring = {v: 99 for v in verts}; fr = [v for v in verts if v.is_boundary]
+    for v in fr: ring[v] = 0
+    d = 0
+    while fr and d < 10:
+        nx = []
+        for v in fr:
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if ring[w] > d + 1: ring[w] = d + 1; nx.append(w)
+        fr = nx; d += 1
+    nb = {v: [e.other_vert(v) for e in v.link_edges] for v in verts}
+    for _ in range(12):
         n2 = {}
-        for v in bp.verts:
-            sm = nrm[v] * 2 + sum((nrm[e.other_vert(v)] for e in v.link_edges), Vector()); n2[v] = sm.normalized() if sm.length > 1e-9 else nrm[v]
+        for v in verts:
+            sm = nrm[v] * 2 + sum((nrm[w] for w in nb[v]), Vector()); n2[v] = sm.normalized() if sm.length > 1e-9 else nrm[v]
         nrm = n2
+    P = {v: v.co.copy() for v in verts}
+    for _ in range(30):
+        for lam in (0.5, -0.53):
+            Q = {}
+            for v in verts:
+                if not nb[v]: Q[v] = P[v]; continue
+                avg = sum((P[w] for w in nb[v]), Vector()) / len(nb[v]); Q[v] = P[v] + lam * (avg - P[v])
+            P = Q
+    pos = {}
+    for v in verts:
+        base = P[v]; dd = (base - v.co).dot(nrm[v])
+        if dd > -0.6 * T: base = base - nrm[v] * (dd + 0.6 * T)          # never closer than 0.6 T (no thin spots) and never outside the exterior
+        base = base - nrm[v] * T * 0.4 if (v.co - base).dot(nrm[v]) < T else base
+        rim = v.co - nrm[v] * T
+        w = min(ring[v] / 6.0, 1.0); w = w * w * (3 - 2 * w); pos[v] = rim.lerp(base, w)
+    for v in verts:
+        if ring[v] == 0:
+            inn = [x for x in nb[v] if ring[x] == 1]
+            if inn:
+                a_ = sum((x.co for x in inn), Vector()) / len(inn) - v.co; a_ -= nrm[v] * a_.dot(nrm[v])
+                if a_.length > 1e-9: pos[v] = pos[v] + a_.normalized() * 0.0028
     bnd = []
     for e in bp.edges:
         if e.is_boundary:
             f = e.link_faces[0]; l = [l for l in f.loops if l.edge is e][0]; bnd.append((l.vert, l.link_loop_next.vert))
-    orig = list(bp.faces); inner = {v: bp.verts.new(v.co - nrm[v] * T) for v in list(bp.verts)}
+    orig = list(bp.faces); inner = {v: bp.verts.new(pos[v]) for v in verts}
     for f in orig:
         nf = bp.faces.new([inner[v] for v in reversed(list(f.verts))]); nf.material_index = 1
-    for a, b in bnd:
-        nf = bp.faces.new((b, a, inner[a], inner[b])); nf.material_index = 1
+    for a_, b_ in bnd:
+        nf = bp.faces.new((b_, a_, inner[a_], inner[b_])); nf.material_index = 1
     bmesh.ops.recalc_face_normals(bp, faces=list(bp.faces))
     pts = [(inner[v].co.copy(), nrm[v].copy()) for v in inner]
     o = new_obj(bp, name); plate_inner[name] = pts; return o
@@ -213,8 +246,12 @@ for k in [5, 0, 1, 2, 3, 4]:
     # ---------------- plates
     for pl in labs:
         if nm == "CUFF": continue
-        bp = b.copy(); fl2 = bp.faces.layers.int["fid"]
-        S = grow(refine([f for f in bp.faces if fid_label(f, fl2) == pl], 2), None, fl2, 2)
+        bp = (cut(s0, s1 + 0.013) if nm == 'UPPER' else b.copy()); fl2 = bp.faces.layers.int["fid"]
+        S = grow(refine([f for f in bp.faces if fid_label(f, fl2) == pl], 2), None, fl2, 3)
+        def _nb(f): return [g for e in f.edges for g in e.link_faces if g is not f]
+        for _ in range(0):   # morphological closing: fill notches / frayed bays in the plate outline, then trim 1-neighbour spurs
+            S = set(S); S |= {g for f in list(S) for g in _nb(f) if g not in S and sum(h in S for h in _nb(g)) >= 2}
+        for _ in range(3): S = {f for f in S if sum(h in S for h in _nb(f)) >= 2}
         bmesh.ops.delete(bp, geom=[f for f in bp.faces if f not in S], context='FACES'); islands(bp, 0.05)
         peel(bp); islands(bp, 0.05); smooth_boundary(bp, 24)
         o = shell_plate(bp, "Arm_L_" + pl); pieces[o.name] = o; bp.free()
@@ -227,6 +264,8 @@ for k in [5, 0, 1, 2, 3, 4]:
             STUB["cen"] = cen; STUB["r"] = rad
             r = bmesh.ops.create_cone(c, cap_ends=True, cap_tris=False, segments=48, radius1=rad, radius2=rad, depth=0.09, matrix=Matrix.Translation(cen - AXV * 0.045) @ AXV.to_track_quat('Z', 'Y').to_matrix().to_4x4())
             for f in {f for v in r["verts"] for f in v.link_faces}: f.material_index = 3
+            r2 = bmesh.ops.create_cone(c, cap_ends=True, cap_tris=False, segments=48, radius1=rad / 0.8 * 0.93, radius2=rad / 0.8 * 0.93, depth=0.022, matrix=Matrix.Translation(cen - AXV * 0.009) @ AXV.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+            for f in {f for v in r2["verts"] for f in v.link_faces}: f.material_index = 2   # wrist seal ring closes the cuff/hand gap
             sm = [e for e in {e for v in r["verts"] for e in v.link_edges} if abs((e.verts[0].co - cen).dot(AXV) + 0.09) < 1e-4 and abs((e.verts[1].co - cen).dot(AXV) + 0.09) < 1e-4]
             if sm: bmesh.ops.bevel(c, geom=sm, offset=0.003, segments=2, affect='EDGES')
         o = new_obj(c, "Arm_L_Shoulder_Assembly" if nm == "SHOULDER" else "Arm_L_Hand"); pieces[o.name] = o; c.free()
@@ -247,6 +286,17 @@ for k in [5, 0, 1, 2, 3, 4]:
             (ends if len(ends) < 2 and len(lp) > 20 else extra).append((np.mean(ss), lp, vs, max(ss)))
         for i, t in enumerate(sorted(ends, key=lambda t: t[0])): pass
         ends.sort(key=lambda t: t[0]); ends = [(CUTS[3], ends[0][1], ends[0][2]), (ends[1][3], ends[1][1], ends[1][2])]
+        uvl = cc.loops.layers.uv.active
+        def skirt(lp, vs, s_to):
+            newv = {v: cc.verts.new(v.co - AXV * ((v.co.dot(AXV) - OFF) - s_to)) for v in vs}; made = []
+            for e in lp:
+                f = e.link_faces[0]; l = [l for l in f.loops if l.edge is e][0]; va = l.vert; vb = l.link_loop_next.vert
+                ua = l[uvl].uv.copy(); ub = l.link_loop_next[uvl].uv.copy()
+                nf = cc.faces.new((vb, va, newv[va], newv[vb])); nf.material_index = 2
+                for ll in nf.loops: ll[uvl].uv = ua if ll.vert in (va, newv[va]) else ub
+                made.append((newv[va], newv[vb]))
+            ne = [cc.edges.get(pair) for pair in made]
+            return [e for e in ne if e is not None], list(newv.values())
         if extra: bmesh.ops.holes_fill(cc, edges=[e for t in extra for e in t[1]], sides=2000)
         ends.sort(key=lambda t: t[0]); print("CUFF ends", [(round(t[0], 4), len(t[1])) for t in ends], "extra", len(extra))
         rb = STUB["r"] + 0.0008; cu, cv = STUB["cen"].dot(FR.u), STUB["cen"].dot(FR.v); circ = []; Nc = 72
@@ -278,7 +328,7 @@ for k in [5, 0, 1, 2, 3, 4]:
                 sel = farthest([p for p, n in pts], 5, lambda p: (p.dot(AXV) - OFF) < s0 + 0.014 or (p.dot(AXV) - OFF) > s1 - 0.014)
                 for p in sel:
                     nn = min(plate_inner['Arm_L_' + pl], key=lambda q: (q[0] - p).length)[1]
-                    MC.mount_pad(core, FR, sec, min(max(p.dot(AXV) - OFF, s0), s1), p - nn * 0.0006, 0.014)
+                    MC.mount_pad(core, FR, sec, min(max(p.dot(AXV) - OFF, s0), s1), p - nn * 0.0006, (0.024, 0.010))
         bmesh.ops.recalc_face_normals(core, faces=list(core.faces))
         o = new_obj(core, name); pieces[o.name] = o; core.free()
         for p_ in o.data.polygons: p_.use_smooth = False

@@ -17,8 +17,8 @@ def mats(me):
             m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs[0].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = rough
             m.diffuse_color = (*rgb, 1)
         return m
-    gm = flat("INT_gunmetal", (0.17, 0.18, 0.21), 0.35)
-    for m in (m0, flat("INT_plastic", (0.78, 0.78, 0.76), 0.55), flat("INT_graphite", (0.05, 0.05, 0.06), 0.45), gm): me.materials.append(m)
+    gm = flat("INT_gunmetal", (0.10, 0.105, 0.125), 0.35)
+    for m in (m0, flat("INT_plastic", (0.78, 0.78, 0.76), 0.55), flat("INT_graphite", (0.035, 0.035, 0.045), 0.45), gm): me.materials.append(m)
 def make_obj(bm, name, smooth=True):
     me = bpy.data.meshes.new(name); bm.to_mesh(me); mats(me)
     for p in me.polygons: p.use_smooth = smooth

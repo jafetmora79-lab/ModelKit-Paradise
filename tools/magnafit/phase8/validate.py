@@ -13,13 +13,31 @@ print("VALIDATE plate -> core contact (distance from plate inner skin to nearest
 for pl, core in core_of.items():
     d = sorted(B[core].find_nearest(Vector(p))[3] for p, n in pin[pl]); near = sum(1 for x in d if x < 0.0008)
     print(f"  {pl:22s} -> {core:20s} nearest core surface to plate inner skin: min {d[0]*1000:.2f} mm, points within 0.8 mm: {near}")
-print("VALIDATE core vertices inside plate solids (penetration depth)")
+def tri_tree(o, only_mat0=False):
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces)
+    if only_mat0: bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != 0], context='FACES')
+    bm.faces.ensure_lookup_table(); vs = [set(v.index for v in f.verts) for f in bm.faces]
+    t = BVHTree.FromBMesh(bm); bm.free(); return t, vs
+def tri_tree_m(o):
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.triangulate(bm, faces=bm.faces); bm.faces.ensure_lookup_table(); mats = [f.material_index for f in bm.faces]
+    t = BVHTree.FromBMesh(bm); bm.free(); return t, mats
+print("VALIDATE core vertices that lie OUTSIDE the visible armour surface (inward ray from the vertex first hits an outer face)")
 for pl, core in core_of.items():
-    ds = []
-    for v in P[core].data.vertices:
-        loc, nrm, idx, dist = B[pl].find_nearest(v.co)
-        if loc is not None and (v.co - loc).dot(nrm) < 0 and dist < 0.02: ds.append(dist)
-    print(f"  {pl:22s} {len(ds)} of {len(P[core].data.vertices)} core verts inside, max depth {max(ds, default=0)*1000:.2f} mm")
+    t, mats = tri_tree_m(P[pl]); co = P[core]; bad = 0; chk = 0
+    axis = Vector((0.30, -0.10, -0.67)).normalized()
+    for v in co.data.vertices:
+        pos = v.co; rad = pos - axis * pos.dot(axis); 
+        if rad.length < 1e-6: continue
+        d = (-rad).normalized(); h = t.ray_cast(pos + d * 1e-5, d, 0.03)
+        if h[0] is None: continue
+        chk += 1
+        if mats[h[2]] == 0: bad += 1
+    print(f"  {pl:22s} core verts under its footprint {chk}: poking through outer surface {bad}")
+print("VALIDATE plate self-intersections (non-adjacent triangle pairs)")
+for pl in core_of:
+    t, vs = tri_tree(P[pl]); pr = [(a, b) for a, b in t.overlap(t) if a < b and not (vs[a] & vs[b])]
+    t0, vs0 = tri_tree(P[pl], True); pr0 = [(a, b) for a, b in t0.overlap(t0) if a < b and not (vs0[a] & vs0[b])]
+    print(f"  {pl:22s} whole plate {len(pr)}  (exterior skin alone, inherited from the Meshy master: {len(pr0)})")
 print("VALIDATE unintended overlaps (triangle pairs) between pieces")
 names = list(P)
 for i, a in enumerate(names):

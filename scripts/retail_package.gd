@@ -76,6 +76,41 @@ void fragment() {
 ## `meta`: title, designation, collection, scale, difficulty, parts. `models`: Array of {mesh: Mesh, xf: Transform3D, mats: Array}.
 ## `box`: outer size of the closed box; the side and end panels are drawn at its proportions so nothing is stretched.
 static func make_art(host: Node, models: Array, meta: Dictionary, id := "", box := Vector3.ZERO) -> Dictionary:
+	# Match the printed part count and retain procedural art for other revisions.
+	const PRINT_COUNTS := {
+		"wolf": 27,
+		"rhino": 50,
+		"lion": 38,
+		"scorpion": 45,
+		"cheetah": 38,
+		"hyena": 30,
+		"panther": 38,
+		"bull": 24,
+		"lobster": 37,
+		"ironjaw": 46,
+		"rex": 53,
+		"ironcrest": 50,
+		"riftspine": 55,
+		"shatterback": 55,
+		"hellhorn": 52,
+		"phantom": 69,
+		"ravager": 65,
+		"bastion": 68,
+		"velocity": 64,
+		"eclipse": 66,
+	}
+	if PRINT_COUNTS.has(id) and str(meta.get("parts", "")) == str(PRINT_COUNTS[id]):
+		var printed := {}
+		for face in ["cover", "side", "end"]:
+			var path := "res://assets/kits/%s/retail/%s.jpg" % [id, face]
+			if not ResourceLoader.exists(path):
+				break
+			var label := load(path) as Texture2D
+			if label == null:
+				break
+			printed[face] = label
+		if printed.size() == 3:
+			return printed
 	var vp := SubViewport.new()
 	vp.size = Vector2i(COVER_W, COVER_H)
 	vp.own_world_3d = true

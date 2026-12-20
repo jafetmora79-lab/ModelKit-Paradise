@@ -10,6 +10,7 @@ const LAYER_FLOOR := 256    # physics layer 9: the bench
 const MAX_SPEED := 14.0
 
 var uid := ""
+static var _soft: Array = []   # bags, runners and booklets: thin plastic and paper lying about; they may overlap each other freely
 var kind := "part"
 var sound := "tick"
 var held := false
@@ -43,6 +44,13 @@ static func create(uid_: String, kind_: String, mass_: float, bounce: float, fri
 		o.axis_lock_angular_x = true
 		o.axis_lock_angular_z = true
 	o.body_entered.connect(o._on_contact)
+	if kind_ == "bag" or kind_ == "runner" or kind_ == "manual":
+		# no collision between soft things: overlapping bags, runners and film must never be pushed apart (they used to jump like popcorn)
+		_soft = _soft.filter(func(x): return is_instance_valid(x))
+		for other in _soft:
+			o.add_collision_exception_with(other)
+			other.add_collision_exception_with(o)
+		_soft.append(o)
 	return o
 
 

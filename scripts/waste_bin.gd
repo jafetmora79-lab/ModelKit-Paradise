@@ -20,6 +20,7 @@ var _motor: AudioStreamPlayer3D
 var _close: AudioStreamPlayer3D
 var _ring: MeshInstance3D
 var _was_target := 0.0
+var _aim_box := AABB()           # the whole closed bin (lid and body), enlarged: the target for aiming a drop
 
 
 ## chute = the desk-level point above the bin where thrown-away things are let go.
@@ -54,6 +55,30 @@ func build(chute: Vector3, floor_y: float, stand_x: float) -> void:
 	add_child(_ring)
 	_ring.global_position = Vector3(chute.x, chute.y + 0.08, chute.z)
 	_apply()
+	_aim_box = _closed_bounds()
+
+
+## World bounds of every mesh under the bin in its closed pose, grown generously so the lid and the left side of the body are easy to hit.
+func _closed_bounds() -> AABB:
+	var out := AABB()
+	var first := true
+	var stack: Array = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null and n != _ring:
+			var mi := n as MeshInstance3D
+			var b := mi.global_transform * mi.get_aabb()
+			out = b if first else out.merge(b)
+			first = false
+	if first:
+		return AABB(global_position - Vector3(3, 0, 3), Vector3(6, 6, 6))
+	return out.grow(maxf(out.size.x, out.size.z) * 0.2 + 1.0)
+
+
+## True while the mouse ray (camera origin + direction) passes through the bin: the whole lid and body count.
+func aimed_at(from: Vector3, dir: Vector3) -> bool:
+	return _aim_box.has_surface() and _aim_box.intersects_ray(from, dir) != null
 
 
 func _fallback(s: float) -> void:

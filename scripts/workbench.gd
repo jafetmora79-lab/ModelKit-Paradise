@@ -626,8 +626,16 @@ func _tick_bin(dt: float) -> void:
 	var carrying := _held != null and _held.kind != "lid" and _disposable(_held)
 	var near := false
 	if carrying:
-		near = Vector2(_held.global_position.x - BIN_AT.x, _held.global_position.z - BIN_AT.z).length() < BIN_R * 2.6
+		near = Vector2(_held.global_position.x - BIN_AT.x, _held.global_position.z - BIN_AT.z).length() < BIN_R * 2.6 or _aiming_at_bin()
 	waste_bin.update(dt, carrying, near, carrying)
+
+
+## The mouse points at the waste bin (its lid or any part of its body): dropping now throws the held rubbish away, however far the item is.
+func _aiming_at_bin() -> bool:
+	if waste_bin == null or rig == null or rig.camera == null:
+		return false
+	var pos := get_viewport().get_mouse_position()
+	return waste_bin.aimed_at(rig.camera.project_ray_origin(pos), rig.camera.project_ray_normal(pos))
 
 
 func _disposable(o: PhysObj) -> bool:
@@ -1170,6 +1178,14 @@ func _on_bag_emptied(i: int) -> void:
 				ch.free()
 		o.add_box(Vector3(0, BagDrape.FLOOR + 0.15, 0), Vector3(box.bag_width(i), 0.3, box.bag_half(i) * 2.0))
 		o.sleeping = false
+		if o != _held:
+			# an emptied bag is rubbish: it goes by itself (the player never has to carry it to the bin)
+			box.discard(i, true)
+			sounds.play("paper")
+			get_tree().create_timer(0.4).timeout.connect(func():
+				if is_instance_valid(o) and not o.has_meta("binned"):
+					_bin_it(o)
+					_changed())
 	_changed()
 
 
@@ -2698,7 +2714,7 @@ func _left_up(event: InputEventMouseButton) -> void:
 	if not _zoom_back.is_empty():
 		rig.go(_zoom_back[0], _zoom_back[1], rig.yaw, rig.pitch)
 		_zoom_back = []
-	if o.kind != "lid" and Vector2(o.global_position.x - BIN_AT.x, o.global_position.z - BIN_AT.z).length() < BIN_R + 0.8:
+	if o.kind != "lid" and (Vector2(o.global_position.x - BIN_AT.x, o.global_position.z - BIN_AT.z).length() < BIN_R + 0.8 or (_disposable(o) and _aiming_at_bin())):
 		if _disposable(o):
 			_bin_it(o)
 			if waste_bin != null:
@@ -2784,7 +2800,9 @@ func _physics_process(dt: float) -> void:
 		var raw_z := goal.z
 		goal.x = clampf(goal.x, -HALF_X + 1, HALF_X - 1)
 		goal.z = clampf(goal.z, -HALF_Z + 1, HALF_Z - 1)
-		if _held.kind != "lid" and _disposable(_held) and absf(goal.x - BIN_AT.x) < BIN_R * 2.6:
+		if _held.kind != "lid" and _disposable(_held) and _aiming_at_bin():
+			goal = BIN_AT + Vector3(0, 3.0, 0)         # pointing at the bin: the item flies to the chute
+		elif _held.kind != "lid" and _disposable(_held) and absf(goal.x - BIN_AT.x) < BIN_R * 2.6:
 			# the bin stands beside the desk: only while carrying something it takes is the way to it open
 			goal.z = clampf(raw_z, BIN_AT.z - 1.0, HALF_Z - 1)
 		var over := _container_under(goal, _held)

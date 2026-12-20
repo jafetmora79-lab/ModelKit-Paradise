@@ -1273,3 +1273,7 @@ All three give 33 valid pieces (closed, manifold, single component; exterior are
 
 ### Dinosaur decision (owner approval, 2026-12-20)
 All six installed dinosaur kits are approved as they are: Rex 53, Riftspine 55, Hellhorn 52, Ironjaw 46, Ironcrest 50, Shatterback 55 (original legacy/production versions with physical pegs on every joint). Do NOT re-cut or replace them; the 20-part Phase 7 REVIEW versions stay uninstalled. The planar-cut pipeline (docs/PIPELINE_CUTS.md) is for the five humanoids only for now.
+
+
+### Minimum piece size rule (owner review, 2026-12-20)
+Owner flagged tiny sliver pieces in Velocity and Eclipse (halves of upper-arm and shin longitudinal splits, 65-120 vs ~1800 median volume units). `cut_model.py` and `cut_eclipse.py` now take env `MINVOL` (fraction of total piece volume, 0 = off): a longitudinal split whose smaller half is below it is refused. Run with `MINVOL=0.003`. Velocity and Eclipse are now 29 pieces each (upper arms and shins whole); Eclipse uses `cut_eclipse.py` (hand-calibrated planes), because `cut_model.py` derives different planes for it and fails the Ankle closed check. Phantom, Ravager and Bastion were reviewed as fine and left at 33. Review builds are in build/cuts (not committed). Owner approved the new Velocity and Eclipse. Merge onto latest origin/main is still to do (only kit updates, keep main's changes).

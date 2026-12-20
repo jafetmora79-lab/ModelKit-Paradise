@@ -59,6 +59,8 @@ for m in MODS: do_module(m)
 def lateral(ax, kind):
     return (ax.cross(Vector((0, 1, 0))) if kind == 0 else ax.cross(Vector((1, 0, 0)))).normalized()
 tried = {}
+MINVOL = float(os.environ.get("MINVOL", "0"))   # fraction of the total piece volume; a longitudinal split that would make a half smaller than this is refused (0 = off)
+TOTVOL = sum(abs(b.calc_volume()) for b in pieces.values())
 for nm in list(pieces):
     short = nm.split("_", 2)[-1] if nm.count("_") >= 2 else nm.split("_")[-1]
     base = [k for k in LONG if nm.endswith("_" + k)]
@@ -79,6 +81,10 @@ for nm in list(pieces):
         if best: [p.free() for _, p in best[0][1]["pieces"]]
         continue
     (key, res, off), n, kind = best
+    if MINVOL > 0:
+        vs = [abs(p.calc_volume()) for _, p in res["pieces"]]
+        if min(vs) < MINVOL * TOTVOL:
+            report["longitudinal"].append(dict(piece=nm, accepted=False, reason=f"half too small ({min(vs)/TOTVOL:.4f} of model volume)")); [p.free() for _, p in res["pieces"]]; continue
     a = [p for s, p in res["pieces"] if s][0]; bpc = [p for s, p in res["pieces"] if not s][0]
     del pieces[nm]; na, nb_ = nm + "_A", nm + "_B"; pieces[na] = a; pieces[nb_] = bpc
     co = n * cen.dot(n) + n * off; connector(na, nb_, co, n, a)

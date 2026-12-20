@@ -93,11 +93,11 @@ static func make_art(host: Node, models: Array, meta: Dictionary, id := "", box 
 		"riftspine": 55,
 		"shatterback": 55,
 		"hellhorn": 52,
-		"phantom": 69,
-		"ravager": 65,
-		"bastion": 68,
-		"velocity": 64,
-		"eclipse": 66,
+		"phantom": 33,
+		"ravager": 33,
+		"bastion": 33,
+		"velocity": 29,
+		"eclipse": 29,
 	}
 	if PRINT_COUNTS.has(id) and str(meta.get("parts", "")) == str(PRINT_COUNTS[id]):
 		var printed := {}

@@ -5,17 +5,18 @@ import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..")); sys.path.insert(0, HERE)
 import bpy, bmesh, numpy as np, json, math
 import mlib as M, p8lib as L
-import slabs as SL
-CUTS = [0.205, 0.272, 0.328, 0.555, 0.645]
+import slabs as SL, limb as LB
+CUTS = LB.CUTS
 from mathutils import Vector
 T = 0.0075; GAP = 0.0012
 out = sys.argv[sys.argv.index("--") + 1]
 mo, bm = None, None
 mo = M.load_master("nf05_eclipse"); me = mo.data
-_z = np.load('build/p8/plate_labels.npz', allow_pickle=True); arm_ids, lab = _z['arm'], _z['lab']; lab_by_fid = {int(f): lab[i] for i, f in enumerate(arm_ids)}
+_z = np.load(LB.DIR + "/plate_labels.npz", allow_pickle=True); arm_ids, lab = _z['arm'], _z['lab']; lab_by_fid = {int(f): lab[i] for i, f in enumerate(arm_ids)}
 bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); fl = bm.faces.layers.int.new("fid")
 for f in bm.faces: f[fl] = f.index
 keep = set(int(i) for i in arm_ids); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context='FACES')
+LB.mirror_bm(bm)
 bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
 EDGES = [None] + CUTS + [None]; OFF = SL.smin(); AXV = Vector(L.AX)
 SL_NAMES = ["SHOULDER", "UPPER", "ELBOW", "FOREARM", "CUFF", "HAND"]
@@ -161,10 +162,10 @@ def new_obj(b, name):
     b.normal_update(); o = L.make_obj(b, name); return o
 import mech as MC
 from mathutils import Matrix
-_nm = [str(x) for x in np.load("build/p8/classes.npz")["names"]]; _cls = np.load("build/p8/classes.npz")["cls"]
+_nm = [str(x) for x in np.load(LB.DIR + "/classes.npz")["names"]]; _cls = np.load(LB.DIR + "/classes.npz")["cls"]
 DARK = {int(f) for f, c in zip(arm_ids, _cls) if _nm[int(c)] in ("black", "grey")}
 CLS_BY_FID = {int(f): int(c) for f, c in zip(arm_ids, _cls)}
-PLATE_CLS = {3, 4, 5, 6}
+PLATE_CLS = {3, 4, 5, 6} if LB.LIMB == "arm_l" else {i for i, n_ in enumerate(_nm) if n_ not in ("black", "grey")}
 def grow(S, faces_all, f_l, n=2):
     S = set(S)
     for _ in range(n):
@@ -309,6 +310,8 @@ for k in [5, 0, 1, 2, 3, 4]:
         r = bmesh.ops.bridge_loops(cc, edges=circ[0][1] + circ[1][1])
         for f in r["faces"]: f.material_index = 1
         bmesh.ops.recalc_face_normals(cc, faces=list(cc.faces))
+        _be = [e for e in cc.edges if e.is_boundary]
+        if _be: bmesh.ops.holes_fill(cc, edges=_be, sides=400)
         print("CUFF closed?", all(not e.is_boundary for e in cc.edges), "bore r", round(rb, 4))
         o = new_obj(cc, "Arm_L_CUFF"); pieces[o.name] = o; cc.free()
     else:
@@ -337,9 +340,10 @@ for k in [5, 0, 1, 2, 3, 4]:
         except Exception as e_: print('AUTOSMOOTH FAIL', e_)
     b.free()
 bpy.context.view_layer.update()
+for o in pieces.values(): o.name = LB.rename(o.name); o.data.name = o.name
 for o in list(bpy.data.objects):
     if o.name.startswith("nf05") or o not in pieces.values() and o.type == 'MESH': bpy.data.objects.remove(o)
 import pickle
-pickle.dump({k: [(tuple(p), tuple(n)) for p, n in v] for k, v in plate_inner.items()}, open("build/p8/plate_inner.pkl", "wb"))
+pickle.dump({k: [(tuple(p), tuple(n)) for p, n in v] for k, v in plate_inner.items()}, open(LB.DIR + "/plate_inner.pkl", "wb"))
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out))
 print("PIECES", json.dumps({k: len(v.data.polygons) for k, v in pieces.items()}))

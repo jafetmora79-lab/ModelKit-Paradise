@@ -1,8 +1,9 @@
 """python colour_classes.py <master.npz> <out.npz> : k-means of arm-L face colours (Lab, area weighted) -> named classes, majority-smoothed over face adjacency. Not pure per-pixel: islands are merged afterwards."""
-import sys, numpy as np
+import sys, os, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import limb as LB
 from scipy.sparse import coo_matrix
 z = np.load(sys.argv[1]); d = np.load("build/fused/eclipse/mesh.npz")
-lab = z["lab"]; arm = np.nonzero(lab == 0)[0]; rgb = z["rgb"][arm]; area = d["area"][arm]
+lab = z["lab"]; arm = np.nonzero(lab == LB.LABEL)[0]; rgb = z["rgb"][arm]; area = d["area"][arm]
 def to_lab(c):
     c = np.clip(c, 0, 1); lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     M = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]]); xyz = lin @ M.T / np.array([0.9505, 1, 1.089])

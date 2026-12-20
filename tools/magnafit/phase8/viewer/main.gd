@@ -3,23 +3,18 @@ extends Node3D
 # Camera: orbit/zoom with the bench's limits (min distance 2.0 world units, arm scaled by the bench KIT_SCALE 2.25).
 const KIT_SCALE := 2.25
 const MIN_DIST := 2.0
-const MAX_DIST := 14.0
-const SNAP_DIST := 0.45
+const MAX_DIST := 30.0
+const SNAP_DIST := 0.16
 const SNAP_ANG := 28.0
-# install order and prerequisites (hidden pads on the cores are the only mounting; there are no gameplay pegs)
-const REQ := {
-	"Arm_L_UpperArm_Core": [], "Arm_L_Elbow_Joint": ["Arm_L_UpperArm_Core"], "Arm_L_Forearm_Core": ["Arm_L_Elbow_Joint"],
-	"Arm_L_CUFF": ["Arm_L_Forearm_Core"], "Arm_L_Hand": ["Arm_L_CUFF"],
-	"Arm_L_FOREARM_WHITE": ["Arm_L_Hand"], "Arm_L_FOREARM_PURPLE": ["Arm_L_Hand"],
-	"Arm_L_UPPER_PURPLE": ["Arm_L_Elbow_Joint"], "Arm_L_UPPER_GOLD": ["Arm_L_Elbow_Joint"],
-	"Arm_L_Shoulder_Assembly": ["Arm_L_UPPER_PURPLE", "Arm_L_UPPER_GOLD"],
-}
-const ORDER := ["Arm_L_UpperArm_Core", "Arm_L_Elbow_Joint", "Arm_L_Forearm_Core", "Arm_L_CUFF", "Arm_L_Hand", "Arm_L_FOREARM_WHITE", "Arm_L_FOREARM_PURPLE", "Arm_L_UPPER_PURPLE", "Arm_L_UPPER_GOLD", "Arm_L_Shoulder_Assembly"]
+const KIT_SCALE_NOTE := "bench KIT_SCALE"
+var REQ := {}
+var GROUP := {}
+var ORDER := []
 
 var cam: Camera3D
 var yaw := 0.6
 var pitch := 0.15
-var dist := 4.5
+var dist := 10.0
 var target := Vector3(0, 0.0, 0)
 var arm_c := Vector3.ZERO
 var pieces := {}          # name -> Node3D pivot
@@ -46,7 +41,7 @@ func _ready() -> void:
 	var fill := DirectionalLight3D.new(); fill.rotation_degrees = Vector3(-20, 150, 0); fill.light_energy = 0.55; add_child(fill)
 	cam = Camera3D.new(); cam.fov = 50.0; cam.near = 0.05; cam.far = 200.0; add_child(cam)
 	assembly_root = Node3D.new(); assembly_root.scale = Vector3.ONE * KIT_SCALE; add_child(assembly_root)
-	_load_pieces(); _load_original(); _build_ui()
+	_load_info(); _load_pieces(); _load_original(); _build_ui()
 	_scatter()
 	_update_cam()
 	var a := OS.get_cmdline_user_args()
@@ -63,15 +58,25 @@ func _find_meshes(n: Node, out: Array) -> void:
 	if n is MeshInstance3D: out.append(n)
 	for c in n.get_children(): _find_meshes(c, out)
 
+func _load_info() -> void:
+	var txt := FileAccess.get_file_as_string("res://pieces.json")
+	var d: Dictionary = JSON.parse_string(txt)
+	for k in d: REQ[k] = d[k]["req"]; GROUP[k] = d[k]["group"]
+	var left := d.keys(); var guard := 0
+	while left.size() > 0 and guard < 200:
+		guard += 1
+		for k in left.duplicate():
+			var ok := true
+			for r in REQ[k]:
+				if not ORDER.has(r): ok = false
+			if ok: ORDER.append(k); left.erase(k)
+
 func _load_pieces() -> void:
-	var ps: PackedScene = load("res://arm_new.glb")
+	var ps: PackedScene = load("res://eclipse_body.glb")
 	var root: Node3D = ps.instantiate(); add_child(root); var ms := []; _find_meshes(root, ms)
 	for m: MeshInstance3D in ms:
-		var nm := String(m.name).replace("-", "_")
-		var key := ""
-		for k in REQ.keys():
-			if nm.begins_with(k): key = k
-		if key == "": continue
+		var key := String(m.name).replace("-", "_")
+		if not REQ.has(key): continue
 		var gt := m.global_transform; m.get_parent().remove_child(m)
 		var bb := m.get_aabb(); var c := gt * (bb.position + bb.size * 0.5)
 		var piv := Node3D.new(); piv.name = key; assembly_root.add_child(piv)
@@ -88,18 +93,18 @@ func _load_pieces() -> void:
 	arm_c = (lo + hi) * 0.5; target = arm_c * KIT_SCALE
 
 func _load_original() -> void:
-	var ps: PackedScene = load("res://arm_orig.glb")
+	var ps: PackedScene = load("res://orig_body.glb")
 	orig_node = ps.instantiate(); assembly_root.add_child(orig_node)
-	orig_node.position = Vector3(0.45, 0, 0); orig_node.visible = false
+	orig_node.position = Vector3(1.5, 0, 0); orig_node.visible = false
 
 func _build_ui() -> void:
 	var cl := CanvasLayer.new(); add_child(cl)
 	var pn := PanelContainer.new(); pn.position = Vector2(8, 8); cl.add_child(pn)
 	var vb := VBoxContainer.new(); pn.add_child(vb)
-	label = Label.new(); label.text = "ECLIPSE ARM REVIEW (isolated pilot)\nLeft-drag a piece: move it   Right-drag a piece: rotate it freely\nQ / E: roll selected   Wheel: zoom   Drag empty space: orbit   Middle-drag: pan\nDrop a piece near its ghost to snap. Order: skeleton, cuff, hand, forearm armour, upper armour, shoulder."
+	label = Label.new(); label.text = "ECLIPSE FULL BODY REVIEW (isolated pilot)\nLeft-drag a piece: move it   Right-drag a piece: rotate it freely\nQ / E: roll selected   Wheel: zoom   Drag empty space: orbit   Middle-drag: pan\nDrop a piece near its ghost to snap. Build order: pelvis, abdomen, chest, head, then limbs (cores, joints, then armour)."
 	vb.add_child(label)
 	var hb := HBoxContainer.new(); vb.add_child(hb)
-	for spec in [["Assemble all", "_assemble"], ["Explode", "_explode"], ["Disassemble", "_scatter"], ["Isolate selected (H)", "_toggle_isolate"], ["Compare original", "_toggle_orig"], ["Frame arm", "_frame"]]:
+	for spec in [["Assemble all", "_assemble"], ["Explode", "_explode"], ["Disassemble", "_scatter"], ["Isolate selected (H)", "_toggle_isolate"], ["Compare original", "_toggle_orig"], ["Install next", "_install_next"], ["Frame body", "_frame"]]:
 		var b := Button.new(); b.text = spec[0]; b.pressed.connect(Callable(self, spec[1])); b.focus_mode = Control.FOCUS_NONE; hb.add_child(b)
 	status = Label.new(); status.position = Vector2(8, 700); cl.add_child(status)
 	status.anchor_top = 1.0; status.anchor_bottom = 1.0; status.offset_top = -34; status.offset_left = 10
@@ -110,28 +115,33 @@ func _assemble() -> void:
 
 func _explode() -> void:
 	_assemble()
-	for i in ORDER.size():
-		var k: String = ORDER[i]; var p: Node3D = pieces[k]
-		p.transform = Transform3D(home[k].basis, home[k].origin + Vector3(0.0, 0.0, 0.0) + _exp_off(k))
+	for k in ORDER:
+		var o: Vector3 = home[k].origin - arm_c
+		pieces[k].transform = Transform3D(home[k].basis, home[k].origin + Vector3(o.x * 0.9, o.y * 0.35, o.z * 0.9 + 0.1))
 		installed[k] = false
 	_refresh()
 
-func _exp_off(k: String) -> Vector3:
-	var side := 1.0 if k.contains("PURPLE") or k.contains("Shoulder") else -1.0
-	if k.contains("WHITE") or k.contains("GOLD"): side = -1.0
-	var armour := k.contains("PURPLE") or k.contains("WHITE") or k.contains("GOLD") or k.contains("Shoulder")
-	return Vector3(0.28 * side if armour else 0.0, 0.0, 0.18 if armour else 0.0) + Vector3(0, 0.05 * float(ORDER.find(k)) * 0.0, 0)
-
 func _scatter() -> void:
-	for i in ORDER.size():
-		var k: String = ORDER[i]; var col := i % 5; var row := i / 5
-		pieces[k].transform = Transform3D(Basis.from_euler(Vector3(0.4 * i, 0.9 * i, 0.2 * i)), arm_c + Vector3(-0.78 + 0.39 * col, 0.42 - 0.84 * row, 0.4))
+	var cols := 9
+	var gs := {}
+	for k in ORDER: gs[GROUP[k]] = true
+	var order2 := []
+	for g in gs: for k in ORDER: if GROUP[k] == g: order2.append(k)
+	for i in order2.size():
+		var k: String = order2[i]; var col := i % cols; var row := i / cols
+		pieces[k].transform = Transform3D(Basis.from_euler(Vector3(0.4 * i, 0.9 * i, 0.2 * i)), Vector3(arm_c.x + (col - 4) * 0.46, arm_c.y - 0.1 - row * 0.0, arm_c.z + 0.95 - row * 0.5))
 		installed[k] = false
+	_refresh()
+
+func _install_next() -> void:
+	for k in ORDER:
+		if not installed[k] and _ready_to_install(k):
+			pieces[k].transform = home[k]; installed[k] = true; break
 	_refresh()
 
 func _toggle_isolate() -> void: isolate = not isolate; _refresh()
 func _toggle_orig() -> void: orig_node.visible = not orig_node.visible
-func _frame() -> void: target = arm_c * KIT_SCALE; dist = 4.5; _update_cam()
+func _frame() -> void: target = arm_c * KIT_SCALE; dist = 10.0; _update_cam()
 
 func _ready_to_install(k: String) -> bool:
 	for r in REQ[k]:
@@ -144,9 +154,9 @@ func _refresh() -> void:
 	var n := 0
 	for k in installed: if installed[k]: n += 1
 	var nxt := []
-	for k in ORDER: if not installed[k] and _ready_to_install(k): nxt.append(k.replace("Arm_L_", ""))
-	status.text = "Installed %d / 10    Can install now: %s" % [n, ", ".join(nxt) if nxt.size() > 0 else "none (complete)"]
-	if selected: status.text += "    Selected: " + String(selected.name).replace("Arm_L_", "")
+	for k in ORDER: if not installed[k] and _ready_to_install(k): nxt.append(k)
+	status.text = "Installed %d / %d    Can install now: %s" % [n, ORDER.size(), ", ".join(nxt.slice(0, 6)) if nxt.size() > 0 else "none (complete)"]
+	if selected: status.text += "    Selected: " + String(selected.name)
 
 func _update_cam() -> void:
 	dist = clampf(dist, MIN_DIST, MAX_DIST)
@@ -239,13 +249,13 @@ func _process(_dt: float) -> void:
 		print("SHOT ", shot_path); get_tree().quit()
 
 func _selftest() -> void:
-	# wrong order first: the hand must refuse to snap before the cuff is installed
-	var h: Node3D = pieces["Arm_L_Hand"]; h.transform = Transform3D(home["Arm_L_Hand"].basis, home["Arm_L_Hand"].origin + Vector3(0.05, 0, 0)); _try_snap(h)
-	print("SELFTEST hand before cuff snaps: ", installed["Arm_L_Hand"], " (expect false)")
+	var late := "Arm_L_Hand"
+	var h: Node3D = pieces[late]; h.transform = Transform3D(home[late].basis, home[late].origin + Vector3(0.03, 0, 0)); _try_snap(h)
+	print("SELFTEST hand before cuff snaps: ", installed[late], " (expect false)")
 	var ok := true
 	for k in ORDER:
-		var p: Node3D = pieces[k]; p.transform = Transform3D(home[k].basis.rotated(Vector3.UP, 0.2), home[k].origin + Vector3(0.12, -0.05, 0.04)); _try_snap(p)
+		var p: Node3D = pieces[k]; p.transform = Transform3D(home[k].basis.rotated(Vector3.UP, 0.15), home[k].origin + Vector3(0.05, -0.02, 0.03)); _try_snap(p)
 		if not installed[k]: ok = false; print("SELFTEST failed to install ", k)
-	var far: Node3D = pieces["Arm_L_Shoulder_Assembly"]; installed["Arm_L_Shoulder_Assembly"] = false; far.transform = Transform3D(home["Arm_L_Shoulder_Assembly"].basis, home["Arm_L_Shoulder_Assembly"].origin + Vector3(0.9, 0, 0)); _try_snap(far)
-	print("SELFTEST too far snaps: ", installed["Arm_L_Shoulder_Assembly"], " (expect false)")
-	print("SELFTEST sequence install ok: ", ok)
+	var far: Node3D = pieces["Head_Core"]; installed["Head_Core"] = false; far.transform = Transform3D(home["Head_Core"].basis, home["Head_Core"].origin + Vector3(0.9, 0, 0)); _try_snap(far)
+	print("SELFTEST too far snaps: ", installed["Head_Core"], " (expect false)")
+	print("SELFTEST sequence install ok: ", ok, " pieces ", ORDER.size())

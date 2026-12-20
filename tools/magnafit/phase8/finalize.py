@@ -2,7 +2,7 @@
 import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..")); sys.path.insert(0, HERE)
 import bpy, numpy as np
-import mlib as M
+import mlib as M, limb as LB
 out = sys.argv[sys.argv.index("--") + 1]
 pieces = [o for o in bpy.data.objects if o.type == 'MESH']
 for o in pieces: o["piece"] = 1
@@ -13,7 +13,10 @@ if len(new) > 1:
     for x in new: x.select_set(True)
     bpy.context.view_layer.objects.active = master; bpy.ops.object.join()
 master.data.transform(master.matrix_world); master.matrix_world.identity(); master.name = "ORIGINAL_MASTER_ARM"
-arm = set(int(i) for i in np.load("build/p8/classes.npz")["arm"]); me = master.data
+if LB.MIRROR:
+    from mathutils import Matrix
+    master.data.transform(Matrix.Scale(-1, 4, (1, 0, 0))); master.data.flip_normals()
+arm = set(int(i) for i in np.load(LB.DIR + "/classes.npz")["arm"]); me = master.data
 vg = master.vertex_groups.new(name="armv"); vi = set()
 for p in me.polygons:
     if p.index in arm: vi.update(p.vertices)

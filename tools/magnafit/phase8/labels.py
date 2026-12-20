@@ -1,10 +1,11 @@
 """Plate labels per arm face (index into classes.npz['arm']): colour class (not dark), geodesic blur, connected comps, split by colour. Returns array of str ('' = core)."""
-import numpy as np
+import numpy as np, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import limb as LB
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-CUTS = [0.205, 0.285, 0.328, 0.555, 0.645]
+CUTS = LB.CUTS
 def plate_labels():
-    d = np.load("build/fused/eclipse/mesh.npz"); c = np.load("build/p8/classes.npz"); s = np.load("build/p8/s.npy")
+    d = np.load("build/fused/eclipse/mesh.npz"); c = np.load(LB.DIR + "/classes.npz"); s = np.load(LB.DIR + "/s.npy")
     arm = c["arm"]; cls = c["cls"]; names = [str(x) for x in c["names"]]; area = d["area"][arm]; n = len(arm)
     idx = -np.ones(len(d["cen"]), int); idx[arm] = np.arange(n); fa, fb = d["fa"], d["fb"]; m = (idx[fa] >= 0) & (idx[fb] >= 0); ia, ib = idx[fa[m]], idx[fb[m]]
     slab = np.digitize(s, CUTS); dark = np.isin(cls, [i for i, nm in enumerate(names) if nm in ("black", "grey")])
@@ -32,5 +33,5 @@ def plate_labels():
     lab[(slab == 4)] = "CUFF"
     return arm, slab, lab, cls
 if __name__ == "__main__":
-    arm, slab, lab, cls = plate_labels(); np.savez("build/p8/plate_labels.npz", arm=arm, lab=lab.astype(str)); d = np.load("build/fused/eclipse/mesh.npz"); area = d["area"][arm]
+    arm, slab, lab, cls = plate_labels(); np.savez(LB.DIR + "/plate_labels.npz", arm=arm, lab=lab.astype(str)); d = np.load("build/fused/eclipse/mesh.npz"); area = d["area"][arm]
     for u in sorted(set(lab)): print(repr(u), int((lab == u).sum()), round(float(area[lab == u].sum()), 3))

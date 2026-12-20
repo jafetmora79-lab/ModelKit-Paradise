@@ -2,7 +2,8 @@
 import sys, os
 import bpy, bmesh, numpy as np
 from mathutils import Vector, Matrix
-AX = np.array([0.30, -0.10, -0.67]); AX /= np.linalg.norm(AX)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import limb as LB
+AX = LB.AX
 ALB = os.path.abspath("assets/kits/eclipse/eclipse_albedo.png")
 def mats(me):
     img = bpy.data.images.get("alb") or bpy.data.images.load(ALB); img.name = "alb"

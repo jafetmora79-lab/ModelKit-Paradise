@@ -2,18 +2,18 @@
 import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..")); sys.path.insert(0, HERE)
 import bpy, bmesh, numpy as np
-import mlib as M
+import mlib as M, limb as LB
 from mathutils import Vector
-AX = np.array([0.30, -0.10, -0.67]); AX /= np.linalg.norm(AX)
+AX = LB.AX
 CUTS = [0.19, 0.275, 0.36, 0.555, 0.625]          # shoulder | upper-arm armour | elbow | forearm | wrist cuff | hand (s along the arm axis)
 def arm_bm():
     mo = M.load_master("nf05_eclipse"); me = mo.data
-    z = np.load("build/p8/classes.npz"); arm = set(int(i) for i in z["arm"])
+    z = np.load(LB.DIR + "/classes.npz"); arm = set(int(i) for i in z["arm"])
     bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in arm], context='FACES')
     bm.verts.ensure_lookup_table(); return mo, bm
 def smin():
-    d = np.load("build/fused/eclipse/mesh.npz"); arm = np.load("build/p8/classes.npz")["arm"]; return float((d["cen"][arm] @ AX).min())
+    d = np.load("build/fused/eclipse/mesh.npz"); arm = np.load(LB.DIR + "/classes.npz")["arm"]; return float((LB.cen_m(d["cen"][arm]) @ AX).min())
 def slab(bm, s0, s1):
     """copy of bm restricted to s0<=s<=s1 (planar cuts, boundary left open)"""
     b = bm.copy(); o = smin()

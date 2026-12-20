@@ -1,0 +1,13 @@
+{
+ "lobster": {
+  "excluded": {
+   "leg_2_L_2": {
+    "faces": 1,
+    "gap_fraction_of_diagonal": 0.0117,
+    "reason": "isolated single-triangle shell, no structural contact"
+   }
+  },
+  "fragments_for_review": {},
+  "note": "Meshy master untouched; exclusion applied to generated assets only (tools/magnafit/export_production.py debris rule)"
+ }
+}

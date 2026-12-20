@@ -1,0 +1,232 @@
+{
+ "kit": "bull",
+ "diag": 11.86410952787467,
+ "eps_touch": 0.041524383347561346,
+ "eps_near": 0.1186410952787467,
+ "min_area": 0.03040353249611181,
+ "flags": [
+  {
+   "kind": "floating_group_in_module",
+   "module": "Head",
+   "parts": [
+    "Head_Block_01"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0,
+     "Head_Block_01",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0268,
+     "Head_Block_01",
+     "Head_Block_04",
+     "Head"
+    ]
+   ],
+   "nearest_gap_to_own_module": 0.0268,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.002412
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Head_Block_01",
+     0.002412
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Head",
+   "parts": [
+    "Head_Block_03"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0007,
+     "Head_Block_03",
+     "Chassis_Block_01",
+     "Chassis"
+    ]
+   ],
+   "nearest_gap_to_own_module": 9000.0,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.000309
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Head_Block_03",
+     0.000309
+    ]
+   ]
+  },
+  {
+   "kind": "module_attaches_to_nothing",
+   "module": "Tail",
+   "installed": [
+    "Chassis",
+    "Front Leg L",
+    "Front Leg R",
+    "Head",
+    "Hind Leg L",
+    "Hind Leg R"
+   ],
+   "closest": [
+    "Tail_Block_01",
+    "Chassis_Block_01",
+    758590434.3562
+   ]
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 2,
+   "module": "Head",
+   "part": "Head_Block_02",
+   "seated_on": "Head_Block_03",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 2,
+   "module": "Head",
+   "part": "Head_Block_01",
+   "seated_on": "Head_Block_04",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Head_Block_01",
+   "b": "Head_Block_04",
+   "same_module": true,
+   "gap": 0.0268
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Head_Block_02",
+   "b": "Head_Block_03",
+   "same_module": true,
+   "gap": 758590434.3562
+  }
+ ],
+ "modules": {
+  "Chassis": {
+   "parts": 4,
+   "groups": [
+    [
+     "Chassis_Block_01",
+     "Chassis_Block_02",
+     "Chassis_Block_03",
+     "Chassis_Block_04"
+    ]
+   ]
+  },
+  "Front Leg L": {
+   "parts": 2,
+   "groups": [
+    [
+     "Front_Leg_L_Block_01",
+     "Front_Leg_L_Block_02"
+    ]
+   ]
+  },
+  "Front Leg R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Front_Leg_R_Block_01",
+     "Front_Leg_R_Block_02"
+    ]
+   ]
+  },
+  "Hind Leg R": {
+   "parts": 4,
+   "groups": [
+    [
+     "Hind_Leg_R_Block_01",
+     "Hind_Leg_R_Block_02",
+     "Hind_Leg_R_Block_03",
+     "Hind_Leg_R_Block_04"
+    ]
+   ]
+  },
+  "Hind Leg L": {
+   "parts": 6,
+   "groups": [
+    [
+     "Hind_Leg_L_Block_01",
+     "Hind_Leg_L_Block_02",
+     "Hind_Leg_L_Block_03",
+     "Hind_Leg_L_Block_04",
+     "Hind_Leg_L_Block_05",
+     "Hind_Leg_L_Block_06"
+    ]
+   ]
+  },
+  "Tail": {
+   "parts": 1,
+   "groups": [
+    [
+     "Tail_Block_01"
+    ]
+   ]
+  },
+  "Head": {
+   "parts": 4,
+   "groups": [
+    [
+     "Head_Block_02",
+     "Head_Block_04"
+    ],
+    [
+     "Head_Block_01"
+    ],
+    [
+     "Head_Block_03"
+    ]
+   ]
+  },
+  "Top Mount": {
+   "parts": 1,
+   "groups": [
+    [
+     "Top_Mount_Block_01"
+    ]
+   ]
+  }
+ },
+ "assembly_order": [
+  "Chassis",
+  "Head",
+  "Front Leg L",
+  "Front Leg R",
+  "Hind Leg L",
+  "Hind Leg R",
+  "Tail",
+  "Top Mount"
+ ],
+ "weak_marker_joints_gap_units": {
+  "Head_Block_04|Head_Block_02": 0.17,
+  "Hind_Leg_R_Block_01|Hind_Leg_R_Block_03": 0.173,
+  "Hind_Leg_R_Block_03|Hind_Leg_R_Block_02": 0.106
+ },
+ "counts": {
+  "floating_group_in_module": 2,
+  "module_attaches_to_nothing": 1,
+  "manual_order_floats": 2,
+  "marker_joint_not_touching": 2
+ },
+ "floating_total": 7
+}

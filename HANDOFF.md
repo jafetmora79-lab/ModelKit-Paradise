@@ -1162,3 +1162,104 @@ Owner asked for the wolf's round tube pegs with a key rib (anti-rotation) on ALL
 - Checks: smoke wolf, rhino, lion, bull, hyena, panther, scorpion, lobster, cheetah PASS; connector_test lion/bull/hyena/panther/rhino/cheetah PASS; every part of the six kits rendered and looked at. `finish_test` reports FAIL 4 and `merge_test` FAILs on scorpion, both with the OLD assets too (pre-existing, not caused by this). NOT done: in-game playtest, web build, paint check on the cheetah in the real game.
 - STILL BROKEN (source model, not fixable without new geometry): hyena is shredded (ring-shaped / hairline parts, e.g. Front_Leg_L_Block_03, Chassis_Group_02); bull Chassis_Block_01/02 and a few panther/rhino shells are paper-thin. Real fix = regenerate those models in Meshy (costs credits: ask the owner first) or a hand-modelled replacement.
 - The part-merge table (`PartMerge.MAP`) is still empty; nothing is merged.
+
+## Manufacturing Standard V2 experiment (branch exp/manufacturing-v2, NOT merged, 2026-12-19)
+Standard: `docs/MANUFACTURING_STANDARD_V2.md`. Library: `tools/kitpipe/connector_lib.py` (ConnSpec, contact_patch, build_connection, checks, metadata). Experiment: `tools/kitpipe/leg_experiment.py` (lion front leg R, 3 joints: D peg, axle+cap, dual-peg armor mount). Manual page: `tools/kitpipe/manual_page.py`. Output in `docs/v2_experiment/`. Whole run is about 3 s, zero Meshy credits. Not integrated in the game; main untouched.
+Open: C2 axle patch is small (23 pts); exploded render hides the leg behind the chassis; pegs/sockets not yet tested with the game's connector_test; no multi-connector axis conflicts occurred in this leg.
+
+### V2.1 refinement (branch exp/manufacturing-v2): see docs/MANUFACTURING_STANDARD_V2.md "V2.1 results". Scripts: connector_lib.py, v2_experiment.py (renamed from leg_experiment.py), v2_selftest.py, manual_page.py, contact_sheet.py. Axle + cap blocked on the lion's thin parts; 4 other joints pass strict validation. Whole-lion conversion NOT started (awaits owner approval).
+
+## Manufacturing V2 full-lion pilot (branch exp/manufacturing-v2) - 2026-12-19
+- `tools/kitpipe/v2_kit.py` runs the whole lion: despike + trim/cap (welded analysis), planar clip of each child at its mating plane (hidden geometry, capped flat in plastic), connector fallback chain L1 keyed/dual peg -> L2 smaller peg + internal pad -> L3 tab -> L4 shallow pin -> flush, rollback if a validation fails or an existing connector tip is damaged. ~22 s per kit. Zero Meshy credits.
+- Result: 14 existing + 5 new V2 connectors with real geometry (19 checked by connector_test PASS); 20 joints remain flush (thin shells; list in docs/v2_experiment/full_lion/report.json). Shards remain on mount plate, chassis flaps and some leg parts.
+- `Kit.connector_fit()` (scripts/kit.gd): peg tilt / D-key roll / dual-peg roll check for markers with "v2"; used in `_after_move` and `end_drag`. `tests/connector_fit_test.gd` PASS (target ok, 6 deg ok, wrong key/tilt rejected).
+- Isolated test build only: kit data/GLBs live in docs/v2_experiment/full_lion; the production lion assets are unchanged. Windows zip built from the scratch copy (project name "Lion V2 Pilot", lion free there), not committed.
+- NOT tested: windowed playthrough, in-game manual visuals, web build. play_test/workbench_test/regression_test fail headless on wolf too (environment), so they say nothing.
+
+## V2 component-quality experiment (hind-leg blocks, branch exp/manufacturing-v2)
+- `tools/kitpipe/recon_part.py` + `recon_sheet.py`: per-part reconstruction experiment (weld, drop specks, plane-fit and flatten each open boundary loop, flat cap in neighbour colour). Sheet: `docs/v2_experiment/recon/hind_block01_recon_sheet.png`. Game kit NOT changed.
+- Finding: the open backs on `Hind_Leg_L/R_Block_01` exist before V2 (kit_build keeps caps only when enclosed); the shells are also fused armour lumps with no clean boundary. Planar loop capping seals R (0 open edges) but distorts rims (move up to 0.45) and leaves a dark recess; L keeps 86 open edges and spiky rims. Not good enough: needs per-lump separation plus hull/solid fill, or a manual Blender pass.
+- Lump approach (`tools/kitpipe/recon_lumps.py`, sheet `docs/v2_experiment/recon/hind_block01_lumps_sheet.png`): split shell on concave creases (L: 9 lumps, R: 4), each lump -> closed convex hull, one flat colour per face from nearest original surface. 0 open edges on both; clean planar faces, no fins. Costs: faceted low-poly look (rounded armour lost), colour streaks on some faces, 9 / 1 non-manifold edges where hulls touch. Not applied to game kit.
+- Textured lump version (recon_lumps.py now subdivides hulls, snaps vertices near the original outward-facing surface onto it and takes UVs there; seam triangles take one real corner UV). Sheet `hind_block01_lumps_textured_sheet.png`. 0 open edges; non-manifold edges 45 (L) / 5 (R) where lumps touch; seam smears remain. Not applied to game kit.
+
+## SESSION HANDOFF 2026-12-19 (Manufacturing V2 branch `exp/manufacturing-v2`; main untouched at c257909)
+Read this section first. Owner: cost-conscious, wants short plain answers, plays the builds himself and judges by screenshots. Standing rules: zero Meshy credits unless he says yes (balance 885 after one 10-credit auto-split), do not touch production main or other kits without approval, isolated test builds with their own save slot only, no emoji/ASCII UI, push to `exp/manufacturing-v2` only. His quality bar: every part must look like a molded plastic part from any angle; every joint a REAL connector between parts that really touch; left/right parts must match; cut faces clean flat plastic, no spikes/shards; original design/texture of visible surfaces must survive. "Wolf is the only kit that makes sense" (it has its own bespoke cut script `tools/blender/cut_wolf.py`); the generic pipeline (kitpipe) kits are what he calls broken.
+
+### What exists (all committed on the branch)
+- Lion V2 pilot: `tools/kitpipe/v2_kit.py` (full-kit pass), `connector_lib.py`, `kit_build.py` `exact_split()` + cap colour from neighbour, `parts_sheet.py`/`parts_sheet_compose.py`, `turntable.py`, runtime `connector_fit()` in `scripts/kit.gd` + `tests/connector_fit_test.gd`. `Head_Block_04/05` are hull claws; `Hind_Leg_L/R_Block_01` use the lump rebuild (see below) - NOT zoom-checked for texture smear.
+- Lump method: `recon_part.py`, `recon_lumps.py` (split shell on concave creases, convex hull per lump, subdivide + snap to original surface + UV transfer, `protect=` capsules keep pegs/sockets), `recon_sheet.py`, `rebuild_parts.py` (render current vs rebuilt for chosen parts), `swap_parts.py` (installs rebuilt meshes into both kit GLBs by name). LESSON: it fills concave detail and STRETCHES the texture - it destroyed the rhino face (`Chassis_Group_02`) in game. Only use on plain blocky parts, and always check a ZOOMED in-engine-like render, never only a contact sheet. The rhino test build has the ORIGINAL chassis meshes again.
+- Rhino contact fix (kitdata only, `scripts/rhino_kitdata.gd`): the old "Head" module (dishes, antenna, head blocks) never touched each other. `fix_contacts.py` + `contact_matrix.py` + `contact_points.py` dissolved it into the modules the parts really touch (Chassis now 21 parts; Front Leg L/R 5 each; 6 modules). `contact_check.py` (Blender) is the rule check: every joint touches and every module is one connected piece. Old rhino: 15 problems; fixed: 0. Not part of the Godot tests. Other kits NOT checked.
+- Meshy auto-split of the lion (task bb549471-da2b-42e6-8c10-65ac721ffecd -> split task 01a28fbb-e2cd-76b7-bb98-41c2586de633): 9 watertight solid parts (body, head, 4 legs, 2 cannons, tail), clean cuts, BUT no UVs/texture and ~2M faces (re-meshed). Verdict: useful only as a clean skeleton; not integrated. Files were in the scratchpad (may be gone).
+- Experiment sheets: `docs/v2_experiment/` (recut, recon, rhino).
+
+### Open problems (user-reported, in priority order)
+1. Manual crashes when opened in the rhino test build. NOT reproduced: `tests/manual_probe.gd` (in the scratch copy, builds all 17 pages headless) shows no script error, so it is probably real-renderer related or a data issue from my module/step rewrite (Chassis step now clips from runners A,B,C,D; Head module/runner B kept but removed from `assembly_order`). The test build writes its log to `build/rhino_test_game.log` (`RhinoTest.exe --log-file <path>`): ask him to open the manual once and read that log. Do NOT run headless tests at the same time (they overwrite `%APPDATA%/Godot/app_userdata/<project>/logs`).
+2. 16 of 39 rhino joints are flush "surface fit, no pin" (nothing holds them): head blocks, radar housings (Front_Leg_*_Group_02/03), some chassis blocks. He wants real, left/right-matched pegs on all of them. v2_kit.py is lion-specific (KIT='lion' hardcoded, lion LUMPS names) - generalise it.
+3. Left/right radar housings are mirrored geometry but with swapped part names/numbers (L_Group_02 mirrors R_Group_03, L_Group_03 mirrors R_Group_02): looks like "one leg built differently". Normalise names/numbers. Manual sub-pages (`manual.gd` SUB_MAX=4) group parts by part NUMBER, not connectivity, so pages show pieces that do not combine: group by connected sub-assembly instead.
+4. Rhino `Chassis_Group_01/02` and the four leg groups still have fused tiny parts / spikes in the original. Needed approach: keep original faces, trim spike shards + seal open edges only (no hull/UV transfer).
+5. Lion pilot: hind-leg blocks may show texture smear (check zoomed); remaining flush lion joints; `Front_Leg_R_Group_01` mismatch.
+6. Meshy rhino head/face shell is partly shredded in the source.
+
+### Proposed pipeline for future kits (not built)
+Generate (neutral pose, separated limbs, mirrored one side) -> split into parts at natural armor seams (maybe Meshy auto-split as skeleton) -> remodel each part as a closed solid with wall thickness and a built-in peg/socket, original exterior kept via shrinkwrap -> bake/transfer colour from the original -> shared part library. Test on ONE new model first.
+
+### How to rebuild the test builds (scratchpad may be cleared)
+Isolated copy of the project (copy repo to a scratch folder), in it: `scripts/kit_defs.gd` set the kit prices/followers to 0, `project.godot` change `config/name` (separate save slot), `export_presets.cfg` exclude_filter to drop heavy kits' `*.glb`/`*_albedo.png`; run `godot --headless --import`, tests (`smoke_test`, `connector_test`, `cutting_test` with `-- <kit>`), then `godot --headless --export-pack "Windows" out.pck`; no Windows export template is installed, so copy an existing `build/pc/ModelKitParadise/ModelKitParadise.exe` next to the pck renamed to the same base name. Godot: `C:\Users\Themo\Downloads\godot45\editor\Godot_v4.5-stable_win64_console.exe`; Blender 5.2 at `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`. Remote viewer limit: files <= 30 MiB, split zips into 28 MiB parts.
+
+
+## V2 manufacturing experiment (branch exp/manufacturing-v2)
+Rhino left front leg, parts 01-08 built by scripts in tools/v2 (build_parts.py), docs/v2_phase2a. All QC clean, zero interference. Remaining: connectors for 05-08, foot parts, other legs/body, game integration. Not on main.
+
+## V2 experiment: plastic insides and flat caps (lion only)
+`scripts/solid_inside.gd` + `Kit.SOLID_INSIDE = ["lion"]`: back faces draw as flat plastic, open cuts get a flat cap at load (vertex alpha 0 = plastic). Other kits unchanged. Before/after: `docs/v2_phase2a/lion_solid_inside_before_after.jpg` (left old, right new). Smoke wolf, rhino, lion PASS. Caps are centroid fans: fine on small round cuts, jagged on large wavy ones. Not play-tested in the full game. To enable for more kits add their ids to the list.
+
+
+## MagnaFit production rollout (branch exp/magnafit-rollout) - newest section, wins over older ones
+Do NOT push this to main without the owner's decision. Full report: `docs/magnafit/ROLLOUT_REPORT.md`; manifest: `docs/magnafit/rollout_manifest.json`; feasibility of the 11 blocked kits: `docs/magnafit/FEASIBILITY_BLOCKED.md`.
+* Re-manufactured with MagnaFit and installed: lion, rhino, scorpion, cheetah, hyena, panther, bull, lobster (previous versions kept as `<kit>_legacy`, chosen automatically for old unfinished builds, see `KitDefs.uses_legacy`).
+* Unchanged: wolf, 6 dinosaurs, 5 Neural Frame humanoids (fused single-shell masters).
+* Batch runner: `tools/magnafit/rollout/run_kit.py`. Generated files (`*_kitdata.gd`, articulation) are produced by tools, do not hand edit.
+* Known, pre-existing: `tests/workbench_test.gd` fails the two organizer checks and `tests/finish_test.gd` errors on main as well.
+* Next: decide on merging; per-part scoring of the dinosaur/humanoid ownership partition (see feasibility doc); optional removal of legacy copies.
+
+
+## Phase 6B (contact + ownership audit) - newest
+Mandatory rule: every newly connected component must touch (or nearly touch) something already installed. Tools: `tools/magnafit/rollout/contact_audit.py`, `contactlib.py`, `apply_kit.sh`; the exporter corrects ownership (see `docs/magnafit/CONTACT_AUDIT_6B.md`). Run the audit for any kit before installing it. Owner feedback to honour: no visible hollow insides or spiky cuts (hyena fangs), memory `no-hollow-or-spiky-cuts` - NOT yet addressed, separate task. Builds from the first review build are incompatible with the renumbered ids (review save only).
+
+
+## Phase 7 (branch exp/magnafit-phase7) - newest; not merged to main
+* 6D tiny-part rule, debris rule (lobster leg_2_L_2 single-triangle shell excluded, `tools/magnafit/rollout/debris_audit.py`), organizer patch (`tests/organizer_check.gd`) and workshop window upgrade (`tests/window_check.gd`, four presets) are on the rollout/Phase 7 branches.
+* Fused-shell masters (dinos, humanoids): `tools/magnafit/fused/` (face-ownership partition from the old production parts, geodesic limb cuts, flat recessed caps, `rimflat.py`, `fused_qa.py` classifier, `apply_fused.sh` installer with `<kit>_legacy` freeze). Reports: `docs/magnafit/phase7/<kit>_qa.json`.
+* Installed as REVIEW (rim noise on thin cuts, 1.33-1.57 ratio): ironjaw, ironcrest, shatterback, phantom, ravager, bastion, velocity, eclipse (17-21 parts instead of 46-69). BLOCKED, original production unchanged: rex, riftspine, hellhorn (rim roughness 1.69-1.73 after two repair iterations; candidates in build/fused only).
+* Known: rim fuzz at some cut boundaries, generic part names, no cosmetic connectors. workbench_test fails 3 organizer checks on every kit incl. untouched wolf/rhino.
+* Review build: build/MagnaFit_Phase7_Review (Play_Game.bat).
+
+## Paint It Myself (branch exp/painting-studio-v1, NOT merged)
+
+Status: Lion and Rhino have painting data (`assets/paint/<kit>/`); other kits keep the classic flow. See
+`docs/painting/INTEGRATION.md` for the pipeline (`tools/paint/rollout.sh <kit>`), stages and kit requirements.
+Tested (headless): `tests/paint_data_test.gd` and `tests/paint_workflow_test.gd` pass for lion and rhino; smoke_test wolf and rhino PASS.
+Windowed screenshots of the Lion flow (mat, booth, strokes, return, final) taken with `tests/paint_shots.gd`.
+Known limits / not tested:
+- Not rolled out: scorpion, cheetah, hyena, panther, bull, lobster, dinosaurs, humanoids (palettes for 18 kits are not committed). No dinosaur/humanoid check was done.
+- finish_test / workbench_test not run (pre-existing failures noted above). Web export not built. Windows export template is missing on this machine; review build is the editor exe + pck.
+- Pick-map sampling is coarse: partial coats look dotted until filled.
+- Returned-module layout overlap check was flaky once before the layout rewrite; passed afterwards.
+- Not individually tested: pre-painted kit, two builds of one kit, copied old save, custom repainting, UI click blocking, guide highlight.
+- `project.godot` sets `config/use_custom_user_dir` (isolated saves); remove it before merging to main.
+
+### Paint It Myself - phase 2 (same branch, not merged)
+- Painting data for all nine mechanical animals: wolf, rhino, lion, scorpion, cheetah, hyena, panther, bull, lobster (production geometry of this branch). Dinosaurs and humanoids deferred until their new manufacturing process is approved.
+- Polish: strokes follow the pointer along a continuous path, texels between neighbouring pick samples are interpolated, the coat shader fills one-texel gaps (data stays exact), tiny disconnected specks (<24 texels) are not required, 60% rule fills the rest. All required texels come from the 12-view exposed bake, so every counted texel is reachable.
+- Staleness: revision hash = kit id, mask version, per-part name/module/vertex count/UV checksum, texture size and a 64x64 pixel-sample hash of the albedo. `godot --headless -s tools/paint/stale_kits.gd` lists outdated kits; `GODOT=... tools/paint/regenerate.sh` rebuilds them (needs a GPU window); `tools/paint/test_all.sh` runs data, workflow and start-mode tests for every kit. Outdated data is refused at load (kit keeps the classic flow); saved paint of another revision is dropped, the build kept.
+- Review-save isolation now lives only in `override.cfg` (untracked; copied into the review build). `project.godot` no longer sets a custom user dir.
+- Modules with nothing to paint (only plain/UV-less parts or tiny texture areas, e.g. wolf Head and Pods, lobster most legs) count as painted from the start.
+- Tests: paint_data/paint_workflow/paint_modes for all nine PASS; smoke wolf/rhino PASS; stations_test PASS; web export builds (data packaged) but was not run in a browser. Baseline failures: workbench_test (organizer: "piece stays in the organizer", "organizer carries its pieces"), finish_test prints "Invalid access to property 'finish' on Nil" script errors (pre-existing). finish_test now sets `PaintStudio.force_classic` because unpainted kits otherwise use the studio.
+- Not tested: studio flow on the web/Compatibility renderer, visual check of the seven new animals in the booth (data + headless tests only), real-mouse run of the review exe.
+- Phase 2 fix: the visibility bake framed every module after the first with the previous module's pose (wrong bounds), so wolf Head/Pods, lobster legs, scorpion right legs etc. were nearly empty and started "painted". Fixed in `tools/paint/bake_visibility.gd`; the speck rule now connects samples up to 4 texels apart. All nine kits regenerated (eligible area 1.4-3.3x larger; only lobster's Tail, 244 texels of UV area, still starts finished). Base branch reproduces the workbench_test (organizer) and finish_test ('finish' Nil) failures. 60% threshold unchanged.
+
+### Painting branch: current status (stopped, waiting for owner feedback)
+- Branch `exp/painting-studio-v1`, not merged. Nine animals supported (wolf, rhino, lion, scorpion, cheetah, hyena, panther, bull, lobster); dinosaurs and humanoids deferred. 60% fill threshold unchanged on purpose until the owner has played it.
+- Review build: `build/PaintingReview/` (editor exe + .pck + `override.cfg` for isolated saves in `%APPDATA%\ModelKitParadise_PaintingStudio`). Rebuild: copy `tools/export_presets.windows.cfg` to `export_presets.cfg`, then `godot --headless --path . --export-pack "Windows" build/PaintingReview/ModelKitParadise_PaintingReview.pck`.
+- Regenerate painting data (needs a GPU window): `GODOT=/path/to/godot tools/paint/regenerate.sh` rebuilds every kit whose data is outdated (geometry, UV, module split or albedo hash); `tools/paint/regenerate.sh wolf lion` forces named kits. Check without a GPU: `godot --headless --path . -s tools/paint/stale_kits.gd`. Verify everything: `GODOT=... tools/paint/test_all.sh` (about 15 min). Details in `docs/painting/INTEGRATION.md`.
+- Before merging: confirm the owner's playtest, keep `override.cfg` out of the repo, regenerate if any kit geometry changed, re-run `tools/paint/test_all.sh`.

@@ -1,0 +1,1 @@
+{"module_of_region": {"head": "Head", "tail_a": "Tail", "tail_b": "Tail", "tail_c": "Tail", "tail_d": "Tail", "upper_arm": "Arm", "forearm": "Arm", "thigh": "Leg", "shin": "Leg", "foot": "Leg", "rear": "Chassis", "mid": "Chassis", "front": "Chassis", "misc": "Chassis"}, "sided": ["Arm", "Leg"], "assembly_order": ["Chassis", "Leg L", "Leg R", "Arm L", "Arm R", "Head", "Tail"]}

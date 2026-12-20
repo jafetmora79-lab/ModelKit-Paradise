@@ -1,0 +1,749 @@
+{
+ "connections": [
+  {
+   "id": "J01",
+   "parent": "Chassis_Block_01",
+   "child": "Chassis_Block_02",
+   "parent_id": "A01",
+   "child_id": "A02",
+   "type": "dpeg",
+   "note": "L1 keyed D peg",
+   "spec": {
+    "kind": "dpeg",
+    "diameter": 0.1888,
+    "depth": 0.3587,
+    "clearance": 0.04,
+    "chamfer": 0.25,
+    "key_flat": 0.35,
+    "boss_d": 2.4,
+    "boss_h": 0.85,
+    "min_wall": 0.3,
+    "dual_gap": 2.6,
+    "key_dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "cap": false,
+    "pad": 0.0
+   },
+   "position": [
+    -1.8476,
+    -0.0085,
+    2.9559
+   ],
+   "orientation": {
+    "insertion_axis": [
+     0.9906,
+     -0.1211,
+     -0.0637
+    ],
+    "key_direction": [
+     0.0633,
+     -0.0077,
+     0.998
+    ],
+    "key": "D"
+   },
+   "insertion_direction": [
+    0.9906,
+    -0.1211,
+    -0.0637
+   ],
+   "assembled_transform": [
+    [
+     1,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1
+    ]
+   ],
+   "exploded_offset": [
+    -1.544,
+    0.1887,
+    0.0994
+   ],
+   "depends_on": [],
+   "articulated": false,
+   "retaining_cap": null,
+   "placement_source": "contact_patch",
+   "patch": {
+    "points": 43,
+    "size": 0.352,
+    "gap": 0.0275,
+    "angle_to_marker": 172.9
+   },
+   "pegs": [
+    {
+     "offset": 0.0,
+     "position": [
+      -1.847568958304649,
+      -0.008463271189654288,
+      2.955886879632639
+     ],
+     "tip": [
+      -1.4650325782010805,
+      -0.05521215589856944,
+      2.9312707370909252
+     ],
+     "seat": [
+      -1.8203595475376477,
+      -0.011788470237649857,
+      2.954135959279037
+     ],
+     "exit": null
+    }
+   ],
+   "validation": {
+    "peg_diameter": 0.1888,
+    "clearance_min": 0.0053,
+    "clearance_nominal": 0.0076,
+    "entry_surface_angle_deg": 0.0,
+    "path_collisions": 0,
+    "seat_room_behind_tip": 0.0189,
+    "wall_child": 1.0,
+    "wall_parent": 1.0,
+    "tip_inside_parent": 1.0,
+    "fails": [],
+    "pass": true
+   },
+   "hole_cut": true,
+   "floor": [
+    -1.8204,
+    -0.0118,
+    2.9541
+   ],
+   "level": 1
+  },
+  {
+   "id": "J02",
+   "parent": "Tail_Block_03",
+   "child": "Tail_Plate_01",
+   "parent_id": "G02",
+   "child_id": "G01",
+   "type": "dpeg",
+   "note": "L1 keyed D peg",
+   "spec": {
+    "kind": "dpeg",
+    "diameter": 0.091,
+    "depth": 0.1729,
+    "clearance": 0.04,
+    "chamfer": 0.25,
+    "key_flat": 0.35,
+    "boss_d": 2.4,
+    "boss_h": 0.85,
+    "min_wall": 0.3,
+    "dual_gap": 2.6,
+    "key_dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "cap": false,
+    "pad": 0.0
+   },
+   "position": [
+    -3.2146,
+    -0.0277,
+    2.5416
+   ],
+   "orientation": {
+    "insertion_axis": [
+     0.9096,
+     0.3915,
+     0.1393
+    ],
+    "key_direction": [
+     -0.1279,
+     -0.0551,
+     0.9903
+    ],
+    "key": "D"
+   },
+   "insertion_direction": [
+    0.9096,
+    0.3915,
+    0.1393
+   ],
+   "assembled_transform": [
+    [
+     1,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1
+    ]
+   ],
+   "exploded_offset": [
+    -1.2487,
+    -0.5375,
+    -0.1912
+   ],
+   "depends_on": [],
+   "articulated": false,
+   "retaining_cap": null,
+   "placement_source": "contact_patch",
+   "patch": {
+    "points": 35,
+    "size": 0.253,
+    "gap": 0.0244,
+    "angle_to_marker": 24.5
+   },
+   "pegs": [
+    {
+     "offset": 0.0,
+     "position": [
+      -3.2146256038120815,
+      -0.027729249319859914,
+      2.5415972641536166
+     ],
+     "tip": [
+      -3.035169748290029,
+      0.04951900300401624,
+      2.569080843194929
+     ],
+     "seat": [
+      -3.192432878476354,
+      -0.01817620775706684,
+      2.5449960694984313
+     ],
+     "exit": null
+    }
+   ],
+   "validation": {
+    "peg_diameter": 0.091,
+    "clearance_min": 0.0025,
+    "clearance_nominal": 0.0036,
+    "entry_surface_angle_deg": 0.0,
+    "path_collisions": 0,
+    "seat_room_behind_tip": 0.0091,
+    "wall_child": 1.0,
+    "wall_parent": 1.0,
+    "tip_inside_parent": 1.0,
+    "fails": [],
+    "pass": true
+   },
+   "hole_cut": true,
+   "floor": [
+    -3.1924,
+    -0.0182,
+    2.545
+   ],
+   "level": 1
+  },
+  {
+   "id": "J03",
+   "parent": "Head_Head_01",
+   "child": "Head_Block_06",
+   "parent_id": "B02",
+   "child_id": "B07",
+   "type": "dpeg",
+   "note": "L1 keyed D peg",
+   "spec": {
+    "kind": "dpeg",
+    "diameter": 0.144,
+    "depth": 0.2736,
+    "clearance": 0.04,
+    "chamfer": 0.25,
+    "key_flat": 0.35,
+    "boss_d": 2.4,
+    "boss_h": 0.85,
+    "min_wall": 0.3,
+    "dual_gap": 2.6,
+    "key_dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "cap": false,
+    "pad": 0.0
+   },
+   "position": [
+    3.4117,
+    -0.0161,
+    2.5949
+   ],
+   "orientation": {
+    "insertion_axis": [
+     0.3501,
+     -0.1712,
+     0.9209
+    ],
+    "key_direction": [
+     -0.8273,
+     0.4046,
+     0.3898
+    ],
+    "key": "D"
+   },
+   "insertion_direction": [
+    0.3501,
+    -0.1712,
+    0.9209
+   ],
+   "assembled_transform": [
+    [
+     1,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1
+    ]
+   ],
+   "exploded_offset": [
+    -0.5159,
+    0.2523,
+    -1.3571
+   ],
+   "depends_on": [],
+   "articulated": false,
+   "retaining_cap": null,
+   "placement_source": "contact_patch",
+   "patch": {
+    "points": 45,
+    "size": 0.238,
+    "gap": 0.0391,
+    "angle_to_marker": 10.8
+   },
+   "pegs": [
+    {
+     "offset": 0.0,
+     "position": [
+      3.4116577501029535,
+      -0.01606285337235409,
+      2.5949005570647325
+     ],
+     "tip": [
+      3.5211590439735536,
+      -0.06961522768947244,
+      2.882914000601604
+     ],
+     "seat": [
+      3.4253639170093426,
+      -0.022765950246179452,
+      2.6309509103424316
+     ],
+     "exit": null
+    }
+   ],
+   "validation": {
+    "peg_diameter": 0.144,
+    "clearance_min": 0.004,
+    "clearance_nominal": 0.0058,
+    "entry_surface_angle_deg": 0.0,
+    "path_collisions": 0,
+    "seat_room_behind_tip": 0.0144,
+    "wall_child": 1.0,
+    "wall_parent": 1.0,
+    "tip_inside_parent": 1.0,
+    "fails": [],
+    "pass": true
+   },
+   "hole_cut": true,
+   "floor": [
+    3.4254,
+    -0.0228,
+    2.631
+   ],
+   "level": 1
+  },
+  {
+   "id": "J04",
+   "parent": "Front_Leg_R_Group_01",
+   "child": "Front_Leg_R_Block_01",
+   "parent_id": "D01",
+   "child_id": "D03",
+   "type": "dual",
+   "note": "L1 dual peg",
+   "spec": {
+    "kind": "dual",
+    "diameter": 0.214,
+    "depth": 0.4066,
+    "clearance": 0.04,
+    "chamfer": 0.25,
+    "key_flat": 0.35,
+    "boss_d": 2.4,
+    "boss_h": 0.85,
+    "min_wall": 0.3,
+    "dual_gap": 2.6,
+    "key_dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "cap": false,
+    "pad": 0.0
+   },
+   "position": [
+    2.9684,
+    -1.4077,
+    0.3188
+   ],
+   "orientation": {
+    "insertion_axis": [
+     -0.9348,
+     -0.0036,
+     0.3552
+    ],
+    "key_direction": [
+     0.3549,
+     -0.0505,
+     0.9336
+    ],
+    "key": "round"
+   },
+   "insertion_direction": [
+    -0.9348,
+    -0.0036,
+    0.3552
+   ],
+   "assembled_transform": [
+    [
+     1,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1
+    ]
+   ],
+   "exploded_offset": [
+    1.5018,
+    0.0057,
+    -0.5706
+   ],
+   "depends_on": [],
+   "articulated": false,
+   "retaining_cap": null,
+   "placement_source": "contact_patch",
+   "patch": {
+    "points": 21,
+    "size": 0.517,
+    "gap": 0.0768,
+    "angle_to_marker": 4.6
+   },
+   "pegs": [
+    {
+     "offset": -0.2782,
+     "position": [
+      2.972480692714548,
+      -1.129871954774578,
+      0.3322422572428129
+     ],
+     "tip": [
+      2.520570669280078,
+      -1.1316005343277615,
+      0.5039353087886262
+     ],
+     "seat": [
+      2.9006603911083895,
+      -1.1301466711969232,
+      0.3595287658535035
+     ],
+     "exit": null
+    },
+    {
+     "offset": 0.2782,
+     "position": [
+      2.9643681520294303,
+      -1.685559800494074,
+      0.30529481203444603
+     ],
+     "tip": [
+      2.51245812859496,
+      -1.6872883800472576,
+      0.47698786358025935
+     ],
+     "seat": [
+      2.892547850423272,
+      -1.6858345169164193,
+      0.3325813206451366
+     ],
+     "exit": null
+    }
+   ],
+   "validation": {
+    "peg_diameter": 0.214,
+    "clearance_min": 0.0085,
+    "clearance_nominal": 0.0086,
+    "entry_surface_angle_deg": 0.0,
+    "path_collisions": 0,
+    "seat_room_behind_tip": 0.0214,
+    "wall_child": 0.94,
+    "wall_parent": 1.0,
+    "tip_inside_parent": 1.0,
+    "fails": [],
+    "pass": true
+   },
+   "hole_cut": true,
+   "floor": [
+    2.9007,
+    -1.1301,
+    0.3595
+   ],
+   "level": 1
+  },
+  {
+   "id": "J05",
+   "parent": "Top_Mount_Mount_01",
+   "child": "Top_Mount_Cannon_01",
+   "parent_id": "H02",
+   "child_id": "H01",
+   "type": "dual",
+   "note": "L1 dual peg",
+   "spec": {
+    "kind": "dual",
+    "diameter": 0.091,
+    "depth": 0.1729,
+    "clearance": 0.04,
+    "chamfer": 0.25,
+    "key_flat": 0.35,
+    "boss_d": 2.4,
+    "boss_h": 0.85,
+    "min_wall": 0.3,
+    "dual_gap": 2.6,
+    "key_dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "cap": false,
+    "pad": 0.0
+   },
+   "position": [
+    -0.7348,
+    -0.0256,
+    3.9633
+   ],
+   "orientation": {
+    "insertion_axis": [
+     0.1444,
+     -0.0519,
+     -0.9882
+    ],
+    "key_direction": [
+     -0.0588,
+     0.9964,
+     -0.0609
+    ],
+    "key": "round"
+   },
+   "insertion_direction": [
+    0.1444,
+    -0.0519,
+    -0.9882
+   ],
+   "assembled_transform": [
+    [
+     1,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     1
+    ]
+   ],
+   "exploded_offset": [
+    -0.1983,
+    0.0712,
+    1.3566
+   ],
+   "depends_on": [],
+   "articulated": false,
+   "retaining_cap": null,
+   "placement_source": "contact_patch",
+   "patch": {
+    "points": 76,
+    "size": 1.287,
+    "gap": 0.0264,
+    "angle_to_marker": 7.9
+   },
+   "pegs": [
+    {
+     "offset": -0.1183,
+     "position": [
+      -0.6179430006249227,
+      -0.0176360858276621,
+      3.979922992389871
+     ],
+     "tip": [
+      -0.5891573498841615,
+      -0.027969928910738524,
+      3.782987713911017
+     ],
+     "seat": [
+      -0.6141304470264195,
+      -0.019004765347453573,
+      3.9538396388677084
+     ],
+     "exit": null
+    },
+    {
+     "offset": 0.1183,
+     "position": [
+      -0.8516478330137003,
+      -0.03347193004565619,
+      3.9465937656356127
+     ],
+     "tip": [
+      -0.8228621822729391,
+      -0.043805773128732614,
+      3.7496584871567586
+     ],
+     "seat": [
+      -0.8478352794151971,
+      -0.03484060956544766,
+      3.92051041211345
+     ],
+     "exit": null
+    }
+   ],
+   "validation": {
+    "peg_diameter": 0.091,
+    "clearance_min": 0.0036,
+    "clearance_nominal": 0.0036,
+    "entry_surface_angle_deg": 0.0,
+    "path_collisions": 0,
+    "seat_room_behind_tip": 0.0091,
+    "wall_child": 1.0,
+    "wall_parent": 0.94,
+    "tip_inside_parent": 1.0,
+    "fails": [],
+    "pass": true
+   },
+   "hole_cut": true,
+   "floor": [
+    -0.6141,
+    -0.019,
+    3.9538
+   ],
+   "level": 1
+  }
+ ],
+ "part_ids": {
+  "Chassis_Block_01": "A01",
+  "Hind_Leg_L_Block_03": "E04",
+  "Hind_Leg_L_Block_01": "E03",
+  "Hind_Leg_L_Group_01": "E02",
+  "Hind_Leg_R_Block_03": "F04",
+  "Hind_Leg_R_Block_01": "F03",
+  "Hind_Leg_R_Group_01": "F01",
+  "Tail_Plate_01": "G01",
+  "Tail_Block_03": "G02",
+  "Tail_Block_02": "G03",
+  "Tail_Block_01": "G04",
+  "Chassis_Block_02": "A02",
+  "Head_Plate_01": "B05",
+  "Head_Plate_02": "B06",
+  "Front_Leg_L_Group_01": "C01",
+  "Front_Leg_R_Group_01": "D01",
+  "Hind_Leg_R_Disc_01": "F02",
+  "Hind_Leg_L_Group_02": "E01",
+  "Head_Block_07": "B11",
+  "Head_Block_06": "B07",
+  "Head_Spike_02": "B03",
+  "Head_Block_01": "B10",
+  "Head_Plate_03": "B04",
+  "Front_Leg_L_Block_02": "C02",
+  "Front_Leg_R_Block_02": "D02",
+  "Head_Block_02": "B12",
+  "Head_Block_03": "B13",
+  "Head_Block_05": "B08",
+  "Head_Block_04": "B09",
+  "Head_Spike_01": "B14",
+  "Hind_Leg_R_Block_02": "F05",
+  "Head_Neck_01": "B01",
+  "Hind_Leg_L_Block_02": "E05",
+  "Front_Leg_L_Block_01": "C03",
+  "Front_Leg_R_Block_01": "D03",
+  "Head_Head_01": "B02",
+  "Hind_Leg_R_Plate_01": "F06",
+  "Hind_Leg_L_Spike_01": "E06",
+  "Top_Mount_Cannon_01": "H01",
+  "Top_Mount_Mount_01": "H02"
+ }
+}

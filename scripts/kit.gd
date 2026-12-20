@@ -104,9 +104,10 @@ var _tweens: Dictionary = {}
 var cut: Dictionary = {}          # String -> bool (clipped off the sprue)
 var _albedo_img: Image
 var runner_color: Dictionary = {}  # runner key -> Color (moulded plastic colour)
+var studio_painted := false        # Paint It Myself: every module was painted at the booth, parts show their original finish
 var plastic_mode: bool:
 	get:
-		return workflow and flat_layout and not prepainted   # unpainted parts show their runner's plastic colour until painted
+		return workflow and flat_layout and not prepainted and not studio_painted   # unpainted parts show their runner's plastic colour until painted
 var prepainted := false            # chosen before the box is opened: parts come moulded in their final colours
 var _gates: Dictionary = {}       # String -> Array[MeshInstance3D]
 var guided := true                # manual mode: only the current step's parts can be used
@@ -239,7 +240,8 @@ static func _merged_mesh(base: Mesh, extra: Array) -> ArrayMesh:
 
 
 var _albedo_tex: Texture2D
-var _albedo_mat: StandardMaterial3D
+var _albedo_mat: Material
+const SOLID_INSIDE := []   # legacy kits (def["solid_inside"]) get plastic insides and flat caps (see solid_inside.gd); MagnaFit kits carry their own INT_ interior surfaces
 
 
 ## Kits made from a textured Meshy model: show the ORIGINAL texture (lossless import, mipmaps, anisotropic filtering).
@@ -249,12 +251,21 @@ func _apply_albedo(mi: MeshInstance3D) -> void:
 		return
 	if _albedo_tex == null:
 		_albedo_tex = load(path)
-		_albedo_mat = StandardMaterial3D.new()
-		_albedo_mat.albedo_texture = _albedo_tex
-		_albedo_mat.roughness = 0.85
-		_albedo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED   # safety net: a part can never look open/see-through
-		_albedo_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if bool(def.get("solid_inside", false)) or SOLID_INSIDE.has(String(def.get("id", ""))):
+			_albedo_mat = SolidInside.make_material(_albedo_tex)
+		else:
+			var sm := StandardMaterial3D.new()
+			sm.albedo_texture = _albedo_tex
+			sm.roughness = 0.85
+			sm.cull_mode = BaseMaterial3D.CULL_DISABLED   # safety net: a part can never look open/see-through
+			sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			_albedo_mat = sm
+	if bool(def.get("solid_inside", false)) or SOLID_INSIDE.has(String(def.get("id", ""))):
+		mi.mesh = SolidInside.cap_mesh(mi.mesh)
 	for i in mi.mesh.get_surface_count():
+		var sm := mi.mesh.surface_get_material(i)
+		if sm != null and sm.resource_name.begins_with("INT_"):
+			continue                       # MagnaFit interior surface: keeps its own dark moulded-plastic material
 		mi.set_surface_override_material(i, _albedo_mat)
 
 
@@ -526,6 +537,39 @@ func _present_in_hand(mi: MeshInstance3D) -> void:
 		mi.global_transform = xf, 0.0, 1.0, 0.3)
 
 
+## Manufacturing V2 connector check (cheap maths, no mesh collision): a held piece whose joint has a real connector
+## (marker "v2": dpeg / dual / tab / pin) must point its peg along the socket axis (tilt) and, for a keyed D peg, match the key
+## roll. Dual pegs and tabs are rigid, so their shared insertion direction is the same tilt test. Returns {"ok", "msg", "tilt", "roll"}.
+func connector_fit(n: Node3D) -> Dictionary:
+	var res := {"ok": true, "msg": "", "tilt": 0.0, "roll": 0.0}
+	if not (n is MeshInstance3D):
+		return res
+	for d in marker_data:
+		if String(d["a"]) != String(n.name) or not d.has("v2"):
+			continue
+		var db: Array = d["d"]
+		var ax := Vector3(db[0], db[2], -db[1]).normalized()
+		var q := (n.global_transform.basis.orthonormalized() * target_basis(n).inverse()).get_rotation_quaternion()
+		if q.w < 0.0:
+			q = Quaternion(-q.x, -q.y, -q.z, -q.w)
+		var tilt := rad_to_deg(ax.angle_to(Basis(q) * ax))
+		var roll := rad_to_deg(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(ax), q.w))
+		res["tilt"] = tilt
+		res["roll"] = roll
+		var kind := String(d["v2"])
+		if tilt > tol_deg() * 0.8:
+			res["ok"] = false
+			res["msg"] = "The %s has to point into the socket - turn the piece so the peg faces it (%d deg off)" % ["pegs" if kind == "dual" else "connector", int(tilt)]
+		elif kind == "dpeg" and absf(roll) > tol_deg() * 0.6:
+			res["ok"] = false
+			res["msg"] = "The key flat does not match - roll the piece until the flat side lines up (%d deg off)" % int(absf(roll))
+		elif kind == "dual" and absf(roll) > tol_deg() * 0.8:
+			res["ok"] = false
+			res["msg"] = "Both pegs must line up with their holes - roll the piece (%d deg off)" % int(absf(roll))
+		break
+	return res
+
+
 func tol_deg() -> float:
 	return float(PRESETS[preset]["tol"])
 
@@ -635,7 +679,7 @@ func _after_move() -> void:
 		_preview(_drag)
 		if hand_mode:
 			var a := align_angle_deg(_drag)
-			var ok := a <= tol_deg()
+			var ok := a <= tol_deg() and bool(connector_fit(_drag)["ok"])
 			if _ghost != null:
 				_ghost.material_override = _ghost_ok_mat if ok else _hi_mat
 			align_changed.emit(a, ok)
@@ -722,6 +766,11 @@ func end_drag() -> bool:
 	if hand_mode and _can_snap(n, _cam) and align_angle_deg(n) > tol_deg():
 		last_snap_fail = "Close, but turn it to match the blueprint (%d deg off) - right-drag to rotate, Q/E to roll, R to assist" % int(align_angle_deg(n))
 		return false
+	if hand_mode and _can_snap(n, _cam):
+		var cf := connector_fit(n)
+		if not bool(cf["ok"]):
+			last_snap_fail = String(cf["msg"])
+			return false
 	last_snap_fail = ""
 	return try_snap(n, _cam)
 
@@ -1289,7 +1338,7 @@ func set_finish(pre: bool) -> void:
 
 ## What a part should be wearing now. null = its original textured surface material.
 func _part_material(k: String) -> Material:
-	if prepainted:
+	if prepainted or studio_painted:
 		return null
 	if paint_enabled:
 		if float(_paint_prog.get(k, 0.0)) >= 1.0:

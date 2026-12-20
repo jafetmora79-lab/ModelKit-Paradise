@@ -474,7 +474,7 @@ func fill_bags(kit: Kit) -> void:
 	_bag_half.clear()
 	_bag_t.clear()
 	_runner_z.clear()
-	var baked := "res://assets/bags/%s.res" % kit_id
+	var baked := "res://assets/bags/%s.res" % (kit_id + "_legacy" if bool(kit.def.get("legacy", false)) else kit_id)
 	_drapes = load(baked) as BagDrape if ResourceLoader.exists(baked) else null
 	for i in bags_def.size():
 		var list: Array = []

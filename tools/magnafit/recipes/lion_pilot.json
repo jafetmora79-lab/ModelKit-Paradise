@@ -1,0 +1,144 @@
+{
+ "master": "lion",
+ "comment": "Islands are welded shells of source/meshy/lion.glb as numbered by mlib.welded_islands (biggest first). Left-side pilot + head.",
+ "components": {
+  "head_core": {
+   "shells": [
+    0,
+    41,
+    42,
+    50,
+    51,
+    37,
+    38,
+    72
+   ],
+   "cat": "D",
+   "note": "head with the fused mane blades kept whole; brows, teeth and fangs grouped"
+  },
+  "crest": {
+   "shells": [
+    21,
+    20
+   ],
+   "cat": "B",
+   "note": "crest plate with its horn"
+  },
+  "jaw_blade_L": {
+   "shells": [
+    8
+   ],
+   "cat": "A"
+  },
+  "jaw_blade_R": {
+   "shells": [
+    9
+   ],
+   "cat": "A"
+  },
+  "shoulder_mount_L": {
+   "shells": [
+    33,
+    46
+   ],
+   "cat": "B",
+   "note": "planar open back is capped"
+  },
+  "shoulder_plate_L": {
+   "shells": [
+    23
+   ],
+   "cat": "A"
+  },
+  "knee_joint_L": {
+   "shells": [
+    7,
+    62,
+    64
+   ],
+   "cat": "B",
+   "note": "round joint with its two housing blocks"
+  },
+  "shin_armor_L": {
+   "shells": [
+    17
+   ],
+   "cat": "A",
+   "note": "two open mouths capped"
+  },
+  "ankle_roller_L": {
+   "shells": [
+    12
+   ],
+   "cat": "A"
+  },
+  "foot_base_L": {
+   "shells": [
+    55
+   ],
+   "cat": "A"
+  },
+  "toe_armor_L": {
+   "shells": [
+    24,
+    43
+   ],
+   "cat": "B"
+  },
+  "mane_plate": {
+   "shells": [
+    14,
+    69,
+    70
+   ],
+   "cat": "B",
+   "note": "mane plate with its two small spikes (they touch it, not the crest)"
+  }
+ },
+ "connections": [
+  [
+   "head_core",
+   "crest"
+  ],
+  [
+   "head_core",
+   "jaw_blade_L"
+  ],
+  [
+   "head_core",
+   "jaw_blade_R"
+  ],
+  [
+   "shoulder_mount_L",
+   "shoulder_plate_L"
+  ],
+  [
+   "shoulder_plate_L",
+   "knee_joint_L"
+  ],
+  [
+   "knee_joint_L",
+   "shin_armor_L"
+  ],
+  [
+   "shin_armor_L",
+   "ankle_roller_L"
+  ],
+  [
+   "ankle_roller_L",
+   "foot_base_L"
+  ],
+  [
+   "foot_base_L",
+   "toe_armor_L"
+  ],
+  [
+   "mane_plate",
+   "head_core"
+  ]
+ ],
+ "roots": [
+  "head_core",
+  "shoulder_mount_L"
+ ]
+}

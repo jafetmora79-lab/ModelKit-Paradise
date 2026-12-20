@@ -1,0 +1,117 @@
+{
+ "kit": "lion",
+ "diag": 11.830180119629132,
+ "eps_touch": 0.04140563041870196,
+ "eps_near": 0.11830180119629131,
+ "min_area": 0.03022988291917956,
+ "flags": [],
+ "modules": {
+  "Head": {
+   "parts": 10,
+   "groups": [
+    [
+     "Head_Block_01",
+     "Head_Block_02",
+     "Head_Block_03",
+     "Head_Block_04",
+     "Head_Block_05",
+     "Head_Block_06",
+     "Head_Block_07",
+     "Head_Block_08",
+     "Head_Block_09",
+     "Head_Block_10"
+    ]
+   ]
+  },
+  "Chassis": {
+   "parts": 2,
+   "groups": [
+    [
+     "Chassis_Block_01",
+     "Chassis_Block_02"
+    ]
+   ]
+  },
+  "Hind Leg L": {
+   "parts": 5,
+   "groups": [
+    [
+     "Hind_Leg_L_Block_01",
+     "Hind_Leg_L_Block_02",
+     "Hind_Leg_L_Block_03",
+     "Hind_Leg_L_Block_04",
+     "Hind_Leg_L_Block_05"
+    ]
+   ]
+  },
+  "Hind Leg R": {
+   "parts": 5,
+   "groups": [
+    [
+     "Hind_Leg_R_Block_01",
+     "Hind_Leg_R_Block_02",
+     "Hind_Leg_R_Block_03",
+     "Hind_Leg_R_Block_04",
+     "Hind_Leg_R_Block_05"
+    ]
+   ]
+  },
+  "Tail": {
+   "parts": 2,
+   "groups": [
+    [
+     "Tail_Block_01",
+     "Tail_Block_02"
+    ]
+   ]
+  },
+  "Top Mount": {
+   "parts": 1,
+   "groups": [
+    [
+     "Top_Mount_Block_01"
+    ]
+   ]
+  },
+  "Front Leg L": {
+   "parts": 7,
+   "groups": [
+    [
+     "Front_Leg_L_Block_01",
+     "Front_Leg_L_Block_02",
+     "Front_Leg_L_Block_03",
+     "Front_Leg_L_Block_04",
+     "Front_Leg_L_Block_05",
+     "Front_Leg_L_Block_06",
+     "Front_Leg_L_Block_07"
+    ]
+   ]
+  },
+  "Front Leg R": {
+   "parts": 6,
+   "groups": [
+    [
+     "Front_Leg_R_Block_01",
+     "Front_Leg_R_Block_02",
+     "Front_Leg_R_Block_03",
+     "Front_Leg_R_Block_04",
+     "Front_Leg_R_Block_05",
+     "Front_Leg_R_Block_06"
+    ]
+   ]
+  }
+ },
+ "assembly_order": [
+  "Chassis",
+  "Head",
+  "Front Leg L",
+  "Front Leg R",
+  "Hind Leg L",
+  "Hind Leg R",
+  "Tail",
+  "Top Mount"
+ ],
+ "weak_marker_joints_gap_units": {},
+ "counts": {},
+ "floating_total": 0
+}

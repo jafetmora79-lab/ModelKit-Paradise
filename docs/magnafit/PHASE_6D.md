@@ -1,0 +1,9 @@
+# Phase 6D: mirror replication feasibility (short)
+
+**Circled speck on the lobster:** a real, separate component, not an artifact: `leg_2_L_2`, a single-triangle shell (0.006 of the model size) that is in the Meshy master itself and was assigned to the left leg-2 region (shipped as `Chassis_Block_26`). Nothing was deleted: the new minimum-size rule (longest side < 3.5% of the model diagonal or < 10 faces, never the only part of its region) now joins such pieces to the part nearest to them (also lobster body slivers `body_R_4/L_4`, and the cheetah/others' tiny split shells), via `export_production.py` (`mintiny=0` disables).
+
+**Mirror replication:** `tools/magnafit/rollout/mirror_check.py` reflects each left limb across the symmetry plane and measures the distance to the right limb (mean / 95th percentile, % of model diagonal):
+lobster Leg 1 0.27 / 0.54, Leg 2 0.34 / 0.69, Leg 3 0.60 / 1.5, Pincer 0.56 / 1.2 (near-identical, safe); bull front 1.4 / 3.7, bull hind 3.3 / 8.3, cheetah hind 2.7 / 5.4, cheetah front 4.6 / 7.0 (visibly different: stop); scorpion legs 5.5 to 7.2 / 9 to 11 (not mirror images in the source: stop).
+Pilot (only safe pair): lobster Leg 1. The right leg's construction (4 components in the region) is duplicated, reflected across the model plane (winding reversed, UVs and materials kept) and replaces the left leg (`mirror=leg_1:R` via `MF_EXTRA`). After: left/right 2 vs 2 components, residual mirror error 0.15% / 0.31%, audit 0 floating groups, smoke / articulation / legacy tests pass. Image: `docs/magnafit/contact_audit/images/lobster_leg1_mirror_pilot.jpg`.
+Not replicated: scorpion, cheetah, bull (source limbs are not mirror images, replication would visibly change the model).
+Side effect to know: the minimum-size rule re-merged cheetah's two tiny front-leg shells into the head part they touch, so cheetah front legs are now 2 vs 4 components (was 4 vs 4).

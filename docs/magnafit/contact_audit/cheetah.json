@@ -1,0 +1,117 @@
+{
+ "kit": "cheetah",
+ "diag": 11.946919845615371,
+ "eps_touch": 0.0418142194596538,
+ "eps_near": 0.11946919845615371,
+ "min_area": 0.030829441060272616,
+ "flags": [],
+ "modules": {
+  "Head": {
+   "parts": 6,
+   "groups": [
+    [
+     "Head_Block_01",
+     "Head_Block_02",
+     "Head_Block_03",
+     "Head_Block_04",
+     "Head_Block_05",
+     "Head_Block_06"
+    ]
+   ]
+  },
+  "Chassis": {
+   "parts": 2,
+   "groups": [
+    [
+     "Chassis_Block_01",
+     "Chassis_Block_02"
+    ]
+   ]
+  },
+  "Hind Leg L": {
+   "parts": 10,
+   "groups": [
+    [
+     "Hind_Leg_L_Block_01",
+     "Hind_Leg_L_Block_02",
+     "Hind_Leg_L_Block_03",
+     "Hind_Leg_L_Block_04",
+     "Hind_Leg_L_Block_05",
+     "Hind_Leg_L_Block_06",
+     "Hind_Leg_L_Block_07",
+     "Hind_Leg_L_Block_08",
+     "Hind_Leg_L_Block_09",
+     "Hind_Leg_L_Block_10"
+    ]
+   ]
+  },
+  "Tail": {
+   "parts": 1,
+   "groups": [
+    [
+     "Tail_Block_01"
+    ]
+   ]
+  },
+  "Hind Leg R": {
+   "parts": 8,
+   "groups": [
+    [
+     "Hind_Leg_R_Block_01",
+     "Hind_Leg_R_Block_02",
+     "Hind_Leg_R_Block_03",
+     "Hind_Leg_R_Block_04",
+     "Hind_Leg_R_Block_05",
+     "Hind_Leg_R_Block_06",
+     "Hind_Leg_R_Block_07",
+     "Hind_Leg_R_Block_08"
+    ]
+   ]
+  },
+  "Front Leg L": {
+   "parts": 4,
+   "groups": [
+    [
+     "Front_Leg_L_Block_01",
+     "Front_Leg_L_Block_02",
+     "Front_Leg_L_Block_03",
+     "Front_Leg_L_Block_04"
+    ]
+   ]
+  },
+  "Top Mount": {
+   "parts": 3,
+   "groups": [
+    [
+     "Top_Mount_Block_01",
+     "Top_Mount_Block_02",
+     "Top_Mount_Block_03"
+    ]
+   ]
+  },
+  "Front Leg R": {
+   "parts": 4,
+   "groups": [
+    [
+     "Front_Leg_R_Block_01",
+     "Front_Leg_R_Block_02",
+     "Front_Leg_R_Block_03",
+     "Front_Leg_R_Block_04"
+    ]
+   ]
+  }
+ },
+ "assembly_order": [
+  "Chassis",
+  "Head",
+  "Front Leg L",
+  "Front Leg R",
+  "Hind Leg L",
+  "Hind Leg R",
+  "Top Mount",
+  "Tail"
+ ],
+ "weak_marker_joints_gap_units": {},
+ "counts": {},
+ "floating_total": 0
+}

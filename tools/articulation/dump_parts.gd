@@ -5,7 +5,10 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	var out := {}
+	var only := OS.get_cmdline_user_args()                  # optional: kit ids to dump (default: all)
 	for id in KitDefs.IDS:
+		if only.size() > 0 and not only.has(id):
+			continue
 		var d := KitDefs.get_def(id)
 		var scene := (load(d["assembled"]) as PackedScene).instantiate() as Node3D
 		var parts := {}

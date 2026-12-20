@@ -1,0 +1,203 @@
+{
+"body_C_1": {
+"status": "REVIEW",
+"why": [
+"reconstructed surface visible when assembled (180 px/12 views)",
+"235 open source edges (hidden seam)",
+"6 non-manifold source edges (hidden)",
+"source self-overlap (19% ray-parity)"
+],
+"vis_px": 180
+},
+"body_R_1": {
+"status": "REVIEW",
+"why": [
+"3 open source edges (hidden seam)",
+"source self-overlap (18% ray-parity)",
+"thin walls 9%"
+],
+"vis_px": 28
+},
+"rear_leg_R_1": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (12% ray-parity)",
+"thin walls 5%"
+],
+"vis_px": 0
+},
+"front_leg_R_1": {
+"status": "REVIEW",
+"why": [
+"57 open source edges (hidden seam)"
+],
+"vis_px": 1
+},
+"rear_leg_L_1": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (11% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"rear_leg_R_2": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (10% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 18
+},
+"rear_leg_L_2": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (11% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"rear_leg_L_3": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (11% ray-parity)"
+],
+"vis_px": 0
+},
+"rear_leg_R_3": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (12% ray-parity)"
+],
+"vis_px": 5
+},
+"head_L_1": {
+"status": "REVIEW",
+"why": [
+"1 non-manifold source edges (hidden)",
+"source self-overlap (15% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 1
+},
+"head_R_1": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (15% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 4
+},
+"front_leg_L_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 10
+},
+"head_C_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 1
+},
+"front_leg_R_2": {
+"status": "REVIEW",
+"why": [
+"thin walls 5%"
+],
+"vis_px": 0
+},
+"front_leg_L_2": {
+"status": "REVIEW",
+"why": [
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"head_L_2": {
+"status": "REVIEW",
+"why": [
+"3 open source edges (hidden seam)"
+],
+"vis_px": 0
+},
+"tail_C_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"front_leg_L_3": {
+"status": "REVIEW",
+"why": [
+"68 open source edges (hidden seam)",
+"source self-overlap (14% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"rear_leg_L_4": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"head_R_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"tail_C_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"head_L_3": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (23% ray-parity)",
+"thin walls 3%"
+],
+"vis_px": 1
+},
+"cannon_C_1": {
+"status": "REVIEW",
+"why": [
+"3 open source edges (hidden seam)",
+"source self-overlap (10% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"cannon_C_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"head_R_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"head_L_4": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"front_leg_L_4": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"front_leg_R_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"head_C_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"body_R_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+}
+}

@@ -1,0 +1,498 @@
+{
+ "components": {
+  "head_core": {
+   "shells": [
+    0,
+    41,
+    42,
+    50,
+    51,
+    37,
+    38,
+    72
+   ],
+   "cat": "D",
+   "exterior_faces": 5542,
+   "cap_faces": 184,
+   "base": {
+    "open": 107,
+    "nm": 3,
+    "si": 692
+   },
+   "loops_capped": 2,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [
+    0.08,
+    0.02,
+    0.0,
+    0.07,
+    0.83,
+    0.86,
+    0.06
+   ],
+   "rgb": [
+    134,
+    60,
+    20
+   ],
+   "qc": {
+    "open_boundary_edges": 23,
+    "non_manifold_edges": 3,
+    "welded_shells": 8,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 1007,
+    "uv_stretch_faces_gt4x": 5,
+    "area_master": 0.297001,
+    "area_component": 0.297001,
+    "uv_max_diff": 0.3019361061837067,
+    "missing_faces": 4,
+    "normals_dot": 1.0000000061100702
+   }
+  },
+  "crest": {
+   "shells": [
+    21,
+    20
+   ],
+   "cat": "B",
+   "exterior_faces": 596,
+   "cap_faces": 0,
+   "base": {
+    "open": 0,
+    "nm": 0,
+    "si": 64
+   },
+   "loops_capped": 0,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [
+    0.09
+   ],
+   "rgb": [
+    150,
+    68,
+    31
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 2,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 64,
+    "uv_stretch_faces_gt4x": 1,
+    "area_master": 0.033679,
+    "area_component": 0.033679,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 1.0000000077699398
+   }
+  },
+  "jaw_blade_L": {
+   "shells": [
+    8
+   ],
+   "cat": "A",
+   "exterior_faces": 501,
+   "cap_faces": 45,
+   "base": {
+    "open": 23,
+    "nm": 0,
+    "si": 28
+   },
+   "loops_capped": 1,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [],
+   "rgb": [
+    144,
+    68,
+    5
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 1,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 51,
+    "uv_stretch_faces_gt4x": 2,
+    "area_master": 0.016906,
+    "area_component": 0.016906,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 1.0000000119799104
+   }
+  },
+  "jaw_blade_R": {
+   "shells": [
+    9
+   ],
+   "cat": "A",
+   "exterior_faces": 501,
+   "cap_faces": 41,
+   "base": {
+    "open": 21,
+    "nm": 0,
+    "si": 25
+   },
+   "loops_capped": 1,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [],
+   "rgb": [
+    138,
+    64,
+    6
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 1,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 62,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.016574,
+    "area_component": 0.016574,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 1.0000000018218405
+   }
+  },
+  "shoulder_mount_L": {
+   "shells": [
+    33,
+    46
+   ],
+   "cat": "B",
+   "exterior_faces": 288,
+   "cap_faces": 30,
+   "base": {
+    "open": 18,
+    "nm": 0,
+    "si": 21
+   },
+   "loops_capped": 1,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [
+    0.69
+   ],
+   "rgb": [
+    90,
+    46,
+    23
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 2,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 21,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.015826,
+    "area_component": 0.015826,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 1.0000000093212487
+   }
+  },
+  "shoulder_plate_L": {
+   "shells": [
+    23
+   ],
+   "cat": "A",
+   "exterior_faces": 258,
+   "cap_faces": 0,
+   "base": {
+    "open": 0,
+    "nm": 0,
+    "si": 0
+   },
+   "loops_capped": 0,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [],
+   "rgb": [
+    140,
+    74,
+    50
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 1,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 0,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.051689,
+    "area_component": 0.051689,
+    "uv_max_diff": 0.0,
+    "missing_faces": 2,
+    "normals_dot": 1.000000006405319
+   }
+  },
+  "knee_joint_L": {
+   "shells": [
+    7,
+    62,
+    64
+   ],
+   "cat": "B",
+   "exterior_faces": 576,
+   "cap_faces": 0,
+   "base": {
+    "open": 0,
+    "nm": 0,
+    "si": 27
+   },
+   "loops_capped": 0,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [
+    0.26,
+    0.28
+   ],
+   "rgb": [
+    69,
+    65,
+    70
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 3,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 27,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.0305,
+    "area_component": 0.0305,
+    "uv_max_diff": 0.0,
+    "missing_faces": 1,
+    "normals_dot": 1.0000000073063806
+   }
+  },
+  "shin_armor_L": {
+   "shells": [
+    17
+   ],
+   "cat": "A",
+   "exterior_faces": 339,
+   "cap_faces": 14,
+   "base": {
+    "open": 13,
+    "nm": 1,
+    "si": 29
+   },
+   "loops_capped": 2,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [],
+   "rgb": [
+    93,
+    46,
+    26
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 1,
+    "welded_shells": 1,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 51,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.044384,
+    "area_component": 0.044384,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 1.0000000059660614
+   }
+  },
+  "ankle_roller_L": {
+   "shells": [
+    12
+   ],
+   "cat": "A",
+   "exterior_faces": 432,
+   "cap_faces": 0,
+   "base": {
+    "open": 0,
+    "nm": 0,
+    "si": 0
+   },
+   "loops_capped": 0,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [],
+   "rgb": [
+    75,
+    71,
+    76
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 1,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 0,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.019081,
+    "area_component": 0.019081,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 1.0000000000880882
+   }
+  },
+  "foot_base_L": {
+   "shells": [
+    55
+   ],
+   "cat": "A",
+   "exterior_faces": 60,
+   "cap_faces": 0,
+   "base": {
+    "open": 0,
+    "nm": 0,
+    "si": 0
+   },
+   "loops_capped": 0,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [],
+   "rgb": [
+    32,
+    31,
+    36
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 1,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 0,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.01204,
+    "area_component": 0.01204,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 1.0000000119136119
+   }
+  },
+  "toe_armor_L": {
+   "shells": [
+    24,
+    43
+   ],
+   "cat": "B",
+   "exterior_faces": 356,
+   "cap_faces": 0,
+   "base": {
+    "open": 0,
+    "nm": 1,
+    "si": 48
+   },
+   "loops_capped": 0,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [
+    2.43
+   ],
+   "rgb": [
+    133,
+    80,
+    17
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 1,
+    "welded_shells": 2,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 48,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.034435,
+    "area_component": 0.034435,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 0.9999999973385434
+   }
+  },
+  "mane_plate": {
+   "shells": [
+    14,
+    69,
+    70
+   ],
+   "cat": "B",
+   "exterior_faces": 428,
+   "cap_faces": 19,
+   "base": {
+    "open": 12,
+    "nm": 0,
+    "si": 54
+   },
+   "loops_capped": 1,
+   "tiny_loops_left": 0,
+   "group_gap_mm": [
+    0.17,
+    0.62
+   ],
+   "rgb": [
+    125,
+    59,
+    27
+   ],
+   "qc": {
+    "open_boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "welded_shells": 3,
+    "zero_area_faces": 0,
+    "self_intersecting_tri_pairs": 63,
+    "uv_stretch_faces_gt4x": 0,
+    "area_master": 0.031186,
+    "area_component": 0.031186,
+    "uv_max_diff": 0.0,
+    "missing_faces": 0,
+    "normals_dot": 1.0000000120406192
+   }
+  }
+ },
+ "connections": {
+  "head_core__crest": {
+   "contact_verts": 0,
+   "nearest_gap_mm": 2.07,
+   "contact_size_mm": 0.0
+  },
+  "head_core__jaw_blade_L": {
+   "contact_verts": 29,
+   "nearest_gap_mm": 0.07,
+   "contact_size_mm": 63.8
+  },
+  "head_core__jaw_blade_R": {
+   "contact_verts": 26,
+   "nearest_gap_mm": 0.01,
+   "contact_size_mm": 64.3
+  },
+  "shoulder_mount_L__shoulder_plate_L": {
+   "contact_verts": 17,
+   "nearest_gap_mm": 0.1,
+   "contact_size_mm": 64.7
+  },
+  "shoulder_plate_L__knee_joint_L": {
+   "contact_verts": 0,
+   "nearest_gap_mm": 5.71,
+   "contact_size_mm": 0.0
+  },
+  "knee_joint_L__shin_armor_L": {
+   "contact_verts": 26,
+   "nearest_gap_mm": 0.01,
+   "contact_size_mm": 87.7
+  },
+  "shin_armor_L__ankle_roller_L": {
+   "contact_verts": 18,
+   "nearest_gap_mm": 0.2,
+   "contact_size_mm": 65.6
+  },
+  "ankle_roller_L__foot_base_L": {
+   "contact_verts": 13,
+   "nearest_gap_mm": 0.22,
+   "contact_size_mm": 71.5
+  },
+  "foot_base_L__toe_armor_L": {
+   "contact_verts": 2,
+   "nearest_gap_mm": 1.43,
+   "contact_size_mm": 0.0
+  },
+  "mane_plate__head_core": {
+   "contact_verts": 0,
+   "nearest_gap_mm": 7.22,
+   "contact_size_mm": 0.0
+  }
+ }
+}

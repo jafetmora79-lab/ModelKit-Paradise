@@ -1,0 +1,12 @@
+{"comment": "master coordinates: forward = -x, left = +y, up = +z. First matching rule wins.",
+ "regions": [
+  {"name": "tail", "x": [0.28, 9]},
+  {"name": "head", "x": [-9, -0.205], "z": [-0.1, 9]},
+  {"name": "front_leg", "x": [-0.205, -0.0], "z": [-9, -0.065], "y_abs": [0.05, 9]},
+  {"name": "front_leg", "x": [-9, -0.205], "z": [-9, -0.1]},
+  {"name": "shoulder", "x": [-0.205, -0.1], "z": [-0.065, 0.1], "y_abs": [0.05, 9]},
+  {"name": "rear_leg", "x": [0.0, 0.28], "z": [-9, -0.0], "y_abs": [0.05, 9]},
+  {"name": "hip", "x": [0.05, 0.28], "z": [-0.0, 9], "y_abs": [0.05, 9]},
+  {"name": "cannon", "x": [-0.2, 0.28], "z": [0.1, 9], "y_abs": [0, 0.05]},
+  {"name": "body", "x": [-0.205, 0.28]}
+ ]}

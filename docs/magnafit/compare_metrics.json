@@ -1,0 +1,22 @@
+{
+ "left": {
+  "silhouette_iou": 0.99976,
+  "mean_abs_diff_in_silhouette": 0.072,
+  "pixels_over_30": 60
+ },
+ "q_ext": {
+  "silhouette_iou": 0.99758,
+  "mean_abs_diff_in_silhouette": 0.267,
+  "pixels_over_30": 435
+ },
+ "q_under": {
+  "silhouette_iou": 1.0,
+  "mean_abs_diff_in_silhouette": 0.039,
+  "pixels_over_30": 28
+ },
+ "top": {
+  "silhouette_iou": 0.99375,
+  "mean_abs_diff_in_silhouette": 0.781,
+  "pixels_over_30": 733
+ }
+}

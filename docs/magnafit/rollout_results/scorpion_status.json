@@ -1,0 +1,289 @@
+{
+"body_C_1": {
+"status": "REVIEW",
+"why": [
+"23 open source edges (hidden seam)",
+"source self-overlap (14% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"pincer_R_1": {
+"status": "REVIEW",
+"why": [
+"83 open source edges (hidden seam)",
+"1 non-manifold source edges (hidden)",
+"source self-overlap (16% ray-parity)",
+"thin walls 5%"
+],
+"vis_px": 0
+},
+"pincer_L_1": {
+"status": "REVIEW",
+"why": [
+"reconstructed surface visible when assembled (83 px/12 views)",
+"49 open source edges (hidden seam)",
+"2 non-manifold source edges (hidden)"
+],
+"vis_px": 83
+},
+"tail_C_1": {
+"status": "REVIEW",
+"why": [
+"reconstructed surface visible when assembled (51 px/12 views)",
+"23 open source edges (hidden seam)",
+"1 non-manifold source edges (hidden)",
+"source self-overlap (17% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 51
+},
+"body_C_2": {
+"status": "REVIEW",
+"why": [
+"3 open source edges (hidden seam)"
+],
+"vis_px": 0
+},
+"tail_C_2": {
+"status": "REVIEW",
+"why": [
+"1 non-manifold source edges (hidden)",
+"source self-overlap (23% ray-parity)",
+"thin walls 3%"
+],
+"vis_px": 0
+},
+"leg_3_R_1": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (10% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"leg_2_R_1": {
+"status": "REVIEW",
+"why": [
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"leg_2_L_1": {
+"status": "REVIEW",
+"why": [
+"1 non-manifold source edges (hidden)",
+"source self-overlap (13% ray-parity)",
+"thin walls 7%"
+],
+"vis_px": 0
+},
+"leg_3_L_1": {
+"status": "REVIEW",
+"why": [
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"tail_L_1": {
+"status": "REVIEW",
+"why": [
+"1 non-manifold source edges (hidden)"
+],
+"vis_px": 0
+},
+"leg_3_L_2": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (14% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"body_C_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 7
+},
+"leg_3_R_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 2
+},
+"leg_1_R_1": {
+"status": "REVIEW",
+"why": [
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"leg_2_R_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"tail_C_3": {
+"status": "REVIEW",
+"why": [
+"thin walls 3%"
+],
+"vis_px": 0
+},
+"tail_C_4": {
+"status": "REVIEW",
+"why": [
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"leg_2_R_3": {
+"status": "REVIEW",
+"why": [
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"leg_2_L_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_3_L_3": {
+"status": "REVIEW",
+"why": [
+"thin walls 5%"
+],
+"vis_px": 0
+},
+"body_C_4": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (16% ray-parity)",
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"leg_1_L_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"body_C_5": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (14% ray-parity)",
+"thin walls 7%"
+],
+"vis_px": 2
+},
+"leg_1_L_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_1_R_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_2_R_4": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_3_L_4": {
+"status": "REVIEW",
+"why": [
+"thin walls 4%"
+],
+"vis_px": 0
+},
+"leg_2_L_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_3_R_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"body_C_6": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_3_L_5": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_2_L_4": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"body_L_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"body_R_1": {
+"status": "REVIEW",
+"why": [
+"3 open source edges (hidden seam)",
+"1 non-manifold source edges (hidden)"
+],
+"vis_px": 0
+},
+"leg_2_R_5": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"tail_C_5": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"tail_C_6": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_1_R_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_1_L_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"tail_C_7": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"tail_C_8": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"pincer_R_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"pincer_L_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"leg_2_L_5": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+}
+}

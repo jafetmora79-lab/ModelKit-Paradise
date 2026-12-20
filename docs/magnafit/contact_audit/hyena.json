@@ -1,0 +1,130 @@
+{
+ "kit": "hyena",
+ "diag": 12.01863541879845,
+ "eps_touch": 0.042065223965794575,
+ "eps_near": 0.1201863541879845,
+ "min_area": 0.03120068102327926,
+ "flags": [
+  {
+   "kind": "floating_island",
+   "enclosed_fraction": 0.65,
+   "part": "Tail_Block_01",
+   "module": "Tail",
+   "gap": 0.0168,
+   "island_area_share": 0.0029,
+   "touches": []
+  },
+  {
+   "kind": "floating_island",
+   "enclosed_fraction": 0.81,
+   "part": "Tail_Block_01",
+   "module": "Tail",
+   "gap": 0.0167,
+   "island_area_share": 0.0029,
+   "touches": []
+  }
+ ],
+ "modules": {
+  "Chassis": {
+   "parts": 10,
+   "groups": [
+    [
+     "Chassis_Block_01",
+     "Chassis_Block_02",
+     "Chassis_Block_03",
+     "Chassis_Block_04",
+     "Chassis_Block_05",
+     "Chassis_Block_06",
+     "Chassis_Block_07",
+     "Chassis_Block_08",
+     "Chassis_Block_09",
+     "Chassis_Block_10"
+    ]
+   ]
+  },
+  "Hind Leg L": {
+   "parts": 3,
+   "groups": [
+    [
+     "Hind_Leg_L_Block_01",
+     "Hind_Leg_L_Block_02",
+     "Hind_Leg_L_Block_03"
+    ]
+   ]
+  },
+  "Front Leg L": {
+   "parts": 3,
+   "groups": [
+    [
+     "Front_Leg_L_Block_01",
+     "Front_Leg_L_Block_02",
+     "Front_Leg_L_Block_03"
+    ]
+   ]
+  },
+  "Hind Leg R": {
+   "parts": 4,
+   "groups": [
+    [
+     "Hind_Leg_R_Block_01",
+     "Hind_Leg_R_Block_02",
+     "Hind_Leg_R_Block_03",
+     "Hind_Leg_R_Block_04"
+    ]
+   ]
+  },
+  "Head": {
+   "parts": 3,
+   "groups": [
+    [
+     "Head_Block_01",
+     "Head_Block_02",
+     "Head_Block_03"
+    ]
+   ]
+  },
+  "Front Leg R": {
+   "parts": 4,
+   "groups": [
+    [
+     "Front_Leg_R_Block_01",
+     "Front_Leg_R_Block_02",
+     "Front_Leg_R_Block_03",
+     "Front_Leg_R_Block_04"
+    ]
+   ]
+  },
+  "Tail": {
+   "parts": 2,
+   "groups": [
+    [
+     "Tail_Block_01",
+     "Tail_Block_02"
+    ]
+   ]
+  },
+  "Top Mount": {
+   "parts": 1,
+   "groups": [
+    [
+     "Top_Mount_Block_01"
+    ]
+   ]
+  }
+ },
+ "assembly_order": [
+  "Chassis",
+  "Head",
+  "Front Leg L",
+  "Front Leg R",
+  "Hind Leg L",
+  "Hind Leg R",
+  "Tail",
+  "Top Mount"
+ ],
+ "weak_marker_joints_gap_units": {},
+ "counts": {
+  "floating_island": 2
+ },
+ "floating_total": 2
+}

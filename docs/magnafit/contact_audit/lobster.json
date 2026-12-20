@@ -1,0 +1,149 @@
+{
+ "kit": "lobster",
+ "diag": 12.049830703328324,
+ "eps_touch": 0.04217440746164913,
+ "eps_near": 0.12049830703328324,
+ "min_area": 0.03136285871543677,
+ "flags": [
+  {
+   "kind": "floating_island",
+   "enclosed_fraction": 1.0,
+   "part": "Chassis_Block_01",
+   "module": "Chassis",
+   "gap": 0.029,
+   "island_area_share": 0.0073,
+   "touches": []
+  }
+ ],
+ "modules": {
+  "Chassis": {
+   "parts": 24,
+   "groups": [
+    [
+     "Chassis_Block_01",
+     "Chassis_Block_02",
+     "Chassis_Block_03",
+     "Chassis_Block_04",
+     "Chassis_Block_05",
+     "Chassis_Block_06",
+     "Chassis_Block_07",
+     "Chassis_Block_08",
+     "Chassis_Block_09",
+     "Chassis_Block_10",
+     "Chassis_Block_11",
+     "Chassis_Block_12",
+     "Chassis_Block_13",
+     "Chassis_Block_14",
+     "Chassis_Block_15",
+     "Chassis_Block_16",
+     "Chassis_Block_17",
+     "Chassis_Block_18",
+     "Chassis_Block_19",
+     "Chassis_Block_20",
+     "Chassis_Block_21",
+     "Chassis_Block_22",
+     "Chassis_Block_23",
+     "Chassis_Block_24"
+    ]
+   ]
+  },
+  "Pincer R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Pincer_R_Block_01",
+     "Pincer_R_Block_02"
+    ]
+   ]
+  },
+  "Pincer L": {
+   "parts": 2,
+   "groups": [
+    [
+     "Pincer_L_Block_01",
+     "Pincer_L_Block_02"
+    ]
+   ]
+  },
+  "Leg 2 R": {
+   "parts": 1,
+   "groups": [
+    [
+     "Leg_2_R_Block_01"
+    ]
+   ]
+  },
+  "Leg 3 R": {
+   "parts": 1,
+   "groups": [
+    [
+     "Leg_3_R_Block_01"
+    ]
+   ]
+  },
+  "Leg 2 L": {
+   "parts": 1,
+   "groups": [
+    [
+     "Leg_2_L_Block_01"
+    ]
+   ]
+  },
+  "Leg 3 L": {
+   "parts": 1,
+   "groups": [
+    [
+     "Leg_3_L_Block_01"
+    ]
+   ]
+  },
+  "Leg 1 L": {
+   "parts": 2,
+   "groups": [
+    [
+     "Leg_1_L_Block_01",
+     "Leg_1_L_Block_02"
+    ]
+   ]
+  },
+  "Tail": {
+   "parts": 1,
+   "groups": [
+    [
+     "Tail_Block_01"
+    ]
+   ]
+  },
+  "Leg 1 R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Leg_1_R_Block_01",
+     "Leg_1_R_Block_02"
+    ]
+   ]
+  }
+ },
+ "assembly_order": [
+  "Chassis",
+  "Pincer L",
+  "Pincer R",
+  "Leg 1 L",
+  "Leg 1 R",
+  "Leg 2 L",
+  "Leg 2 R",
+  "Leg 3 L",
+  "Leg 3 R",
+  "Tail"
+ ],
+ "weak_marker_joints_gap_units": {
+  "Chassis_Block_16|Chassis_Block_20": 0.121,
+  "Chassis_Block_17|Chassis_Block_21": 0.127,
+  "Chassis_Block_22|Chassis_Block_01": 0.12,
+  "Tail_Block_01|Chassis_Block_06": 0.058
+ },
+ "counts": {
+  "floating_island": 1
+ },
+ "floating_total": 1
+}

@@ -7,12 +7,17 @@ extends RefCounted
 ## pos_a / pos_b / dir_a (part-local).
 
 var joints: Array = []
+## Paint It Myself builds hold back every connection BETWEEN modules until the painted modules are back on the mat. The check
+## lives here, in the one function every snap, hint, auto-placement and "bring fitting pieces" goes through.
+var defer_cross := false
+var _kit: Kit
 
 
 ## Kits with a verified contact graph (VerifiedGraph) connect ONLY where the meshes really touch: each verified contact becomes a joint
 ## (the kit's own peg/axle connector when it has one for that pair, otherwise a flush surface fit at the contact patch). There is no
 ## bounding-box or nearest-part fallback; a part without contact simply has no joint and is reported by the pipeline for review.
 func _init(kit: Kit) -> void:
+	_kit = kit
 	var kit_id := String(kit.def.get("id", ""))
 	if VerifiedGraph.has(kit_id):
 		_verified(kit, kit_id)
@@ -108,4 +113,48 @@ func _union(g: Dictionary, a: String, b: String) -> void:
 ## Joints that would link a cluster holding `mine` with one holding `theirs` (both {part: anything}).
 func between(mine: Dictionary, theirs: Dictionary) -> Array:
 	return joints.filter(func(j):
+		if defer_cross and is_cross_module(j):
+			return false
 		return (mine.has(j["a"]) and theirs.has(j["b"])) or (mine.has(j["b"]) and theirs.has(j["a"])))
+
+
+## A joint whose two parts belong to different modules (a final connection of the kit).
+func is_cross_module(j: Dictionary) -> bool:
+	var a = _kit.mod_of.get(String(j["a"]))
+	var b = _kit.mod_of.get(String(j["b"]))
+	return a != null and b != null and a != b
+
+
+## Joints of one module only (its internal construction).
+func internal_joints(module_name: String) -> Array:
+	return joints.filter(func(j): return not is_cross_module(j) and _kit.mod_of.has(String(j["a"])) and (_kit.mod_of[String(j["a"])] as Kit.Mod).name == module_name)
+
+
+## The final connections that were held back, as [{a, b, module_a, module_b}].
+func cross_joints() -> Array:
+	return joints.filter(func(j): return is_cross_module(j))
+
+
+## True when every part of the module can be joined to the rest of it using internal joints only.
+func module_connected(module_name: String) -> bool:
+	var m: Kit.Mod = null
+	for x in _kit.modules:
+		if x.name == module_name:
+			m = x
+	if m == null:
+		return false
+	if m.part_names.size() <= 1:
+		return true
+	var seen := {m.part_names[0]: true}
+	var changed := true
+	var js := internal_joints(module_name)
+	while changed:
+		changed = false
+		for j in js:
+			var a := String(j["a"])
+			var b := String(j["b"])
+			if seen.has(a) != seen.has(b):
+				seen[a] = true
+				seen[b] = true
+				changed = true
+	return seen.size() == m.part_names.size()

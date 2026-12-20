@@ -1,0 +1,50 @@
+{
+ "head_C_1": {
+  "status": "PASS",
+  "repair": "Crown cap blocked the openings between the mane blades",
+  "done": "Phase 5C: visible cap faces removed (rule D), hidden cap kept; forehead/elevated/underside match the master; 335 px magenta left (grazing slivers), textured diff vs master not distinguishable"
+ },
+ "body_C_1": {
+  "repair": "none (1 open + 3 non-manifold source edges)",
+  "done": "Checked: hidden source seam, zoom identical to master; left untouched (welding would rewrite normals)"
+ },
+ "rear_leg_R_1": {
+  "status": "PASS",
+  "repair": "Cap patches at the hip joint",
+  "done": "Phase 5C: visible cap faces removed, 46 px left"
+ },
+ "rear_leg_L_1": {
+  "status": "PASS",
+  "repair": "Cap patch at the hip joint",
+  "done": "Phase 5C: visible cap faces removed, 0 px left"
+ },
+ "front_leg_L_4": {
+  "status": "PASS",
+  "repair": "Small cap patch",
+  "done": "Phase 5C: visible cap faces removed, 5 px left"
+ },
+ "head_R_1": {
+  "repair": "Tiny cap patch visible",
+  "done": "Caps sunk deeper + dark interior (now 3 px)"
+ },
+ "shoulder_L_2": {
+  "status": "PASS",
+  "repair": "Large flat dark disc face",
+  "done": "Judged intentional: a plain hub face in dark moulded plastic, hidden when assembled; no change"
+ },
+ "shoulder_R_2": {
+  "status": "PASS",
+  "repair": "Large flat dark disc face",
+  "done": "Judged intentional: a plain hub face in dark moulded plastic, hidden when assembled; no change"
+ },
+ "front_leg_R_5": {
+  "status": "PASS",
+  "repair": "none",
+  "done": "Judged intentional: clean rounded slab; low polygon count is not a defect; no change"
+ },
+ "rear_leg_R_4": {
+  "status": "PASS",
+  "repair": "none",
+  "done": "Judged intentional: clean rounded slab; low polygon count is not a defect; no change"
+ }
+}

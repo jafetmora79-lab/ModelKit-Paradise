@@ -40,9 +40,6 @@ const PRESETS := {
 	"night": {"ambient": Color(0.30, 0.34, 0.50), "ambient_e": 0.30, "window": Color(0.45, 0.55, 0.85), "day_e": 0.16,
 		"fill": Color(0.62, 0.68, 0.95), "fill_e": 0.10, "lamp_e": 1.25, "task_e": 0.38},
 }
-## Supplied city photographs behind the window (day keeps the procedural view). Drift = slow sky drift, uv per second.
-const PHOTOS := {"evening": "res://assets/room/view/city_dusk.jpg", "night": "res://assets/room/view/city_night.jpg", "rain": "res://assets/room/view/city_rain.jpg"}
-const PHOTO_DRIFT := {"evening": 0.0006, "night": 0.0, "rain": 0.0012}
 const VIEW_FADE := 1.6                     # seconds to cross-fade the window between presets
 ## What is outside the window under each preset (assets/shaders/window_view.gdshader).
 const VIEWS := {
@@ -68,9 +65,8 @@ var accent := ACCENTS["Cyan"]
 var _window_mat: ShaderMaterial
 var _drops_mat: ShaderMaterial
 var _drops: MeshInstance3D
-var _photo_cur := ""                 # preset whose photograph is (becoming) visible, "" = procedural day view
+var _view_ready := false
 var _view_tween: Tween
-var _tex := {}
 var _daylight: OmniLight3D
 var _accent_mat: StandardMaterial3D
 var _led_white: StandardMaterial3D
@@ -138,6 +134,12 @@ func _mat(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
 func _materials() -> void:
 	_window_mat = ShaderMaterial.new()
 	_window_mat.shader = load("res://assets/shaders/window_view.gdshader")
+	_window_mat.set_shader_parameter("layer0d", preload("res://assets/room/harbor/layer0d.png"))
+	_window_mat.set_shader_parameter("layer0n", preload("res://assets/room/harbor/layer0n.png"))
+	_window_mat.set_shader_parameter("layer1d", preload("res://assets/room/harbor/layer1d.png"))
+	_window_mat.set_shader_parameter("layer1n", preload("res://assets/room/harbor/layer1n.png"))
+	_window_mat.set_shader_parameter("layer2d", preload("res://assets/room/harbor/layer2d.png"))
+	_window_mat.set_shader_parameter("layer2n", preload("res://assets/room/harbor/layer2n.png"))
 	_drops_mat = ShaderMaterial.new()
 	_drops_mat.shader = load("res://assets/shaders/window_rain.gdshader")
 	_accent_mat = Workshop.std(Color(0.05, 0.05, 0.06), 0.5)
@@ -812,58 +814,27 @@ func _ph_cabinet_cart(r: Node3D, s: Vector3) -> void:
 
 # ------------------------------------------------------------------ atmosphere and accent
 
-func _param(m: ShaderMaterial, n: String) -> float:
-	var v: Variant = m.get_shader_parameter(n)
-	return float(v) if v != null else 0.0
-
-
-func _photo(key: String) -> Texture2D:
-	if key == "" or not PHOTOS.has(key):
-		return null
-	if not _tex.has(key):
-		_tex[key] = load(PHOTOS[key])
-	return _tex[key]
-
-
-## Window picture and rain glass for a preset. Cross-fades (VIEW_FADE s) unless `instant`; only the window changes.
 func _set_view(p: String, instant: bool) -> void:
 	if _window_mat == null:
 		return
-	var target := p if PHOTOS.has(p) else ""
-	var rain_to := 1.0 if p == "rain" else 0.0
 	if _view_tween != null and _view_tween.is_valid():
 		_view_tween.kill()
-	var rain_from := _param(_drops_mat, "intensity")
-	if target != "":
-		_drops_mat.set_shader_parameter("city", _photo(target))
-	if instant or target == _photo_cur:
-		_window_mat.set_shader_parameter("tex_a", null)
-		_window_mat.set_shader_parameter("amt_a", 0.0)
-		_window_mat.set_shader_parameter("tex_b", _photo(target))
-		_window_mat.set_shader_parameter("amt_b", 1.0 if target != "" else 0.0)
-		_window_mat.set_shader_parameter("drift_b", float(PHOTO_DRIFT.get(target, 0.0)))
-		_window_mat.set_shader_parameter("photo_rain", 1.0 if p == "rain" and target != "" else 0.0)
-		_drops_mat.set_shader_parameter("intensity", rain_to)
-		_drops_mat.set_shader_parameter("photo", 1.0 if target != "" else 0.0)
-		_drops.visible = rain_to > 0.0
-		_photo_cur = target
+	var v: Dictionary = VIEWS[p]
+	var wet := p == "rain"
+	if instant or not _view_ready:
+		for key in v:
+			_window_mat.set_shader_parameter(key, v[key])
+		_drops_mat.set_shader_parameter("intensity", float(v.rain))
+		_drops.visible = wet
+		_view_ready = true
 		return
-	var had := _photo_cur != ""
-	_window_mat.set_shader_parameter("tex_a", _photo(_photo_cur))
-	_window_mat.set_shader_parameter("drift_a", float(PHOTO_DRIFT.get(_photo_cur, 0.0)))
-	_window_mat.set_shader_parameter("amt_a", 1.0 if had else 0.0)
-	_window_mat.set_shader_parameter("tex_b", _photo(target))
-	_window_mat.set_shader_parameter("drift_b", float(PHOTO_DRIFT.get(target, 0.0)))
-	_window_mat.set_shader_parameter("amt_b", 0.0)
-	_photo_cur = target
-	_drops.visible = true
 	_view_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_view_tween.tween_method(func(v: float): _window_mat.set_shader_parameter("amt_a", v), 1.0 if had else 0.0, 0.0, VIEW_FADE)
-	_view_tween.tween_method(func(v: float): _window_mat.set_shader_parameter("amt_b", v), 0.0, 1.0 if target != "" else 0.0, VIEW_FADE)
-	_view_tween.tween_method(func(v: float): _drops_mat.set_shader_parameter("intensity", v), rain_from, rain_to, VIEW_FADE)
-	_view_tween.tween_method(func(v: float): _window_mat.set_shader_parameter("photo_rain", v), _param(_window_mat, "photo_rain"), 1.0 if p == "rain" and target != "" else 0.0, VIEW_FADE)
-	_drops_mat.set_shader_parameter("photo", 1.0 if target != "" else 0.0)
-	_view_tween.chain().tween_callback(func(): _drops.visible = rain_to > 0.0)
+	for key in v:
+		_view_tween.tween_property(_window_mat, "shader_parameter/" + String(key), v[key], VIEW_FADE)
+	if wet:
+		_drops.visible = true
+	_view_tween.tween_property(_drops_mat, "shader_parameter/intensity", float(v.rain), VIEW_FADE)
+	_view_tween.chain().tween_callback(func(): _drops.visible = wet)
 
 
 ## Restyle the scene lights for "day", "evening" or "rain". The bench's task light stays neutral white. Safe to call any time.
@@ -872,10 +843,6 @@ func apply_preset(p: String, env: Environment = null, fill: OmniLight3D = null, 
 		return
 	preset = p
 	var d: Dictionary = PRESETS[p]
-	if _window_mat != null:
-		var v: Dictionary = VIEWS[p]
-		for n in v:
-			_window_mat.set_shader_parameter(n, v[n])
 	_set_view(p, not is_inside_tree())
 	if is_inside_tree():
 		AudioManager.get_or_create(get_tree()).set_rain(p == "rain")

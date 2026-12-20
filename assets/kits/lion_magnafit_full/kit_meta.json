@@ -1,0 +1,1763 @@
+{
+ "master": "lion",
+ "roots": [
+  "body_C_1"
+ ],
+ "units_note": "Blender Z-up coordinates; Godot side converts (x,y,z)->(x,z,-y)",
+ "components": {
+  "head_C_1": {
+   "rest_location": [
+    -0.335694,
+    0.001953,
+    0.088623
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "body_C_1": {
+   "rest_location": [
+    -0.033936,
+    0.001709,
+    0.016846
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "rear_leg_R_1": {
+   "rest_location": [
+    0.13916,
+    -0.125,
+    -0.050049
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "rear_leg_L_1": {
+   "rest_location": [
+    0.130859,
+    0.125488,
+    -0.026123
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "tail_C_1": {
+   "rest_location": [
+    0.314453,
+    0.000489,
+    0.037354
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "cannon_C_1": {
+   "rest_location": [
+    0.094971,
+    0.001709,
+    0.159668
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "front_leg_R_1": {
+   "rest_location": [
+    -0.185059,
+    -0.117675,
+    -0.071045
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "front_leg_L_1": {
+   "rest_location": [
+    -0.184814,
+    0.121094,
+    -0.071777
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "head_L_1": {
+   "rest_location": [
+    -0.341797,
+    0.073243,
+    -0.009521
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "head_R_1": {
+   "rest_location": [
+    -0.342041,
+    -0.068847,
+    -0.009521
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "front_leg_R_2": {
+   "rest_location": [
+    -0.266846,
+    -0.12085,
+    -0.196045
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "rear_leg_L_2": {
+   "rest_location": [
+    0.199463,
+    0.131836,
+    -0.197266
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "front_leg_L_2": {
+   "rest_location": [
+    -0.266357,
+    0.139405,
+    -0.196533
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "head_C_2": {
+   "rest_location": [
+    -0.228272,
+    0.001709,
+    0.122559
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "rear_leg_L_3": {
+   "rest_location": [
+    0.172119,
+    0.135498,
+    -0.218506
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "front_leg_L_3": {
+   "rest_location": [
+    -0.303711,
+    0.144043,
+    -0.220459
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "rear_leg_R_2": {
+   "rest_location": [
+    0.191406,
+    -0.134766,
+    -0.186768
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "shoulder_R_1": {
+   "rest_location": [
+    -0.174805,
+    -0.114014,
+    0.000244
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "shoulder_L_1": {
+   "rest_location": [
+    -0.174316,
+    0.117432,
+    0.000244
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "rear_leg_R_3": {
+   "rest_location": [
+    0.128907,
+    -0.141846,
+    -0.219727
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "head_C_3": {
+   "rest_location": [
+    -0.326172,
+    0.002197,
+    -0.026367
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "front_leg_R_3": {
+   "rest_location": [
+    -0.330323,
+    -0.125977,
+    -0.220459
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "front_leg_R_4": {
+   "rest_location": [
+    -0.218994,
+    -0.119385,
+    -0.144531
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "front_leg_L_4": {
+   "rest_location": [
+    -0.218506,
+    0.128662,
+    -0.14502
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "rear_leg_L_4": {
+   "rest_location": [
+    0.214112,
+    0.129395,
+    -0.147216
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "head_C_4": {
+   "rest_location": [
+    -0.265625,
+    0.002198,
+    -0.027832
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "head_C_5": {
+   "rest_location": [
+    -0.352539,
+    0.001954,
+    0.159668
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "head_C_6": {
+   "rest_location": [
+    -0.259766,
+    0.002441,
+    0.181152
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "hip_L_1": {
+   "rest_location": [
+    0.093018,
+    0.076172,
+    0.025635
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "B"
+  },
+  "head_R_2": {
+   "rest_location": [
+    -0.222901,
+    -0.055664,
+    0.116943
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "hip_R_1": {
+   "rest_location": [
+    0.092773,
+    -0.066895,
+    0.025635
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "head_L_2": {
+   "rest_location": [
+    -0.222901,
+    0.059814,
+    0.116943
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "tail_C_2": {
+   "rest_location": [
+    0.421387,
+    0.001953,
+    0.094971
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "shoulder_L_2": {
+   "rest_location": [
+    -0.181396,
+    0.068116,
+    -0.027343
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "shoulder_R_2": {
+   "rest_location": [
+    -0.181152,
+    -0.064941,
+    -0.027343
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "body_R_1": {
+   "rest_location": [
+    0.093994,
+    -0.045654,
+    0.081055
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "front_leg_R_5": {
+   "rest_location": [
+    -0.258056,
+    -0.121093,
+    -0.233398
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  },
+  "rear_leg_R_4": {
+   "rest_location": [
+    0.204102,
+    -0.135743,
+    -0.228759
+   ],
+   "rest_rotation": [
+    0,
+    0,
+    0
+   ],
+   "category": "A"
+  }
+ },
+ "connections": [
+  {
+   "id": "hip_L_1__body_C_1",
+   "part": "hip_L_1",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.000977,
+    -0.009522,
+    0.017578
+   ],
+   "local_target": [
+    0.125977,
+    0.064941,
+    0.026367
+   ],
+   "contact_point_on_target": [
+    0.125813,
+    0.051727,
+    0.026364
+   ],
+   "approach_axis": [
+    -0.051,
+    -0.4899,
+    0.8703
+   ],
+   "connection_scale": 0.0933,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "hip_R_1__body_C_1",
+   "part": "hip_R_1",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.014404,
+    0.001709,
+    0.009277
+   ],
+   "local_target": [
+    0.112305,
+    -0.066895,
+    0.018066
+   ],
+   "contact_point_on_target": [
+    0.112137,
+    -0.053359,
+    0.018061
+   ],
+   "approach_axis": [
+    -0.8273,
+    0.2451,
+    0.5054
+   ],
+   "connection_scale": 0.0985,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "shoulder_L_2__body_C_1",
+   "part": "shoulder_L_2",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    0.003417,
+    -0.001465,
+    0.015868
+   ],
+   "local_target": [
+    -0.144044,
+    0.064941,
+    -0.028321
+   ],
+   "contact_point_on_target": [
+    -0.143996,
+    0.069257,
+    -0.030015
+   ],
+   "approach_axis": [
+    0.2211,
+    -0.3677,
+    0.9033
+   ],
+   "connection_scale": 0.0982,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "tail_C_1__body_C_1",
+   "part": "tail_C_1",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.122803,
+    0.011962,
+    -0.001954
+   ],
+   "local_target": [
+    0.225586,
+    0.010742,
+    0.018554
+   ],
+   "contact_point_on_target": [
+    0.218754,
+    0.017077,
+    0.019217
+   ],
+   "approach_axis": [
+    -0.9949,
+    0.0833,
+    0.0567
+   ],
+   "connection_scale": 0.0677,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "head_C_4__body_C_1",
+   "part": "head_C_4",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    0.025635,
+    -1e-06,
+    0.022705
+   ],
+   "local_target": [
+    -0.206054,
+    0.000488,
+    -0.021973
+   ],
+   "contact_point_on_target": [
+    -0.20616,
+    0.000488,
+    -0.022041
+   ],
+   "approach_axis": [
+    0.9962,
+    -0.0035,
+    0.0871
+   ],
+   "connection_scale": 0.0495,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "body_R_1__body_C_1",
+   "part": "body_R_1",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.041015,
+    -0.003907,
+    -0.002686
+   ],
+   "local_target": [
+    0.086915,
+    -0.05127,
+    0.061523
+   ],
+   "contact_point_on_target": [
+    0.086583,
+    -0.046911,
+    0.056924
+   ],
+   "approach_axis": [
+    -0.9903,
+    -0.0682,
+    -0.1212
+   ],
+   "connection_scale": 0.1743,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "head_C_1__body_C_1",
+   "part": "head_C_1",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    0.140137,
+    0.013916,
+    0.011231
+   ],
+   "local_target": [
+    -0.161621,
+    0.01416,
+    0.083008
+   ],
+   "contact_point_on_target": [
+    -0.161893,
+    0.01416,
+    0.083319
+   ],
+   "approach_axis": [
+    0.9755,
+    0.1012,
+    0.1954
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "head_L_2__head_C_1",
+   "part": "head_L_2",
+   "target": "head_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.052734,
+    -0.0,
+    -0.041992
+   ],
+   "local_target": [
+    0.060059,
+    0.057861,
+    -0.013672
+   ],
+   "contact_point_on_target": [
+    0.059817,
+    0.056496,
+    -0.012107
+   ],
+   "approach_axis": [
+    -0.692,
+    -0.0425,
+    -0.7206
+   ],
+   "connection_scale": 0.0519,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "head_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "head_R_2__head_C_1",
+   "part": "head_R_2",
+   "target": "head_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.053222,
+    0.000244,
+    -0.041992
+   ],
+   "local_target": [
+    0.059571,
+    -0.057373,
+    -0.013672
+   ],
+   "contact_point_on_target": [
+    0.058876,
+    -0.057103,
+    -0.011827
+   ],
+   "approach_axis": [
+    -0.6956,
+    0.0332,
+    -0.7177
+   ],
+   "connection_scale": 0.0505,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "head_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "head_L_1__head_C_1",
+   "part": "head_L_1",
+   "target": "head_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.028564,
+    -0.026124,
+    0.033691
+   ],
+   "local_target": [
+    -0.034667,
+    0.045166,
+    -0.064453
+   ],
+   "contact_point_on_target": [
+    -0.035716,
+    0.049326,
+    -0.062812
+   ],
+   "approach_axis": [
+    -0.6982,
+    -0.3406,
+    0.6298
+   ],
+   "connection_scale": 0.0734,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "head_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "head_R_1__head_C_1",
+   "part": "head_R_1",
+   "target": "head_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.02832,
+    0.025635,
+    0.033691
+   ],
+   "local_target": [
+    -0.034667,
+    -0.045166,
+    -0.064453
+   ],
+   "contact_point_on_target": [
+    -0.03427,
+    -0.044889,
+    -0.064377
+   ],
+   "approach_axis": [
+    -0.7,
+    0.3429,
+    0.6264
+   ],
+   "connection_scale": 0.0768,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "head_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "shoulder_R_2__body_C_1",
+   "part": "shoulder_R_2",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    0.003173,
+    0.00122,
+    0.015868
+   ],
+   "local_target": [
+    -0.144044,
+    -0.06543,
+    -0.028321
+   ],
+   "contact_point_on_target": [
+    -0.144043,
+    -0.068756,
+    -0.029604
+   ],
+   "approach_axis": [
+    0.2214,
+    0.352,
+    0.9094
+   ],
+   "connection_scale": 0.0864,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "head_C_3__head_C_1",
+   "part": "head_C_3",
+   "target": "head_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.030029,
+    0.009278,
+    0.032471
+   ],
+   "local_target": [
+    -0.020507,
+    0.009522,
+    -0.082519
+   ],
+   "contact_point_on_target": [
+    -0.020646,
+    0.009557,
+    -0.081778
+   ],
+   "approach_axis": [
+    -0.738,
+    0.2476,
+    0.6277
+   ],
+   "connection_scale": 0.0376,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "head_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "cannon_C_1__body_C_1",
+   "part": "cannon_C_1",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.038086,
+    0.01416,
+    -0.026611
+   ],
+   "local_target": [
+    0.090821,
+    0.01416,
+    0.116211
+   ],
+   "contact_point_on_target": [
+    0.090843,
+    0.021536,
+    0.098171
+   ],
+   "approach_axis": [
+    -0.386,
+    0.322,
+    -0.8645
+   ],
+   "connection_scale": 0.1101,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "head_C_2__body_C_1",
+   "part": "head_C_2",
+   "target": "body_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.016601,
+    0.000488,
+    -0.034424
+   ],
+   "local_target": [
+    -0.210938,
+    0.000488,
+    0.071289
+   ],
+   "contact_point_on_target": [
+    -0.210663,
+    0.000488,
+    0.07085
+   ],
+   "approach_axis": [
+    -0.3041,
+    0.0034,
+    -0.9526
+   ],
+   "connection_scale": 0.0505,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "body_C_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "shoulder_R_1__shoulder_R_2",
+   "part": "shoulder_R_1",
+   "target": "shoulder_R_2",
+   "type": "magnetic",
+   "local_source": [
+    0.001221,
+    0.03418,
+    -0.020019
+   ],
+   "local_target": [
+    0.007568,
+    -0.014893,
+    0.007568
+   ],
+   "contact_point_on_target": [
+    0.011199,
+    -0.014506,
+    0.011556
+   ],
+   "approach_axis": [
+    0.3592,
+    0.9155,
+    -0.1811
+   ],
+   "connection_scale": 0.0492,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "shoulder_R_2"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "front_leg_R_1__shoulder_R_1",
+   "part": "front_leg_R_1",
+   "target": "shoulder_R_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.000732,
+    -0.01001,
+    0.027344
+   ],
+   "local_target": [
+    -0.010986,
+    -0.013672,
+    -0.043945
+   ],
+   "contact_point_on_target": [
+    -0.012944,
+    -0.013614,
+    -0.039683
+   ],
+   "approach_axis": [
+    -0.0761,
+    -0.2563,
+    0.9636
+   ],
+   "connection_scale": 0.0659,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "shoulder_R_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "front_leg_R_4__front_leg_R_1",
+   "part": "front_leg_R_4",
+   "target": "front_leg_R_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.003906,
+    0.001465,
+    0.043213
+   ],
+   "local_target": [
+    -0.037841,
+    -0.000244,
+    -0.030273
+   ],
+   "contact_point_on_target": [
+    -0.036151,
+    -0.000245,
+    -0.029384
+   ],
+   "approach_axis": [
+    0.2036,
+    0.0513,
+    0.9777
+   ],
+   "connection_scale": 0.089,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "front_leg_R_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "front_leg_R_2__front_leg_R_4",
+   "part": "front_leg_R_2",
+   "target": "front_leg_R_4",
+   "type": "magnetic",
+   "local_source": [
+    0.019532,
+    0.001465,
+    0.018066
+   ],
+   "local_target": [
+    -0.02832,
+    0.0,
+    -0.033448
+   ],
+   "contact_point_on_target": [
+    -0.03175,
+    0.000625,
+    -0.03737
+   ],
+   "approach_axis": [
+    0.707,
+    0.0615,
+    0.7045
+   ],
+   "connection_scale": 0.0406,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "front_leg_R_4"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "rear_leg_L_1__hip_L_1",
+   "part": "rear_leg_L_1",
+   "target": "hip_L_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.022705,
+    -0.031982,
+    0.063965
+   ],
+   "local_target": [
+    0.015136,
+    0.017334,
+    0.012207
+   ],
+   "contact_point_on_target": [
+    0.013459,
+    0.01725,
+    0.01019
+   ],
+   "approach_axis": [
+    -0.3836,
+    -0.2878,
+    0.8775
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "hip_L_1"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "rear_leg_L_4__rear_leg_L_1",
+   "part": "rear_leg_L_4",
+   "target": "rear_leg_L_1",
+   "type": "magnetic",
+   "local_source": [
+    0.005859,
+    -0.000244,
+    0.019042
+   ],
+   "local_target": [
+    0.089112,
+    0.003662,
+    -0.102051
+   ],
+   "contact_point_on_target": [
+    0.088604,
+    0.003642,
+    -0.102418
+   ],
+   "approach_axis": [
+    0.4649,
+    -0.026,
+    0.885
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "rear_leg_L_1"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "rear_leg_L_2__rear_leg_L_4",
+   "part": "rear_leg_L_2",
+   "target": "rear_leg_L_4",
+   "type": "magnetic",
+   "local_source": [
+    -0.000488,
+    -0.000732,
+    0.017823
+   ],
+   "local_target": [
+    -0.015137,
+    0.00171,
+    -0.032227
+   ],
+   "contact_point_on_target": [
+    -0.015057,
+    0.00382,
+    -0.038098
+   ],
+   "approach_axis": [
+    -0.0749,
+    0.0122,
+    0.9971
+   ],
+   "connection_scale": 0.0375,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "rear_leg_L_4"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "rear_leg_R_1__hip_R_1",
+   "part": "rear_leg_R_1",
+   "target": "hip_R_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.032959,
+    0.042236,
+    0.064942
+   ],
+   "local_target": [
+    0.013428,
+    -0.015869,
+    -0.010742
+   ],
+   "contact_point_on_target": [
+    0.014161,
+    -0.015381,
+    -0.011475
+   ],
+   "approach_axis": [
+    -0.4859,
+    0.3835,
+    0.7854
+   ],
+   "connection_scale": 0.0343,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "hip_R_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "rear_leg_R_2__rear_leg_R_1",
+   "part": "rear_leg_R_2",
+   "target": "rear_leg_R_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.006103,
+    0.013916,
+    0.02002
+   ],
+   "local_target": [
+    0.046143,
+    0.00415,
+    -0.116699
+   ],
+   "contact_point_on_target": [
+    0.046393,
+    0.005427,
+    -0.119594
+   ],
+   "approach_axis": [
+    -0.3014,
+    0.5977,
+    0.7429
+   ],
+   "connection_scale": 0.0645,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "rear_leg_R_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "shoulder_L_1__shoulder_L_2",
+   "part": "shoulder_L_1",
+   "target": "shoulder_L_2",
+   "type": "magnetic",
+   "local_source": [
+    0.00122,
+    -0.034668,
+    -0.019531
+   ],
+   "local_target": [
+    0.0083,
+    0.014648,
+    0.008056
+   ],
+   "contact_point_on_target": [
+    0.011763,
+    0.014293,
+    0.01143
+   ],
+   "approach_axis": [
+    0.4003,
+    -0.9055,
+    -0.1411
+   ],
+   "connection_scale": 0.0528,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "shoulder_L_2"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "front_leg_L_1__shoulder_L_1",
+   "part": "front_leg_L_1",
+   "target": "shoulder_L_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.000977,
+    -0.013428,
+    0.028076
+   ],
+   "local_target": [
+    -0.011475,
+    -0.009766,
+    -0.043945
+   ],
+   "contact_point_on_target": [
+    -0.013294,
+    -0.00979,
+    -0.039962
+   ],
+   "approach_axis": [
+    -0.063,
+    -0.3091,
+    0.9489
+   ],
+   "connection_scale": 0.0647,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "shoulder_L_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "front_leg_L_4__front_leg_L_1",
+   "part": "front_leg_L_4",
+   "target": "front_leg_L_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.00293,
+    -0.005371,
+    0.043213
+   ],
+   "local_target": [
+    -0.036621,
+    0.002197,
+    -0.03003
+   ],
+   "contact_point_on_target": [
+    -0.035682,
+    0.002248,
+    -0.029533
+   ],
+   "approach_axis": [
+    0.2497,
+    -0.1818,
+    0.9511
+   ],
+   "connection_scale": 0.0866,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "front_leg_L_1"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "front_leg_L_2__front_leg_L_4",
+   "part": "front_leg_L_2",
+   "target": "front_leg_L_4",
+   "type": "magnetic",
+   "local_source": [
+    0.020019,
+    -0.003907,
+    0.017578
+   ],
+   "local_target": [
+    -0.027832,
+    0.006836,
+    -0.033936
+   ],
+   "contact_point_on_target": [
+    -0.030728,
+    0.006464,
+    -0.037576
+   ],
+   "approach_axis": [
+    0.6729,
+    -0.1959,
+    0.7134
+   ],
+   "connection_scale": 0.0421,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "front_leg_L_4"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "tail_C_2__tail_C_1",
+   "part": "tail_C_2",
+   "target": "tail_C_1",
+   "type": "magnetic",
+   "local_source": [
+    0.026123,
+    0.000244,
+    -0.027344
+   ],
+   "local_target": [
+    0.133057,
+    0.001708,
+    0.030273
+   ],
+   "contact_point_on_target": [
+    0.136111,
+    0.001194,
+    0.029196
+   ],
+   "approach_axis": [
+    0.5825,
+    -0.0015,
+    -0.8128
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "tail_C_1"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "head_C_5__head_C_1",
+   "part": "head_C_5",
+   "target": "head_C_1",
+   "type": "magnetic",
+   "local_source": [
+    -0.039795,
+    -0.007569,
+    -0.035889
+   ],
+   "local_target": [
+    -0.056641,
+    -0.007568,
+    0.035156
+   ],
+   "contact_point_on_target": [
+    -0.05854,
+    -0.008569,
+    0.037791
+   ],
+   "approach_axis": [
+    -0.8099,
+    -0.1555,
+    -0.5655
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "head_C_1"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "head_C_6__head_C_5",
+   "part": "head_C_6",
+   "target": "head_C_5",
+   "type": "magnetic",
+   "local_source": [
+    -0.073486,
+    0.000245,
+    -0.032959
+   ],
+   "local_target": [
+    0.019287,
+    0.000732,
+    -0.011475
+   ],
+   "contact_point_on_target": [
+    0.019753,
+    0.000771,
+    -0.011941
+   ],
+   "approach_axis": [
+    -0.9091,
+    0.0113,
+    -0.4164
+   ],
+   "connection_scale": 0.068,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "head_C_5"
+   ],
+   "contact_marking": true
+  },
+  {
+   "id": "front_leg_R_5__front_leg_R_2",
+   "part": "front_leg_R_5",
+   "target": "front_leg_R_2",
+   "type": "magnetic",
+   "local_source": [
+    -0.016602,
+    -0.037842,
+    0.009034
+   ],
+   "local_target": [
+    -0.007812,
+    -0.038086,
+    -0.02832
+   ],
+   "contact_point_on_target": [
+    -0.006777,
+    -0.038869,
+    -0.024668
+   ],
+   "approach_axis": [
+    -0.3469,
+    -0.9107,
+    0.2243
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "front_leg_R_2"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "front_leg_R_3__front_leg_R_5",
+   "part": "front_leg_R_3",
+   "target": "front_leg_R_5",
+   "type": "magnetic",
+   "local_source": [
+    0.044434,
+    0.001709,
+    -0.01416
+   ],
+   "local_target": [
+    -0.027833,
+    -0.003175,
+    -0.001221
+   ],
+   "contact_point_on_target": [
+    -0.025214,
+    -0.002714,
+    -0.00133
+   ],
+   "approach_axis": [
+    0.9437,
+    0.0197,
+    -0.3302
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "front_leg_R_5"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "front_leg_L_3__front_leg_L_2",
+   "part": "front_leg_L_3",
+   "target": "front_leg_L_2",
+   "type": "magnetic",
+   "local_source": [
+    0.028076,
+    0.032959,
+    -0.004395
+   ],
+   "local_target": [
+    -0.009278,
+    0.037597,
+    -0.028321
+   ],
+   "contact_point_on_target": [
+    -0.007325,
+    0.038085,
+    -0.024414
+   ],
+   "approach_axis": [
+    0.7204,
+    0.6927,
+    -0.0357
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "front_leg_L_2"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "rear_leg_L_3__rear_leg_L_2",
+   "part": "rear_leg_L_3",
+   "target": "rear_leg_L_2",
+   "type": "magnetic",
+   "local_source": [
+    0.000977,
+    -0.003418,
+    0.020508
+   ],
+   "local_target": [
+    -0.026367,
+    0.000244,
+    -0.000732
+   ],
+   "contact_point_on_target": [
+    -0.019821,
+    -3.3e-05,
+    0.000915
+   ],
+   "approach_axis": [
+    0.3339,
+    -0.0701,
+    0.94
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "rear_leg_L_2"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "rear_leg_R_3__rear_leg_R_2",
+   "part": "rear_leg_R_3",
+   "target": "rear_leg_R_2",
+   "type": "magnetic",
+   "local_source": [
+    0.025634,
+    0.003418,
+    0.022706
+   ],
+   "local_target": [
+    -0.036865,
+    -0.003662,
+    -0.010253
+   ],
+   "contact_point_on_target": [
+    -0.02948,
+    -0.003366,
+    -0.007263
+   ],
+   "approach_axis": [
+    0.5566,
+    0.1345,
+    0.8199
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "rear_leg_R_2"
+   ],
+   "contact_marking": false
+  },
+  {
+   "id": "rear_leg_R_4__rear_leg_R_3",
+   "part": "rear_leg_R_4",
+   "target": "rear_leg_R_3",
+   "type": "magnetic",
+   "local_source": [
+    -0.026122,
+    -0.002686,
+    -1e-06
+   ],
+   "local_target": [
+    0.049073,
+    0.003418,
+    -0.009034
+   ],
+   "contact_point_on_target": [
+    0.043412,
+    0.003418,
+    -0.011938
+   ],
+   "approach_axis": [
+    -0.9958,
+    -0.0856,
+    0.0312
+   ],
+   "connection_scale": 0.01,
+   "position_tolerance_ratio": 0.07,
+   "rotation_tolerance_deg": 12,
+   "snap_duration": 0.14,
+   "requires": [
+    "rear_leg_R_3"
+   ],
+   "contact_marking": false
+  }
+ ]
+}

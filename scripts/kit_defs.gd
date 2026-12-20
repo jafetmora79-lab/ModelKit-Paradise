@@ -25,9 +25,41 @@ static var selected := ""
 static var _pdata := {}
 
 
+## MagnaFit rollout: a kit whose parts were re-manufactured keeps a frozen copy of the previous production data ("<id>_legacy").
+## An unfinished build saved with the old part names keeps using that copy until it is finished or discarded, so no progress is lost.
+const LEGACY_KITS := ["lion"]
+static var _legacy_cache := {}
+
+
+static func uses_legacy(id: String) -> bool:
+	if not LEGACY_KITS.has(id):
+		return false
+	var path := "user://build_%s.json" % id
+	if not FileAccess.file_exists(path):
+		return false
+	var stamp := FileAccess.get_modified_time(path)
+	if _legacy_cache.has(id) and _legacy_cache[id][0] == stamp:
+		return _legacy_cache[id][1]
+	var text := FileAccess.get_file_as_string(path)
+	var old: Dictionary = JSON.parse_string(LionLegacyKitData.JSON_TEXT)["numbers"]
+	var cur: Dictionary = JSON.parse_string(LionKitData.JSON_TEXT)["numbers"]
+	var legacy := false
+	for k in old:
+		if not cur.has(k) and text.contains("\"%s\"" % k):
+			legacy = true
+			break
+	_legacy_cache[id] = [stamp, legacy]
+	return legacy
+
+
+static func effective_id(id: String) -> String:
+	return id + "_legacy" if uses_legacy(id) else id
+
+
 static func pipeline_data(id: String) -> Dictionary:
+	id = effective_id(id)
 	if not _pdata.has(id):
-		_pdata[id] = JSON.parse_string({"rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
+		_pdata[id] = JSON.parse_string({"lion_legacy": LionLegacyKitData.JSON_TEXT, "rhino": RhinoKitData.JSON_TEXT, "scorpion": ScorpionKitData.JSON_TEXT, "cheetah": CheetahKitData.JSON_TEXT, "hyena": HyenaKitData.JSON_TEXT,
 			"panther": PantherKitData.JSON_TEXT, "bull": BullKitData.JSON_TEXT, "lobster": LobsterKitData.JSON_TEXT, "ironjaw": IronjawKitData.JSON_TEXT, "rex": RexKitData.JSON_TEXT,
 			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT,
 			"phantom": PhantomKitData.JSON_TEXT, "ravager": RavagerKitData.JSON_TEXT,
@@ -121,6 +153,7 @@ static func _pipeline_module(id: String, n: String) -> String:
 
 static func get_def(id: String) -> Dictionary:
 	if id != "wolf":
+		var eid := effective_id(id)
 		var kd := pipeline_data(id)
 		var order: Array = ["Body"]
 		for m in kd["assembly_order"]:
@@ -155,7 +188,8 @@ static func get_def(id: String) -> Dictionary:
 			"id": id, "price": meta[1], "need_followers": meta[2],
 			"title": meta[0],
 			"blurb": ("%d parts - " + meta[3]) % kd["numbers"].size(),
-			"assembled": "res://assets/kits/%s/%s_blockout.glb" % [id, id], "flat": "res://assets/kits/%s/%s_parts_flat.glb" % [id, id],
+			"assembled": "res://assets/kits/%s/%s_blockout.glb" % [eid, eid], "flat": "res://assets/kits/%s/%s_parts_flat.glb" % [eid, eid],
+			"legacy": eid != id, "solid_inside": eid != id,
 			"markers": JSON.stringify(kd["markers"]), "stickers": "",
 			"module_fn": Callable(KitDefs, id + "_module"),
 			"albedo": "res://assets/kits/%s/%s_albedo.png" % [id, id],

@@ -1,0 +1,169 @@
+"""MagnaFit -> production game files for one kit (no physical pegs: markers are invisible logical attachment points).
+blender -b <built.blend> -P export_production.py -- <kit_id> <recipe.json> <rules.json> <out_dir> [forward=-x] [scale=<old scale>]
+Reads the built components (origin = rest centre), writes into <out_dir>:
+  <id>_blockout.glb  (assembled, game space, one mesh per part, node name = part name)
+  <id>_parts_flat.glb (same parts shelf-laid on runner sheets)
+  <id>.kitdata.json  (modules, numbers, runners, assembly_order, steps, markers) - same schema as tools/kitpipe/kit_build.py
+Game space = nose +X, bbox centred in X/Y, feet on Z=0, uniform scale (existing kit scale reused so the kit keeps its size).
+Exterior geometry/UVs/normals are only transformed, never edited. Interior caps keep material INT_*."""
+import sys, os, json, math
+import bpy, bmesh, numpy as np
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+HERE = os.path.dirname(os.path.abspath(__file__))
+a = sys.argv[sys.argv.index("--")+1:]; kit_id, recipe_path, rules_path, out = a[:4]; opt = dict(x.split("=") for x in a[4:])
+R = json.load(open(recipe_path)); RULES = json.load(open(rules_path)); fwd = opt.get("forward", R.get("forward", "-x"))
+os.makedirs(out, exist_ok=True)
+names = list(R["components"]); comps = {n: bpy.data.objects[n] for n in names}
+for o in bpy.data.objects:
+    if o.type == 'MESH': o.hide_render = o.name not in comps; o.hide_viewport = o.name not in comps
+FV = Vector({"-x": (-1, 0, 0), "+x": (1, 0, 0), "-y": (0, -1, 0), "+y": (0, 1, 0)}[fwd]); LEFT = Vector((0, 0, 1)).cross(FV)    # creature's left in master space
+W = {n: np.array([(c.matrix_world @ v.co)[:] for v in c.data.vertices]) for n, c in comps.items()}
+CEN = {n: (w.max(0) + w.min(0)) / 2 for n, w in W.items()}
+allv = np.vstack(list(W.values())); lo, hi = allv.min(0), allv.max(0); ctr = (lo + hi) / 2; ctr[2] = lo[2]
+axis = 0 if fwd[1] == "x" else 1
+s = float(opt["scale"]) if "scale" in opt else 10.0 / (hi[axis] - lo[axis]) * 1.0
+rot180 = fwd.startswith("-")
+rotz = Matrix.Rotation(math.pi, 4, "Z") if (rot180 and axis == 0) else Matrix.Identity(4)
+M = Matrix.Scale(s, 4) @ rotz @ Matrix.Translation(-Vector(ctr))
+def to_game(p): return np.array((M @ Vector(p))[:])
+def dir_game(d): return np.array((M.to_3x3() @ Vector(d)).normalized()[:])
+# ---- modules and names
+side_of = lambda n: ("L" if Vector(CEN[n]).dot(LEFT) > 0.012 else ("R" if Vector(CEN[n]).dot(LEFT) < -0.012 else "C"))
+def region_of(n): return n.rsplit("_", 2)[0]
+mod_of = {}
+for n in names:
+    base = RULES["module_of_region"].get(region_of(n), RULES["module_of_region"].get("misc", "Chassis")); sd = side_of(n)
+    if RULES.get("force_module", {}).get(n): base = RULES["force_module"][n]
+    mod_of[n] = f"{base} {sd}" if base in RULES.get("sided", []) and sd in "LR" and sd != "C" else base
+    if base in RULES.get("sided", []) and sd == "C": mod_of[n] = base + " L"       # centred part of a sided module: pick L
+order = RULES["assembly_order"]; mods = [m for m in order if m in set(mod_of.values())] + sorted(set(mod_of.values()) - set(order))
+game = {}; cnt = {}
+for n in sorted(names, key=lambda n: (mods.index(mod_of[n]), -len(comps[n].data.polygons))):
+    m = mod_of[n]; k = cnt.get(m, 0) + 1; cnt[m] = k; game[n] = "%s_Block_%02d" % (m.replace(" ", "_"), k)
+# ---- contact graph (min surface gap) -> module-aware tree
+bv = {}
+for n, c in comps.items():
+    c.data.calc_loop_triangles(); V = [c.matrix_world @ v.co for v in c.data.vertices]
+    bv[n] = (BVHTree.FromPolygons(V, [tuple(t.vertices) for t in c.data.loop_triangles]), V)
+def contact(a_, b_):
+    best = (9e9, None, None)
+    (ta, Va), (tb, Vb) = bv[a_], bv[b_]
+    if len(Va) > len(Vb): swap = True; Va, Vb, ta, tb = Vb, Va, tb, ta
+    else: swap = False
+    for v in Va:
+        r = tb.find_nearest(v)
+        if r[0] is not None and r[3] < best[0]: best = (r[3], v.copy(), r[0].copy())
+    g, pa, pb = best
+    return (g, pb, pa) if swap else (g, pa, pb)           # (gap, point on a, point on b)
+box = {n: (W[n].min(0), W[n].max(0)) for n in names}
+def bgap(a_, b_): return float(np.linalg.norm(np.maximum(0, np.maximum(box[a_][0] - box[b_][1], box[b_][0] - box[a_][1]))))
+G = {}
+def gap(a_, b_):
+    k = (a_, b_) if a_ < b_ else (b_, a_)
+    if k not in G: G[k] = contact(*k) if bgap(*k) < 0.06 else (9.9, None, None)
+    return G[k]
+root = max(names, key=lambda n: len(comps[n].data.polygons) if mod_of[n] == "Chassis" else 0)
+root = R["roots"][0] if R.get("roots") and R["roots"][0] in comps else root
+parent = {root: None}
+# module-aware tree: (1) connect modules to the body by their closest part pair (Prim over modules), (2) inside each module grow from its entry part
+mod_parts = {m: [n for n in names if mod_of[n] == m] for m in mods}
+seated_mods = [mod_of[root]]; seated_parts = [n for n in mod_parts[mod_of[root]]]
+entry_of = {mod_of[root]: root}; mod_parent = {}
+while len(seated_mods) < len(mods):
+    best = None
+    for m in mods:
+        if m in seated_mods: continue
+        for c_ in mod_parts[m]:
+            for p_ in seated_parts:
+                g = gap(p_, c_)[0] + (0.0 if mod_of[p_] == mod_of[root] else 0.003)       # prefer hanging modules off the body
+                if best is None or g < best[0]: best = (g, m, c_, p_)
+    _, m, c_, p_ = best; entry_of[m] = c_; mod_parent[m] = p_; seated_mods.append(m); seated_parts += mod_parts[m]
+    parent[c_] = p_
+for m in mods:
+    seen = {entry_of[m]}
+    while len(seen) < len(mod_parts[m]):
+        best = None
+        for c_ in mod_parts[m]:
+            if c_ in seen: continue
+            for p_ in seen:
+                g = gap(p_, c_)[0] - (0.0005 if len(comps[p_].data.polygons) > 400 else 0)
+                if best is None or g < best[0]: best = (g, p_, c_)
+        _, p_, c_ = best; parent[c_] = p_; seen.add(c_)
+# module consistency: each non-body module must be connected internally (its parts chain to ONE entry part)
+entry = {}
+for n in names:
+    p_ = parent[n]
+    if p_ is not None and mod_of[p_] != mod_of[n]: entry.setdefault(mod_of[n], []).append(n)
+bad = {m: v for m, v in entry.items() if len(v) > 1}
+# ---- numbering / runners / geometry transform
+for n, c in comps.items():
+    me = c.data; me.transform(c.matrix_world); c.matrix_world = Matrix.Identity(4); c.location = (0, 0, 0); me.transform(M)
+    c.name = game[n]; me.name = game[n]
+GN = {game[n]: n for n in names}
+def bb(ob): co = np.array([v.co[:] for v in ob.data.vertices]); return co.min(0), co.max(0)
+BB = {game[n]: bb(bpy.data.objects[game[n]]) for n in names}
+def export(path, objs):
+    for o_ in bpy.data.objects: o_.select_set(False)
+    for o_ in objs: o_.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB", export_image_format="NONE", export_apply=False, export_yup=True, export_vertex_color="NONE")
+objs = [bpy.data.objects[game[n]] for n in names]
+export(os.path.join(out, f"{kit_id}_blockout.glb"), objs)
+TRAY_W = 17.0; GAP = 0.6; RUN_W = 8.2
+def shelf(items, width, size_of):
+    x = y = rowh = 0.0; pos = {}; maxw = 0
+    for it in items:
+        w, h = size_of(it)
+        if x + w > width and x > 0: x = 0; y += rowh + GAP; rowh = 0
+        pos[it] = (x, y); x += w + GAP; rowh = max(rowh, h); maxw = max(maxw, x)
+    return pos, maxw, y + rowh
+letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; runners = {m: letters[i] for i, m in enumerate(mods)}
+P_ = list(GN); mod_g = {game[n]: mod_of[n] for n in names}
+runner_pos = {}
+for m in mods:
+    ps = sorted([p for p in P_ if mod_g[p] == m], key=lambda p: -(BB[p][1][2] - BB[p][0][2]))
+    pos, w, h = shelf(ps, RUN_W, lambda p: (BB[p][1][0] - BB[p][0][0], BB[p][1][2] - BB[p][0][2])); runner_pos[m] = (pos, max(w - GAP, 1.0), h)
+order_r = sorted(mods, key=lambda m: -runner_pos[m][2])
+rp, tw, th = shelf(order_r, TRAY_W, lambda m: (runner_pos[m][1] + 0.8, runner_pos[m][2] + 0.8))
+numbers = {}; rects = {}; loc = {}
+for m in mods:
+    ox, oy = rp[m]; pos, w, h = runner_pos[m]; rects[m] = dict(letter=runners[m], x=ox, y=-(oy + h + 0.8), w=w + 0.8, h=h + 0.8)
+    for i, p in enumerate(sorted(pos, key=lambda p: (pos[p][1], pos[p][0]))): numbers[p] = f"{runners[m]}{i + 1:02d}"
+    for p in pos:
+        px, py = pos[p]; topz = -(oy + 0.4 + py)
+        loc[p] = Vector((ox + 0.4 + px - BB[p][0][0], -(BB[p][1][1] + BB[p][0][1]) / 2, topz - BB[p][1][2]))
+for p, ob in ((p, bpy.data.objects[p]) for p in P_): ob.location = loc[p]
+export(os.path.join(out, f"{kit_id}_parts_flat.glb"), objs)
+for p, ob in ((p, bpy.data.objects[p]) for p in P_): ob.location = (0, 0, 0)
+# ---- markers (invisible logical attachment points, geometry=false) + steps
+markers = []; conns = []
+for n in names:
+    p_ = parent[n]
+    if p_ is None: continue
+    g, pc, pp = gap(n, p_)
+    if pc is None: pc = pp = (Vector(CEN[n]) + Vector(CEN[p_])) / 2
+    pt = (Vector(pc) + Vector(pp)) / 2
+    axv = Vector(pp) - Vector(CEN[n]); axv = axv.normalized() if axv.length > 1e-9 else Vector((0, 0, 1))
+    markers.append(dict(a=game[n], b=game[p_], type="peg", valid=True, geometry=False, d=[round(float(x), 4) for x in dir_game(axv)],
+                        r=round(float(0.012 * s * 0.5), 3), p=[round(float(x), 4) for x in to_game(pt)]))
+    conns.append((n, p_))
+build_idx = {}
+q = [root]; i = 0
+while q:
+    x = q.pop(0); build_idx[x] = i; i += 1
+    q += [c for c in names if parent[c] == x]
+steps = []
+for m in mods:
+    ps = [n for n in names if mod_of[n] == m]; ps.sort(key=lambda n: numbers[game[n]])
+    lines = [f"Clip {', '.join(numbers[game[n]] for n in ps)} from runner {runners[m]}."]
+    inner = sorted([(n, parent[n]) for n in ps if parent[n] and mod_of[parent[n]] == m], key=lambda c: build_idx[c[0]])
+    for c_, p_ in inner: lines.append(f"Seat {numbers[game[c_]]} on {numbers[game[p_]]}.")
+    ent = [(n, parent[n]) for n in ps if parent[n] and mod_of[parent[n]] != m]
+    for c_, p_ in ent: lines.append(f"Fit the finished {m} onto {numbers[game[p_]]} using {numbers[game[c_]]}." if m != mod_of[root] else "")
+    steps.append(dict(module=m, runner=runners[m], parts=[game[n] for n in ps], text=[x for x in lines if x]))
+kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
+          runners={m: dict(rects[m], parts=[p for p in P_ if mod_g[p] == m]) for m in mods}, assembly_order=mods, steps=steps, markers=markers)
+json.dump(kd, open(os.path.join(out, f"{kit_id}.kitdata.json"), "w"), indent=1)
+json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, scale=s, ctr=[float(x) for x in ctr]),
+          open(os.path.join(out, f"{kit_id}.export_map.json"), "w"), indent=1)
+print("EXPORT_PROD", kit_id, "parts", len(names), "modules", len(mods), "markers", len(markers), "modules with >1 entry:", list(bad))

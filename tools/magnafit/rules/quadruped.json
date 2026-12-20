@@ -1,0 +1,3 @@
+{"module_of_region": {"head": "Head", "tail": "Tail", "cannon": "Top Mount", "front_leg": "Front Leg", "shoulder": "Front Leg", "rear_leg": "Hind Leg", "hip": "Hind Leg", "body": "Chassis", "misc": "Chassis"},
+ "sided": ["Front Leg", "Hind Leg"],
+ "assembly_order": ["Chassis", "Head", "Front Leg L", "Front Leg R", "Hind Leg L", "Hind Leg R", "Tail", "Top Mount"]}

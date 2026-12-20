@@ -240,7 +240,7 @@ static func _merged_mesh(base: Mesh, extra: Array) -> ArrayMesh:
 
 var _albedo_tex: Texture2D
 var _albedo_mat: Material
-const SOLID_INSIDE := ["lion"]   # kits whose cut parts get plastic insides and flat caps (see solid_inside.gd)
+const SOLID_INSIDE := []   # legacy kits (def["solid_inside"]) get plastic insides and flat caps (see solid_inside.gd); MagnaFit kits carry their own INT_ interior surfaces
 
 
 ## Kits made from a textured Meshy model: show the ORIGINAL texture (lossless import, mipmaps, anisotropic filtering).
@@ -250,7 +250,7 @@ func _apply_albedo(mi: MeshInstance3D) -> void:
 		return
 	if _albedo_tex == null:
 		_albedo_tex = load(path)
-		if SOLID_INSIDE.has(String(def.get("id", ""))):
+		if bool(def.get("solid_inside", false)) or SOLID_INSIDE.has(String(def.get("id", ""))):
 			_albedo_mat = SolidInside.make_material(_albedo_tex)
 		else:
 			var sm := StandardMaterial3D.new()
@@ -259,9 +259,12 @@ func _apply_albedo(mi: MeshInstance3D) -> void:
 			sm.cull_mode = BaseMaterial3D.CULL_DISABLED   # safety net: a part can never look open/see-through
 			sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			_albedo_mat = sm
-	if SOLID_INSIDE.has(String(def.get("id", ""))):
+	if bool(def.get("solid_inside", false)) or SOLID_INSIDE.has(String(def.get("id", ""))):
 		mi.mesh = SolidInside.cap_mesh(mi.mesh)
 	for i in mi.mesh.get_surface_count():
+		var sm := mi.mesh.surface_get_material(i)
+		if sm != null and sm.resource_name.begins_with("INT_"):
+			continue                       # MagnaFit interior surface: keeps its own dark moulded-plastic material
 		mi.set_surface_override_material(i, _albedo_mat)
 
 

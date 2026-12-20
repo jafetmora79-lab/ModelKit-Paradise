@@ -136,6 +136,18 @@ func _init() -> void:
 		place_at_seat(b, c["child"], Vector3(0.001, 0, 0))
 		b.drop(c["child"])
 	ok(b.complete(), "reassembled")
+	# 7b. mouse-only helpers: Straighten turns a twisted part to the right orientation, turn_held rotates about the centre
+	b.scatter(11)
+	var sc: Dictionary = b.next_step()
+	var sp: String = sc["child"]
+	b.held = sp
+	var ctr0 := b.part_center(sp)
+	b.turn_held(Vector3.UP, 0.5)
+	ok(b.part_center(sp).distance_to(ctr0) < 1e-5, "turn_held keeps the part centre")
+	b.held = ""
+	b.straighten(sp)
+	ok(b.fit.rot_error_deg(sc, (b.parts[sp] as MeshInstance3D).transform.basis, b.fit.seat_xf(sc, b.parent_now(sc)).basis) < 0.01, "Straighten gives the correct orientation")
+	ok(b.part_center(sp).distance_to(ctr0) < 1e-5, "Straighten keeps the part centre")
 	# 8. roots cannot be removed
 	ok(b.detach("head_core").is_empty(), "root part cannot be detached")
 	# 9. no mesh swapping: every part keeps the very same mesh resource

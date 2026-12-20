@@ -1,8 +1,9 @@
 class_name MagnaFitBench
 extends Node3D
 ## Isolated MagnaFit test bench: loose parts on a table, roots fixed, drag/rotate/snap/disassemble.
-## Mouse: left-drag a part = move (Shift = push/pull), right-drag = orbit, wheel = zoom, right-click a seated part = pull it off.
-## Keys: Q/E yaw, R/F pitch, Z/C roll the held part; 1/2/3 difficulty; H hint; N next step; Space = reset.
+## Mouse only: left-drag a part = move it. While holding a part: right-drag = turn it, wheel = roll it.
+## No part held: right-drag = orbit, wheel = zoom. Right-click a seated part = pull it off.
+## Buttons: difficulty, Straighten (turns the selected part to the right orientation), Show next, Reset.
 
 signal seated(part: String)
 signal rejected(part: String, reason: String)
@@ -16,6 +17,10 @@ var kit: Node3D                       # scaled holder (kit space x10)
 var parts: Dictionary = {}            # name -> MeshInstance3D (transform is kit space)
 var is_seated: Dictionary = {}
 var held := ""
+var sel := ""                         # last picked loose part (for the Straighten button)
+var hint_part := ""
+var hint_mat: StandardMaterial3D
+var btns: Dictionary = {}
 var move_dir := Vector3.ZERO
 var last_pos := Vector3.ZERO
 var cam: Camera3D
@@ -39,6 +44,7 @@ var tweens: Dictionary = {}
 
 
 func _ready() -> void:
+	fit.difficulty = "relaxed"
 	setup_world()
 	load_kit()
 	scatter()
@@ -159,7 +165,7 @@ func scatter(seed_v: int = 7) -> void:
 		var mi: MeshInstance3D = parts[p]
 		var bb: AABB = mi.get_aabb()
 		var yawr := rng.randf_range(-PI, PI)
-		var pitchr := rng.randf_range(-0.8, 0.8)
+		var pitchr := rng.randf_range(-0.35, 0.35)
 		var b := Basis(Vector3.UP, yawr) * Basis(Vector3.RIGHT, pitchr) * (rest_xf(p) as Transform3D).basis
 		var col := i % 4
 		var row := i / 4
@@ -240,6 +246,8 @@ func seat(p: String, animate: bool = true) -> void:
 	if not headless:
 		sfx_contact.play()
 		sfx_click.play()
+	if hint_part == p:
+		_clear_hint()
 	flash = 0.25
 	flash_col = Color(0.3, 1.0, 0.5)
 	say("Connected: %s" % p)
@@ -349,27 +357,37 @@ func _unhandled_input(ev: InputEvent) -> void:
 				var p := _pick(mb.position)
 				if p != "" and not is_seated[p]:
 					held = p
+					sel = p
 					last_pos = part_center(p)
 					move_dir = Vector3.ZERO
 					drag_plane_depth = cam.global_position.distance_to(kit.global_transform * last_pos)
 			elif held != "":
 				drop(held)
-		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and held == "":
 			var p2 := _pick(mb.position)
 			if p2 != "" and is_seated[p2] and not fit.roots.has(p2):
 				detach(p2)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			dist = maxf(1.0, dist * 0.92)
-			update_cam()
+			if held != "":
+				turn_held(cam.global_transform.basis.z, 0.15)
+			else:
+				dist = maxf(1.0, dist * 0.92)
+				update_cam()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			dist = minf(12.0, dist * 1.08)
-			update_cam()
+			if held != "":
+				turn_held(cam.global_transform.basis.z, -0.15)
+			else:
+				dist = minf(12.0, dist * 1.08)
+				update_cam()
 	elif ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
 		if (mm.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and held == "":
 			yaw -= mm.relative.x * 0.008
 			pitch = clampf(pitch - mm.relative.y * 0.008, -1.4, 0.2)
 			update_cam()
+		elif held != "" and (mm.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0:
+			turn_held(cam.global_transform.basis.y, -mm.relative.x * 0.012)
+			turn_held(cam.global_transform.basis.x, -mm.relative.y * 0.012)
 		elif held != "" and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			_drag_to(mm.position)
 	elif ev is InputEventKey and ev.pressed and not ev.echo:
@@ -378,35 +396,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif k == KEY_2: set_difficulty("standard")
 		elif k == KEY_3: set_difficulty("expert")
 		elif k == KEY_SPACE: scatter()
-		elif k == KEY_N:
-			var c := next_step()
-			if not c.is_empty():
-				say("Next: attach %s to %s" % [c["child"], c["parent"]])
+		elif k == KEY_T: straighten()
+		elif k == KEY_N: show_next()
 
 
 func _process(delta: float) -> void:
 	if headless:
 		return
-	# held-part rotation keys (camera-relative)
 	if held != "":
-		var rb := cam.global_transform.basis
-		var s := 1.6 * delta
-		var rot := Basis()
-		if Input.is_key_pressed(KEY_Q): rot = Basis(rb.y, s) * rot
-		if Input.is_key_pressed(KEY_E): rot = Basis(rb.y, -s) * rot
-		if Input.is_key_pressed(KEY_R): rot = Basis(rb.x, s) * rot
-		if Input.is_key_pressed(KEY_F): rot = Basis(rb.x, -s) * rot
-		if Input.is_key_pressed(KEY_Z): rot = Basis(rb.z, s) * rot
-		if Input.is_key_pressed(KEY_C): rot = Basis(rb.z, -s) * rot
-		if rot != Basis():
-			var mi: MeshInstance3D = parts[held]
-			var ctr := part_center(held)
-			var kb := kit.global_transform.basis.orthonormalized().inverse()
-			var rk := kb * rot * kb.inverse()
-			var xf := mi.transform
-			xf.basis = (rk * xf.basis).orthonormalized()
-			xf.origin = ctr - xf.basis * mi.get_aabb().get_center()
-			mi.transform = xf
 		_frame_held(delta)
 	msg_time = maxf(0.0, msg_time - delta)
 	flash = maxf(0.0, flash - delta)
@@ -451,19 +448,81 @@ func _frame_held(delta: float) -> void:
 
 func _update_marker() -> void:
 	marker.visible = false
-	if held == "":
+	var who := held if held != "" else hint_part
+	if who == "":
 		return
-	var c := fit.conn_for_child(held)
+	var c := fit.conn_for_child(who)
 	if c.is_empty() or not is_seated[c["parent"]]:
 		return
-	var ev := evaluate(held)
+	var ev := evaluate(who)
 	var cap: float = fit.pos_tol(c) * MagnaFit.CAPTURE_MULT * 1.6
-	if ev["pos_err"] < cap:
+	if ev["pos_err"] < cap or who == hint_part:
 		var want: Transform3D = ev["want"]
 		marker.position = want * (c["child_pt"] as Vector3)
 		var pulse := 0.6 + 0.2 * sin(Time.get_ticks_msec() * 0.012)
-		marker.scale = Vector3.ONE * fit.pos_tol(c) * pulse
+		marker.scale = Vector3.ONE * maxf(fit.pos_tol(c), 0.012) * pulse
 		marker.visible = true
+
+
+## turn the held part about its own centre by `ang` radians around a world axis
+func turn_held(axis_world: Vector3, ang: float) -> void:
+	if held == "":
+		return
+	var mi: MeshInstance3D = parts[held]
+	var ctr := part_center(held)
+	var kb := kit.global_transform.basis.orthonormalized().inverse()
+	var axis_k := (kb * axis_world).normalized()
+	var xf := mi.transform
+	xf.basis = (Basis(axis_k, ang) * xf.basis).orthonormalized()
+	xf.origin = ctr - xf.basis * mi.get_aabb().get_center()
+	mi.transform = xf
+
+
+## Straighten button: turn the selected (or next) loose part to its correct orientation, keeping its centre
+func straighten(p: String = "") -> void:
+	if p == "":
+		p = sel
+	if p == "" or is_seated.get(p, true):
+		var c := next_step()
+		p = c["child"] if not c.is_empty() else ""
+	if p == "" or is_seated[p]:
+		return
+	var c2 := fit.conn_for_child(p)
+	var want := fit.seat_xf(c2, parent_now(c2))
+	var mi: MeshInstance3D = parts[p]
+	var ctr := part_center(p)
+	var target := Transform3D(want.basis, ctr - want.basis * mi.get_aabb().get_center())
+	sel = p
+	if headless:
+		mi.transform = target
+	else:
+		var from := mi.transform
+		var tw := create_tween()
+		tw.tween_method(func(t: float): mi.transform = from.interpolate_with(target, t), 0.0, 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	say("Straightened %s. Now drag it to the glowing spot." % p)
+
+
+## Show next: tint the next part yellow and show where it goes
+func show_next() -> void:
+	_clear_hint()
+	var c := next_step()
+	if c.is_empty():
+		return
+	hint_part = c["child"]
+	if hint_mat == null:
+		hint_mat = StandardMaterial3D.new()
+		hint_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hint_mat.albedo_color = Color(1.0, 0.9, 0.2, 0.35)
+	(parts[hint_part] as MeshInstance3D).material_overlay = hint_mat
+	sel = hint_part
+	say("Next: %s goes on %s (yellow part)" % [c["child"], c["parent"]])
+
+
+func _clear_hint() -> void:
+	if hint_part != "" and parts.has(hint_part):
+		(parts[hint_part] as MeshInstance3D).material_overlay = null
+	hint_part = ""
 
 
 func set_difficulty(d: String) -> void:
@@ -481,6 +540,30 @@ func build_ui() -> void:
 	hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	hud.add_theme_constant_override("outline_size", 4)
 	cl.add_child(hud)
+	var bar := HBoxContainer.new()
+	bar.anchor_top = 1.0
+	bar.anchor_bottom = 1.0
+	bar.offset_top = -52
+	bar.offset_left = 12
+	bar.add_theme_constant_override("separation", 8)
+	cl.add_child(bar)
+	for d in ["relaxed", "standard", "expert"]:
+		var b := Button.new()
+		b.text = d.capitalize()
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(90, 40)
+		b.pressed.connect(func(): set_difficulty(d))
+		bar.add_child(b)
+		btns[d] = b
+	var sep := VSeparator.new()
+	bar.add_child(sep)
+	for it in [["Straighten part", straighten], ["Show next", show_next], ["Reset", scatter]]:
+		var b2 := Button.new()
+		b2.text = it[0]
+		b2.custom_minimum_size = Vector2(130, 40)
+		var f: Callable = it[1]
+		b2.pressed.connect(func(): f.call())
+		bar.add_child(b2)
 
 
 func hud_text() -> String:
@@ -490,7 +573,7 @@ func hud_text() -> String:
 		t += "Finished. Right-click a part to pull it off, Space to reset."
 	elif not c.is_empty():
 		t += "Step %d: attach %s to %s\n" % [seated_count() - fit.roots.size() + 1, c["child"], c["parent"]]
-		t += "Drag = move   Q/E R/F Z/C = turn held part   right-drag = orbit   1/2/3 difficulty   N hint"
+		t += "Drag a part to move it.  While holding: right-drag turns it, wheel rolls it.  Stuck? press Straighten part."
 	if msg_time > 0.0:
 		t += "\n" + message
 	return t
@@ -499,4 +582,6 @@ func hud_text() -> String:
 func _refresh_hud() -> void:
 	if hud != null:
 		hud.text = hud_text()
+		for d in btns:
+			(btns[d] as Button).button_pressed = (d == fit.difficulty)
 		hud.add_theme_color_override("font_color", Color.WHITE.lerp(flash_col, clampf(flash * 3.0, 0.0, 1.0)))

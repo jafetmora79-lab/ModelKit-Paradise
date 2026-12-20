@@ -17,7 +17,7 @@ func _sm() -> StreamManager:
 
 func build(root: VBoxContainer) -> void:
 	var head := OsUi.flow(root)
-	head.add_child(OsIcon.make("camera", 30, HobbyOs.APPS["live"][3]))
+	head.add_child(OsIcon.make("camera", 31, Color(HobbyOs.APPS["live"][3], 0.15), HobbyOs.APPS["live"][3]))
 	OsUi.label(head, "HobbyLive", "Heading")
 	for t in TABS:
 		OsUi.chip(head, t, t == tab, func():
@@ -31,7 +31,7 @@ func build(root: VBoxContainer) -> void:
 
 
 func _stat(row: Control, label: String, value: String, amber := false) -> void:
-	var box := OsUi.vbox(row, 0)
+	var box := OsUi.card(row, OsUi.SURFACE, 10)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	var v := OsUi.label(box, value, "Money" if amber else "Heading")
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -40,19 +40,25 @@ func _stat(row: Control, label: String, value: String, amber := false) -> void:
 
 func _dashboard(body: VBoxContainer) -> void:
 	var m := eco().stream_meta
-	var card := OsUi.card(body, OsUi.SURFACE_2, 14)
-	var row := OsUi.flow(card, 22)
-	var who := OsUi.vbox(row, 2)
-	OsUi.label(who, String(col().social["name"]), "Heading")
-	OsUi.label(who, "Creator - %s" % eco().rank_name(), "Muted")
+	var row := OsUi.hbox(body, 10)
+	var who := OsUi.card(row, OsUi.SURFACE_2, 10)
+	OsUi.label(who, String(col().social["name"]), "Heading", true)
+	OsUi.label(who, "Creator  ·  %s" % eco().rank_name(), "Muted")
 	_stat(row, "Followers", str(eco().followers))
 	_stat(row, "Lifetime earnings", "$%.0f" % float(m.get("earned", 0.0)), true)
 	_stat(row, "Streams", str(int(m.get("streams", 0))))
 	var sm := _sm()
-	var st := OsUi.card(body, OsUi.SURFACE, 14)
-	st.name = "StreamStatus"
 	var kit_id := String(hub().wf.def["id"]) if hub().wf != null else ""
 	var title_ := String(KitDefs.get_def(kit_id)["title"]) if kit_id != "" else ""
+	var stage := OsUi.card(body, OsUi.SURFACE, 10)
+	var line := OsUi.hbox(stage, 18)
+	if kit_id != "" and os.size.x >= 910:
+		var cover := OsUi.picture(line, AppMarket.art(kit_id), Vector2(320, 166))
+		cover.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var st := OsUi.vbox(line, 8)
+	st.name = "StreamStatus"
+	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	st.alignment = BoxContainer.ALIGNMENT_CENTER
 	if sm.is_live():
 		var s := sm.s
 		var t := int(s.get("t", 0.0))
@@ -72,17 +78,19 @@ func _dashboard(body: VBoxContainer) -> void:
 			sm.end()
 			os.refresh(), "Danger").name = "EndStream"
 	else:
-		OsUi.label(st, "Offline", "Heading")
+		OsUi.label(st, "OFFLINE", "Accent")
+		OsUi.label(st, title_ if title_ != "" else "No build selected", "Display", true)
 		var can: bool = hub().wf != null and not hub().wf.done
-		OsUi.label(st, ("Ready to stream the %s build. Cuts, connections and finished sections earn money and followers." % title_) if can else "Open a kit at the workbench, then start a stream.", "Muted", true)
+		OsUi.label(st, ("Earn money and followers as you cut, connect and finish each section.") if can else "Open a kit at the workbench, then start a stream.", "Muted", true)
 		var b := OsUi.button(st, "Start Stream", func():
 			hub().wf.stream_start()
 			os.refresh(), "Primary", can)
 		b.name = "StartStream"
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var goal := _next_goal()
 	if goal != "":
 		OsUi.label(body, goal, "Muted", true)
-	OsUi.label(body, "Streaming is simulated on this computer: nothing is recorded or sent anywhere. Building without a stream is always possible, it just pays far less.", "Muted", true)
+	OsUi.label(body, "Simulated stream only. No video is recorded or shared. Offline builds earn less.", "Muted", true)
 
 
 func _next_goal() -> String:

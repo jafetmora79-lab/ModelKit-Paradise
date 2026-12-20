@@ -75,10 +75,9 @@ func build(root: VBoxContainer) -> void:
 		_detail(root)
 		return
 	var head := OsUi.flow(root)
-	head.add_child(OsIcon.make("box", 30, HobbyOs.APPS["market"][3]))
+	head.add_child(OsIcon.make("box", 31, Color(HobbyOs.APPS["market"][3], 0.15), HobbyOs.APPS["market"][3]))
 	OsUi.label(head, "KitMarket", "Heading")
-	if os.size.x >= 940.0:
-		OsUi.label(head, "Snap-fit kits, delivered to your shelves", "Muted")
+	OsUi.label(head, "%d kits" % KitDefs.IDS.size(), "Muted")
 	var search := LineEdit.new()
 	search.name = "Search"
 	search.placeholder_text = "Search kits"
@@ -99,7 +98,6 @@ func build(root: VBoxContainer) -> void:
 		_fill_grid())
 	head.add_child(order)
 	var body := OsUi.scroll(root)
-	_banner(body)
 	var chips := OsUi.flow(body)
 	for c in CATEGORIES:
 		OsUi.chip(chips, c, c == category, func():
@@ -114,29 +112,6 @@ func build(root: VBoxContainer) -> void:
 	_fill_grid()
 
 
-func _banner(body: VBoxContainer) -> void:
-	var pick := "rex"
-	for id in KitDefs.IDS:
-		if not eco().has_kit(id) and not locked(id):
-			pick = id
-			break
-	var c := OsUi.card(body, OsUi.SURFACE_2, 0)
-	var row := OsUi.hbox(c, 16)
-	var narrow := os.size.x < 940.0
-	OsUi.picture(row, art(pick), Vector2(170, 90) if narrow else Vector2(250, 112))
-	var v := OsUi.vbox(row, 3)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	OsUi.label(v, "FEATURED KIT", "Accent")
-	OsUi.label(v, KitDefs.get_def(pick)["title"], "Heading" if narrow else "Display", true)
-	OsUi.label(v, "%d pieces  -  level %d  -  $%d" % [os.pc.pieces(pick), os.pc.level_of(pick), price(pick)], "Muted")
-	var b := OsUi.button(row, "View kit", func():
-		detail = pick
-		os.refresh(), "Primary")
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	OsUi.label(row, "")
-
-
 func _fill_grid() -> void:
 	if not is_instance_valid(_grid_box):
 		return
@@ -145,14 +120,14 @@ func _fill_grid() -> void:
 	if ids.is_empty():
 		OsUi.label(_grid_box, "No kits match.", "Muted")
 		return
-	var g := OsUi.grid(_grid_box, clampi(int((os.size.x - 90.0) / 292.0), 2, 4))
+	var g := OsUi.grid(_grid_box, clampi(int((os.size.x - (240 if os.size.x >= 1100 else 98)) / 254.0), 2, 4))
 	for id in ids:
 		var def := KitDefs.get_def(id)
 		var c := OsUi.card(g, OsUi.SURFACE, 8)
-		var pic := OsUi.picture(c, art(id), Vector2(0, 108))
+		var pic := OsUi.picture(c, art(id), Vector2(0, 128))
 		if locked(id):
 			pic.modulate = Color(0.75, 0.75, 0.8)
-		OsUi.label(c, def["title"]).add_theme_font_override("font", OsUi.bold())
+		OsUi.label(c, def["title"], "Heading", true).add_theme_font_size_override("font_size", 21)
 		var meta := OsUi.hbox(c, 4)
 		OsUi.label(meta, "%d pieces" % os.pc.pieces(id), "Muted")
 		OsUi.space(meta)
@@ -165,7 +140,7 @@ func _fill_grid() -> void:
 		var st := status(id)
 		OsUi.label(c, st if st != "" else ("Unlocks at %d followers" % int(def["need_followers"]) if locked(id) else "Available"), "Accent" if st != "" else "Muted")
 		var row := OsUi.hbox(c, 5)
-		OsUi.label(row, "Free" if price(id) == 0 else "$%d" % price(id), "Heading")
+		OsUi.label(row, "Free" if price(id) == 0 else "$%d" % price(id), "Money")
 		OsUi.space(row)
 		OsUi.button(row, "Details", func():
 			detail = id

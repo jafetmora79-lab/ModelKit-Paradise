@@ -5,7 +5,7 @@ extends Station
 
 const REPEAT_FREE_KIT := 50            # a second box of the free starter kit
 const FOV := 24.0                      # a long lens: the curved screen reads almost flat and text is not distorted
-const FILL := 0.93                     # share of the window width the whole monitor takes
+const FILL := 0.955                     # share of the window width the whole monitor takes
 
 var os: HobbyOs
 var screen: SubViewport

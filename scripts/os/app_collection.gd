@@ -44,7 +44,7 @@ static func progress(id: String) -> float:
 
 func build(root: VBoxContainer) -> void:
 	var head := OsUi.flow(root)
-	head.add_child(OsIcon.make("grid", 30, HobbyOs.APPS["collection"][3]))
+	head.add_child(OsIcon.make("grid", 31, Color(HobbyOs.APPS["collection"][3], 0.15), HobbyOs.APPS["collection"][3]))
 	OsUi.label(head, "MyCollection", "Heading")
 	for t in TABS:
 		OsUi.chip(head, t, t == tab, func():
@@ -64,7 +64,7 @@ func build(root: VBoxContainer) -> void:
 
 
 func _cols() -> int:
-	return clampi(int((os.size.x - 90.0) / 230.0), 3, 5)
+	return clampi(int((os.size.x - 100.0) / 258.0), 2, 4)
 
 
 func _painted(m: Dictionary) -> String:
@@ -84,7 +84,7 @@ func _completed(body: VBoxContainer) -> void:
 	var g := OsUi.grid(body, _cols())
 	for m in col().models:
 		var c := OsUi.card(g, OsUi.SURFACE, 8)
-		OsUi.picture(c, Thumbs.model(hub(), m), Vector2(0, 110), false)
+		OsUi.picture(c, Thumbs.model(hub(), m), Vector2(0, 124), false)
 		OsUi.label(c, col().label(m)).add_theme_font_override("font", OsUi.bold())
 		OsUi.label(c, col().where(m), "Accent")
 		OsUi.label(c, _painted(m), "Muted")
@@ -136,8 +136,8 @@ func _projects(body: VBoxContainer) -> void:
 			continue
 		any = true
 		var c := OsUi.card(g, OsUi.SURFACE, 8)
-		OsUi.picture(c, AppMarket.art(id), Vector2(0, 100))
-		OsUi.label(c, KitDefs.get_def(id)["title"]).add_theme_font_override("font", OsUi.bold())
+		OsUi.picture(c, AppMarket.art(id), Vector2(0, 134))
+		OsUi.label(c, KitDefs.get_def(id)["title"], "Heading", true).add_theme_font_size_override("font_size", 20)
 		var on_bench: bool = id == hub().kit.def["id"] and not col().bench_empty
 		OsUi.label(c, "On the workbench" if on_bench else "Stored on the shelves", "Accent")
 		var p := progress(id)
@@ -162,6 +162,10 @@ func _projects(body: VBoxContainer) -> void:
 
 
 func _sealed(body: VBoxContainer) -> void:
+	var count := 0
+	for amount in col().stock.values():
+		count += int(amount)
+	OsUi.label(body, "%d unopened boxes   /   %d finished models" % [count, col().models.size()], "Muted")
 	var g := OsUi.grid(body, _cols())
 	var any := false
 	for id in KitDefs.IDS:
@@ -170,12 +174,12 @@ func _sealed(body: VBoxContainer) -> void:
 			continue
 		any = true
 		var c := OsUi.card(g, OsUi.SURFACE, 8)
-		OsUi.picture(c, AppMarket.art(id), Vector2(0, 100))
-		OsUi.label(c, KitDefs.get_def(id)["title"]).add_theme_font_override("font", OsUi.bold())
+		OsUi.picture(c, AppMarket.art(id), Vector2(0, 134))
+		OsUi.label(c, KitDefs.get_def(id)["title"], "Heading", true).add_theme_font_size_override("font_size", 20)
 		var on_bench: bool = id == hub().kit.def["id"] and not col().bench_empty and not col().opened.get(id, false)
 		var shelved := n - (1 if on_bench else 0)
-		OsUi.label(c, "%d on the shelves%s" % [shelved, ", 1 on the workbench" if on_bench else ""], "Accent")
-		OsUi.button(c, "Locate", func():
+		OsUi.label(c, "%d shelved%s" % [shelved, "  ·  1 on bench" if on_bench else ""], "Accent", true)
+		OsUi.button(c, "Locate box", func():
 			if shelved > 0:
 				hub().go("shelves", id)
 			else:

@@ -12,14 +12,14 @@ func title() -> String:
 
 
 func _avatar(parent: Node) -> void:
-	parent.add_child(OsIcon.make("user", 34, OsUi.SURFACE_3, OsUi.ACCENT))
+	parent.add_child(OsIcon.make("user", 34, Color("42352a"), Color("ffbd63")))
 
 
 func build(root: VBoxContainer) -> void:
 	Commissions.tick(col(), eco())
 	var j := col().jobs
 	var head := OsUi.flow(root)
-	head.add_child(OsIcon.make("briefcase", 30, HobbyOs.APPS["commissions"][3]))
+	head.add_child(OsIcon.make("briefcase", 31, Color(HobbyOs.APPS["commissions"][3], 0.15), HobbyOs.APPS["commissions"][3]))
 	OsUi.label(head, "CommissionDesk", "Heading")
 	for t in TABS:
 		var n := (j["offers"] as Array).size() if t == "Requests" else ((j["active"] as Array).size() if t == "Open orders" else 0)
@@ -63,19 +63,19 @@ func _requests(body: VBoxContainer, offers: Array) -> void:
 		var c := OsUi.card(body, OsUi.SURFACE, 16)
 		OsUi.label(c, "No requests right now. New customers write in as the day goes on.", "Muted", true)
 		return
-	var g := OsUi.grid(body, clampi(int((os.size.x - 90.0) / 320.0), 2, 3), 10)
+	var g := OsUi.grid(body, clampi(int((os.size.x - 96.0) / 360.0), 1, mini(3, offers.size())), 10)
 	for o in offers:
 		var c := OsUi.card(g, OsUi.SURFACE, 10)
 		_head(c, o, "Deliver within %d days" % o["days"])
-		var row := OsUi.hbox(c)
-		OsUi.picture(row, AppMarket.art(o["kit"]), Vector2(88, 60))
-		var v := OsUi.vbox(row, 2)
+		OsUi.picture(c, AppMarket.art(o["kit"]), Vector2(0, 148), false)
+		var v := OsUi.vbox(c, 2)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		OsUi.label(v, KitDefs.get_def(o["kit"])["title"], "Heading", true)
 		OsUi.label(v, "\"%s\"" % o["why"], "Muted", true)
 		OsUi.label(c, _wants(o), "Accent", true)
+		OsUi.space(c)
 		var a := OsUi.hbox(c)
-		OsUi.button(a, "Accept", func():
+		OsUi.button(a, "Accept order", func():
 			var why := Commissions.accept(col(), int(o["id"]))
 			os.notify(why if why != "" else "Order accepted from %s" % o["customer"], false)
 			if why == "":

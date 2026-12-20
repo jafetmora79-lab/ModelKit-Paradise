@@ -36,14 +36,8 @@
     }
    ],
    "parts": [
-    "Torso_Armour_1",
-    "Torso_Armour_2",
-    "Torso_Armour_3",
-    "Torso_Armour_4",
-    "Torso_Armour_5",
-    "Torso_Frame_1",
-    "Torso_Frame_2",
-    "Torso_Frame_3"
+    "Torso_Chest_A",
+    "Torso_Chest_B"
    ]
   },
   {
@@ -82,12 +76,8 @@
     }
    ],
    "parts": [
-    "Head_Armour_1",
-    "Head_Armour_2",
-    "Head_Armour_3",
-    "Head_Armour_4",
-    "Head_Frame_1",
-    "Head_Frame_2"
+    "Head_Head_A",
+    "Head_Head_B"
    ]
   },
   {
@@ -126,10 +116,9 @@
     }
    ],
    "parts": [
-    "Arm_R_Upper_Armour_1",
-    "Arm_R_Upper_Armour_2",
-    "Arm_R_Upper_Frame_1",
-    "Arm_R_Upper_Frame_2"
+    "Arm_R_Shoulder",
+    "Arm_R_UpperArm_A",
+    "Arm_R_UpperArm_B"
    ]
   },
   {
@@ -168,8 +157,8 @@
     }
    ],
    "parts": [
-    "Arm_R_Fore_Armour_1",
-    "Arm_R_Fore_Frame_1"
+    "Arm_R_Forearm_A",
+    "Arm_R_Forearm_B"
    ]
   },
   {
@@ -247,8 +236,8 @@
     }
    ],
    "parts": [
-    "Leg_R_Thigh_Armour_1",
-    "Leg_R_Thigh_Frame_1"
+    "Leg_R_Thigh_A",
+    "Leg_R_Thigh_B"
    ]
   },
   {
@@ -276,15 +265,9 @@
     }
    ],
    "parts": [
-    "Leg_R_Shin_Armour_1",
-    "Leg_R_Shin_Armour_2",
-    "Leg_R_Shin_Armour_3",
-    "Leg_R_Shin_Armour_4",
-    "Leg_R_Shin_Armour_5",
-    "Leg_R_Shin_Armour_6",
-    "Leg_R_Shin_Frame_1",
-    "Leg_R_Shin_Frame_2",
-    "Leg_R_Shin_Frame_3"
+    "Leg_R_Knee",
+    "Leg_R_Shin_A",
+    "Leg_R_Shin_B"
    ]
   },
   {
@@ -323,11 +306,8 @@
     }
    ],
    "parts": [
-    "Leg_R_Foot_Armour_1",
-    "Leg_R_Foot_Armour_2",
-    "Leg_R_Foot_Frame_1",
-    "Leg_R_Foot_Frame_2",
-    "Leg_R_Foot_Frame_3"
+    "Leg_R_Ankle",
+    "Leg_R_Foot"
    ]
   },
   {
@@ -366,10 +346,9 @@
     }
    ],
    "parts": [
-    "Arm_L_Upper_Armour_1",
-    "Arm_L_Upper_Armour_2",
-    "Arm_L_Upper_Frame_1",
-    "Arm_L_Upper_Frame_2"
+    "Arm_L_Shoulder",
+    "Arm_L_UpperArm_A",
+    "Arm_L_UpperArm_B"
    ]
   },
   {
@@ -408,8 +387,8 @@
     }
    ],
    "parts": [
-    "Arm_L_Fore_Armour_1",
-    "Arm_L_Fore_Frame_1"
+    "Arm_L_Forearm_A",
+    "Arm_L_Forearm_B"
    ]
   },
   {
@@ -487,8 +466,8 @@
     }
    ],
    "parts": [
-    "Leg_L_Thigh_Armour_1",
-    "Leg_L_Thigh_Frame_1"
+    "Leg_L_Thigh_A",
+    "Leg_L_Thigh_B"
    ]
   },
   {
@@ -516,15 +495,9 @@
     }
    ],
    "parts": [
-    "Leg_L_Shin_Armour_1",
-    "Leg_L_Shin_Armour_2",
-    "Leg_L_Shin_Armour_3",
-    "Leg_L_Shin_Armour_4",
-    "Leg_L_Shin_Armour_5",
-    "Leg_L_Shin_Armour_6",
-    "Leg_L_Shin_Frame_1",
-    "Leg_L_Shin_Frame_2",
-    "Leg_L_Shin_Frame_3"
+    "Leg_L_Knee",
+    "Leg_L_Shin_A",
+    "Leg_L_Shin_B"
    ]
   },
   {
@@ -563,22 +536,14 @@
     }
    ],
    "parts": [
-    "Leg_L_Foot_Armour_1",
-    "Leg_L_Foot_Armour_2",
-    "Leg_L_Foot_Frame_1",
-    "Leg_L_Foot_Frame_2",
-    "Leg_L_Foot_Frame_3"
+    "Leg_L_Ankle",
+    "Leg_L_Foot"
    ]
   }
  ],
  "body": [
-  "Pelvis_Armour_1",
-  "Pelvis_Frame_1",
-  "Pelvis_Frame_2",
-  "Pelvis_Frame_3",
-  "Pelvis_Frame_4",
-  "Pelvis_Frame_5",
-  "Pelvis_Frame_6",
-  "Pelvis_Frame_7"
+  "Torso_Abdomen",
+  "Torso_Pelvis_A",
+  "Torso_Pelvis_B"
  ]
 }

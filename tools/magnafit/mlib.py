@@ -193,7 +193,7 @@ def _ear_clip(P2, ccw=True):
         for k in range(1, len(idx)-1): tris.append((idx[0], idx[k], idx[k+1]))
     return tris
 
-def cap_loops(ob, min_size=0.003, mat_index=None, relax=12, relax_cuts=1):
+def cap_loops(ob, min_size=0.003, mat_index=None, relax=12, relax_cuts=1, recess=0.22):
     """Cap every closed boundary loop (>= 3 verts, larger than min_size) with an ear-clipped surface that follows the loop in 3D.
     Returns (number of loops capped, list of new face indices)."""
     bm = bmesh.new(); bm.from_mesh(ob.data)
@@ -201,6 +201,7 @@ def cap_loops(ob, min_size=0.003, mat_index=None, relax=12, relax_cuts=1):
     orig_faces = set(bm.faces)
     new_faces = []; capped = 0; skipped = []
     touched = set()
+    big = []
     for pts, closed in loops:
         if not closed or len(pts) < 3: continue
         P = np.array([p[:] for p in pts]); size = float(np.linalg.norm(P.max(0)-P.min(0)))
@@ -221,6 +222,8 @@ def cap_loops(ob, min_size=0.003, mat_index=None, relax=12, relax_cuts=1):
             except ValueError:
                 pass
         touched.update(vs); capped += 1
+        rms = float(np.sqrt(np.mean(((Q - c) @ nrm) ** 2)))
+        if recess and size >= 0.05 and rms / max(size, 1e-9) > 0.05: big.append((c, nrm, size))
     # NOTE: no vertex welding anywhere on the exterior - merging verts rewrites the original custom normals.
     # The cap ring is coincident with the original boundary (same positions); validation welds by position on a temp copy.
     bm.faces.ensure_lookup_table()
@@ -238,6 +241,14 @@ def cap_loops(ob, min_size=0.003, mat_index=None, relax=12, relax_cuts=1):
             for _ in range(relax):
                 bmesh.ops.smooth_vert(bm, verts=iv, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
             new_faces = list(cap)
+            # big non-planar mouths: sink the middle of the cap into the part so it cannot show through gaps in front of it
+            for (c0, n0, sz) in big:
+                R = 0.5 * sz
+                for v in iv:
+                    d = np.array(v.co[:]) - c0
+                    d_plane = np.linalg.norm(d - (d @ n0) * n0)
+                    w = max(0.0, 1.0 - (d_plane / R) ** 2)
+                    if w > 0: v.co -= Vector(n0) * (recess * sz * w)
     nf = [f.index for f in new_faces if f.is_valid]
     if mat_index is not None:
         for f in new_faces:

@@ -10,6 +10,6 @@ for o in bpy.data.objects:
         if o.name in meta["components"]: o.select_set(True)
 for im in bpy.data.images:
     if im.size[0] > 64: im.scale(8, 8)          # game uses the lossless PNG; keep the pck small
-bpy.ops.export_scene.gltf(filepath=os.path.join(dest, "lion_pilot.glb"), use_selection=True, export_format='GLB', export_apply=False)
+bpy.ops.export_scene.gltf(filepath=os.path.join(dest, (os.environ.get("MF_GLB") or "lion_pilot.glb")), use_selection=True, export_format='GLB', export_apply=False)
 shutil.copy(os.path.join(out, "kit_meta.json"), os.path.join(dest, "kit_meta.json"))
-print("EXPORTED", os.path.getsize(os.path.join(dest, "lion_pilot.glb")))
+print("EXPORTED", os.path.getsize(os.path.join(dest, (os.environ.get("MF_GLB") or "lion_pilot.glb"))))

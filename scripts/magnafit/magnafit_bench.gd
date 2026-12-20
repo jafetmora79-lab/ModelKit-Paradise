@@ -9,7 +9,8 @@ signal seated(part: String)
 signal rejected(part: String, reason: String)
 signal detached(part: String)
 
-const KIT_DIR := "res://assets/kits/lion_magnafit/"
+var kit_dir := "res://assets/kits/lion_magnafit/"
+var glb_name := "lion_pilot.glb"
 const ALBEDO := "res://assets/kits/lion/lion_albedo.png"
 
 var fit := MagnaFit.new()
@@ -44,6 +45,10 @@ var tweens: Dictionary = {}
 
 
 func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("kit="):
+			kit_dir = a.substr(4)
+			glb_name = "lion_full.glb" if kit_dir.contains("full") else glb_name
 	fit.difficulty = "relaxed"
 	setup_world()
 	load_kit()
@@ -108,8 +113,8 @@ func setup_world() -> void:
 
 
 func load_kit() -> void:
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KIT_DIR + "kit_meta.json"))
-	var inst: Node = (load(KIT_DIR + "lion_pilot.glb") as PackedScene).instantiate()
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(kit_dir + "kit_meta.json"))
+	var inst: Node = (load(kit_dir + glb_name) as PackedScene).instantiate()
 	_alb = StandardMaterial3D.new()
 	_alb.albedo_texture = load(ALBEDO)
 	_alb.roughness = 0.85

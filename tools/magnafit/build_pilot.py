@@ -50,8 +50,9 @@ for name, c in R["components"].items():
     report["components"][name] = dict(shells=c["shells"], cat=c["cat"], exterior_faces=n_ext, cap_faces=len(ob.data.polygons)-n_ext,
                                       base=base, loops_capped=capped, tiny_loops_left=len(skipped), group_gap_mm=[round(g*1000, 2) for g in gap], rgb=st["rgb"])
 bpy.context.view_layer.update()
-rest = M.extract(o, [i for i in range(len(me0.polygons)) if i not in set(fi for c in R["components"].values() for sh in c["shells"] for fi in isl[sh])], "context_rest")
-rest.hide_render = True
+_rest_faces = [i for i in range(len(me0.polygons)) if i not in set(fi for c in R["components"].values() for sh in c["shells"] for fi in isl[sh])]
+if _rest_faces:
+    rest = M.extract(o, _rest_faces, "context_rest"); rest.hide_render = True
 
 # ------------------------------------------------------------- QC (technical)
 def normals_dot(name, shells):

@@ -8,3 +8,6 @@ Credits: zero Meshy credits used.
 
 ## Phase 4 (done): Godot bench
 `scenes/magnafit_test.tscn` runs the isolated bench. Maths in `scripts/magnafit/magnafit.gd`, data in `assets/kits/lion_magnafit/` (regenerate: build_pilot.py then export_kit.py). Tests: `godot --headless --path . -s res://tests/magnafit_test.gd` (43 checks, PASS) and `tests/magnafit_shots.gd` (windowed screenshots). Next: owner plays the bench by hand, then phase 5 (whole lion) - needs the head crown cap fixed and the right-side leg mirrored.
+
+## Phase 5 (done, geometry only): full lion
+`tools/magnafit/auto_recipe.py` then `build_pilot.py` (recipe `lion_full.json`) then `export_kit.py` (env `MF_GLB=lion_full.glb`) -> `assets/kits/lion_magnafit_full/`. Test: `tests/magnafit_full_test.gd -- kit=res://assets/kits/lion_magnafit_full/`. Gameplay systems untouched by design. Next: owner review of parts, head cap re-measure, map to production connector data if approved.

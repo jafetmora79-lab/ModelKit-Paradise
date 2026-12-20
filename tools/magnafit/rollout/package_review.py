@@ -28,10 +28,14 @@ for k, v in man.items():
         L.append("UNCHANGED production kit (wolf: hand-authored, 3 fused shells). Parts %s" % v.get("parts_now"))
     info[k] = {"lines": L}
 json.dump(info, open(os.path.join(proj, "review_info.json"), "w"))
-shutil.copy(exe, os.path.join(out, "MagnaFit_Engine.exe"))
-common = '@echo off\r\nsetlocal\r\ncd /d "%~dp0"\r\nset APPDATA=%~dp0review_saves\r\nif not exist review_saves mkdir review_saves\r\nif not exist project\\.godot (\r\n  echo First start: importing assets, this takes a few minutes...\r\n  MagnaFit_Engine.exe --headless --path project --import\r\n)\r\n'
-open(os.path.join(out, "Play_Game.bat"), "w").write(common + 'start "" MagnaFit_Engine.exe --path project --rendering-method gl_compatibility\r\n')
-open(os.path.join(out, "Inspect_Kits.bat"), "w").write(common + 'start "" MagnaFit_Engine.exe --path project --rendering-method gl_compatibility res://review/review_viewer.tscn\r\n')
+shutil.copy(exe, os.path.join(out, "MagnaFit_Engine.exe")); shutil.copy(exe.replace(".exe", "_console.exe"), os.path.join(out, "MagnaFit_Engine_console.exe"))
+# a from-scratch font import segfaults on this machine: seed the import cache from the repo and let the engine refresh the differences
+shutil.copytree(os.path.join(REPO, ".godot"), os.path.join(proj, ".godot"), ignore=shutil.ignore_patterns("editor"))
+os.makedirs(os.path.join(out, "review_saves"), exist_ok=True)
+print("next: APPDATA=<out>/review_saves godot_console --headless --path <out>/project -s res://tools/magnafit/rollout/make_review_save.gd (copy the script in), then --import")
+common = '@echo off\nsetlocal\ncd /d "%~dp0"\nset APPDATA=%~dp0review_saves\nif not exist review_saves mkdir review_saves\nif not exist project\\.godot (\n  echo First start: importing assets, this takes a few minutes...\n  MagnaFit_Engine.exe --headless --path project --import\n)\n'
+open(os.path.join(out, "Play_Game.bat"), "w", newline="\r\n").write(common + 'start "" MagnaFit_Engine.exe --path project --rendering-method gl_compatibility\n')
+open(os.path.join(out, "Inspect_Kits.bat"), "w", newline="\r\n").write(common + 'start "" MagnaFit_Engine.exe --path project --rendering-method gl_compatibility res://review/review_viewer.tscn\n')
 open(os.path.join(out, "README.txt"), "w").write("""MagnaFit rollout review build (branch exp/magnafit-rollout)
 Play_Game.bat      the real game on a FRESH save (review_saves folder next to this file; your real saves are never touched)
 Inspect_Kits.bat   kit viewer for all 20 kits: previous vs new version, mouse only (drag orbit, wheel zoom, buttons on top)

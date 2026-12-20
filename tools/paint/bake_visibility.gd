@@ -19,6 +19,9 @@ var calibrated := false
 
 
 func _initialize() -> void:
+	create_timer(900.0).timeout.connect(func():
+		push_error("bake watchdog: giving up")
+		quit(1))
 	_run()
 
 

@@ -38,7 +38,7 @@ static func has_data(id: String) -> bool:
 static var last_error := ""
 
 
-static func load_for(id: String, kit_modules: Array, meshes: Dictionary, tex_size: Vector2i) -> PaintData:
+static func load_for(id: String, kit_modules: Array, meshes: Dictionary, tex: Texture2D) -> PaintData:
 	last_error = ""
 	if not has_data(id):
 		last_error = "no painting data for this kit"
@@ -73,7 +73,7 @@ static func load_for(id: String, kit_modules: Array, meshes: Dictionary, tex_siz
 		if not want.has(String(m["name"])) or want[String(m["name"])] != p:
 			last_error = "module %s differs from the baked data" % String(m["name"])
 			return null
-	if signature(id, kit_modules, meshes, tex_size) != String(d.info.get("revision", "")):
+	if signature(id, kit_modules, meshes, tex) != String(d.info.get("revision", "")):
 		last_error = "kit geometry revision differs from the baked data"
 		return null
 	d.labels = FileAccess.get_file_as_bytes(dir_of(id) + "factory.bin")
@@ -89,6 +89,8 @@ static func load_for(id: String, kit_modules: Array, meshes: Dictionary, tex_siz
 
 ## The module list, meshes and texture size of a kit straight from its data and blockout GLB (for tools and tests).
 static func inputs_for(id: String) -> Dictionary:
+	if id == "wolf":                                     # the starter kit has no pipeline data: its own module function
+		return _inputs_by_module_fn(id, KitDefs.get_def(id))
 	var kd := KitDefs.pipeline_data(id)
 	var mods := {}
 	for p in kd["modules"]:
@@ -106,12 +108,56 @@ static func inputs_for(id: String) -> Dictionary:
 	for n in scene.find_children("*", "MeshInstance3D", true, false):
 		meshes[String(n.name)] = (n as MeshInstance3D).mesh
 	var tex := load("res://assets/kits/%s/%s_albedo.png" % [id, id]) as Texture2D
-	return {"modules": kit_modules, "meshes": meshes, "tex": Vector2i(tex.get_width(), tex.get_height()), "scene": scene}
+	return {"modules": kit_modules, "meshes": meshes, "tex": tex, "scene": scene}
 
 
-## A short fingerprint of everything the masks depend on.
-static func signature(id: String, kit_modules: Array, meshes: Dictionary, tex_size: Vector2i) -> String:
-	var s := "%s|%d|%dx%d|" % [id, MASK_VERSION, tex_size.x, tex_size.y]
+## Fingerprint of the albedo's pixels (a 64 x 64 grid of exact samples): a repaint or re-bake of the texture changes it.
+static func texture_hash(tex: Texture2D) -> String:
+	var im := tex.get_image()
+	if im == null:
+		return "none"
+	if im.is_compressed():
+		im.decompress()
+	im.convert(Image.FORMAT_RGB8)
+	var g := PackedByteArray()
+	for y in 64:
+		for x in 64:
+			var c := im.get_pixel(x * im.get_width() / 64, y * im.get_height() / 64)
+			g.append(int(c.r * 255.0) >> 2)
+			g.append(int(c.g * 255.0) >> 2)
+			g.append(int(c.b * 255.0) >> 2)
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA1)
+	ctx.update(g)
+	return ctx.finish().hex_encode().substr(0, 12)
+
+
+## Kits that name their modules with a function instead of pipeline data (the Wolf): parts are grouped by it, Body first.
+static func _inputs_by_module_fn(id: String, gdef: Dictionary) -> Dictionary:
+	var scene := (load(String(gdef["assembled"])) as PackedScene).instantiate() as Node3D
+	var meshes := {}
+	var mods := {}
+	var order: Array = ["Body"]
+	for n in scene.find_children("*", "MeshInstance3D", true, false):
+		var k := String(n.name)
+		meshes[k] = (n as MeshInstance3D).mesh
+		var mn := String((gdef["module_fn"] as Callable).call(k))
+		if not mods.has(mn):
+			mods[mn] = []
+			if not order.has(mn):
+				order.append(mn)
+		(mods[mn] as Array).append(k)
+	var kit_modules: Array = []
+	for mn in order:
+		if mods.has(mn):
+			kit_modules.append({"name": mn, "parts": mods[mn]})
+	var tex := load(String(gdef["albedo"])) as Texture2D
+	return {"modules": kit_modules, "meshes": meshes, "tex": tex, "scene": scene}
+
+
+## A short fingerprint of everything the masks depend on (parts, UVs, module split, texture).
+static func signature(id: String, kit_modules: Array, meshes: Dictionary, tex: Texture2D) -> String:
+	var s := "%s|%d|%dx%d|%s|" % [id, MASK_VERSION, tex.get_width(), tex.get_height(), texture_hash(tex)]
 	var by_name := {}
 	for m in kit_modules:
 		for p in m["parts"]:
@@ -146,8 +192,45 @@ func module_index(name: String) -> int:
 ## 1 for every texel of module `i` that counts towards its coverage (exterior, reachable).
 func visibility(i: int) -> PackedByteArray:
 	if not _vis.has(i):
-		_vis[i] = FileAccess.get_file_as_bytes(dir_of(kit_id) + "v%d.bin" % i)
+		_vis[i] = _drop_specks(FileAccess.get_file_as_bytes(dir_of(kit_id) + "v%d.bin" % i))
 	return _vis[i]
+
+
+## Tiny disconnected specks of one colour (fewer than SPECK texels, 8-connected) are not required: a few stray texels left
+## by the visibility bake can never be the reason a colour will not finish. They are still filled in with their colour.
+const SPECK := 24
+
+func _drop_specks(v: PackedByteArray) -> PackedByteArray:
+	if v.size() != N:
+		return v
+	var seen := PackedByteArray()
+	seen.resize(N)
+	for s in N:
+		if v[s] == 0 or seen[s] != 0:
+			continue
+		var lab := labels[s]
+		var comp := PackedInt32Array([s])
+		seen[s] = 1
+		var h := 0
+		while h < comp.size():
+			var k := comp[h]
+			h += 1
+			var kx := k % SIZE
+			var ky := k / SIZE
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var nx := kx + dx
+					var ny := ky + dy
+					if nx < 0 or ny < 0 or nx >= SIZE or ny >= SIZE:
+						continue
+					var k2 := ny * SIZE + nx
+					if seen[k2] == 0 and v[k2] != 0 and labels[k2] == lab:
+						seen[k2] = 1
+						comp.append(k2)
+		if comp.size() < SPECK:
+			for k in comp:
+				v[k] = 0
+	return v
 
 
 ## Eligible texels per colour of module `i`. Colours with too little area are zeroed (they are filled automatically).

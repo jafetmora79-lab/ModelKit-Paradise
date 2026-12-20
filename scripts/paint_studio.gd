@@ -38,7 +38,7 @@ static func unsupported_reason(wb: Workbench) -> String:
 	var tex := load("res://assets/kits/%s/%s_albedo.png" % [id, id]) as Texture2D
 	if tex == null:
 		return "no albedo texture"
-	if PaintData.load_for(id, mods, meshes, Vector2i(tex.get_width(), tex.get_height())) == null:
+	if PaintData.load_for(id, mods, meshes, tex) == null:
 		return PaintData.last_error
 	for m in wb.kit.modules:
 		if not wb.asm.module_connected(m.name):
@@ -61,7 +61,7 @@ func _load_data(wb: Workbench) -> void:
 	for k in wb.kit.parts:
 		meshes[k] = (wb.kit.parts[k] as MeshInstance3D).mesh
 	var tex := load("res://assets/kits/%s/%s_albedo.png" % [kit_id, kit_id]) as Texture2D
-	data = PaintData.load_for(kit_id, mods, meshes, Vector2i(tex.get_width(), tex.get_height()))
+	data = PaintData.load_for(kit_id, mods, meshes, tex)
 
 
 ## Module names in the order of the data (the kit's own build order).

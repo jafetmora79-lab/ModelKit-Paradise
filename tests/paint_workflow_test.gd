@@ -114,30 +114,38 @@ func _run() -> void:
 	check(main.col.models.size() == coll_before, "nothing registered as a finished model")
 	check(not wb.studio_return(), "an unfinished tray cannot unlock final assembly")
 	# paint two modules fully, one partly; then reload mid-paint
-	var names: Array = wb.studio.module_names()
-	wb.studio.coat(names[0]).fill_all()
-	wb.studio.coat(names[1]).fill_all()
-	var part_coat: PaintCoat = wb.studio.coat(names[2])
+	var all_names: Array = wb.studio.module_names()
+	# modules with nothing to paint (only plain parts) are finished from the start: leave them out of the sample
+	var names: Array = all_names.filter(func(n): return not (wb.studio.coat(n) as PaintCoat).required().is_empty())
+	check(names.size() >= 1, "%d of %d modules need painting" % [names.size(), all_names.size()])
+	var partial: String = names[mini(2, names.size() - 1)]
+	var filled: Array = names.filter(func(n): return n != partial).slice(0, 2)
+	for n in filled:
+		wb.studio.coat(n).fill_all()
+	var part_coat: PaintCoat = wb.studio.coat(partial)
 	var look := PackedInt32Array()
 	look.resize(512 * 512)
 	look.fill(-1)
 	var req := part_coat.required()
+	var mid: Array = []
 	for k in PaintData.N:
 		if part_coat.ref[k] != 0 and part_coat.data.labels[k] == req[0]:
 			look[k] = k
-	part_coat.spray(look, 512, 512, Vector2(256, 256), 40, 120, req[0])
+			mid.append(k)
+	var centre: int = mid[mid.size() / 2]
+	part_coat.spray(look, 512, 512, Vector2(centre % 512, centre / 512), 8, 120, req[0])
 	var amount_before := part_coat.amount[req[0]]
 	wb.save()
 	await boot(id)
 	wb = main.wf
 	kit = main.kit
 	check(wb.studio != null and wb.studio.stage == "paint", "reload restores the painting stage")
-	check(wb.studio.module_finished(names[0]) and wb.studio.module_finished(names[1]) and not wb.studio.module_finished(names[2]), "per-module progress restored")
-	check(wb.studio.coat(names[2]).amount[req[0]] == amount_before, "partial coat restored exactly")
+	check(filled.all(func(n): return wb.studio.module_finished(n)) and not wb.studio.module_finished(partial), "per-module progress restored")
+	check(wb.studio.coat(partial).amount[req[0]] == amount_before, "partial coat restored exactly")
 	check(wb._clusters().all(func(o): return o.has_meta("studio_away")), "tray still at the station after reload")
 	check(wb.asm.defer_cross, "connections still held back while painting")
 	check(not wb.studio_return(), "still cannot return with unfinished modules")
-	for n in names:
+	for n in all_names:
 		wb.studio.coat(n).fill_all()
 	check(wb.studio.all_finished(), "all modules painted")
 	check(wb.studio_return(), "return to workbench unlocks final assembly")

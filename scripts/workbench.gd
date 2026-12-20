@@ -3145,7 +3145,7 @@ func _studio_layout() -> void:
 	for o in list:
 		sized.append([o, (o as PhysObj).global_transform * _bounds_of(o)])
 	sized.sort_custom(func(a, c): return (a[1] as AABB).size.x * (a[1] as AABB).size.z > (c[1] as AABB).size.x * (c[1] as AABB).size.z)
-	var gap := 1.6
+	var gap := 2.6
 	var x0 := MAT.position.x + 1.5
 	var x := x0
 	var z := MAT.end.y - 1.5                          # far edge of the row being filled (rows go towards the player)

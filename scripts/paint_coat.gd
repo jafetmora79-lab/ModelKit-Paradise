@@ -207,6 +207,12 @@ func spray(lookup: PackedInt32Array, w: int, h: int, p: Vector2, r: int, force: 
 				continue
 			var strength := ceili(force * (1.0 - 0.55 * d * d * d))
 			_dab(k, strength)
+			# interpolate towards the right and lower pixel: where a step on screen jumps several texels (foreshortened or
+			# magnified surface) the texels in between are painted along the line, so the coat is continuous, not dotted
+			if x + 1 < w:
+				_link(k, lookup[w * y + x + 1], j, strength)
+			if y + 1 < h:
+				_link(k, lookup[w * (y + 1) + x], j, strength)
 			# bridge the gaps between sparse samples (a pixel can cover several texels): the 8 neighbours of the same colour that are
 			# part of the eligible surface, never across a colour boundary
 			var kx := k % PaintData.SIZE
@@ -231,6 +237,23 @@ func spray(lookup: PackedInt32Array, w: int, h: int, p: Vector2, r: int, force: 
 			complete[j] = true
 	_upload()
 	return true
+
+
+## Paint the texels on the line between two neighbouring samples when they are a few texels apart and of the same colour.
+func _link(a: int, b: int, j: int, strength: int) -> void:
+	if b < 0 or b == a or data.labels[b] != j:
+		return
+	var ax := a % PaintData.SIZE
+	var ay := a / PaintData.SIZE
+	var dx := b % PaintData.SIZE - ax
+	var dy := b / PaintData.SIZE - ay
+	var n := maxi(absi(dx), absi(dy))
+	if n < 2 or n > 8:                       # touching, or a jump across a UV seam: leave alone
+		return
+	for s in range(1, n):
+		var k2 := (ay + dy * s / n) * PaintData.SIZE + ax + dx * s / n
+		if data.labels[k2] == j and ref[k2] != 0:
+			_dab(k2, strength)
 
 
 ## Which candidate viewpoint (0..11) shows the most unpainted area of colour `colour`; -1 if there is none.

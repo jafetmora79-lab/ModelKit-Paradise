@@ -12,25 +12,11 @@ func _init() -> void:
 		return
 	var id: String = a[0]
 	var src: String = a[1]
-	var kd := KitDefs.pipeline_data(id)
-	var mods := {}
-	for p in kd["modules"]:
-		var mn: String = kd["modules"][p]
-		mn = "Body" if mn == "Chassis" else mn          # the kit's own module name (KitDefs._pipeline_module)
-		if not mods.has(mn):
-			mods[mn] = []
-		(mods[mn] as Array).append(String(p))
-	var order: Array = kd.get("assembly_order", mods.keys())
-	var kit_modules: Array = []
-	for mn0 in order:
-		var mn: String = "Body" if mn0 == "Chassis" else mn0
-		kit_modules.append({"name": mn, "parts": mods[mn]})
-	var scene := (load("res://assets/kits/%s/%s_blockout.glb" % [id, id]) as PackedScene).instantiate() as Node3D
-	var meshes := {}
-	for n in scene.find_children("*", "MeshInstance3D", true, false):
-		meshes[String(n.name)] = (n as MeshInstance3D).mesh
-	var tex := load("res://assets/kits/%s/%s_albedo.png" % [id, id]) as Texture2D
-	var rev := PaintData.signature(id, kit_modules, meshes, Vector2i(tex.get_width(), tex.get_height()))
+	var inp := PaintData.inputs_for(id)
+	var kit_modules: Array = inp["modules"]
+	var meshes: Dictionary = inp["meshes"]
+	var tex := inp["tex"] as Texture2D
+	var rev := PaintData.signature(id, kit_modules, meshes, tex)
 	var pal = JSON.parse_string(FileAccess.get_file_as_string(src + "/factory.json"))
 	var out := ProjectSettings.globalize_path(PaintData.dir_of(id))
 	DirAccess.make_dir_recursive_absolute(out)

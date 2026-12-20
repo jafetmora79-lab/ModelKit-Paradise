@@ -49,6 +49,7 @@ var _pose_frame := -1
 var _pending: Array = []
 var _drag := false
 var _mouse := Vector2(400, 300)
+var _last_sp := Vector2(400, 300)
 var _touch := false
 var _decode := 0                                 # 0 raw, 1 sRGB -> linear, 2 linear -> sRGB (calibrated on the first map)
 var _calibrated := false
@@ -637,6 +638,7 @@ func handle(event: InputEvent) -> bool:
 
 func _begin_stroke(all: bool) -> void:
 	_drag = true
+	_last_sp = _mouse
 	_coat().snapshot()
 	if _dirty:
 		_pending = [_mouse, all, active]               # clicks are queued while the pick map refreshes
@@ -673,7 +675,12 @@ func process(dt: float) -> void:
 			_awaiting = true
 			_req_frame = Engine.get_frames_drawn()
 	elif _drag and not hub.over_panel(_mouse):
-		_spray(_mouse, clampi(int(dt * 1550.0), 6, 255), Input.is_key_pressed(KEY_SHIFT))
+		# the brush follows the pointer along a continuous path: the points between two frames are sprayed too
+		var f := clampi(int(dt * 1550.0), 6, 255)
+		var n := clampi(ceili(_mouse.distance_to(_last_sp) / maxf(4.0, radius * 0.4)), 1, 14)
+		for s in range(1, n + 1):
+			_spray(_last_sp.lerp(_mouse, float(s) / n), maxi(6, f / n), Input.is_key_pressed(KEY_SHIFT))
+		_last_sp = _mouse
 	var shift := Input.is_key_pressed(KEY_SHIFT)
 	if shift != _touch:
 		_touch = shift

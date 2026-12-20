@@ -76,6 +76,7 @@ func _run() -> void:
 	await process_frame
 	for i in mods.size():
 		var name: String = mods[i]["name"]
+		scene.transform = Transform3D.IDENTITY          # the previous module's pose must not leak into this module's bounds
 		var box := AABB()
 		first = true
 		for k in mods[i]["parts"]:
@@ -97,6 +98,8 @@ func _run() -> void:
 				mi.material_override = pick_mat
 			_pose(scene, box, pose)
 			var look := await _grab()
+			if OS.get_environment("PAINT_BAKE_DEBUG") != "" and (j == 0 or j == 7):
+				vp.get_texture().get_image().save_png("%s/dbg_%d_%d.png" % [OS.get_environment("PAINT_BAKE_DEBUG"), i, j])
 			var views := PackedInt32Array()
 			for k in look:
 				if k >= 0:

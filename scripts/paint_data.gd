@@ -199,6 +199,7 @@ func visibility(i: int) -> PackedByteArray:
 ## Tiny disconnected specks of one colour (fewer than SPECK texels, 8-connected) are not required: a few stray texels left
 ## by the visibility bake can never be the reason a colour will not finish. They are still filled in with their colour.
 const SPECK := 24
+const SPECK_REACH := 4
 
 func _drop_specks(v: PackedByteArray) -> PackedByteArray:
 	if v.size() != N:
@@ -217,8 +218,10 @@ func _drop_specks(v: PackedByteArray) -> PackedByteArray:
 			h += 1
 			var kx := k % SIZE
 			var ky := k / SIZE
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
+			# the bake is a sample (one texel per screen pixel, 12 views): connect samples up to SPECK_REACH texels apart, otherwise
+			# every real surface falls apart into "specks"
+			for dy in range(-SPECK_REACH, SPECK_REACH + 1):
+				for dx in range(-SPECK_REACH, SPECK_REACH + 1):
 					var nx := kx + dx
 					var ny := ky + dy
 					if nx < 0 or ny < 0 or nx >= SIZE or ny >= SIZE:

@@ -36,7 +36,7 @@ def shoot_obj_colour(objs, name, view, extent=1.08):
         if o.type == 'MESH': o.hide_render = o not in objs
     sc.display.shading.color_type = 'OBJECT'
     lo2, hi2 = L.bbox(objs); cam = sc.camera
-    d = Vector(L.VIEWS[view]).normalized(); u = (AXV - d * AXV.dot(d)).normalized(); xc = u.cross(d).normalized()
+    d = Vector(L.VIEWS[view]).normalized(); u = ((-AXV) - d * (-AXV).dot(d)).normalized(); xc = u.cross(d).normalized()
     from mathutils import Matrix
     cam.matrix_world = Matrix(((xc.x, u.x, d.x, 0), (xc.y, u.y, d.y, 0), (xc.z, u.z, d.z, 0), (0, 0, 0, 1))); cam.location = Vector(CEN) + d * 6; cam.data.ortho_scale = extent
     sc.render.filepath = f"{out}/{name}.png"; bpy.ops.render.render(write_still=True)
@@ -60,7 +60,7 @@ for o in allp: o.location = Vector((0, 0, 0))
 vis([P[k] for k in P if k not in armor]); 
 for v in ("front", "outer"): L.shoot([P[k] for k in P if k not in armor], f"{out}/D_structure_{v}.png", L.VIEWS[v], centre=CEN, extent=1.08)
 # F assembly sequence
-seq = [["UpperArm_Core", "Elbow_Joint", "Forearm_Core"], ["Hand"], ["CUFF"], ["FOREARM_WHITE", "FOREARM_PURPLE"], ["UPPER_PURPLE", "UPPER_GOLD"], ["Shoulder_Assembly"]]
+seq = [["UpperArm_Core", "Elbow_Joint", "Forearm_Core"], ["CUFF"], ["Hand"], ["FOREARM_WHITE", "FOREARM_PURPLE"], ["UPPER_PURPLE", "UPPER_GOLD"], ["Shoulder_Assembly"]]
 shown = []
 for i, st in enumerate(seq):
     shown += st; objs = [P[k] for k in shown]
@@ -85,12 +85,13 @@ cam = sc.camera; cam.data.type = 'PERSP'; cam.data.angle = math.radians(50)
 def close(name, objs, ctr, dirv, dist=0.77):
     for o in bpy.data.objects:
         if o.type == 'MESH': o.hide_render = o not in objs
-    d = Vector(dirv).normalized(); u = (AXV - d * AXV.dot(d)).normalized(); xc = u.cross(d).normalized()
+    d = Vector(dirv).normalized(); u = ((-AXV) - d * (-AXV).dot(d)).normalized(); xc = u.cross(d).normalized()
     from mathutils import Matrix
     cam.matrix_world = Matrix(((xc.x, u.x, d.x, 0), (xc.y, u.y, d.y, 0), (xc.z, u.z, d.z, 0), (0, 0, 0, 1))); cam.location = Vector(ctr) + d * dist
     sc.display.shading.color_type = 'TEXTURE'; sc.render.filepath = f"{out}/{name}.png"; bpy.ops.render.render(write_still=True)
 fc = Vector(base["Forearm_Core"]); wc = Vector(base["CUFF"]); 
-close("H_close_forearm_new", allp, fc, (0, -1, 0)); close("H_close_wrist_new", allp, wc, (0, -1, 0), 0.5)
+ec = Vector(base["Elbow_Joint"])
+close("H_close_forearm_new", allp, fc, (0, -1, 0)); close("H_close_wrist_new", allp, wc, (0, -1, 0), 0.5); close("H_close_elbow_new", allp, ec, (0, -1, 0), 0.5); close("H_close_elbow_outer_new", allp, ec, (-1, -0.15, 0), 0.5); close("H_close_elbow_skel", [P[k] for k in P if k not in armor], ec, (-0.6, -0.8, 0), 0.5); close("H_close_cuff_int", [P["CUFF"]], wc, (0, 0.4, -1), 0.45)
 master.hide_render = False
-close("H_close_forearm_orig", [master], fc, (0, -1, 0)); close("H_close_wrist_orig", [master], wc, (0, -1, 0), 0.5)
+close("H_close_forearm_orig", [master], fc, (0, -1, 0)); close("H_close_wrist_orig", [master], wc, (0, -1, 0), 0.5); close("H_close_elbow_outer_orig", [master], ec, (-1, -0.15, 0), 0.5); close("H_close_elbow_orig", [master], ec, (0, -1, 0), 0.5)
 print("DELIVER done")

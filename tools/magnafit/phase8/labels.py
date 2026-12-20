@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-CUTS = [0.205, 0.285, 0.36, 0.555, 0.645]
+CUTS = [0.205, 0.272, 0.328, 0.555, 0.645]
 def plate_labels():
     d = np.load("build/fused/eclipse/mesh.npz"); c = np.load("build/p8/classes.npz"); s = np.load("build/p8/s.npy")
     arm = c["arm"]; cls = c["cls"]; names = [str(x) for x in c["names"]]; area = d["area"][arm]; n = len(arm)

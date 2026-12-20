@@ -17,7 +17,8 @@ def mats(me):
             m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs[0].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = rough
             m.diffuse_color = (*rgb, 1)
         return m
-    for m in (m0, flat("INT_plastic", (0.78, 0.78, 0.76), 0.55), flat("INT_graphite", (0.13, 0.13, 0.15), 0.45)): me.materials.append(m)
+    gm = flat("INT_gunmetal", (0.17, 0.18, 0.21), 0.35)
+    for m in (m0, flat("INT_plastic", (0.78, 0.78, 0.76), 0.55), flat("INT_graphite", (0.05, 0.05, 0.06), 0.45), gm): me.materials.append(m)
 def make_obj(bm, name, smooth=True):
     me = bpy.data.meshes.new(name); bm.to_mesh(me); mats(me)
     for p in me.polygons: p.use_smooth = smooth
@@ -36,7 +37,7 @@ def shoot(objs, path, direction, centre=None, extent=None, hide_others=(), up=No
     for o in bpy.data.objects:
         if o.type == 'MESH': o.hide_render = o not in objs
     lo, hi = bbox(objs); c = Vector((lo + hi) / 2) if centre is None else Vector(centre)
-    d = Vector(direction).normalized(); ax = Vector(AX) if up is None else Vector(up).normalized()
+    d = Vector(direction).normalized(); ax = Vector(-AX) if up is None else Vector(up).normalized()
     u = (ax - d * ax.dot(d)); u = u.normalized() if u.length > 1e-4 else Vector((0, 0, 1)); xc = u.cross(d).normalized()
     cam.matrix_world = Matrix(((xc.x, u.x, d.x, 0), (xc.y, u.y, d.y, 0), (xc.z, u.z, d.z, 0), (0, 0, 0, 1)))
     P = [(Vector(p) - c) for p in (np.array([(o.matrix_world @ Vector(v))[:] for o in objs for v in o.bound_box]))]

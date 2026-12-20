@@ -9,13 +9,13 @@ const TILES := {"market": "kitmarket", "supply": "tools", "modelgram": "photo", 
 
 ## id -> [name, subtitle, icon, tile colour]
 const APPS := {
-	"market": ["KitMarket", "Model kits", "box", Color("#467aa8")],
-	"supply": ["HobbySupply", "Tools & paints", "brush", Color("#568a78")],
-	"live": ["HobbyLive", "Livestreaming", "camera", Color("#c0392b")],
+	"market": ["KitMarket", "Model kits", "box", Color("58e4d4")],
+	"supply": ["HobbySupply", "Tools & paints", "brush", Color("e5abfa")],
+	"live": ["HobbyLive", "Livestreaming", "camera", Color("ff8081")],
 	"modelgram": ["Modelgram", "Legacy feed", "camera", Color("#8b5fbf")],
-	"collection": ["MyCollection", "Your models", "grid", Color("#aa8c46")],
-	"commissions": ["CommissionDesk", "Customer orders", "briefcase", Color("#5968b0")],
-	"settings": ["Settings", "Preferences", "gear", Color("#6b7280")],
+	"collection": ["MyCollection", "Your models", "grid", Color("7bbfff")],
+	"commissions": ["CommissionDesk", "Customer orders", "briefcase", Color("ffc46d")],
+	"settings": ["Settings", "Preferences", "gear", Color("b4bed1")],
 }
 
 ## Kept internally until HobbyLive is approved; not shown on the desktop or dock.
@@ -24,6 +24,9 @@ const HIDDEN := ["modelgram"]
 var pc: StationComputer
 var current := ""                # "" is the desktop
 var apps := {}
+const StudioHome := preload("res://scripts/os/studio_home.gd")
+var _home: StudioHome
+var _shell: VBoxContainer
 var _status: HBoxContainer
 var _dock: VBoxContainer
 var _body: VBoxContainer
@@ -39,7 +42,7 @@ const WALL_PATH := "user://wallpaper.png"
 
 func setup(station: StationComputer) -> void:
 	pc = station
-	theme = OsUi.theme()
+	theme = OsUi.theme().duplicate() as Theme
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	apps = {"market": AppMarket.new(), "supply": AppSupply.new(), "live": AppLive.new(), "modelgram": AppModelgram.new(), "collection": AppCollection.new(),
@@ -58,11 +61,12 @@ func setup(station: StationComputer) -> void:
 	wall.resized.connect(wall.queue_redraw)
 	add_child(wall)
 	var col_ := VBoxContainer.new()
+	_shell = col_
 	col_.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	col_.add_theme_constant_override("separation", 0)
 	add_child(col_)
 	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", OsUi.sb(Color("#0b111b"), 0, 10))
+	bar.add_theme_stylebox_override("panel", OsUi.sb(Color("101c2a"), 0, 11))
 	col_.add_child(bar)
 	_status = OsUi.hbox(bar, 10)
 	_status.custom_minimum_size.y = 26
@@ -71,9 +75,9 @@ func setup(station: StationComputer) -> void:
 	row.add_theme_constant_override("separation", 0)
 	col_.add_child(row)
 	var dock := PanelContainer.new()
-	dock.add_theme_stylebox_override("panel", OsUi.sb(Color(0.04, 0.07, 0.11, 0.85), 0, 7))
+	dock.add_theme_stylebox_override("panel", OsUi.sb(Color("101c2a"), 0, 8))
 	row.add_child(dock)
-	_dock = OsUi.vbox(dock, 2)
+	_dock = OsUi.vbox(dock, 5)
 	_dock.alignment = BoxContainer.ALIGNMENT_CENTER
 	var pad := MarginContainer.new()
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -144,15 +148,7 @@ func _wallpaper(w: Control) -> void:
 		w.draw_texture_rect_region(_wall_tex, Rect2(Vector2.ZERO, s), Rect2((ts - s / k) * 0.5, s / k))
 		w.draw_rect(Rect2(Vector2.ZERO, s), Color(0.03, 0.05, 0.09, 0.42))       # keeps the text readable over any picture
 		return
-	w.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]),
-		PackedColorArray([Color("#101a2b"), Color("#17263d"), Color("#0c131f"), Color("#0a1019")]))
-	# a quiet engineering drawing: rings and runner lines
-	var c := Vector2(s.x * 0.80, s.y * 0.55)
-	for i in 4:
-		w.draw_arc(c, s.y * (0.18 + i * 0.13), 0, TAU, 96, Color(OsUi.ACCENT, 0.07), 1.5, true)
-	for i in 7:
-		var y := s.y * (0.2 + i * 0.1)
-		w.draw_line(Vector2(s.x * 0.55, y), Vector2(s.x * 0.66 + i * 9, y), Color(OsUi.ACCENT, 0.09), 1.0)
+	w.draw_rect(Rect2(Vector2.ZERO, s), Color("0a121e"))
 
 
 func clock_text() -> String:
@@ -187,6 +183,16 @@ func refresh_for_news() -> void:
 
 
 func refresh() -> void:
+	_shell.visible = current != ""
+	if is_instance_valid(_home):
+		remove_child(_home)
+		_home.queue_free()
+		_home = null
+	if current == "":
+		OsUi.clear(_body)
+		_desktop()
+		return
+	_app_theme(APPS[current][3])
 	var at := 0
 	var old := _find_scroll(_body)
 	if old != null:
@@ -198,10 +204,7 @@ func refresh() -> void:
 	_fill_status()
 	_fill_dock()
 	OsUi.clear(_body)
-	if current == "":
-		_desktop()
-	else:
-		(apps[current] as OsApp).build(_body)
+	(apps[current] as OsApp).build(_body)
 	var now := _find_scroll(_body)
 	if now != null and at > 0:
 		now.set_deferred("scroll_vertical", at)
@@ -218,99 +221,103 @@ func _find_scroll(n: Node) -> ScrollContainer:
 
 
 func _fill_status() -> void:
+	if current == "":
+		refresh()
+		return
 	OsUi.clear(_status)
-	_status.add_child(OsIcon.make("monitor", 18))
-	var name := OsUi.label(_status, "HobbyOS")
-	name.add_theme_font_override("font", OsUi.bold())
 	var narrow := size.x < 940.0
-	if current != "" and not narrow:
-		OsUi.label(_status, "/  " + APPS[current][0], "Muted")
+	var logo := OsUi.button(_status, "HobbyOS", open.bind(""), "Ghost", true, "home")
+	logo.add_theme_color_override("font_color", StudioHome.AQUA)
+	logo.add_theme_font_size_override("font_size", 20)
+	if not narrow:
+		OsUi.label(_status, "  /  ", "Muted")
+		OsUi.label(_status, APPS[current][0], "Accent").add_theme_font_override("font", OsUi.bold())
 	OsUi.space(_status)
 	_clock = OsUi.label(_status, clock_text(), "Muted")
 	OsUi.label(_status, "$%d" % pc.hub.eco.money, "Money")
 	OsUi.label(_status, "%d %s" % [pc.hub.eco.followers, "fans" if narrow else "followers"], "Muted")
 	var unread := pc.hub.col.unread()
 	OsUi.button(_status, str(unread) if unread > 0 else "", _toggle_notes, "Ghost", true, "bell").name = "Notes"
-	OsUi.button(_status, pc.hub.col.social["name"], func():
+	OsUi.button(_status, String(pc.hub.col.social["name"]).left(8 if narrow else 18), func():
 		(apps["live"] as AppLive).tab = "Dashboard"
 		open("live"), "Ghost", true, "user")
 	OsUi.button(_status, "Exit", pc.leave, "Ghost", true, "power").name = "Exit"
 
 
+func _app_theme(tint: Color) -> void:
+	theme.set_color("font_color", "Accent", tint)
+	theme.set_color("font_color", "Muted", Color("a9bbce"))
+	theme.set_color("font_color", "Money", StudioHome.GOLD)
+	for kind in ["Primary", "Chip", "Button"]:
+		for state in ["normal","hover","pressed","hover_pressed"]:
+			var selected: bool = state.contains("pressed")
+			var hot: bool = state.contains("hover")
+			var bg := Color("233449")
+			var fg := Color("eaf1fc")
+			var line := Color("35465b")
+			if kind == "Primary":
+				bg = tint.lightened(0.15) if hot else tint
+				line = bg
+				fg = Color("0b1825")
+			elif kind == "Chip":
+				bg = Color(tint, 0.15) if selected else Color("152335")
+				fg = tint if selected or hot else Color("b8cadc")
+				line = Color(tint, 0.75 if selected else 0.1)
+			if hot:
+				line = tint
+				bg = bg.lightened(0.06)
+			var pad := 8 if kind == "Chip" else 10
+			theme.set_stylebox(state, kind, OsUi.sb(bg, 8, pad, line, 1))
+			theme.set_color("font_color" if state == "normal" else "font_" + state + "_color", kind, fg)
+		theme.set_font_size("font_size", kind, 15 if kind == "Chip" else 16)
+
+
 func _fill_dock() -> void:
 	OsUi.clear(_dock)
-	var ids := [""]
-	ids.append_array(APPS.keys().filter(func(k): return not HIDDEN.has(k)))
-	for id in ids:
-		var spec: Array = ["Desktop", "", "home", Color("#26344c")] if id == "" else APPS[id]
-		var b := Button.new()
+	var wide := size.x >= 1100.0
+	for id in ["","market","supply","collection","commissions","live","settings"]:
+		var spec: Array = ["Desktop","","home",StudioHome.AQUA] if id == "" else APPS[id]
+		var tint: Color = spec[3]
+		var b := OsUi.button(_dock, spec[0] if wide else "", open.bind(id), "Ghost")
 		b.name = "Dock_" + (id if id != "" else "home")
-		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = spec[0]
-		var d := 30.0 if size.y < 340.0 else (36.0 if size.y < 420.0 else 46.0)
-		b.custom_minimum_size = Vector2(d, d)
-		b.theme_type_variation = "Ghost"
-		var tint := OsUi.ACCENT if id == current else Color(0.8, 0.84, 0.9)
-		var icon: Control = UiStyle.glyph_rect(GLYPH.get(id, ""), d - 14.0, tint) if GLYPH.has(id) else OsIcon.make(String(spec[2]), d - 12.0, Color(0, 0, 0, 0), tint)
-		icon.position = Vector2(7, 7)
-		icon.size = Vector2(d - 14.0, d - 14.0)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(icon)
-		if id == current:
-			var mark := ColorRect.new()
-			mark.color = OsUi.ACCENT
-			mark.position = Vector2(-5, d / 2.0 - 8.0)
-			mark.size = Vector2(3, 16)
-			b.add_child(mark)
-		b.pressed.connect(open.bind(id))
-		_dock.add_child(b)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_constant_override("h_separation", 10)
+		b.custom_minimum_size = Vector2(182 if wide else 40, clampf((size.y-105)/7.0, 25, 50))
+		b.icon = OsIcon.texture(spec[2], tint, 21 if size.y >= 340 else 17)
+		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_stylebox_override("normal", OsUi.sb(Color(tint, 0.13 if id == current else 0.0), 9, 5))
+		b.add_theme_stylebox_override("hover", OsUi.sb(Color(tint, 0.22), 9, 5))
+		b.add_theme_color_override("font_color", tint if id == current else Color("b8c8d9"))
 
 
 func _desktop() -> void:
-	var strip := PanelContainer.new()
-	strip.add_theme_stylebox_override("panel", UiStyle.flat_panel(Color(0.13, 0.10, 0.05, 0.9), Color(UiStyle.AMBER, 0.5), [14, 8], 6))
-	_body.add_child(strip)
-	var gr := OsUi.hbox(strip, 12)
-	var gk := OsUi.label(gr, "NEXT OBJECTIVE", "Money")
-	gk.add_theme_font_override("font", UiStyle.F_HEAD)
-	var goal := OsUi.label(gr, Progress.goal(pc.hub.col, pc.hub.eco), "")
-	goal.name = "Goal"
-	goal.clip_text = true
-	goal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var center := CenterContainer.new()
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.add_child(center)
-	var g := OsUi.grid(center, 3, 14)
-	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var short := size.y < 420.0
-	for id in APPS:
-		if HIDDEN.has(id):
-			continue
-		var spec: Array = APPS[id]
-		var b := Button.new()
-		b.name = "App_" + id
-		b.theme_type_variation = "AppCard"
-		b.custom_minimum_size = Vector2(200, 82 if short else 128)
-		var v := VBoxContainer.new()
-		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		v.offset_left = 10
-		v.offset_right = -10
-		v.offset_top = 6
-		v.offset_bottom = -20 if short else -16
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(v)
-		var ic: Control = UiStyle.glyph_rect(GLYPH[id], 30.0 if short else 44.0, Color.WHITE) if GLYPH.has(id) else OsIcon.make(String(spec[2]), 30.0 if short else 44.0, spec[3], Color.WHITE)
-		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		v.add_child(ic)
-		var n := OsUi.label(v, String(spec[0]).to_upper())
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		n.add_theme_font_override("font", UiStyle.F_HEAD)
-		n.add_theme_font_size_override("font_size", 16 if short else 20)
-		if not short:
-			OsUi.label(v, spec[1], "Muted").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.pressed.connect(open.bind(id))
-		g.add_child(b)
+	_home = StudioHome.new()
+	add_child(_home)
+	move_child(_home, _overlay.get_index())
+	_home.populate({
+		"time": clock_text(), "money": pc.hub.eco.money, "fans": pc.hub.eco.followers,
+		"unread": pc.hub.col.unread(), "player": pc.hub.col.social["name"],
+		"goal": Progress.goal(pc.hub.col, pc.hub.eco), "apps": APPS,
+		"parts": StationComputer.pieces("lion")
+	}, _launch)
+	_clock = _home.clock
+
+
+func _launch(id: String) -> void:
+	match id:
+		"Feature":
+			(apps["market"] as AppMarket).detail = "lion"
+			open("market")
+		"Notes":
+			_toggle_notes()
+		"Profile":
+			(apps["live"] as AppLive).tab = "Dashboard"
+			open("live")
+		"Exit":
+			pc.leave()
+		_:
+			open(id.trim_prefix("App_"))
 
 
 ## A short message in the corner, also kept under the bell.

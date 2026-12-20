@@ -1,6 +1,8 @@
 class_name AppSettings
 extends OsApp
 
+var section := "Profile"
+
 
 func _apply_graphics() -> void:
 	Graphics.apply(os.get_viewport())
@@ -13,11 +15,34 @@ func title() -> String:
 
 
 func build(root: VBoxContainer) -> void:
-	var head := OsUi.hbox(root)
-	head.add_child(OsIcon.make("gear", 30, HobbyOs.APPS["settings"][3]))
+	var head := OsUi.flow(root)
+	head.add_child(OsIcon.make("gear", 31, Color(HobbyOs.APPS["settings"][3], 0.15), HobbyOs.APPS["settings"][3]))
 	OsUi.label(head, "Settings", "Heading")
+	for page in ["Profile","Display","Graphics","Cutting","Audio"]:
+		OsUi.chip(head, page, section == page, func():
+			section = page
+			os.refresh()).name = "Page" + page
 	var body := OsUi.scroll(root)
-	var c := OsUi.card(body, OsUi.SURFACE, 14)
+	match section:
+		"Profile": _profile(body)
+		"Graphics": _graphics(body)
+		"Display": _display(body)
+		"Cutting": _cutting(body)
+		"Audio": _audio(body)
+
+
+func _profile(body: VBoxContainer) -> void:
+	var row := OsUi.hbox(body, 16)
+	if os.size.x >= 940:
+		var profile := OsUi.card(row, OsUi.SURFACE_2, 18, false)
+		profile.custom_minimum_size.x = 218
+		profile.alignment = BoxContainer.ALIGNMENT_CENTER
+		var portrait := OsIcon.make("user", 64, Color("244859"), Color("65efd8"))
+		portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		profile.add_child(portrait)
+		OsUi.label(profile, col().social.name, "Heading", true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		OsUi.label(profile, eco().rank_name(), "Muted").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var c := OsUi.card(row, OsUi.SURFACE, 14)
 	OsUi.label(c, "Profile name", "Muted")
 	var name := LineEdit.new()
 	name.name = "ProfileName"
@@ -29,18 +54,30 @@ func build(root: VBoxContainer) -> void:
 	bio.text = col().social["bio"]
 	bio.max_length = 90
 	c.add_child(bio)
-	OsUi.button(c, "Save profile", func():
+	OsUi.button(c, "Save changes", func():
 		if name.text.strip_edges() != "":
 			col().social["name"] = name.text.strip_edges()
 		col().social["bio"] = bio.text.strip_edges()
 		col().save()
 		os.notify("Profile saved", false)
 		os.refresh(), "Primary")
+
+
+func _display(body: VBoxContainer) -> void:
 	var t := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(t, "Text size", "Muted")
 	var sizes := OsUi.flow(t)
 	for spec in [["Small", 1.0], ["Medium", 1.15], ["Large", 1.35]]:
 		OsUi.chip(sizes, spec[0], is_equal_approx(os.pc.text_scale(), spec[1]), os.pc.set_text_scale.bind(spec[1])).name = "Text" + spec[0]
+	var w := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(w, "Desktop picture", "Muted")
+	OsUi.label(w, "Use any picture from this computer as the background of HobbyOS.", "", true)
+	var wr := OsUi.flow(w)
+	OsUi.button(wr, "Choose picture", os.choose_wallpaper, "Primary").name = "ChoosePicture"
+	OsUi.button(wr, "Default background", os.clear_wallpaper).name = "DefaultPicture"
+
+
+func _graphics(body: VBoxContainer) -> void:
 	var g := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(g, "Graphics", "Muted")
 	var gp := OsUi.flow(g)
@@ -83,6 +120,9 @@ func build(root: VBoxContainer) -> void:
 		if ov != null:
 			ov.set_on(not ov.visible)
 		os.refresh()).name = "Overlay"
+
+
+func _cutting(body: VBoxContainer) -> void:
 	var cs := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(cs, "Cutting assist", "Muted")
 	OsUi.label(cs, "Relaxed shows the whole cutting zone, Standard only a perfect cut, Precision gives no help. Changes apply at once.", "", true)
@@ -93,17 +133,16 @@ func build(root: VBoxContainer) -> void:
 			Graphics.save()
 			os.refresh()).name = "Assist" + n
 	OsUi.label(cs, "Guide: click a runner to start cutting. Slide the nippers along a gate with the mouse; the dot is the blade contact (green = perfect). Cut close to the part but not into it. A cut far from the part leaves a nub: hold the piece (or press I) and press V to trim, F to sand. Sanding too long leaves a dull patch. Neat work raises the build rating (S, A, B, C, D) on the completion screen. Nothing here stops a model from being built.", "Muted", true)
-	var w := OsUi.card(body, OsUi.SURFACE, 14)
-	OsUi.label(w, "Desktop picture", "Muted")
-	OsUi.label(w, "Use any picture from this computer as the background of HobbyOS.", "", true)
-	var wr := OsUi.flow(w)
-	OsUi.button(wr, "Choose picture", os.choose_wallpaper, "Primary").name = "ChoosePicture"
-	OsUi.button(wr, "Default background", os.clear_wallpaper).name = "DefaultPicture"
+
+
+func _audio(body: VBoxContainer) -> void:
 	var s := OsUi.card(body, OsUi.SURFACE, 14)
 	OsUi.label(s, "Sound", "Muted")
 	var am := AudioManager.get_or_create(os.get_tree())
 	for row in [["master", "Master"], ["music", "Music"], ["ambience", "Room ambience"], ["sfx", "Interaction sounds"], ["ui", "UI sounds"]]:
-		OsUi.label(s, row[1], "Muted")
+		var channel := OsUi.hbox(s)
+		var caption := OsUi.label(channel, row[1], "Muted")
+		caption.custom_minimum_size.x = 170
 		var sl := HSlider.new()
 		sl.min_value = 0.0
 		sl.max_value = 1.0
@@ -112,4 +151,5 @@ func build(root: VBoxContainer) -> void:
 		sl.custom_minimum_size = Vector2(240, 22)
 		sl.name = "Vol_" + row[0]
 		sl.value_changed.connect(func(x): am.set_volume(row[0], x))
-		s.add_child(sl)
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		channel.add_child(sl)

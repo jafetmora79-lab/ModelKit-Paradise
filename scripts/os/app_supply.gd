@@ -27,7 +27,7 @@ func _paint_in(id: String) -> bool:
 
 func build(root: VBoxContainer) -> void:
 	var head := OsUi.hbox(root)
-	head.add_child(OsIcon.make("brush", 30, HobbyOs.APPS["supply"][3]))
+	head.add_child(OsIcon.make("brush", 31, Color(HobbyOs.APPS["supply"][3], 0.15), HobbyOs.APPS["supply"][3]))
 	OsUi.label(head, "HobbySupply", "Heading")
 	OsUi.label(head, "Paints, tools and supplies", "Muted")
 	var chips := OsUi.flow(root)
@@ -36,10 +36,10 @@ func build(root: VBoxContainer) -> void:
 			category = c
 			os.refresh()).name = "Cat" + c.replace(" ", "")
 	var body := OsUi.scroll(root)
-	var cols := clampi(int((os.size.x - 90.0) / 170.0), 3, 7)
+	var cols := clampi(int((os.size.x - 100.0) / 186.0), 3, 6)
 	var items := Supplies.ITEMS.keys().filter(func(id): return category == "All" or Supplies.ITEMS[id]["group"] == category)
 	if not items.is_empty():
-		var t := OsUi.grid(body, clampi(int((os.size.x - 90.0) / 220.0), 3, 5))
+		var t := OsUi.grid(body, clampi(int((os.size.x - 92.0) / 270.0), 2, 4))
 		for id in items:
 			_item(t, id)
 	var paints := PaintShop.PAINTS.keys().filter(_paint_in)
@@ -75,17 +75,17 @@ func _item(grid: GridContainer, id: String) -> void:
 	var row := OsUi.hbox(c)
 	if TOOL_IMAGES.has(id):
 		var photo := TextureRect.new()
-		photo.custom_minimum_size = Vector2(46, 46)
+		photo.custom_minimum_size = Vector2(64, 64)
 		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		photo.texture = TOOL_IMAGES[id]
 		row.add_child(photo)
 	else:
-		row.add_child(OsIcon.make(ICONS[id], 46, OsUi.SURFACE_3, OsUi.ACCENT))
+		row.add_child(OsIcon.make(ICONS[id], 56, Color("392d49"), Color("e5abfa")))
 	var v := OsUi.vbox(row, 0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	OsUi.label(v, it["name"], "", true).add_theme_font_override("font", OsUi.bold())
-	OsUi.label(v, it["group"] + ("" if permanent else "  -  %d left" % Supplies.count(col(), id)), "Muted")
+	OsUi.label(v, it["name"], "Heading", true).add_theme_font_size_override("font_size", 20)
+	OsUi.label(v, it["group"] + ("" if permanent else "  ·  %d left" % Supplies.count(col(), id)), "Accent")
 	var text := OsUi.label(c, it["text"], "Muted", true)
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	OsUi.button(c, "Owned" if have else "Buy  $%d" % it["price"], func():

@@ -22,7 +22,7 @@ for k in ids:
         s = json.load(open(sj)); os.makedirs(os.path.dirname(keep), exist_ok=True)
         em = R("build", "magnafit_rollout", k, "prod", k + ".export_map.json")
         if os.path.exists(em):       # components split off by the 6B loose-shell rule inherit the quality status of the component they came from
-            for ch in json.load(open(em)).get('merged', {}): s.pop(ch, None)
+            for ch in list(json.load(open(em)).get('merged', {})) + list(json.load(open(em)).get('excluded', {})): s.pop(ch, None)
             for g, parent_src in json.load(open(em)).get("split_islands", {}).items(): s[g] = dict(s[parent_src])
         json.dump({n: {"status": v["status"], "why": v["why"], "vis_px": v["vis_px"]} for n, v in s.items()}, open(keep, "w"), indent=0)
     if os.path.exists(keep):

@@ -17,7 +17,7 @@
  ],
  "modules": {
   "Chassis": {
-   "parts": 25,
+   "parts": 24,
    "groups": [
     [
      "Chassis_Block_01",
@@ -43,8 +43,7 @@
      "Chassis_Block_21",
      "Chassis_Block_22",
      "Chassis_Block_23",
-     "Chassis_Block_24",
-     "Chassis_Block_25"
+     "Chassis_Block_24"
     ]
    ]
   },
@@ -139,9 +138,8 @@
  ],
  "weak_marker_joints_gap_units": {
   "Chassis_Block_16|Chassis_Block_20": 0.121,
-  "Chassis_Block_17|Chassis_Block_21": 0.12,
+  "Chassis_Block_17|Chassis_Block_21": 0.127,
   "Chassis_Block_22|Chassis_Block_01": 0.12,
-  "Chassis_Block_25|Chassis_Block_01": 0.144,
   "Tail_Block_01|Chassis_Block_06": 0.058
  },
  "counts": {

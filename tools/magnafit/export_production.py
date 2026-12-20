@@ -79,6 +79,28 @@ def _loose_split():
             queue.insert(0, n_); break      # face indices changed: look at this component again from scratch
 if opt.get('split', '1') == '1': _loose_split()
 # ---- merge list (tools/magnafit/rollout/merges.json): parts that cannot stand alone (flat artificial cap, 2-face slab) join the neighbour they touch most (shell union, no geometry change)
+# ---- debris rule (conservative): a component that is a single triangle AND touches nothing (gap > 0.4% of the model diagonal to every other part) is Meshy debris and is
+# excluded from the generated assets (the master is never modified). Never decided by size alone; a touching single triangle, or any other fragment under 10 faces, is only flagged for review.
+EXCLUDED = {}; REVIEW_FRAGMENTS = {}
+_aw = np.vstack([np.array([(c_.matrix_world @ v_.co)[:] for v_ in c_.data.vertices]) for c_ in comps.values()]); _Dd = float(np.linalg.norm(_aw.max(0) - _aw.min(0)))
+def _min_gap(c_):
+    pts = [c_.matrix_world @ v_.co for v_ in c_.data.vertices]; best = 9e9
+    for n2, o2 in comps.items():
+        if o2 is c_: continue
+        o2.data.calc_loop_triangles(); t_ = BVHTree.FromPolygons([o2.matrix_world @ v_.co for v_ in o2.data.vertices], [tuple(t.vertices) for t in o2.data.loop_triangles])
+        for q_ in pts:
+            r_ = t_.find_nearest(q_)
+            if r_[3] is not None and r_[3] < best: best = r_[3]
+    return best
+for n_ in list(comps):
+    c_ = comps[n_]; nf_ = len(c_.data.polygons)
+    if nf_ >= 10: continue
+    g_ = _min_gap(c_)
+    if nf_ <= 1 and g_ > 0.004 * _Dd and opt.get("debris", "1") == "1":
+        EXCLUDED[n_] = dict(faces=nf_, gap_fraction_of_diagonal=round(g_ / _Dd, 4), reason="isolated single-triangle shell, no structural contact"); bpy.data.objects.remove(c_, do_unlink=True); del comps[n_]; R["components"].pop(n_, None)
+        print("DEBRIS_EXCLUDED", n_, EXCLUDED[n_])
+    else: REVIEW_FRAGMENTS[n_] = dict(faces=nf_, gap_fraction_of_diagonal=round(g_ / _Dd, 4)); print("FRAGMENT_REVIEW", n_, REVIEW_FRAGMENTS[n_])
+names = list(comps)
 MERGED = {}
 _mp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rollout", "merges.json")
 # minimum part size (owner rule: no diminutive pieces): a component whose longest side is under 3.5% of the model diagonal, or that has under 10 faces, joins the neighbour it is
@@ -380,7 +402,7 @@ for m in mods:
 kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
           runners={m: dict(rects[m], parts=[p for p in P_ if rk_g[p] == m]) for m in rks}, assembly_order=mods, steps=steps, markers=markers)
 json.dump(kd, open(os.path.join(out, f"{kit_id}.kitdata.json"), "w"), indent=1)
-json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items() if k in game}, merged=MERGED, debris=DEBRIS, scale=s, ctr=[float(x) for x in ctr]),
+json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items() if k in game}, merged=MERGED, debris=DEBRIS, excluded=EXCLUDED, fragments_for_review=REVIEW_FRAGMENTS, scale=s, ctr=[float(x) for x in ctr]),
           open(os.path.join(out, f"{kit_id}.export_map.json"), "w"), indent=1)
 print("REASSIGNED", {game[k]: v for k, v in reassigned.items()})
 print("EXPORT_PROD", kit_id, "parts", len(names), "modules", len(mods), "markers", len(markers), "modules with >1 entry:", list(bad))

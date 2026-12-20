@@ -258,5 +258,10 @@
 "thin walls 3%"
 ],
 "vis_px": 0
+},
+"Hind_Leg_R_Block_08": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
 }
 }

@@ -1233,3 +1233,17 @@ Mandatory rule: every newly connected component must touch (or nearly touch) som
 * Installed as REVIEW (rim noise on thin cuts, 1.33-1.57 ratio): ironjaw, ironcrest, shatterback, phantom, ravager, bastion, velocity, eclipse (17-21 parts instead of 46-69). BLOCKED, original production unchanged: rex, riftspine, hellhorn (rim roughness 1.69-1.73 after two repair iterations; candidates in build/fused only).
 * Known: rim fuzz at some cut boundaries, generic part names, no cosmetic connectors. workbench_test fails 3 organizer checks on every kit incl. untouched wolf/rhino.
 * Review build: build/MagnaFit_Phase7_Review (Play_Game.bat).
+
+## Paint It Myself (branch exp/painting-studio-v1, NOT merged)
+
+Status: Lion and Rhino have painting data (`assets/paint/<kit>/`); other kits keep the classic flow. See
+`docs/painting/INTEGRATION.md` for the pipeline (`tools/paint/rollout.sh <kit>`), stages and kit requirements.
+Tested (headless): `tests/paint_data_test.gd` and `tests/paint_workflow_test.gd` pass for lion and rhino; smoke_test wolf and rhino PASS.
+Windowed screenshots of the Lion flow (mat, booth, strokes, return, final) taken with `tests/paint_shots.gd`.
+Known limits / not tested:
+- Not rolled out: scorpion, cheetah, hyena, panther, bull, lobster, dinosaurs, humanoids (palettes for 18 kits are not committed). No dinosaur/humanoid check was done.
+- finish_test / workbench_test not run (pre-existing failures noted above). Web export not built. Windows export template is missing on this machine; review build is the editor exe + pck.
+- Pick-map sampling is coarse: partial coats look dotted until filled.
+- Returned-module layout overlap check was flaky once before the layout rewrite; passed afterwards.
+- Not individually tested: pre-painted kit, two builds of one kit, copied old save, custom repainting, UI click blocking, guide highlight.
+- `project.godot` sets `config/use_custom_user_dir` (isolated saves); remove it before merging to main.

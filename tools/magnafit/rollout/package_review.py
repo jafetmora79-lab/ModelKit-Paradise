@@ -3,7 +3,7 @@ python tools/magnafit/rollout/package_review.py <godot_editor_exe> [--zip]
 Output: build/MagnaFit_Rollout_Review/ (gitignored). Saves of the review build live in its own review_saves folder, never in the real user folder."""
 import sys, os, json, shutil, zipfile
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-exe = sys.argv[1]; out = os.path.join(REPO, "build", "MagnaFit_Rollout_Review"); proj = os.path.join(out, "project")
+exe = sys.argv[1]; out = os.path.join(REPO, "build", os.environ.get("REVIEW_OUT", "MagnaFit_Rollout_Review")); proj = os.path.join(out, "project")
 if os.path.exists(out): shutil.rmtree(out)
 SKIP = {".git", ".godot", "build", "source", "work", "docs", "tools", "tests", "scratch", "__pycache__"}
 def ignore(d, names):

@@ -1,0 +1,1 @@
+{"module_of_region": {"head": "Head", "shoulder": "Arm", "upper_arm": "Arm", "forearm": "Arm", "hand": "Arm", "thigh": "Leg", "knee": "Leg", "shin": "Leg", "foot": "Leg", "pelvis": "Chassis", "abdomen": "Chassis", "chest": "Chassis", "misc": "Chassis"}, "sided": ["Arm", "Leg"], "assembly_order": ["Chassis", "Leg L", "Leg R", "Arm L", "Arm R", "Head"]}

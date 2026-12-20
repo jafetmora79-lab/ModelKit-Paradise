@@ -269,3 +269,52 @@ def welded_copy(ob):
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6); bm.to_mesh(me); bm.free()
     t = bpy.data.objects.new(ob.name + "_w", me); bpy.context.scene.collection.objects.link(t); t.matrix_world = ob.matrix_world.copy()
     return t
+
+
+def cap_loops_flat(ob, mat_index=1, min_size=0.003, depth_frac=0.10, smooth=6):
+    """Fused-shell kits: close every boundary loop with a PLANAR recessed floor. The rim stays exactly on the original boundary; the floor is the loop smoothed
+    in its best-fit plane and pushed inward by a fraction of the opening (limited by the room behind it); rim and floor are joined by a plain wall. No cones, no fans through the part."""
+    bm = bmesh.new(); bm.from_mesh(ob.data); loops = boundary_loops(bm); orig = set(bm.faces)
+    from mathutils.bvhtree import BVHTree
+    bvh0 = BVHTree.FromBMesh(bm); capped = 0; skipped = []; new_faces = []
+    cm = np.array([f.calc_center_median()[:] for f in bm.faces]).mean(0)
+    for pts, closed in loops:
+        if not closed or len(pts) < 3: continue
+        Q = np.array([p[:] for p in pts]); size = float(np.linalg.norm(Q.max(0) - Q.min(0)))
+        if size < min_size: skipped.append(len(pts)); continue
+        c = Q.mean(0); u, sv, vt = np.linalg.svd(Q - c); nrm = vt[2]
+        if np.dot(nrm, c - cm) < 0: nrm = -nrm                      # outward = from the part's body toward the opening
+        ax, ay = vt[0], vt[1]; P2 = np.c_[(Q - c) @ ax, (Q - c) @ ay]
+        raw_len = float(np.linalg.norm(P2 - np.roll(P2, -1, 0), axis=1).sum())
+        for _ in range(smooth):                                    # smooth the floor outline (removes stair steps and hairs)
+            P2 = 0.5 * P2 + 0.25 * (np.roll(P2, 1, 0) + np.roll(P2, -1, 0))
+        cap_loops_flat.rough.append((round(size, 4), round(raw_len / max(float(np.linalg.norm(P2 - np.roll(P2, -1, 0), axis=1).sum()), 1e-9), 3)))
+        hit = bvh0.ray_cast(Vector(c) - Vector(nrm) * 2e-4, Vector(-nrm)); room = hit[3] if hit[0] is not None else size
+        depth = min(depth_frac * size, 0.4 * room)
+        inner = [bm.verts.new(Vector(c + ax * p[0] + ay * p[1] - nrm * depth)) for p in P2]
+        rim = [v for v in bm.verts if False]
+        # wall: rim vertices are the existing boundary verts in order
+        rimv = [bm.verts.new(Vector(q)) for q in Q]                 # coincident copies (the exterior is never welded: keeps original normals)
+        n = len(Q); wall = []
+        for i in range(n):
+            j = (i + 1) % n
+            try: wall.append(bm.faces.new([rimv[j], rimv[i], inner[i], inner[j]]))
+            except ValueError: pass
+        try:
+            fl = bm.faces.new(list(reversed(inner)))
+            res = bmesh.ops.triangulate(bm, faces=[fl], quad_method='BEAUTY', ngon_method='BEAUTY'); new_faces += res["faces"]
+        except ValueError: pass
+        new_faces += wall; capped += 1
+        for f in wall:                                              # walls face the axis of the cup, the floor faces the opening (visible from the mouth)
+            fc = np.array(f.calc_center_median()[:]); nn = np.array(f.normal[:]); inw = (c - fc) - np.dot(c - fc, nrm) * nrm
+            if np.dot(nn, inw) < 0: bmesh.ops.reverse_faces(bm, faces=[f])
+        for f in [x for x in new_faces if x.is_valid and x not in wall and abs(np.dot(np.array(x.normal[:]), nrm)) > 0.5]:
+            if np.dot(np.array(f.normal[:]), nrm) < 0: bmesh.ops.reverse_faces(bm, faces=[f])
+    bm.faces.ensure_lookup_table()
+    nf = [f.index for f in new_faces if f.is_valid]
+    for f in new_faces:
+        if f.is_valid: f.material_index = mat_index
+    bm.to_mesh(ob.data); bm.free()
+    return capped, nf, skipped
+
+cap_loops_flat.rough = []

@@ -198,6 +198,7 @@ axis = 0 if fwd[1] == "x" else 1
 s = float(opt["scale"]) if "scale" in opt else 10.0 / (hi[axis] - lo[axis]) * 1.0
 rot180 = fwd.startswith("-")
 rotz = Matrix.Rotation(math.pi, 4, "Z") if (rot180 and axis == 0) else Matrix.Identity(4)
+rotz = Matrix.Rotation(math.radians(float(opt.get("rot", 0))), 4, "Z") @ rotz      # extra turn about the vertical axis (fused kits keep the facing of their previous production model)
 M = Matrix.Scale(s, 4) @ rotz @ Matrix.Translation(-Vector(ctr))
 def to_game(p): return np.array((M @ Vector(p))[:])
 def dir_game(d): return np.array((M.to_3x3() @ Vector(d)).normalized()[:])
@@ -331,7 +332,7 @@ letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 P_ = list(GN); mod_g = {game[n]: mod_of[n] for n in names}
 # ---- runner organisation (physical, separate from the logical modules): anatomical families by the part's SOURCE region, balanced at region boundaries
 FAMILY = {"Chassis": (0, "Body and structure"), "Head": (1, "Head and armour"), "Pincer": (2, "Claws"), "Front Leg": (2, "Front limbs"), "Leg 1": (3, "Front and middle legs"), "Leg 2": (3, "Front and middle legs"),
-          "Hind Leg": (4, "Rear limbs"), "Leg 3": (4, "Rear legs"), "Top Mount": (5, "Weapons and accessories"), "Tail": (6, "Tail and extra armour")}
+          "Hind Leg": (4, "Rear limbs"), "Rear Leg": (4, "Rear limbs"), "Arm": (2, "Arms and shoulders"), "Leg": (3, "Legs and feet"), "Leg 3": (4, "Rear legs"), "Top Mount": (5, "Weapons and accessories"), "Tail": (6, "Tail and extra armour")}
 def role_key(n):
     r_, sd_, ix_ = n.rsplit("_", 2); return (r_, int(ix_) if ix_.isdigit() else 0, sd_)
 fam_of = {}
@@ -399,7 +400,7 @@ for m in mods:
     ent = [(n, parent[n]) for n in ps if parent[n] and mod_of[parent[n]] != m]
     for c_, p_ in ent: lines.append(f"Fit the finished {m} onto {numbers[game[p_]]} using {numbers[game[c_]]}." if m != mod_of[root] else "")
     steps.append(dict(module=m, runner=" + ".join(sorted(byl)), parts=[game[n] for n in ps], text=[x for x in lines if x]))
-kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
+kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game=opt.get("gamefwd", "+x"), modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
           runners={m: dict(rects[m], parts=[p for p in P_ if rk_g[p] == m]) for m in rks}, assembly_order=mods, steps=steps, markers=markers)
 json.dump(kd, open(os.path.join(out, f"{kit_id}.kitdata.json"), "w"), indent=1)
 json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items() if k in game}, merged=MERGED, debris=DEBRIS, excluded=EXCLUDED, fragments_for_review=REVIEW_FRAGMENTS, scale=s, ctr=[float(x) for x in ctr]),

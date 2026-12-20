@@ -10,11 +10,18 @@ import v2lib as V
 recipe_path, out = sys.argv[sys.argv.index("--")+1:][:2]
 os.makedirs(out, exist_ok=True)
 R = json.load(open(recipe_path))
-o = M.load_master(R["master"]); isl = M.welded_islands(o)
+o = M.load_master(R["master"]); isl = M.welded_islands(o) if any("shells" in c for c in R["components"].values()) else []
 px, w, h = M.texture_px(o)
 me0 = o.data
 loopnorm0 = np.array([c.vector[:] for c in me0.corner_normals]) if len(me0.corner_normals) else None
 comps = {}; report = {"components": {}, "connections": {}}
+_CL = {}
+def cfaces(c):
+    """faces of a component: explicit face partition (fused masters, <recipe 'faces_npy'> + 'idx') or the union of master shells"""
+    if "faces_npy" in c:
+        if c["faces_npy"] not in _CL: _CL[c["faces_npy"]] = np.load(c["faces_npy"])
+        return np.nonzero(_CL[c["faces_npy"]] == c["idx"])[0].tolist()
+    return sorted(fi for s in c["shells"] for fi in isl[s])
 
 def tint(rgb):
     r, g, b = [x/255.0 for x in rgb]; l = (r+g+b)/3
@@ -22,11 +29,11 @@ def tint(rgb):
     return (min(1, (r*0.8+l*0.2)*1.05*k), min(1, (g*0.8+l*0.2)*1.05*k), min(1, (b*0.8+l*0.2)*1.05*k), 1)
 
 for name, c in R["components"].items():
-    faces = sorted(fi for s in c["shells"] for fi in isl[s])
+    faces = cfaces(c)
     ob = M.extract(o, faces, name)
     # sanity: grouped shells must touch the first one (no floating geometry)
     gap = []
-    if len(c["shells"]) > 1:
+    if "shells" in c and len(c["shells"]) > 1:
         a = M.extract(o, isl[c["shells"][0]], "_a"); a.data.calc_loop_triangles(); ba = BVHTree.FromPolygons([v.co.copy() for v in a.data.vertices], [tuple(t.vertices) for t in a.data.loop_triangles])
         for s in c["shells"][1:]:
             vs = [me0.vertices[i].co for fi in isl[s] for i in me0.polygons[fi].vertices]
@@ -42,28 +49,29 @@ for name, c in R["components"].items():
     n_ext = len(ob.data.polygons)
     _w = M.welded_copy(ob); q0 = V.qc(_w, name); bpy.data.objects.remove(_w)
     base = dict(open=q0['open_boundary_edges'], nm=q0['non_manifold_edges'], si=q0['self_intersecting_tri_pairs'])
-    capped, newf, skipped = M.cap_loops(ob, mat_index=1, **R.get('cap_opts', {}).get(name, R.get('cap_opts', {}).get('default', {})))
+    if hasattr(M.cap_loops_flat, 'rough'): M.cap_loops_flat.rough.clear()
+    capped, newf, skipped = (M.cap_loops_flat(ob, mat_index=1) if R.get('cap_mode') == 'flat' else M.cap_loops(ob, mat_index=1, **R.get('cap_opts', {}).get(name, R.get('cap_opts', {}).get('default', {}))))
     # recentre: origin at bbox centre = the exact stored rest transform
     co = np.array([v.co[:] for v in ob.data.vertices]); ctr = (co.max(0)+co.min(0))/2
     ob.data.transform(__import__("mathutils").Matrix.Translation(-Vector(ctr)))
     ob.location = Vector(ctr)
     comps[name] = ob
-    report["components"][name] = dict(shells=c["shells"], cat=c["cat"], exterior_faces=n_ext, cap_faces=len(ob.data.polygons)-n_ext,
-                                      base=base, loops_capped=capped, tiny_loops_left=len(skipped), group_gap_mm=[round(g*1000, 2) for g in gap], rgb=st["rgb"])
+    report["components"][name] = dict(shells=c.get("shells", []), cat=c["cat"], exterior_faces=n_ext, cap_faces=len(ob.data.polygons)-n_ext,
+                                      base=base, loops_capped=capped, tiny_loops_left=len(skipped), rim_rough=list(getattr(M.cap_loops_flat, 'rough', [])), group_gap_mm=[round(g*1000, 2) for g in gap], rgb=st["rgb"])
 bpy.context.view_layer.update()
-_rest_faces = [i for i in range(len(me0.polygons)) if i not in set(fi for c in R["components"].values() for sh in c["shells"] for fi in isl[sh])]
+_used = set(fi for c in R["components"].values() for fi in cfaces(c)); _rest_faces = [i for i in range(len(me0.polygons)) if i not in _used]
 if _rest_faces:
     rest = M.extract(o, _rest_faces, "context_rest"); rest.hide_render = True
 
 # ------------------------------------------------------------- QC (technical)
 def normals_dot(name, shells):
-    me = comps[name].data; faces = sorted(fi for s in shells for fi in isl[s])
+    me = comps[name].data; faces = cfaces(shells)
     na = np.array([me0.corner_normals[l].vector[:] for fi in faces for l in me0.polygons[fi].loop_indices])
     nb = np.array([me.corner_normals[l].vector[:] for p in me.polygons if p.material_index == 0 for l in p.loop_indices])
     return float((na*nb).sum(1).mean()) if len(na) == len(nb) else -1.0
 def exterior_check(name, shells):
     ob = comps[name]; me = ob.data
-    faces = sorted(fi for s in shells for fi in isl[s])
+    faces = cfaces(shells)
     n = len(faces)
     a_m = sum(me0.polygons[fi].area for fi in faces); a_c = sum(p.area for p in me.polygons if p.material_index == 0)
     uv0 = me0.uv_layers.active.data; uv1 = me.uv_layers.active.data
@@ -82,9 +90,9 @@ def exterior_check(name, shells):
     return dict(missing_faces=missing, area_master=round(a_m, 6), area_component=round(a_c, 6), uv_max_diff=dmax)
 for name, c in R["components"].items():
     _w = M.welded_copy(comps[name]); q = V.qc(_w, name); bpy.data.objects.remove(_w)
-    q.update(exterior_check(name, c["shells"]))
+    q.update(exterior_check(name, c))
     q["welded_shells"] = len(M.welded_islands(comps[name]))
-    q.update(normals_dot=normals_dot(name, c["shells"]))
+    q.update(normals_dot=normals_dot(name, c))
     report["components"][name]["qc"] = {k: q[k] for k in ("open_boundary_edges", "non_manifold_edges", "welded_shells", "zero_area_faces", "self_intersecting_tri_pairs", "uv_stretch_faces_gt4x", "area_master", "area_component", "uv_max_diff", "missing_faces", "normals_dot")}
 
 # ------------------------------------------------------------- connections: contact markers

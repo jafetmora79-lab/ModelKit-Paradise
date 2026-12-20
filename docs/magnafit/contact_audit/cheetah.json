@@ -4,7 +4,21 @@
  "eps_touch": 0.0418142194596538,
  "eps_near": 0.11946919845615371,
  "min_area": 0.030829441060272616,
- "flags": [],
+ "flags": [
+  {
+   "kind": "floating_island",
+   "enclosed_fraction": 1.0,
+   "part": "Hind_Leg_R_Block_02",
+   "module": "Hind Leg R",
+   "gap": 0.0317,
+   "island_area_share": 0.059,
+   "touches": [
+    "Hind_Leg_R_Block_01",
+    "Hind_Leg_R_Block_03",
+    "Hind_Leg_R_Block_04"
+   ]
+  }
+ ],
  "modules": {
   "Head": {
    "parts": 6,
@@ -54,7 +68,7 @@
    ]
   },
   "Hind Leg R": {
-   "parts": 8,
+   "parts": 7,
    "groups": [
     [
      "Hind_Leg_R_Block_01",
@@ -63,19 +77,16 @@
      "Hind_Leg_R_Block_04",
      "Hind_Leg_R_Block_05",
      "Hind_Leg_R_Block_06",
-     "Hind_Leg_R_Block_07",
-     "Hind_Leg_R_Block_08"
+     "Hind_Leg_R_Block_07"
     ]
    ]
   },
   "Front Leg L": {
-   "parts": 4,
+   "parts": 2,
    "groups": [
     [
      "Front_Leg_L_Block_01",
-     "Front_Leg_L_Block_02",
-     "Front_Leg_L_Block_03",
-     "Front_Leg_L_Block_04"
+     "Front_Leg_L_Block_02"
     ]
    ]
   },
@@ -112,6 +123,8 @@
   "Tail"
  ],
  "weak_marker_joints_gap_units": {},
- "counts": {},
- "floating_total": 0
+ "counts": {
+  "floating_island": 1
+ },
+ "floating_total": 1
 }

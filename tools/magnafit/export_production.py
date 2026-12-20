@@ -19,6 +19,25 @@ for o in bpy.data.objects:
     if o.type == 'MESH': o.hide_render = o.name not in comps; o.hide_viewport = o.name not in comps
 # ---- loose shells: a handled part must be ONE physical piece.  A shell of a component that is >= 2% of its area and floats > 1% of the model diagonal away from the rest of
 # that component is split off into its own component (pure face partition, nothing is moved or rebuilt) and then owned by whatever it really touches.
+# ---- mirror replication (pilot): mirror=<region>:<R|L> replaces the whole opposite limb by a reflected duplicate of this side's construction (same components, UVs and
+# materials; reflection across the model's symmetry plane, winding reversed so normals stay outward). Used only where tools/magnafit/rollout/mirror_check.py reports a near-perfect mirror.
+if opt.get("mirror"):
+    import bmesh as _bm
+    _reg, _src = opt["mirror"].split(":"); _dst = "L" if _src == "R" else "R"
+    _FV = {"-x": (-1, 0, 0), "+x": (1, 0, 0), "-y": (0, -1, 0), "+y": (0, 1, 0)}[fwd]; _LF = Vector((0, 0, 1)).cross(Vector(_FV)) * (-1 if opt.get('flip') else 1)
+    _av = np.vstack([np.array([(c_.matrix_world @ v_.co)[:] for v_ in c_.data.vertices]) for c_ in comps.values()]); _l = _av.dot(np.array(_LF[:])); _mid = float((_l.max() + _l.min()) / 2)
+    _n = _LF.normalized(); _Mr = Matrix.Identity(4)
+    for i_ in range(3):
+        for j_ in range(3): _Mr[i_][j_] = (1.0 if i_ == j_ else 0.0) - 2 * _n[i_] * _n[j_]
+    for i_ in range(3): _Mr[i_][3] = 2 * _mid * _n[i_]
+    for n_ in [n for n in comps if n.rsplit("_", 2)[0] == _reg and n.rsplit("_", 2)[1] == _dst]:
+        bpy.data.objects.remove(comps[n_], do_unlink=True); del comps[n_]; R["components"].pop(n_, None)
+    for n_ in [n for n in comps if n.rsplit("_", 2)[0] == _reg and n.rsplit("_", 2)[1] == _src]:
+        c_ = comps[n_]; nn_ = "%s_%s_%s" % (_reg, _dst, n_.rsplit("_", 1)[1]); new = c_.copy(); new.data = c_.data.copy(); new.name = nn_; new.data.name = nn_
+        for col in c_.users_collection: col.objects.link(new)
+        new.data.transform(new.matrix_world); new.matrix_world = Matrix.Identity(4); new.data.transform(_Mr)
+        bm = _bm.new(); bm.from_mesh(new.data); _bm.ops.reverse_faces(bm, faces=bm.faces[:]); bm.to_mesh(new.data); bm.free(); new.data.update()
+        comps[nn_] = new; R["components"][nn_] = R["components"][n_]; print("MIRRORED", n_, "->", nn_)
 import bmesh
 SPLIT = {}
 def _loose_split():
@@ -62,12 +81,22 @@ if opt.get('split', '1') == '1': _loose_split()
 # ---- merge list (tools/magnafit/rollout/merges.json): parts that cannot stand alone (flat artificial cap, 2-face slab) join the neighbour they touch most (shell union, no geometry change)
 MERGED = {}
 _mp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rollout", "merges.json")
-if os.path.exists(_mp):
-    for ch_ in json.load(open(_mp)).get(kit_id, []):
+# minimum part size (owner rule: no diminutive pieces): a component whose longest side is under 3.5% of the model diagonal, or that has under 10 faces, joins the neighbour it is
+# nearest to, unless it is the only component of its anatomical region/side
+_allw = np.vstack([np.array([(c_.matrix_world @ v_.co)[:] for v_ in c_.data.vertices]) for c_ in comps.values()]); _Dm = float(np.linalg.norm(_allw.max(0) - _allw.min(0)))
+_cnt = {}
+for n_ in comps: _cnt[n_.rsplit("_", 1)[0]] = _cnt.get(n_.rsplit("_", 1)[0], 0) + 1
+_tiny = []
+for n_, c_ in comps.items():
+    vv_ = np.array([(c_.matrix_world @ v_.co)[:] for v_ in c_.data.vertices]); lg_ = float((vv_.max(0) - vv_.min(0)).max())
+    if (lg_ < 0.035 * _Dm or len(c_.data.polygons) < 10) and _cnt[n_.rsplit("_", 1)[0]] > 1 and opt.get("mintiny", "1") == "1": _tiny.append(n_)
+if _tiny: print("TINY_PARTS", _tiny)
+if os.path.exists(_mp) or _tiny:
+    for ch_ in (json.load(open(_mp)).get(kit_id, []) if os.path.exists(_mp) else []) + _tiny:
         if ch_ not in comps: continue
         c_ = comps[ch_]; pts = [c_.matrix_world @ v_.co for v_ in c_.data.vertices][::2]; best_ = None
         for n2, o2 in comps.items():
-            if n2 == ch_: continue
+            if n2 == ch_ or n2 == SPLIT.get(ch_) or SPLIT.get(n2) == ch_: continue      # never glue a split-off shell back onto the part it was separated from
             o2.data.calc_loop_triangles(); t_ = BVHTree.FromPolygons([o2.matrix_world @ v_.co for v_ in o2.data.vertices], [tuple(t.vertices) for t in o2.data.loop_triangles])
             g_ = min(t_.find_nearest(q_)[3] for q_ in pts if t_.find_nearest(q_)[3] is not None)
             if best_ is None or g_ < best_[0]: best_ = (g_, n2)
@@ -324,7 +353,7 @@ for m in mods:
 kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
           runners={m: dict(rects[m], parts=[p for p in P_ if rk_g[p] == m]) for m in rks}, assembly_order=mods, steps=steps, markers=markers)
 json.dump(kd, open(os.path.join(out, f"{kit_id}.kitdata.json"), "w"), indent=1)
-json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items()}, merged=MERGED, scale=s, ctr=[float(x) for x in ctr]),
+json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items() if k in game}, merged=MERGED, scale=s, ctr=[float(x) for x in ctr]),
           open(os.path.join(out, f"{kit_id}.export_map.json"), "w"), indent=1)
 print("REASSIGNED", {game[k]: v for k, v in reassigned.items()})
 print("EXPORT_PROD", kit_id, "parts", len(names), "modules", len(mods), "markers", len(markers), "modules with >1 entry:", list(bad))

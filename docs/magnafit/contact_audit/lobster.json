@@ -11,13 +11,13 @@
    "part": "Chassis_Block_01",
    "module": "Chassis",
    "gap": 0.029,
-   "island_area_share": 0.0074,
+   "island_area_share": 0.0073,
    "touches": []
   }
  ],
  "modules": {
   "Chassis": {
-   "parts": 26,
+   "parts": 24,
    "groups": [
     [
      "Chassis_Block_01",
@@ -43,9 +43,7 @@
      "Chassis_Block_21",
      "Chassis_Block_22",
      "Chassis_Block_23",
-     "Chassis_Block_24",
-     "Chassis_Block_25",
-     "Chassis_Block_26"
+     "Chassis_Block_24"
     ]
    ]
   },
@@ -91,14 +89,6 @@
     ]
    ]
   },
-  "Leg 1 R": {
-   "parts": 1,
-   "groups": [
-    [
-     "Leg_1_R_Block_01"
-    ]
-   ]
-  },
   "Leg 3 L": {
    "parts": 1,
    "groups": [
@@ -123,6 +113,15 @@
      "Tail_Block_01"
     ]
    ]
+  },
+  "Leg 1 R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Leg_1_R_Block_01",
+     "Leg_1_R_Block_02"
+    ]
+   ]
   }
  },
  "assembly_order": [
@@ -138,11 +137,11 @@
   "Tail"
  ],
  "weak_marker_joints_gap_units": {
-  "Chassis_Block_18|Chassis_Block_22": 0.121,
-  "Chassis_Block_19|Chassis_Block_01": 0.138,
-  "Chassis_Block_23|Chassis_Block_01": 0.119,
-  "Chassis_Block_24|Chassis_Block_01": 0.114,
-  "Chassis_Block_26|Chassis_Block_01": 0.144
+  "Chassis_Block_16|Chassis_Block_20": 0.121,
+  "Chassis_Block_17|Chassis_Block_21": 0.127,
+  "Chassis_Block_22|Chassis_Block_01": 0.12,
+  "Chassis_Block_23|Chassis_Block_01": 0.11,
+  "Tail_Block_01|Chassis_Block_06": 0.058
  },
  "counts": {
   "floating_island": 1

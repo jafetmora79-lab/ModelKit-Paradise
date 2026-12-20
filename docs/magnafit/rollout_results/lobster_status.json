@@ -147,20 +147,6 @@
 "why": [],
 "vis_px": 0
 },
-"body_R_4": {
-"status": "REVIEW",
-"why": [
-"very low detail slab (94 faces)"
-],
-"vis_px": 0
-},
-"body_L_4": {
-"status": "REVIEW",
-"why": [
-"very low detail slab (94 faces)"
-],
-"vis_px": 0
-},
 "tail_C_1": {
 "status": "REVIEW",
 "why": [
@@ -221,14 +207,6 @@
 "status": "REVIEW",
 "why": [
 "very low detail slab (66 faces)"
-],
-"vis_px": 0
-},
-"leg_2_L_2": {
-"status": "REVIEW",
-"why": [
-"3 open source edges (hidden seam)",
-"very low detail slab (1 faces)"
 ],
 "vis_px": 0
 },

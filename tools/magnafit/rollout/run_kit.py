@@ -62,7 +62,7 @@ def run(kit, force=False, only=None):
             sh([sys.executable, "-I", os.path.join(T, "rollout", "count_attrib.py"), W], P("count.log")) == 0,
             sh([sys.executable, os.path.join(T, "report_5b.py"), W, W], P("report.log"), {"NO_NOTES": "1"}) == 0]))
       and stage("repair", [P("status.json")], lambda: repair(W, P))
-      and stage("export", [P("pilot.blend")], lambda: blender([P("pilot.blend"), "-P", os.path.join(T, "export_production.py"), "--", kit, P("recipe.json"), os.path.join(T, "rules", "arthropod.json" if kit in ARTHROPOD else "quadruped.json"), P("prod"), "forward=" + fwd] + (["flip=1"] if kit == "lobster" else []) + [ "scale=%s" % old_scale(kit)], P("export.log")) == 0 and os.path.exists(os.path.join(W, "prod", kit + "_blockout.glb"))))
+      and stage("export", [P("pilot.blend")], lambda: blender([P("pilot.blend"), "-P", os.path.join(T, "export_production.py"), "--", kit, P("recipe.json"), os.path.join(T, "rules", "arthropod.json" if kit in ARTHROPOD else "quadruped.json"), P("prod"), "forward=" + fwd] + (["flip=1"] if kit == "lobster" else []) + ["scale=%s" % old_scale(kit)] + os.environ.get("MF_EXTRA", "").split(), P("export.log")) == 0 and os.path.exists(os.path.join(W, "prod", kit + "_blockout.glb"))))
     if os.path.exists(P("status.json")):
         s = json.load(open(P("status.json"))); c = {k: sum(1 for v in s.values() if v["status"] == k) for k in ("PASS", "REVIEW", "FAIL")}; res["components"] = len(s); res["counts"] = c
     res["ok"] = bool(ok); json.dump(res, open(P("result.json"), "w"), indent=1)

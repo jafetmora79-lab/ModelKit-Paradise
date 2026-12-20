@@ -124,9 +124,9 @@
    "master_faces": 23202,
    "production_assets": "assets/kits/hyena/",
    "kitdata": "scripts/hyena_kitdata.gd",
-   "parts_now": 32,
+   "parts_now": 30,
    "modules_now": 8,
-   "connectors_now": 31,
+   "connectors_now": 29,
    "forward_in_game": "+x",
    "articulation_joints": 14,
    "parts_previous": 40,
@@ -135,7 +135,7 @@
    "manufacturing": "MagnaFit (shell-grouped, original geometry, rule A-D caps)",
    "manufacturing_counts": {
     "PASS": 13,
-    "REVIEW": 19,
+    "REVIEW": 17,
     "FAIL": 0
    },
    "integration": "installed in production data, legacy fallback for unfinished builds",

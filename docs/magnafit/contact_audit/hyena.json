@@ -26,7 +26,7 @@
  ],
  "modules": {
   "Chassis": {
-   "parts": 12,
+   "parts": 10,
    "groups": [
     [
      "Chassis_Block_01",
@@ -38,9 +38,7 @@
      "Chassis_Block_07",
      "Chassis_Block_08",
      "Chassis_Block_09",
-     "Chassis_Block_10",
-     "Chassis_Block_11",
-     "Chassis_Block_12"
+     "Chassis_Block_10"
     ]
    ]
   },

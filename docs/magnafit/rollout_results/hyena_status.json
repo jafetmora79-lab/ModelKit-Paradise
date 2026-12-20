@@ -190,13 +190,6 @@
 "why": [],
 "vis_px": 0
 },
-"head_R_4": {
-"status": "REVIEW",
-"why": [
-"large flat artificial cap when loose (31% of area)"
-],
-"vis_px": 0
-},
 "head_C_2": {
 "status": "PASS",
 "why": [],
@@ -205,15 +198,6 @@
 "body_R_2": {
 "status": "PASS",
 "why": [],
-"vis_px": 0
-},
-"body_L_1": {
-"status": "REVIEW",
-"why": [
-"large flat artificial cap when loose (50% of area)",
-"3 open source edges (hidden seam)",
-"very low detail slab (2 faces)"
-],
 "vis_px": 0
 }
 }

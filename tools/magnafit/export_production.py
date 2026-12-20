@@ -59,6 +59,22 @@ def _loose_split():
             print("SPLIT_ISLAND", n_, "->", nn, "share %.3f gap %.3f" % (ar[r_] / tot, gap_ / Dm))
             queue.insert(0, n_); break      # face indices changed: look at this component again from scratch
 if opt.get('split', '1') == '1': _loose_split()
+# ---- merge list (tools/magnafit/rollout/merges.json): parts that cannot stand alone (flat artificial cap, 2-face slab) join the neighbour they touch most (shell union, no geometry change)
+MERGED = {}
+_mp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rollout", "merges.json")
+if os.path.exists(_mp):
+    for ch_ in json.load(open(_mp)).get(kit_id, []):
+        if ch_ not in comps: continue
+        c_ = comps[ch_]; pts = [c_.matrix_world @ v_.co for v_ in c_.data.vertices][::2]; best_ = None
+        for n2, o2 in comps.items():
+            if n2 == ch_: continue
+            o2.data.calc_loop_triangles(); t_ = BVHTree.FromPolygons([o2.matrix_world @ v_.co for v_ in o2.data.vertices], [tuple(t.vertices) for t in o2.data.loop_triangles])
+            g_ = min(t_.find_nearest(q_)[3] for q_ in pts if t_.find_nearest(q_)[3] is not None)
+            if best_ is None or g_ < best_[0]: best_ = (g_, n2)
+        tgt_ = comps[best_[1]]
+        for o_ in bpy.data.objects: o_.select_set(False)
+        c_.select_set(True); tgt_.select_set(True); bpy.context.view_layer.objects.active = tgt_; bpy.ops.object.join()
+        del comps[ch_]; R["components"].pop(ch_, None); MERGED[ch_] = best_[1]; print("MERGED", ch_, "->", best_[1], "gap %.4f" % best_[0])
 names = list(comps)
 FV = Vector({"-x": (-1, 0, 0), "+x": (1, 0, 0), "-y": (0, -1, 0), "+y": (0, 1, 0)}[fwd]); LEFT = Vector((0, 0, 1)).cross(FV) * (-1 if opt.get('flip') else 1)    # creature's left in master space
 W = {n: np.array([(c.matrix_world @ v.co)[:] for v in c.data.vertices]) for n, c in comps.items()}
@@ -244,7 +260,7 @@ for m in mods:
 kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
           runners={m: dict(rects[m], parts=[p for p in P_ if mod_g[p] == m]) for m in mods}, assembly_order=mods, steps=steps, markers=markers)
 json.dump(kd, open(os.path.join(out, f"{kit_id}.kitdata.json"), "w"), indent=1)
-json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items()}, scale=s, ctr=[float(x) for x in ctr]),
+json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items()}, merged=MERGED, scale=s, ctr=[float(x) for x in ctr]),
           open(os.path.join(out, f"{kit_id}.export_map.json"), "w"), indent=1)
 print("REASSIGNED", {game[k]: v for k, v in reassigned.items()})
 print("EXPORT_PROD", kit_id, "parts", len(names), "modules", len(mods), "markers", len(markers), "modules with >1 entry:", list(bad))

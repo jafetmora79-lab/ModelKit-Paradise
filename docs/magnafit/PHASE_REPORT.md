@@ -36,7 +36,7 @@ Paw decision: 3 components (roller, foot base, toe armour) because the master al
 1. Head crown: the head's 84-vertex back opening is non-planar (saddle). Its cap is visible as magenta through gaps in the mane when viewed from above, even with the whole lion present: 543 px in the top view, 205 px in the 3/4 view (`04b_...jpg`). It is the main defect. Options: recess the cap deeper, or build a proper inner shell for the head.
 2. head_core is still the fused head+mane. A proper mane/head split (blades as parts) was not attempted.
 3. Cap shapes are interior-only and not pretty (faceted membranes); fine for hidden spots, not for anything a player rotates to see.
-4. 4 of the 14 connection markers fall on real source gaps (crest 2.1 mm, plate-to-knee 5.7 mm, mane plate 7.2 mm, toe 1.4 mm); the marker uses the nearest points, which is right for the metadata but those gaps are visible in the assembled pose by design of the master.
+4. 4 of the 10 connection markers fall on real source gaps (crest 2.1 mm, plate-to-knee 5.7 mm, mane plate 7.2 mm, toe 1.4 mm); the marker uses the nearest points, which is right for the metadata but those gaps are visible in the assembled pose by design of the master.
 5. Not done: contact symbols, GLB export of the kit, Godot side (phase 4), right-side leg (mirror recipe), remaining lion.
 
 ## Reusable vs model-specific

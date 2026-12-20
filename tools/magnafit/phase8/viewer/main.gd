@@ -249,13 +249,13 @@ func _process(_dt: float) -> void:
 		print("SHOT ", shot_path); get_tree().quit()
 
 func _selftest() -> void:
-	var late := "Arm_L_Hand"
+	var late := "Arm_L_Hand" if pieces.has("Arm_L_Hand") else "Arm_L_Hand"
 	var h: Node3D = pieces[late]; h.transform = Transform3D(home[late].basis, home[late].origin + Vector3(0.03, 0, 0)); _try_snap(h)
 	print("SELFTEST hand before cuff snaps: ", installed[late], " (expect false)")
 	var ok := true
 	for k in ORDER:
 		var p: Node3D = pieces[k]; p.transform = Transform3D(home[k].basis.rotated(Vector3.UP, 0.15), home[k].origin + Vector3(0.05, -0.02, 0.03)); _try_snap(p)
 		if not installed[k]: ok = false; print("SELFTEST failed to install ", k)
-	var far: Node3D = pieces["Head_Core"]; installed["Head_Core"] = false; far.transform = Transform3D(home["Head_Core"].basis, home["Head_Core"].origin + Vector3(0.9, 0, 0)); _try_snap(far)
-	print("SELFTEST too far snaps: ", installed["Head_Core"], " (expect false)")
+	var far: Node3D = pieces["Head_Head_A"]; installed["Head_Head_A"] = false; far.transform = Transform3D(home["Head_Head_A"].basis, home["Head_Head_A"].origin + Vector3(0.9, 0, 0)); _try_snap(far)
+	print("SELFTEST too far snaps: ", installed["Head_Head_A"], " (expect false)")
 	print("SELFTEST sequence install ok: ", ok, " pieces ", ORDER.size())

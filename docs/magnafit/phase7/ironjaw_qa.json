@@ -1,0 +1,27 @@
+{
+ "kit": "ironjaw",
+ "status": "REVIEW",
+ "parts": 20,
+ "modules": {
+  "Chassis": 3,
+  "Front Leg L": 3,
+  "Front Leg R": 3,
+  "Head": 1,
+  "Rear Leg L": 3,
+  "Rear Leg R": 3,
+  "Tail": 4
+ },
+ "fail": [],
+ "review": [
+  "rim roughness 1.38"
+ ],
+ "rim_rough_max": 1.38,
+ "floating": 0,
+ "debris_excluded": [],
+ "runners": {
+  "Body and structure": 4,
+  "Front limbs": 6,
+  "Rear limbs": 6,
+  "Tail and extra armour": 4
+ }
+}

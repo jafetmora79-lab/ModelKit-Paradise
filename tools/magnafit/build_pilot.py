@@ -13,6 +13,10 @@ R = json.load(open(recipe_path))
 o = M.load_master(R["master"]); isl = M.welded_islands(o) if any("shells" in c for c in R["components"].values()) else []
 px, w, h = M.texture_px(o)
 me0 = o.data
+if R.get("rim_flatten"):      # fused masters: planar cut rims (REPAIR class), see tools/magnafit/fused/rimflat.py
+    sys.path.insert(0, os.path.join(HERE, "fused")); import rimflat
+    _rf = rimflat.flatten(me0, np.load(R["rim_flatten"])); print("RIM_FLATTEN moved", _rf.get("_moved_vertices"))
+else: _rf = None
 loopnorm0 = np.array([c.vector[:] for c in me0.corner_normals]) if len(me0.corner_normals) else None
 comps = {}; report = {"components": {}, "connections": {}}
 _CL = {}
@@ -70,23 +74,22 @@ def normals_dot(name, shells):
     nb = np.array([me.corner_normals[l].vector[:] for p in me.polygons if p.material_index == 0 for l in p.loop_indices])
     return float((na*nb).sum(1).mean()) if len(na) == len(nb) else -1.0
 def exterior_check(name, shells):
+    """every master face of the component must exist in the part, matched by face centre (tolerance 2e-5 of the model size, replaces exact 1e-4 rounding keys that
+    mis-reported a few faces on rounding boundaries); UVs compared on the matched faces"""
     ob = comps[name]; me = ob.data
-    faces = cfaces(shells)
-    n = len(faces)
+    faces = cfaces(shells); loc = Vector(ob.location)
     a_m = sum(me0.polygons[fi].area for fi in faces); a_c = sum(p.area for p in me.polygons if p.material_index == 0)
     uv0 = me0.uv_layers.active.data; uv1 = me.uv_layers.active.data
-    key = lambda p, me_: tuple(round(x*1e4) for x in p.center)
-    d1 = {}
-    for p in me.polygons:
-        if p.material_index == 0:
-            d1[key(p, me)] = sum((uv1[l].uv for l in p.loop_indices), Vector((0, 0))) / len(p.loop_indices)
+    ext = [p for p in me.polygons if p.material_index == 0]
+    kd = __import__("mathutils").kdtree.KDTree(len(ext))
+    for j, p in enumerate(ext): kd.insert(p.center + loc, j)
+    kd.balance(); xs = [v.co for v in me0.vertices]; tol = 2e-5 * float((Vector((max(v.x for v in xs), max(v.y for v in xs), max(v.z for v in xs))) - Vector((min(v.x for v in xs), min(v.y for v in xs), min(v.z for v in xs)))).length)
     dmax = 0.0; missing = 0
     for fi in faces:
-        p0 = me0.polygons[fi]
-        c = tuple(round(x * 1e4) for x in (p0.center - Vector(ob.location)))
-        u0 = sum((uv0[l].uv for l in p0.loop_indices), Vector((0, 0))) / len(p0.loop_indices)
-        if c in d1: dmax = max(dmax, (d1[c] - u0).length)
-        else: missing += 1
+        p0 = me0.polygons[fi]; co, j, d = kd.find(p0.center)
+        if d > tol: missing += 1; continue
+        p1 = ext[j]; u0 = sum((uv0[l].uv for l in p0.loop_indices), Vector((0, 0))) / len(p0.loop_indices); u1 = sum((uv1[l].uv for l in p1.loop_indices), Vector((0, 0))) / len(p1.loop_indices)
+        dmax = max(dmax, (u1 - u0).length)
     return dict(missing_faces=missing, area_master=round(a_m, 6), area_component=round(a_c, 6), uv_max_diff=dmax)
 for name, c in R["components"].items():
     _w = M.welded_copy(comps[name]); q = V.qc(_w, name); bpy.data.objects.remove(_w)
@@ -135,6 +138,7 @@ for a, b in R["connections"]:
     report["connections"][cid] = dict(contact_verts=len(contact), nearest_gap_mm=round(gapmin*1000, 2), contact_size_mm=round(size*1000, 1))
 
 # ------------------------------------------------------------- save
+report["rim_flatten"] = _rf
 json.dump(report, open(os.path.join(out, "qc.json"), "w"), indent=1)
 json.dump(meta, open(os.path.join(out, "kit_meta.json"), "w"), indent=1)
 for n, ob in comps.items(): ob.select_set(True)

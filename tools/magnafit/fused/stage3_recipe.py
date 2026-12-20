@@ -10,6 +10,6 @@ for a, b in zip(comp[fa[o]], comp[fb[o]]):
     k = (int(min(a, b)), int(max(a, b))); pr[k] = pr.get(k, 0) + 1
 conns = [[names[a], names[b]] for (a, b), c in sorted(pr.items(), key=lambda kv: -kv[1]) if c >= 3]
 root = max(range(len(names)), key=lambda i: (names[i].startswith(("abdomen", "mid")), S2["comps"][names[i]]["faces"]))
-R = dict(master=master, forward=S1["forward"], roots=[names[root]], cap_mode="flat", comment="fused-shell master, face-ownership partition (tools/magnafit/fused)",
+R = dict(master=master, forward=S1["forward"], roots=[names[root]], cap_mode="flat", rim_flatten=os.path.join(W, "comp.npy"), comment="fused-shell master, face-ownership partition (tools/magnafit/fused)",
          components={n: dict(cat="B", faces_npy=os.path.join(W, "comp.npy"), idx=i) for i, n in enumerate(names)}, connections=conns)
 json.dump(R, open(out, "w"), indent=1); print("RECIPE", len(names), "components", len(conns), "connections")

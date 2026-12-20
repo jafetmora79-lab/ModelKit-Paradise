@@ -274,7 +274,7 @@ def welded_copy(ob):
 def cap_loops_flat(ob, mat_index=1, min_size=0.003, depth_frac=0.10, smooth=6):
     """Fused-shell kits: close every boundary loop with a PLANAR recessed floor. The rim stays exactly on the original boundary; the floor is the loop smoothed
     in its best-fit plane and pushed inward by a fraction of the opening (limited by the room behind it); rim and floor are joined by a plain wall. No cones, no fans through the part."""
-    bm = bmesh.new(); bm.from_mesh(ob.data); loops = boundary_loops(bm); orig = set(bm.faces)
+    bm = bmesh.new(); bm.from_mesh(ob.data); loops = boundary_loops2(bm); orig = set(bm.faces)
     from mathutils.bvhtree import BVHTree
     bvh0 = BVHTree.FromBMesh(bm); capped = 0; skipped = []; new_faces = []
     cm = np.array([f.calc_center_median()[:] for f in bm.faces]).mean(0)
@@ -318,3 +318,34 @@ def cap_loops_flat(ob, mat_index=1, min_size=0.003, depth_frac=0.10, smooth=6):
     return capped, nf, skipped
 
 cap_loops_flat.rough = []
+
+
+def boundary_loops2(bm, tol=1e-6):
+    """Like boundary_loops, but a boundary that touches itself at a pinch vertex is split into separate closed loops instead of failing (fused-shell kits)."""
+    key = lambda p: (round(p.x / tol), round(p.y / tol), round(p.z / tol))
+    cnt = {}; pos = {}
+    for f in bm.faces:
+        vs = [v.co for v in f.verts]
+        for i in range(len(vs)):
+            a, b = key(vs[i]), key(vs[(i + 1) % len(vs)])
+            if a == b: continue
+            pos[a] = vs[i].copy(); pos[b] = vs[(i + 1) % len(vs)].copy(); cnt.setdefault((min(a, b), max(a, b)), []).append((a, b))
+    succ = {}
+    for k, l in cnt.items():
+        if len(l) == 1: succ.setdefault(l[0][0], []).append(l[0][1])
+    loops = []
+    for s0 in list(succ):
+        while succ.get(s0):
+            path = [s0]; idx = {s0: 0}; cur = s0
+            while True:
+                lst = succ.get(cur)
+                if not lst: loops.append(([pos[k] for k in path], False)); break
+                nx = lst.pop()
+                if nx in idx:
+                    i = idx[nx]; loops.append(([pos[k] for k in path[i:]], True))
+                    for v in path[i + 1:]: del idx[v]
+                    path = path[:i + 1]; cur = nx
+                    if len(path) == 1 and not succ.get(cur): break
+                    continue
+                path.append(nx); idx[nx] = len(path) - 1; cur = nx
+    return [l for l in loops if len(l[0]) >= 3 or not l[1]]

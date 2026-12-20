@@ -8,7 +8,7 @@ import numpy as np
 from scipy.sparse import coo_matrix, csr_matrix
 from scipy.sparse.csgraph import maximum_flow, breadth_first_order
 from scipy.sparse.csgraph import dijkstra, connected_components
-kit, W, fam = sys.argv[1:4]; MINCUT = os.environ.get('MINCUT', '0') == '1'
+kit, W, fam = sys.argv[1:4]; SLAB_H = [float(x) for x in os.environ.get('SLAB_H', '0.38,0.70').split(',')]; SLAB_D = [float(x) for x in os.environ.get('SLAB_D', '0.30,0.64').split(',')]; MINCUT = os.environ.get('MINCUT', '0') == '1'; PLANE = os.environ.get('PLANE', '1') == '1'
 Z = np.load(os.path.join(W, "mesh.npz")); cen, area, fa, fb, lab = Z["cen"], Z["area"], Z["fa"], Z["fb"], Z["lab"]; S1 = json.load(open(os.path.join(W, "stage1.json"))); mods = S1["modules"]; n = len(cen)
 fwd = np.array(Z["fwd"]); up = np.array([0, 0, 1.0]); fwd = fwd / np.linalg.norm(fwd); left = np.cross(up, fwd)
 el = Z["el"]; nrm = Z["nrm"]; elm = float(np.median(el))
@@ -47,8 +47,31 @@ def refine_modules(lab):
         print("REFINE", mods[m], "moved faces", moved)
     return lab
 base_of = lambda m: m.rsplit(" ", 1)[0] if m.endswith((" L", " R")) else m
+def planar_roots(lab, rel=0.15, join=0.08):
+    """replace each limb/tail/head root border (ragged production border) by a PLANE perpendicular to the local limb axis at the root: a clean socket.
+    Faces of the module body-side of the plane (within rel*L of the root) are released to the body, body faces beyond the plane within join*L of the root join the module."""
+    allf = np.ones(n, bool); lab = lab.copy(); body = [i for i, m in enumerate(mods) if base_of(m) == "Chassis"]
+    if not body: return lab
+    b0 = body[0]
+    for m in range(len(mods)):
+        if base_of(mods[m]) == "Chassis": continue
+        inm = lab == m; root = region_root(inm)
+        if not root.any(): continue
+        d = geodesic(inm, root); d[~np.isfinite(d) & inm] = 0; L = float(np.nanmax(d[inm]))
+        far = inm & (d > 0.18 * L) & (d < 0.45 * L)
+        if not far.any(): continue
+        p0 = cen[root].mean(0); ax_ = cen[far].mean(0) - p0; ax_ /= np.linalg.norm(ax_); t = (cen - p0) @ ax_
+        rel_ = inm & (d < rel * L) & (t < 0); lab[rel_] = b0
+        da = dist_from(root, allf)
+        add = (lab == b0) & (t > 0) & (da < join * L) & ~inm
+        lab[add] = m; print("PLANAR_ROOT", mods[m], "released", int(rel_.sum()), "joined", int(add.sum()))
+    return lab
 lab = refine_modules(lab) if os.environ.get('REFINE', '0') == '1' else lab
 comp = np.full(n, -1); names = []; info = {}
+# master shells other than the main body (floating Meshy pieces of the master itself) become their own components: never glued into another part as a loose sub-shell
+_g = coo_matrix((np.ones(len(fa)), (fa, fb)), shape=(n, n)); _nc, _sl = connected_components(_g, directed=False); _cnt = np.bincount(_sl); _main = int(np.argmax(_cnt)); EXTRA = []
+for _i in range(_nc):
+    if _i != _main and _cnt[_i] >= 100: EXTRA.append(np.nonzero(_sl == _i)[0]); lab[EXTRA[-1]] = -1
 def new(name, mask):
     names.append(name); comp[mask] = len(names) - 1; return len(names) - 1
 def snap(prof_d, area_w, L, f, win=0.07, bins=80):
@@ -63,6 +86,7 @@ def geodesic(mask, src_mask):
     out = np.full(n, np.nan); out[idx] = d; return out
 def region_root(mask):
     nb = np.zeros(n, bool); o = (mask[fa] != mask[fb]); a = fa[o & mask[fa]]; b = fb[o & mask[fb]]; nb[a] = True; nb[b] = True; return nb & mask
+lab = planar_roots(lab) if (os.environ.get('PLANEROOT', '0') == '1' and not os.environ.get('REFINE') == '1') else lab
 def scan_cut(m, t, L, f, win=0.09, steps=11):
     """the cut position inside +-win*L of fraction f whose min-cut loop is cheapest (shortest, least hair) - i.e. the real narrow joint"""
     best = None; bw = 0.05 * L
@@ -82,6 +106,11 @@ def limb(label, side, fracs, regions):
     k = np.zeros(n, int)
     for c in cuts:
         bw = 0.05 * L; mask = m & (np.abs(d - c) <= 2.5 * bw); src = m & (d < c - bw); snk = m & (d > c + bw)
+        if PLANE:       # planar cut: the plane through the section at distance c, perpendicular to the local limb axis (centroid before -> centroid after); only the band around c may flip
+            lo = m & (d >= c - 3 * bw) & (d < c - bw); hi = m & (d > c + bw) & (d <= c + 3 * bw); mid = m & (np.abs(d - c) <= 0.5 * bw)
+            if lo.any() and hi.any() and mid.any():
+                ax_ = cen[hi].mean(0) - cen[lo].mean(0); ax_ /= np.linalg.norm(ax_); p0 = cen[mid].mean(0); tt_ = (cen - p0) @ ax_
+                k += np.where(m & ((d >= c + 2.5 * bw) | (mask & (tt_ > 0))), 1, 0); continue
         k += np.where(m & (d > c), 1, 0) if not MINCUT else np.where(m & ((d > c + bw) | (mask & ~mincut(mask, src, snk))), 1, 0)
     for i, rg in enumerate(regions): new("%s_%s_%d" % (rg, side, 1), m & (k == i))
     info["%s" % mods[label]] = dict(length=round(L, 4), cuts=[round(c / L, 3) for c in cuts])
@@ -102,7 +131,7 @@ for i, m in enumerate(mods):
         if b == "Head": whole(i, "head")
         elif b == "Arm": limb(i, sd, [0.20, 0.50, 0.80], ["shoulder", "upper_arm", "forearm", "hand"])
         elif b == "Leg": limb(i, sd, [0.30, 0.50, 0.80], ["thigh", "knee", "shin", "foot"])
-        elif b == "Chassis": slabs(i, up, [0.38, 0.70], ["pelvis", "abdomen", "chest"])
+        elif b == "Chassis": slabs(i, up, SLAB_H, ["pelvis", "abdomen", "chest"])
         else: whole(i, "misc")
     else:
         if b == "Head": whole(i, "head")
@@ -111,7 +140,7 @@ for i, m in enumerate(mods):
         elif b == "Leg": limb(i, sd, [0.34, 0.66], ["thigh", "shin", "foot"])
         elif b == "Front Leg": limb(i, sd, [0.36, 0.70], ["f_upper", "f_lower", "f_paw"])
         elif b == "Rear Leg": limb(i, sd, [0.36, 0.70], ["r_upper", "r_lower", "r_paw"])
-        elif b == "Chassis": slabs(i, fwd, [0.30, 0.64], ["rear", "mid", "front"], prefix_dir=-1)
+        elif b == "Chassis": slabs(i, fwd, SLAB_D, ["rear", "mid", "front"], prefix_dir=-1)
         else: whole(i, "misc")
 # connectivity: every component one patch
 def connected_fix(comp):
@@ -133,6 +162,7 @@ def connected_fix(comp):
             comp[un[has]] = c2[has].argmax(1)
         if bad == 0: break
     return comp
+for _ex in EXTRA: new("misc_C_1", np.isin(np.arange(n), _ex))
 def smooth_comp(comp, iters=14):
     """boundary hair removal: a face whose neighbours mostly belong to another component of the SAME module flips to it (module borders from stage 1 stay put)"""
     nm = len(names)

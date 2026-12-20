@@ -1,0 +1,27 @@
+{
+ "kit": "hellhorn",
+ "status": "FAIL",
+ "parts": 20,
+ "modules": {
+  "Arm L": 2,
+  "Arm R": 2,
+  "Chassis": 3,
+  "Head": 1,
+  "Leg L": 4,
+  "Leg R": 4,
+  "Tail": 4
+ },
+ "fail": [
+  "rim roughness 1.70"
+ ],
+ "review": [],
+ "rim_rough_max": 1.7,
+ "floating": 0,
+ "debris_excluded": [],
+ "runners": {
+  "Body and structure": 6,
+  "Arms and shoulders": 4,
+  "Legs and feet": 6,
+  "Tail and extra armour": 4
+ }
+}

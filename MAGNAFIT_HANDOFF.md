@@ -11,3 +11,6 @@ Credits: zero Meshy credits used.
 
 ## Phase 5 (done, geometry only): full lion
 `tools/magnafit/auto_recipe.py` then `build_pilot.py` (recipe `lion_full.json`) then `export_kit.py` (env `MF_GLB=lion_full.glb`) -> `assets/kits/lion_magnafit_full/`. Test: `tests/magnafit_full_test.gd -- kit=res://assets/kits/lion_magnafit_full/`. Gameplay systems untouched by design. Next: owner review of parts, head cap re-measure, map to production connector data if approved.
+
+## Phase 5B (done): quality audit of the 38 parts
+See `docs/magnafit/PHASE_5B_REPORT.md`. Run everything: `bash tools/magnafit/run_5b.sh <scratchdir>` (needs the scratch dir with cam.json from diag_views asm). 22 PASS / 15 REVIEW / 1 FAIL (head crown cap still visible, owner decision pending). Next: owner picks the head option, then map to production connectors.

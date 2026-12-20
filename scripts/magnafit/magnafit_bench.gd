@@ -18,6 +18,7 @@ var kit: Node3D                       # scaled holder (kit space x10)
 var parts: Dictionary = {}            # name -> MeshInstance3D (transform is kit space)
 var is_seated: Dictionary = {}
 var held := ""
+var final_xf: Dictionary = {}              # seated part -> final seated transform (tween end point)
 var sel := ""                         # last picked loose part (for the Straighten button)
 var hint_part := ""
 var hint_mat: StandardMaterial3D
@@ -191,6 +192,9 @@ func scatter(seed_v: int = 7) -> void:
 
 # ------------------------------------------------------------------ core logic (no input, used by tests)
 func parent_now(c: Dictionary) -> Transform3D:
+	# a seated parent that is still easing in counts as already at its final pose, so a child never seats against a half-arrived parent
+	if final_xf.has(c["parent"]) and is_seated[c["parent"]]:
+		return final_xf[c["parent"]]
 	return (parts[c["parent"]] as MeshInstance3D).transform
 
 
@@ -235,6 +239,7 @@ func seat(p: String, animate: bool = true) -> void:
 	var c := fit.conn_for_child(p)
 	var mi: MeshInstance3D = parts[p]
 	var target := fit.seat_xf(c, parent_now(c))
+	final_xf[p] = target
 	is_seated[p] = true
 	if held == p:
 		held = ""

@@ -18,7 +18,8 @@ comps = {}; report = {"components": {}, "connections": {}}
 
 def tint(rgb):
     r, g, b = [x/255.0 for x in rgb]; l = (r+g+b)/3
-    return (min(1, (r*0.8+l*0.2)*1.05), min(1, (g*0.8+l*0.2)*1.05), min(1, (b*0.8+l*0.2)*1.05), 1)
+    k = float(R.get('int_shade', 1.0))        # interior plastic is moulded darker than the painted exterior
+    return (min(1, (r*0.8+l*0.2)*1.05*k), min(1, (g*0.8+l*0.2)*1.05*k), min(1, (b*0.8+l*0.2)*1.05*k), 1)
 
 for name, c in R["components"].items():
     faces = sorted(fi for s in c["shells"] for fi in isl[s])
@@ -41,7 +42,7 @@ for name, c in R["components"].items():
     n_ext = len(ob.data.polygons)
     _w = M.welded_copy(ob); q0 = V.qc(_w, name); bpy.data.objects.remove(_w)
     base = dict(open=q0['open_boundary_edges'], nm=q0['non_manifold_edges'], si=q0['self_intersecting_tri_pairs'])
-    capped, newf, skipped = M.cap_loops(ob, mat_index=1)
+    capped, newf, skipped = M.cap_loops(ob, mat_index=1, **R.get('cap_opts', {}).get(name, R.get('cap_opts', {}).get('default', {})))
     # recentre: origin at bbox centre = the exact stored rest transform
     co = np.array([v.co[:] for v in ob.data.vertices]); ctr = (co.max(0)+co.min(0))/2
     ob.data.transform(__import__("mathutils").Matrix.Translation(-Vector(ctr)))

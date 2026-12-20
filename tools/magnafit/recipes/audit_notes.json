@@ -1,0 +1,12 @@
+{
+ "head_C_1": {"status": "FAIL", "repair": "Crown/back cap shows through gaps between mane blades", "done": "Cap sunk deeper (up to 50% of mouth, limited by free room) and interior tinted dark: visible difference vs master over the 12 views cut 54% (shared with legs). Reconstructed surface still visible (969 px): needs owner decision, see report"},
+ "body_C_1": {"repair": "none (1 open + 3 non-manifold source edges)", "done": "Checked: hidden source seam, zoom identical to master; left untouched (welding would rewrite normals)"},
+ "rear_leg_R_1": {"repair": "Two cap patches visible at the hip joint", "done": "Caps sunk deeper + dark interior; still visible in a few views"},
+ "rear_leg_L_1": {"repair": "Cap patch visible at the hip joint", "done": "Caps sunk deeper + dark interior; still visible in a few views"},
+ "front_leg_L_4": {"repair": "Small cap patch visible", "done": "Caps sunk deeper + dark interior"},
+ "head_R_1": {"repair": "Tiny cap patch visible", "done": "Caps sunk deeper + dark interior (now 3 px)"},
+ "shoulder_L_2": {"repair": "Flat disc cap is a big artificial face when loose", "done": "Not changed; dark interior tint only. Option: dish the cap"},
+ "shoulder_R_2": {"repair": "Flat disc cap is a big artificial face when loose", "done": "Not changed; dark interior tint only. Option: dish the cap"},
+ "front_leg_R_5": {"repair": "Plain low-detail slab (60 faces) from the source", "done": "Source geometry, left as is"},
+ "rear_leg_R_4": {"repair": "Plain low-detail slab (60 faces) from the source", "done": "Source geometry, left as is"}
+}

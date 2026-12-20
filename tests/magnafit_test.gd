@@ -137,6 +137,7 @@ func _init() -> void:
 		b.drop(c["child"])
 	ok(b.complete(), "reassembled")
 	# 7b. mouse-only helpers: Straighten turns a twisted part to the right orientation, turn_held rotates about the centre
+	b.detach("toe_armor_L")
 	b.scatter(11)
 	var sc: Dictionary = b.next_step()
 	var sp: String = sc["child"]

@@ -823,16 +823,16 @@
     -0.064453
    ],
    "contact_point_on_target": [
-    -0.0337,
-    0.045503,
-    -0.066314
+    -0.035716,
+    0.049326,
+    -0.062812
    ],
    "approach_axis": [
     -0.6982,
     -0.3406,
     0.6298
    ],
-   "connection_scale": 0.0724,
+   "connection_scale": 0.0734,
    "position_tolerance_ratio": 0.07,
    "rotation_tolerance_deg": 12,
    "snap_duration": 0.14,
@@ -866,7 +866,7 @@
     0.3429,
     0.6264
    ],
-   "connection_scale": 0.0758,
+   "connection_scale": 0.0768,
    "position_tolerance_ratio": 0.07,
    "rotation_tolerance_deg": 12,
    "snap_duration": 0.14,
@@ -934,7 +934,7 @@
     0.2476,
     0.6277
    ],
-   "connection_scale": 0.0418,
+   "connection_scale": 0.0376,
    "position_tolerance_ratio": 0.07,
    "rotation_tolerance_deg": 12,
    "snap_duration": 0.14,
@@ -1493,33 +1493,33 @@
    "target": "head_C_1",
    "type": "magnetic",
    "local_source": [
-    -0.031494,
-    0.000243,
-    -0.043701
+    -0.039795,
+    -0.007569,
+    -0.035889
    ],
    "local_target": [
-    -0.048339,
-    0.000244,
-    0.027344
+    -0.056641,
+    -0.007568,
+    0.035156
    ],
    "contact_point_on_target": [
-    -0.045217,
-    0.000334,
-    0.030804
+    -0.05854,
+    -0.008569,
+    0.037791
    ],
    "approach_axis": [
-    -0.6617,
-    0.0044,
-    -0.7498
+    -0.8099,
+    -0.1555,
+    -0.5655
    ],
-   "connection_scale": 0.0307,
+   "connection_scale": 0.01,
    "position_tolerance_ratio": 0.07,
    "rotation_tolerance_deg": 12,
    "snap_duration": 0.14,
    "requires": [
     "head_C_1"
    ],
-   "contact_marking": true
+   "contact_marking": false
   },
   {
    "id": "head_C_6__head_C_5",

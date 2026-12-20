@@ -48,7 +48,7 @@
     "non_manifold_edges": 3,
     "welded_shells": 12,
     "zero_area_faces": 0,
-    "self_intersecting_tri_pairs": 1134,
+    "self_intersecting_tri_pairs": 1853,
     "uv_stretch_faces_gt4x": 5,
     "area_master": 0.331896,
     "area_component": 0.331896,
@@ -128,7 +128,7 @@
     "non_manifold_edges": 0,
     "welded_shells": 4,
     "zero_area_faces": 0,
-    "self_intersecting_tri_pairs": 596,
+    "self_intersecting_tri_pairs": 569,
     "uv_stretch_faces_gt4x": 1,
     "area_master": 0.151091,
     "area_component": 0.151091,
@@ -162,7 +162,7 @@
     "non_manifold_edges": 1,
     "welded_shells": 1,
     "zero_area_faces": 0,
-    "self_intersecting_tri_pairs": 230,
+    "self_intersecting_tri_pairs": 224,
     "uv_stretch_faces_gt4x": 0,
     "area_master": 0.101815,
     "area_component": 0.101815,
@@ -345,7 +345,7 @@
     "non_manifold_edges": 0,
     "welded_shells": 1,
     "zero_area_faces": 0,
-    "self_intersecting_tri_pairs": 51,
+    "self_intersecting_tri_pairs": 58,
     "uv_stretch_faces_gt4x": 2,
     "area_master": 0.016906,
     "area_component": 0.016906,
@@ -379,7 +379,7 @@
     "non_manifold_edges": 0,
     "welded_shells": 1,
     "zero_area_faces": 0,
-    "self_intersecting_tri_pairs": 62,
+    "self_intersecting_tri_pairs": 50,
     "uv_stretch_faces_gt4x": 0,
     "area_master": 0.016574,
     "area_component": 0.016574,
@@ -886,7 +886,7 @@
     "non_manifold_edges": 1,
     "welded_shells": 1,
     "zero_area_faces": 0,
-    "self_intersecting_tri_pairs": 51,
+    "self_intersecting_tri_pairs": 55,
     "uv_stretch_faces_gt4x": 0,
     "area_master": 0.044384,
     "area_component": 0.044384,
@@ -1424,14 +1424,14 @@
    "contact_size_mm": 50.5
   },
   "head_L_1__head_C_1": {
-   "contact_verts": 58,
-   "nearest_gap_mm": 0.05,
-   "contact_size_mm": 72.4
+   "contact_verts": 79,
+   "nearest_gap_mm": 0.01,
+   "contact_size_mm": 73.4
   },
   "head_R_1__head_C_1": {
-   "contact_verts": 65,
-   "nearest_gap_mm": 0.06,
-   "contact_size_mm": 75.8
+   "contact_verts": 82,
+   "nearest_gap_mm": 0.02,
+   "contact_size_mm": 76.8
   },
   "shoulder_R_2__body_C_1": {
    "contact_verts": 24,
@@ -1439,9 +1439,9 @@
    "contact_size_mm": 86.4
   },
   "head_C_3__head_C_1": {
-   "contact_verts": 14,
-   "nearest_gap_mm": 0.1,
-   "contact_size_mm": 41.8
+   "contact_verts": 18,
+   "nearest_gap_mm": 0.19,
+   "contact_size_mm": 37.6
   },
   "cannon_C_1__body_C_1": {
    "contact_verts": 18,
@@ -1524,9 +1524,9 @@
    "contact_size_mm": 0.0
   },
   "head_C_5__head_C_1": {
-   "contact_verts": 15,
-   "nearest_gap_mm": 0.24,
-   "contact_size_mm": 30.7
+   "contact_verts": 0,
+   "nearest_gap_mm": 3.4,
+   "contact_size_mm": 0.0
   },
   "head_C_6__head_C_5": {
    "contact_verts": 16,

@@ -1,0 +1,156 @@
+{
+"body_L_1": {
+"status": "REVIEW",
+"why": [
+"reconstructed surface visible when assembled (447 px/12 views)",
+"467 open source edges (hidden seam)",
+"5 non-manifold source edges (hidden)",
+"source self-overlap (31% ray-parity)"
+],
+"vis_px": 447
+},
+"front_leg_R_1": {
+"status": "REVIEW",
+"why": [
+"reconstructed surface visible when assembled (36 px/12 views)",
+"8 open source edges (hidden seam)",
+"2 non-manifold source edges (hidden)",
+"source self-overlap (17% ray-parity)"
+],
+"vis_px": 36
+},
+"front_leg_L_1": {
+"status": "REVIEW",
+"why": [
+"95 open source edges (hidden seam)",
+"1 non-manifold source edges (hidden)",
+"source self-overlap (24% ray-parity)",
+"thin walls 5%"
+],
+"vis_px": 0
+},
+"rear_leg_L_1": {
+"status": "REVIEW",
+"why": [
+"61 open source edges (hidden seam)",
+"source self-overlap (27% ray-parity)",
+"thin walls 5%"
+],
+"vis_px": 14
+},
+"rear_leg_R_1": {
+"status": "REVIEW",
+"why": [
+"1 open source edges (hidden seam)",
+"4 non-manifold source edges (hidden)",
+"source self-overlap (16% ray-parity)"
+],
+"vis_px": 0
+},
+"tail_L_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"body_L_2": {
+"status": "REVIEW",
+"why": [
+"1 non-manifold source edges (hidden)"
+],
+"vis_px": 0
+},
+"body_R_1": {
+"status": "REVIEW",
+"why": [
+"7 open source edges (hidden seam)"
+],
+"vis_px": 10
+},
+"hip_R_1": {
+"status": "REVIEW",
+"why": [
+"reconstructed surface visible when assembled (120 px/12 views)",
+"source self-overlap (22% ray-parity)"
+],
+"vis_px": 120
+},
+"head_L_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"rear_leg_R_2": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (13% ray-parity)"
+],
+"vis_px": 0
+},
+"rear_leg_R_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"front_leg_R_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"front_leg_L_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"hip_L_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"rear_leg_R_4": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"rear_leg_L_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"body_R_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"rear_leg_L_3": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"rear_leg_R_5": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"cannon_L_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"head_L_2": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"head_R_1": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
+},
+"head_L_3": {
+"status": "REVIEW",
+"why": [
+"very low detail slab (62 faces)"
+],
+"vis_px": 0
+}
+}

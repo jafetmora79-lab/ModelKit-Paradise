@@ -1212,3 +1212,12 @@ Rhino left front leg, parts 01-08 built by scripts in tools/v2 (build_parts.py),
 
 ## V2 experiment: plastic insides and flat caps (lion only)
 `scripts/solid_inside.gd` + `Kit.SOLID_INSIDE = ["lion"]`: back faces draw as flat plastic, open cuts get a flat cap at load (vertex alpha 0 = plastic). Other kits unchanged. Before/after: `docs/v2_phase2a/lion_solid_inside_before_after.jpg` (left old, right new). Smoke wolf, rhino, lion PASS. Caps are centroid fans: fine on small round cuts, jagged on large wavy ones. Not play-tested in the full game. To enable for more kits add their ids to the list.
+
+
+## MagnaFit production rollout (branch exp/magnafit-rollout) - newest section, wins over older ones
+Do NOT push this to main without the owner's decision. Full report: `docs/magnafit/ROLLOUT_REPORT.md`; manifest: `docs/magnafit/rollout_manifest.json`; feasibility of the 11 blocked kits: `docs/magnafit/FEASIBILITY_BLOCKED.md`.
+* Re-manufactured with MagnaFit and installed: lion, rhino, scorpion, cheetah, hyena, panther, bull, lobster (previous versions kept as `<kit>_legacy`, chosen automatically for old unfinished builds, see `KitDefs.uses_legacy`).
+* Unchanged: wolf, 6 dinosaurs, 5 Neural Frame humanoids (fused single-shell masters).
+* Batch runner: `tools/magnafit/rollout/run_kit.py`. Generated files (`*_kitdata.gd`, articulation) are produced by tools, do not hand edit.
+* Known, pre-existing: `tests/workbench_test.gd` fails the two organizer checks and `tests/finish_test.gd` errors on main as well.
+* Next: decide on merging; per-part scoring of the dinosaur/humanoid ownership partition (see feasibility doc); optional removal of legacy copies.

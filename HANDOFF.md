@@ -1221,3 +1221,7 @@ Do NOT push this to main without the owner's decision. Full report: `docs/magnaf
 * Batch runner: `tools/magnafit/rollout/run_kit.py`. Generated files (`*_kitdata.gd`, articulation) are produced by tools, do not hand edit.
 * Known, pre-existing: `tests/workbench_test.gd` fails the two organizer checks and `tests/finish_test.gd` errors on main as well.
 * Next: decide on merging; per-part scoring of the dinosaur/humanoid ownership partition (see feasibility doc); optional removal of legacy copies.
+
+
+## Phase 6B (contact + ownership audit) - newest
+Mandatory rule: every newly connected component must touch (or nearly touch) something already installed. Tools: `tools/magnafit/rollout/contact_audit.py`, `contactlib.py`, `apply_kit.sh`; the exporter corrects ownership (see `docs/magnafit/CONTACT_AUDIT_6B.md`). Run the audit for any kit before installing it. Owner feedback to honour: no visible hollow insides or spiky cuts (hyena fangs), memory `no-hollow-or-spiky-cuts` - NOT yet addressed, separate task. Builds from the first review build are incompatible with the renumbered ids (review save only).

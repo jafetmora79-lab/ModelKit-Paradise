@@ -231,5 +231,10 @@
 "very low detail slab (1 faces)"
 ],
 "vis_px": 0
+},
+"Chassis_Block_10": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
 }
 }

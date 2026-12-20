@@ -20,6 +20,9 @@ for k in ids:
     counts = None; keep = R("docs", "magnafit", "rollout_results", k + "_status.json")
     if os.path.exists(sj):
         s = json.load(open(sj)); os.makedirs(os.path.dirname(keep), exist_ok=True)
+        em = R("build", "magnafit_rollout", k, "prod", k + ".export_map.json")
+        if os.path.exists(em):       # components split off by the 6B loose-shell rule inherit the quality status of the component they came from
+            for g, parent_src in json.load(open(em)).get("split_islands", {}).items(): s[g] = dict(s[parent_src])
         json.dump({n: {"status": v["status"], "why": v["why"], "vis_px": v["vis_px"]} for n, v in s.items()}, open(keep, "w"), indent=0)
     if os.path.exists(keep):
         s = json.load(open(keep)); counts = {x: sum(1 for v in s.values() if v["status"] == x) for x in ("PASS", "REVIEW", "FAIL")}

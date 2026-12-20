@@ -1,0 +1,755 @@
+{
+ "kit": "lobster",
+ "diag": 12.049830703328324,
+ "eps_touch": 0.04217440746164913,
+ "eps_near": 0.12049830703328324,
+ "min_area": 0.03136285871543677,
+ "flags": [
+  {
+   "kind": "floating_island",
+   "enclosed_fraction": 1.0,
+   "part": "Chassis_Block_01",
+   "module": "Chassis",
+   "gap": 0.029,
+   "island_area_share": 0.0074,
+   "touches": []
+  },
+  {
+   "kind": "floating_island",
+   "enclosed_fraction": 1.0,
+   "part": "Chassis_Block_02",
+   "module": "Chassis",
+   "gap": 0.0421,
+   "island_area_share": 0.3648,
+   "touches": [
+    "Chassis_Block_01"
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Pincer R",
+   "parts": [
+    "Pincer_R_Block_03"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0035,
+     "Pincer_R_Block_03",
+     "Chassis_Block_08",
+     "Chassis"
+    ]
+   ],
+   "nearest_gap_to_own_module": 9000.0,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.0
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_08",
+     "Pincer_R_Block_03",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Pincer R",
+   "parts": [
+    "Pincer_R_Block_04"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0094,
+     "Pincer_R_Block_04",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0262,
+     "Pincer_R_Block_04",
+     "Pincer_R_Block_01",
+     "Pincer R"
+    ]
+   ],
+   "nearest_gap_to_own_module": 0.0262,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.0
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Pincer_R_Block_04",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Pincer L",
+   "parts": [
+    "Pincer_L_Block_03"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0035,
+     "Pincer_L_Block_03",
+     "Chassis_Block_09",
+     "Chassis"
+    ]
+   ],
+   "nearest_gap_to_own_module": 9000.0,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.0
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_09",
+     "Pincer_L_Block_03",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Pincer L",
+   "parts": [
+    "Pincer_L_Block_04"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.01,
+     "Pincer_L_Block_04",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0151,
+     "Pincer_L_Block_04",
+     "Pincer_L_Block_05",
+     "Pincer L"
+    ],
+    [
+     0.026,
+     "Pincer_L_Block_04",
+     "Pincer_L_Block_01",
+     "Pincer L"
+    ]
+   ],
+   "nearest_gap_to_own_module": 0.026,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.0
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Pincer_L_Block_04",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Pincer L",
+   "parts": [
+    "Pincer_L_Block_05"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0037,
+     "Pincer_L_Block_05",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0151,
+     "Pincer_L_Block_05",
+     "Pincer_L_Block_04",
+     "Pincer L"
+    ],
+    [
+     0.0155,
+     "Pincer_L_Block_05",
+     "Pincer_L_Block_01",
+     "Pincer L"
+    ],
+    [
+     0.0684,
+     "Pincer_L_Block_05",
+     "Chassis_Block_09",
+     "Chassis"
+    ]
+   ],
+   "nearest_gap_to_own_module": 0.0155,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.0
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Pincer_L_Block_05",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Leg 2 R",
+   "parts": [
+    "Leg_2_R_Block_02"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0118,
+     "Leg_2_R_Block_02",
+     "Chassis_Block_01",
+     "Chassis"
+    ]
+   ],
+   "nearest_gap_to_own_module": 9000.0,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.0
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Leg_2_R_Block_02",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Leg 2 L",
+   "parts": [
+    "Leg_2_L_Block_02"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0031,
+     "Leg_2_L_Block_02",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0068,
+     "Leg_2_L_Block_02",
+     "Chassis_Block_13",
+     "Chassis"
+    ],
+    [
+     0.0193,
+     "Leg_2_L_Block_02",
+     "Chassis_Block_02",
+     "Chassis"
+    ],
+    [
+     0.0209,
+     "Leg_2_L_Block_02",
+     "Leg_3_L_Block_02",
+     "Leg 3 L"
+    ]
+   ],
+   "nearest_gap_to_own_module": 9000.0,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.000104
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Leg_2_L_Block_02",
+     0.000104
+    ],
+    [
+     "Chassis_Block_13",
+     "Leg_2_L_Block_02",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Leg 1 R",
+   "parts": [
+    "Leg_1_R_Block_02"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0113,
+     "Leg_1_R_Block_02",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0274,
+     "Leg_1_R_Block_02",
+     "Leg_1_R_Block_01",
+     "Leg 1 R"
+    ],
+    [
+     0.0626,
+     "Leg_1_R_Block_02",
+     "Chassis_Block_02",
+     "Chassis"
+    ]
+   ],
+   "nearest_gap_to_own_module": 0.0274,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.0
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Leg_1_R_Block_02",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Leg 3 L",
+   "parts": [
+    "Leg_3_L_Block_02"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.005,
+     "Leg_3_L_Block_02",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0063,
+     "Leg_3_L_Block_02",
+     "Chassis_Block_12",
+     "Chassis"
+    ],
+    [
+     0.0168,
+     "Leg_3_L_Block_02",
+     "Chassis_Block_13",
+     "Chassis"
+    ],
+    [
+     0.0172,
+     "Leg_3_L_Block_02",
+     "Leg_3_L_Block_01",
+     "Leg 3 L"
+    ]
+   ],
+   "nearest_gap_to_own_module": 0.0172,
+   "touches_modules": [
+    [
+     "Chassis",
+     0.0
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Leg_3_L_Block_02",
+     0.0
+    ],
+    [
+     "Chassis_Block_12",
+     "Leg_3_L_Block_02",
+     0.0
+    ]
+   ]
+  },
+  {
+   "kind": "floating_group_in_module",
+   "module": "Leg 1 L",
+   "parts": [
+    "Leg_1_L_Block_03",
+    "Leg_1_L_Block_04"
+   ],
+   "in_module_neighbours": 0,
+   "nearest_parts": [
+    [
+     0.0032,
+     "Leg_1_L_Block_04",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0187,
+     "Leg_1_L_Block_03",
+     "Chassis_Block_01",
+     "Chassis"
+    ],
+    [
+     0.0318,
+     "Leg_1_L_Block_04",
+     "Leg_1_L_Block_02",
+     "Leg 1 L"
+    ],
+    [
+     0.0325,
+     "Leg_1_L_Block_03",
+     "Leg_1_L_Block_02",
+     "Leg 1 L"
+    ]
+   ],
+   "nearest_gap_to_own_module": 0.0318,
+   "touches_modules": [
+    [
+     "Chassis",
+     3.2e-05
+    ]
+   ],
+   "touches_parts": [
+    [
+     "Chassis_Block_01",
+     "Leg_1_L_Block_04",
+     3.2e-05
+    ]
+   ]
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 2,
+   "module": "Pincer L",
+   "part": "Pincer_L_Block_03",
+   "seated_on": "Pincer_L_Block_01",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 2,
+   "module": "Pincer L",
+   "part": "Pincer_L_Block_05",
+   "seated_on": "Pincer_L_Block_01",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 2,
+   "module": "Pincer L",
+   "part": "Pincer_L_Block_04",
+   "seated_on": "Pincer_L_Block_05",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 3,
+   "module": "Pincer R",
+   "part": "Pincer_R_Block_03",
+   "seated_on": "Pincer_R_Block_01",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 3,
+   "module": "Pincer R",
+   "part": "Pincer_R_Block_04",
+   "seated_on": "Pincer_R_Block_01",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 4,
+   "module": "Leg 1 L",
+   "part": "Leg_1_L_Block_04",
+   "seated_on": "Leg_1_L_Block_02",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 5,
+   "module": "Leg 1 R",
+   "part": "Leg_1_R_Block_02",
+   "seated_on": "Leg_1_R_Block_01",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 6,
+   "module": "Leg 2 L",
+   "part": "Leg_2_L_Block_02",
+   "seated_on": "Leg_2_L_Block_01",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 7,
+   "module": "Leg 2 R",
+   "part": "Leg_2_R_Block_02",
+   "seated_on": "Leg_2_R_Block_01",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "manual_order_floats",
+   "step": 8,
+   "module": "Leg 3 L",
+   "part": "Leg_3_L_Block_02",
+   "seated_on": "Leg_3_L_Block_01",
+   "touches_it": false,
+   "parent_seated": true
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Leg_3_L_Block_02",
+   "b": "Leg_3_L_Block_01",
+   "same_module": true,
+   "gap": 0.0172
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Leg_2_L_Block_02",
+   "b": "Leg_2_L_Block_01",
+   "same_module": true,
+   "gap": 746898460.3671
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Pincer_L_Block_03",
+   "b": "Pincer_L_Block_01",
+   "same_module": true,
+   "gap": 746898460.3671
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Pincer_R_Block_03",
+   "b": "Pincer_R_Block_01",
+   "same_module": true,
+   "gap": 746898460.3671
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Leg_1_R_Block_02",
+   "b": "Leg_1_R_Block_01",
+   "same_module": true,
+   "gap": 0.0274
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Leg_1_L_Block_04",
+   "b": "Leg_1_L_Block_02",
+   "same_module": true,
+   "gap": 0.0318
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Pincer_L_Block_04",
+   "b": "Pincer_L_Block_05",
+   "same_module": true,
+   "gap": 0.0151
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Pincer_R_Block_04",
+   "b": "Pincer_R_Block_01",
+   "same_module": true,
+   "gap": 0.0262
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Pincer_L_Block_05",
+   "b": "Pincer_L_Block_01",
+   "same_module": true,
+   "gap": 0.0155
+  },
+  {
+   "kind": "marker_joint_not_touching",
+   "a": "Leg_2_R_Block_02",
+   "b": "Leg_2_R_Block_01",
+   "same_module": true,
+   "gap": 746898460.3671
+  }
+ ],
+ "modules": {
+  "Chassis": {
+   "parts": 13,
+   "groups": [
+    [
+     "Chassis_Block_01",
+     "Chassis_Block_02",
+     "Chassis_Block_03",
+     "Chassis_Block_04",
+     "Chassis_Block_05",
+     "Chassis_Block_06",
+     "Chassis_Block_07",
+     "Chassis_Block_08",
+     "Chassis_Block_09",
+     "Chassis_Block_10",
+     "Chassis_Block_11",
+     "Chassis_Block_12",
+     "Chassis_Block_13"
+    ]
+   ]
+  },
+  "Pincer R": {
+   "parts": 4,
+   "groups": [
+    [
+     "Pincer_R_Block_01",
+     "Pincer_R_Block_02"
+    ],
+    [
+     "Pincer_R_Block_03"
+    ],
+    [
+     "Pincer_R_Block_04"
+    ]
+   ]
+  },
+  "Pincer L": {
+   "parts": 5,
+   "groups": [
+    [
+     "Pincer_L_Block_01",
+     "Pincer_L_Block_02"
+    ],
+    [
+     "Pincer_L_Block_03"
+    ],
+    [
+     "Pincer_L_Block_04"
+    ],
+    [
+     "Pincer_L_Block_05"
+    ]
+   ]
+  },
+  "Leg 2 R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Leg_2_R_Block_01"
+    ],
+    [
+     "Leg_2_R_Block_02"
+    ]
+   ]
+  },
+  "Leg 3 R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Leg_3_R_Block_01",
+     "Leg_3_R_Block_02"
+    ]
+   ]
+  },
+  "Leg 2 L": {
+   "parts": 2,
+   "groups": [
+    [
+     "Leg_2_L_Block_01"
+    ],
+    [
+     "Leg_2_L_Block_02"
+    ]
+   ]
+  },
+  "Leg 1 R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Leg_1_R_Block_01"
+    ],
+    [
+     "Leg_1_R_Block_02"
+    ]
+   ]
+  },
+  "Leg 3 L": {
+   "parts": 2,
+   "groups": [
+    [
+     "Leg_3_L_Block_01"
+    ],
+    [
+     "Leg_3_L_Block_02"
+    ]
+   ]
+  },
+  "Leg 1 L": {
+   "parts": 4,
+   "groups": [
+    [
+     "Leg_1_L_Block_01",
+     "Leg_1_L_Block_02"
+    ],
+    [
+     "Leg_1_L_Block_03",
+     "Leg_1_L_Block_04"
+    ]
+   ]
+  },
+  "Tail": {
+   "parts": 1,
+   "groups": [
+    [
+     "Tail_Block_01"
+    ]
+   ]
+  }
+ },
+ "assembly_order": [
+  "Chassis",
+  "Pincer L",
+  "Pincer R",
+  "Leg 1 L",
+  "Leg 1 R",
+  "Leg 2 L",
+  "Leg 2 R",
+  "Leg 3 L",
+  "Leg 3 R",
+  "Tail"
+ ],
+ "weak_marker_joints_gap_units": {
+  "Leg_1_L_Block_03|Leg_1_L_Block_04": 0.121,
+  "Leg_3_R_Block_02|Leg_3_R_Block_01": 0.159,
+  "Tail_Block_01|Chassis_Block_06": 0.048
+ },
+ "counts": {
+  "floating_island": 2,
+  "floating_group_in_module": 10,
+  "manual_order_floats": 10,
+  "marker_joint_not_touching": 10
+ },
+ "floating_total": 32
+}

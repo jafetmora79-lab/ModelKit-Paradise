@@ -276,5 +276,12 @@
 "very low detail slab (68 faces)"
 ],
 "vis_px": 0
+},
+"Front_Leg_R_Block_09": {
+"status": "REVIEW",
+"why": [
+"source self-overlap (22% ray-parity)"
+],
+"vis_px": 0
 }
 }

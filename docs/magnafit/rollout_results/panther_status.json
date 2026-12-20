@@ -235,5 +235,17 @@
 "very low detail slab (70 faces)"
 ],
 "vis_px": 0
+},
+"Front_Leg_L_Block_05": {
+"status": "REVIEW",
+"why": [
+"thin walls 3%"
+],
+"vis_px": 0
+},
+"Hind_Leg_L_Block_04": {
+"status": "PASS",
+"why": [],
+"vis_px": 0
 }
 }

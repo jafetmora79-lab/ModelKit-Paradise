@@ -1,0 +1,103 @@
+{
+ "kit": "bull",
+ "diag": 11.86410952787467,
+ "eps_touch": 0.041524383347561346,
+ "eps_near": 0.1186410952787467,
+ "min_area": 0.03040353249611181,
+ "flags": [],
+ "modules": {
+  "Chassis": {
+   "parts": 9,
+   "groups": [
+    [
+     "Chassis_Block_01",
+     "Chassis_Block_02",
+     "Chassis_Block_03",
+     "Chassis_Block_04",
+     "Chassis_Block_05",
+     "Chassis_Block_06",
+     "Chassis_Block_07",
+     "Chassis_Block_08",
+     "Chassis_Block_09"
+    ]
+   ]
+  },
+  "Front Leg L": {
+   "parts": 2,
+   "groups": [
+    [
+     "Front_Leg_L_Block_01",
+     "Front_Leg_L_Block_02"
+    ]
+   ]
+  },
+  "Front Leg R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Front_Leg_R_Block_01",
+     "Front_Leg_R_Block_02"
+    ]
+   ]
+  },
+  "Hind Leg R": {
+   "parts": 2,
+   "groups": [
+    [
+     "Hind_Leg_R_Block_01",
+     "Hind_Leg_R_Block_02"
+    ]
+   ]
+  },
+  "Hind Leg L": {
+   "parts": 6,
+   "groups": [
+    [
+     "Hind_Leg_L_Block_01",
+     "Hind_Leg_L_Block_02",
+     "Hind_Leg_L_Block_03",
+     "Hind_Leg_L_Block_04",
+     "Hind_Leg_L_Block_05",
+     "Hind_Leg_L_Block_06"
+    ]
+   ]
+  },
+  "Tail": {
+   "parts": 1,
+   "groups": [
+    [
+     "Tail_Block_01"
+    ]
+   ]
+  },
+  "Head": {
+   "parts": 1,
+   "groups": [
+    [
+     "Head_Block_01"
+    ]
+   ]
+  },
+  "Top Mount": {
+   "parts": 1,
+   "groups": [
+    [
+     "Top_Mount_Block_01"
+    ]
+   ]
+  }
+ },
+ "assembly_order": [
+  "Chassis",
+  "Head",
+  "Front Leg L",
+  "Front Leg R",
+  "Hind Leg L",
+  "Hind Leg R",
+  "Top Mount",
+  "Tail"
+ ],
+ "weak_marker_joints_gap_units": {},
+ "counts": {},
+ "floating_total": 0
+}

@@ -17,6 +17,49 @@ os.makedirs(out, exist_ok=True)
 names = list(R["components"]); comps = {n: bpy.data.objects[n] for n in names}
 for o in bpy.data.objects:
     if o.type == 'MESH': o.hide_render = o.name not in comps; o.hide_viewport = o.name not in comps
+# ---- loose shells: a handled part must be ONE physical piece.  A shell of a component that is >= 2% of its area and floats > 1% of the model diagonal away from the rest of
+# that component is split off into its own component (pure face partition, nothing is moved or rebuilt) and then owned by whatever it really touches.
+import bmesh
+SPLIT = {}
+def _loose_split():
+    allco = np.vstack([np.array([(c_.matrix_world @ v_.co)[:] for v_ in c_.data.vertices]) for c_ in comps.values()]); Dm = float(np.linalg.norm(allco.max(0) - allco.min(0)))
+    queue = list(comps)
+    while queue:
+        n_ = queue.pop(0); c_ = comps[n_]; me_ = c_.data; me_.calc_loop_triangles()
+        mw_ = c_.matrix_world; vv = np.array([(mw_ @ v_.co)[:] for v_ in me_.vertices]); key = {}; vid = np.zeros(len(vv), int)
+        for i_, row in enumerate(map(tuple, np.round(vv / (Dm * 1e-6)).astype(np.int64))): vid[i_] = key.setdefault(row, len(key))
+        par = list(range(len(key)))
+        def f_(x):
+            while par[x] != x: par[x] = par[par[x]]; x = par[x]
+            return x
+        for pl in me_.polygons:
+            vs = [vid[i_] for i_ in pl.vertices]
+            for x in vs[1:]: par[f_(x)] = f_(vs[0])
+        isl = {}
+        for pl in me_.polygons: isl.setdefault(f_(vid[pl.vertices[0]]), []).append(pl.index)
+        if len(isl) < 2: continue
+        ar = {r_: sum(me_.polygons[i_].area for i_ in fs) for r_, fs in isl.items()}; big = max(ar, key=ar.get); tot = sum(ar.values())
+        mainv = [mw_ @ me_.vertices[i_].co for fi in isl[big] for i_ in me_.polygons[fi].vertices]
+        mt = BVHTree.FromPolygons([mw_ @ v_.co for v_ in me_.vertices], [tuple(me_.polygons[fi].vertices) for fi in isl[big] if len(me_.polygons[fi].vertices) == 3] or [(0, 0, 0)])
+        for r_, fs in isl.items():
+            if r_ == big or ar[r_] < 0.02 * tot: continue
+            pts = [mw_ @ me_.vertices[i_].co for fi in fs for i_ in me_.polygons[fi].vertices]
+            sub = BVHTree.FromPolygons([mw_ @ v_.co for v_ in me_.vertices], [tuple(t.vertices) for t in me_.loop_triangles if t.polygon_index in set(isl[big])])
+            gap_ = min(sub.find_nearest(p_)[3] for p_ in pts[::3] if sub.find_nearest(p_)[3] is not None)
+            if gap_ <= 0.01 * Dm: continue
+            reg, sd, ix = n_.rsplit("_", 2); k_ = 100 + len(SPLIT); nn = f"{reg}_{sd}_{k_}"
+            new = c_.copy(); new.data = c_.data.copy(); new.name = nn; new.data.name = nn
+            for col in c_.users_collection: col.objects.link(new)
+            keep = set(fs)
+            bm = bmesh.new(); bm.from_mesh(new.data); bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(new.data); bm.free()
+            bm = bmesh.new(); bm.from_mesh(c_.data); bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in keep], context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(c_.data); bm.free()
+            comps[nn] = new; SPLIT[nn] = n_; R["components"][nn] = R["components"][n_]
+            print("SPLIT_ISLAND", n_, "->", nn, "share %.3f gap %.3f" % (ar[r_] / tot, gap_ / Dm))
+            queue.insert(0, n_); break      # face indices changed: look at this component again from scratch
+if opt.get('split', '1') == '1': _loose_split()
+names = list(comps)
 FV = Vector({"-x": (-1, 0, 0), "+x": (1, 0, 0), "-y": (0, -1, 0), "+y": (0, 1, 0)}[fwd]); LEFT = Vector((0, 0, 1)).cross(FV) * (-1 if opt.get('flip') else 1)    # creature's left in master space
 W = {n: np.array([(c.matrix_world @ v.co)[:] for v in c.data.vertices]) for n, c in comps.items()}
 CEN = {n: (w.max(0) + w.min(0)) / 2 for n, w in W.items()}
@@ -37,7 +80,44 @@ for n in names:
     if RULES.get("force_module", {}).get(n): base = RULES["force_module"][n]
     mod_of[n] = f"{base} {sd}" if base in RULES.get("sided", []) and sd in "LR" and sd != "C" else base
     if base in RULES.get("sided", []) and sd == "C": mod_of[n] = base + " L"       # centred part of a sided module: pick L
+# ---- ownership correction (MagnaFit contact rule): every module must be one physically connected unit, every module must touch the modules installed before it.
+# A part that only touches another module (the piece assigned by region proximity) moves to that module; see tools/magnafit/rollout/contactlib.py
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "rollout"))
+import contactlib
+CW = {}
+for n_, c_ in comps.items():
+    c_.data.calc_loop_triangles(); CW[n_] = (W[n_], np.array([t.vertices[:] for t in c_.data.loop_triangles]))
+CT = contactlib.Contact(CW); reassigned = {}; mods_root = RULES["assembly_order"][0]
+if opt.get("ownership", "1") == "1":
+    for it_ in range(8):
+        moved = False
+        for m_ in sorted(set(mod_of.values())):
+            grp = CT.groups([n for n in names if mod_of[n] == m_])
+            if len(grp) < 2: continue
+            for g_ in grp[1:]:
+                sc = {}
+                for p_ in g_:
+                    for q_ in names:
+                        if mod_of[q_] != m_ and q_ not in g_ and CT.linked(p_, q_): sc[mod_of[q_]] = sc.get(mod_of[q_], 0.0) + CT.near_area(p_, q_)
+                if not sc:
+                    # no real contact anywhere: take the nearest module if it is within a small seam (0.03 D), else leave it for the audit to flag
+                    cand = sorted((CT.gap(p_, q_), mod_of[q_]) for p_ in g_ for q_ in names if mod_of[q_] != m_ and q_ not in g_)
+                    if cand and cand[0][0] < 0.03 * CT.D: sc[cand[0][1]] = 1.0
+                if not sc: continue
+                tgt = max(sc, key=sc.get)
+                if sc.get(mods_root, 0.0) >= 0.5 * sc[tgt]: tgt = mods_root      # the body is the preferred owner of loose pieces
+                for p_ in g_: mod_of[p_] = tgt; reassigned[p_] = (m_, tgt)
+                moved = True
+        if not moved: break
 order = RULES["assembly_order"]; mods = [m for m in order if m in set(mod_of.values())] + sorted(set(mod_of.values()) - set(order))
+# a module may only be attached once a module it touches is installed: defer it behind the others while it is unsupported (rule order otherwise)
+if opt.get("ownership", "1") == "1" and mods:
+    inst_ = set(n for n in names if mod_of[n] == mods[0]); pend_ = list(mods[1:]); seq_ = [mods[0]]
+    while pend_:
+        pick_ = next((m for m in pend_ if any(CT.linked(p, q) for p in names if mod_of[p] == m for q in inst_)), pend_[0])
+        pend_.remove(pick_); seq_.append(pick_); inst_ |= set(n for n in names if mod_of[n] == pick_)
+    if seq_ != mods: print("ORDER_CHANGED", mods, "->", seq_)
+    mods = seq_
 game = {}; cnt = {}
 for n in sorted(names, key=lambda n: (mods.index(mod_of[n]), -len(comps[n].data.polygons))):
     m = mod_of[n]; k = cnt.get(m, 0) + 1; cnt[m] = k; game[n] = "%s_Block_%02d" % (m.replace(" ", "_"), k)
@@ -87,7 +167,7 @@ for m in mods:
         for c_ in mod_parts[m]:
             if c_ in seen: continue
             for p_ in seen:
-                g = gap(p_, c_)[0] - (0.0005 if len(comps[p_].data.polygons) > 400 else 0)
+                g = gap(p_, c_)[0] - (0.0005 if len(comps[p_].data.polygons) > 400 else 0) + (0.0 if CT.linked(p_, c_) else 1.0)      # parent = a part it really touches
                 if best is None or g < best[0]: best = (g, p_, c_)
         _, p_, c_ = best; parent[c_] = p_; seen.add(c_)
 # module consistency: each non-body module must be connected internally (its parts chain to ONE entry part)
@@ -164,6 +244,7 @@ for m in mods:
 kd = dict(kit=kit_id, scale=round(s, 4), forward_in_game="+x", modules={game[n]: mod_of[n] for n in names}, numbers={game[n]: numbers[game[n]] for n in names},
           runners={m: dict(rects[m], parts=[p for p in P_ if mod_g[p] == m]) for m in mods}, assembly_order=mods, steps=steps, markers=markers)
 json.dump(kd, open(os.path.join(out, f"{kit_id}.kitdata.json"), "w"), indent=1)
-json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, scale=s, ctr=[float(x) for x in ctr]),
+json.dump(dict(game_names=game, parent={game[n]: (game[p] if p else None) for n, p in parent.items()}, bad_modules={m: [game[x] for x in v] for m, v in bad.items()}, reassigned={game[k]: list(v) for k, v in reassigned.items()}, split_islands={game[k]: v for k, v in SPLIT.items()}, scale=s, ctr=[float(x) for x in ctr]),
           open(os.path.join(out, f"{kit_id}.export_map.json"), "w"), indent=1)
+print("REASSIGNED", {game[k]: v for k, v in reassigned.items()})
 print("EXPORT_PROD", kit_id, "parts", len(names), "modules", len(mods), "markers", len(markers), "modules with >1 entry:", list(bad))

@@ -17,7 +17,29 @@ func view() -> Array:
 	return [Vector3(-82, 7, 37), 52.0, PI, 0.55, 30.0, 120.0]
 
 
-## Organizer: every owned tool at an anchor of its kind (the spare nippers and, when put away, the working pair).
+# Stored poses are in the organizer GLB's local coordinates.
+const STORED_TOOLS := {
+	"file_set": preload("res://assets/props/organized/file_set.glb"),
+	"sanding_sticks": preload("res://assets/props/organized/sanding_sticks.glb"),
+	"tweezers": preload("res://assets/props/organized/tweezers.glb"),
+	"nippers": preload("res://assets/props/nippers_basic.glb"),
+	"spare_nippers": preload("res://assets/props/nippers_precision.glb"),
+}
+
+
+func _stored(id: String) -> Node3D:
+	var scene: PackedScene = STORED_TOOLS[id]
+	var holder := Node3D.new()
+	holder.name = "Stored_" + id
+	holder.add_child(scene.instantiate())
+	if id == "nippers" or id == "spare_nippers":
+		var x := -11.75 if id == "nippers" else -7.55
+		var axes := Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP)
+		holder.transform = Transform3D(axes.scaled(Vector3.ONE * 3.4), Vector3(x, 15.34, -5.4))
+	return holder
+
+
+
 ## Cabinet top: one of each extra tool laid out in a row.
 func lay_out_tools() -> void:
 	if is_instance_valid(_root):
@@ -25,20 +47,20 @@ func lay_out_tools() -> void:
 	_root = Node3D.new()
 	_root.name = "OwnedTools"
 	hub.room.add_child(_root)
-	var used := {}
+	var rack := hub.room.placed.get("tool_organizer") as Node3D
 	var list := []
 	if hub.nippers_away:
 		list.append("nippers")
 	list.append_array(hub.col.tools)
 	for id in list:
+		if rack == null or not STORED_TOOLS.has(id):
+			continue
 		var kind := "nipper" if id == "nippers" else String(PaintShop.TOOLS[id][2])
-		var anchors := hub.room.tool_anchors(kind)
-		var i := int(used.get(kind, 0))
-		if i < anchors.size():
-			used[kind] = i + 1
-			var t := _tool(String(id))
-			t.position = hub.room.to_local((anchors[i] as Node3D).global_position)
+		var anchors: Array = hub.room.tool_anchors(kind)
+		if not anchors.is_empty():
+			var t := _stored(String(id))
 			_root.add_child(t)
+			t.global_transform = rack.global_transform * t.transform
 	var cart := hub.room.placed.get("tool_cabinet") as Node3D
 	if cart == null:
 		return
@@ -50,14 +72,24 @@ func lay_out_tools() -> void:
 	var n := 0
 	for id in hub.col.tools:
 		var t := _tool(String(id))
-		t.position = Vector3(bb.get_center().x * Workbench.KIT_SCALE - 30.0 + n * 20.0, top + 0.2, bb.get_center().z * Workbench.KIT_SCALE)
+		t.position = Vector3(bb.get_center().x * Workbench.KIT_SCALE - 30.0 + n * 20.0, top + float({"file_set": 0.435, "tweezers": 0.228, "sanding_sticks": 0.204}.get(id, 0.2)), bb.get_center().z * Workbench.KIT_SCALE)
 		t.rotation_degrees.x = -90.0              # lying down
 		top_tray.add_child(t)
 		n += 1
 
 
-## Simple stand-up shapes (13 cm nippers, 14 cm files and so on).
+const TOOL_MODELS := {
+	"file_set": preload("res://assets/props/shop/file_set.glb"),
+	"tweezers": preload("res://assets/props/shop/tweezers.glb"),
+	"sanding_sticks": preload("res://assets/props/shop/sanding_sticks.glb"),
+}
+
 func _tool(id: String) -> Node3D:
+	if TOOL_MODELS.has(id):
+		var scene: PackedScene = TOOL_MODELS[id]
+		var tool := scene.instantiate() as Node3D
+		tool.name = "Tool_" + id
+		return tool
 	var n := Node3D.new()
 	n.name = "Tool_" + id
 	var steel := _mat(Color(0.62, 0.65, 0.70), 0.8, 0.3)
@@ -67,17 +99,6 @@ func _tool(id: String) -> Node3D:
 			for s in [-1.0, 1.0]:
 				_bar(n, Vector3(0.8, 8.0, 0.9), Vector3(s * 0.8, 4.0, 0), grip, s * 0.07)
 				_bar(n, Vector3(0.6, 4.6, 0.6), Vector3(s * 0.25, 10.2, 0), steel, -s * 0.1)
-		"file_set":
-			for i in 3:
-				_bar(n, Vector3(0.7, 6.0, 0.7), Vector3((i - 1) * 1.1, 3.0, 0), _mat(Color(0.12, 0.12, 0.14), 0.0, 0.6), 0.0)
-				_bar(n, Vector3(0.3, 7.0, 0.3), Vector3((i - 1) * 1.1, 9.5, 0), steel, 0.0)
-		"tweezers":
-			for s in [-1.0, 1.0]:
-				_bar(n, Vector3(0.35, 12.0, 0.5), Vector3(s * 0.45, 6.0, 0), steel, s * 0.05)
-		"sanding_sticks":
-			var grits := [Color(0.85, 0.35, 0.30), Color(0.30, 0.55, 0.85), Color(0.35, 0.70, 0.40)]
-			for i in 3:
-				_bar(n, Vector3(1.3, 11.0, 0.35), Vector3((i - 1) * 1.6, 5.5, 0), _mat(grits[i], 0.0, 0.9), 0.0)
 	return n
 
 

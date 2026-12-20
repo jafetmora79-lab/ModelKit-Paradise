@@ -4,8 +4,12 @@ extends OsApp
 ## sold (see Supplies). Purchases appear on the rack and in the tool storage.
 
 const CATEGORIES := ["All", "Paints", "Metallic paints", "Cutters", "Sanding", "Painting", "Photography", "Display"]
-const ICONS := {"spare_nippers": "nippers", "file_set": "tools", "tweezers": "nippers", "sanding_sticks": "shelves",
-	"topcoat_matte": "brush", "topcoat_gloss": "brush", "diffuser": "camera", "display_base": "box"}
+const TOOL_IMAGES := {
+	"file_set": preload("res://assets/ui/shop/file_set.png"),
+	"tweezers": preload("res://assets/ui/shop/tweezers.png"),
+	"sanding_sticks": preload("res://assets/ui/shop/sanding_sticks.png"),
+}
+const ICONS := {"spare_nippers": "nippers", "topcoat_matte": "brush", "topcoat_gloss": "brush", "diffuser": "camera", "display_base": "box"}
 
 var category := "All"
 
@@ -69,7 +73,15 @@ func _item(grid: GridContainer, id: String) -> void:
 	var have := permanent and Supplies.owns(col(), id)
 	var c := OsUi.card(grid, OsUi.SURFACE, 9)
 	var row := OsUi.hbox(c)
-	row.add_child(OsIcon.make(ICONS[id], 46, OsUi.SURFACE_3, OsUi.ACCENT))
+	if TOOL_IMAGES.has(id):
+		var photo := TextureRect.new()
+		photo.custom_minimum_size = Vector2(46, 46)
+		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		photo.texture = TOOL_IMAGES[id]
+		row.add_child(photo)
+	else:
+		row.add_child(OsIcon.make(ICONS[id], 46, OsUi.SURFACE_3, OsUi.ACCENT))
 	var v := OsUi.vbox(row, 0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	OsUi.label(v, it["name"], "", true).add_theme_font_override("font", OsUi.bold())

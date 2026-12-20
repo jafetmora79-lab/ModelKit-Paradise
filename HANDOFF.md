@@ -1233,3 +1233,8 @@ Mandatory rule: every newly connected component must touch (or nearly touch) som
 * Installed as REVIEW (rim noise on thin cuts, 1.33-1.57 ratio): ironjaw, ironcrest, shatterback, phantom, ravager, bastion, velocity, eclipse (17-21 parts instead of 46-69). BLOCKED, original production unchanged: rex, riftspine, hellhorn (rim roughness 1.69-1.73 after two repair iterations; candidates in build/fused only).
 * Known: rim fuzz at some cut boundaries, generic part names, no cosmetic connectors. workbench_test fails 3 organizer checks on every kit incl. untouched wolf/rhino.
 * Review build: build/MagnaFit_Phase7_Review (Play_Game.bat).
+
+## Workshop title screen (branch exp/workshop-menu-v2, isolated, not merged)
+- Supplied by Workshop-Menu-v2.zip: native 3D title (`workshop/menu.gd`, `studio.gd`, two shaders, `cover.jpg`, `p4.png`, `p7.png`). Assets identical to the game's (wolf blockout and albedo, `city_dusk.jpg`, `nippers_basic.glb`, Rajdhani Bold) are preloaded from their existing paths, not duplicated; workshop/ adds about 0.5 MB.
+- `scripts/title_screen.gd`: only the menu hookup in `_build` changed (adapter), moved into `_on_chosen` (Godot 4.5 cannot parse a `match` inside a multi-line lambda argument); `make(economy)`, `start_game`, the erase confirmation, `Economy.has_save/reset_all` and `AudioPanel` are unchanged. "Keep my game" returns keyboard focus to the menu. Quit is hidden on web (menu builds 3 actions).
+- Tests: `tests/title_menu_test.gd` (headless, isolated saves via untracked `override.cfg`), `tests/title_menu_shots.gd` (windowed screenshot + frame time). Smoke wolf/rhino PASS. Not tested: a real web export in a browser (frame time on web), controller input.

@@ -1247,3 +1247,12 @@ Known limits / not tested:
 - Returned-module layout overlap check was flaky once before the layout rewrite; passed afterwards.
 - Not individually tested: pre-painted kit, two builds of one kit, copied old save, custom repainting, UI click blocking, guide highlight.
 - `project.godot` sets `config/use_custom_user_dir` (isolated saves); remove it before merging to main.
+
+### Paint It Myself - phase 2 (same branch, not merged)
+- Painting data for all nine mechanical animals: wolf, rhino, lion, scorpion, cheetah, hyena, panther, bull, lobster (production geometry of this branch). Dinosaurs and humanoids deferred until their new manufacturing process is approved.
+- Polish: strokes follow the pointer along a continuous path, texels between neighbouring pick samples are interpolated, the coat shader fills one-texel gaps (data stays exact), tiny disconnected specks (<24 texels) are not required, 60% rule fills the rest. All required texels come from the 12-view exposed bake, so every counted texel is reachable.
+- Staleness: revision hash = kit id, mask version, per-part name/module/vertex count/UV checksum, texture size and a 64x64 pixel-sample hash of the albedo. `godot --headless -s tools/paint/stale_kits.gd` lists outdated kits; `GODOT=... tools/paint/regenerate.sh` rebuilds them (needs a GPU window); `tools/paint/test_all.sh` runs data, workflow and start-mode tests for every kit. Outdated data is refused at load (kit keeps the classic flow); saved paint of another revision is dropped, the build kept.
+- Review-save isolation now lives only in `override.cfg` (untracked; copied into the review build). `project.godot` no longer sets a custom user dir.
+- Modules with nothing to paint (only plain/UV-less parts or tiny texture areas, e.g. wolf Head and Pods, lobster most legs) count as painted from the start.
+- Tests: paint_data/paint_workflow/paint_modes for all nine PASS; smoke wolf/rhino PASS; stations_test PASS; web export builds (data packaged) but was not run in a browser. Baseline failures: workbench_test (organizer: "piece stays in the organizer", "organizer carries its pieces"), finish_test prints "Invalid access to property 'finish' on Nil" script errors (pre-existing). finish_test now sets `PaintStudio.force_classic` because unpainted kits otherwise use the studio.
+- Not tested: studio flow on the web/Compatibility renderer, visual check of the seven new animals in the booth (data + headless tests only), real-mouse run of the review exe.

@@ -14,7 +14,7 @@ var ORDER := []
 var cam: Camera3D
 var yaw := 0.6
 var pitch := 0.15
-var dist := 10.0
+var dist := 6.2
 var target := Vector3(0, 0.0, 0)
 var arm_c := Vector3.ZERO
 var pieces := {}          # name -> Node3D pivot
@@ -122,14 +122,14 @@ func _explode() -> void:
 	_refresh()
 
 func _scatter() -> void:
-	var cols := 9
+	var cols := 10
 	var gs := {}
 	for k in ORDER: gs[GROUP[k]] = true
 	var order2 := []
 	for g in gs: for k in ORDER: if GROUP[k] == g: order2.append(k)
 	for i in order2.size():
 		var k: String = order2[i]; var col := i % cols; var row := i / cols
-		pieces[k].transform = Transform3D(Basis.from_euler(Vector3(0.4 * i, 0.9 * i, 0.2 * i)), Vector3(arm_c.x + (col - 4) * 0.46, arm_c.y - 0.1 - row * 0.0, arm_c.z + 0.95 - row * 0.5))
+		pieces[k].transform = Transform3D(Basis.from_euler(Vector3(0.4 * i, 0.9 * i, 0.2 * i)), Vector3(arm_c.x + (col - 4.5) * 0.40, arm_c.y - 0.1 - row * 0.0, arm_c.z + 0.95 - row * 0.45))
 		installed[k] = false
 	_refresh()
 
@@ -141,7 +141,7 @@ func _install_next() -> void:
 
 func _toggle_isolate() -> void: isolate = not isolate; _refresh()
 func _toggle_orig() -> void: orig_node.visible = not orig_node.visible
-func _frame() -> void: target = arm_c * KIT_SCALE; dist = 10.0; _update_cam()
+func _frame() -> void: target = arm_c * KIT_SCALE; dist = 6.2; _update_cam()
 
 func _ready_to_install(k: String) -> bool:
 	for r in REQ[k]:

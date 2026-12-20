@@ -8,7 +8,7 @@ def plate_labels():
     d = np.load("build/fused/eclipse/mesh.npz"); c = np.load(LB.DIR + "/classes.npz"); s = np.load(LB.DIR + "/s.npy")
     arm = c["arm"]; cls = c["cls"]; names = [str(x) for x in c["names"]]; area = d["area"][arm]; n = len(arm)
     idx = -np.ones(len(d["cen"]), int); idx[arm] = np.arange(n); fa, fb = d["fa"], d["fb"]; m = (idx[fa] >= 0) & (idx[fb] >= 0); ia, ib = idx[fa[m]], idx[fb[m]]
-    slab = np.digitize(s, CUTS); dark = np.isin(cls, [i for i, nm in enumerate(names) if nm in ("black", "grey")])
+    slab = np.digitize(s, CUTS); dark = np.isin(cls, [i for i, nm in enumerate(names) if nm in ("black", "grey")]) if LB.C["kind"] == "arm" else ~np.isin(cls, sorted(LB.plate_ids(names, c["centers"])))
     same = slab[ia] == slab[ib]; a2, b2 = ia[same], ib[same]
     A = coo_matrix((np.ones(len(a2) * 2), (np.r_[a2, b2], np.r_[b2, a2])), shape=(n, n)).tocsr(); deg = np.asarray(A.sum(1)).ravel() + 1e-9
     J = (~dark).astype(float)

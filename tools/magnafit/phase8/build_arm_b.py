@@ -165,7 +165,7 @@ from mathutils import Matrix
 _nm = [str(x) for x in np.load(LB.DIR + "/classes.npz")["names"]]; _cls = np.load(LB.DIR + "/classes.npz")["cls"]
 DARK = {int(f) for f, c in zip(arm_ids, _cls) if _nm[int(c)] in ("black", "grey")}
 CLS_BY_FID = {int(f): int(c) for f, c in zip(arm_ids, _cls)}
-PLATE_CLS = {3, 4, 5, 6} if LB.LIMB == "arm_l" else {i for i, n_ in enumerate(_nm) if n_ not in ("black", "grey")}
+PLATE_CLS = LB.plate_ids(_nm, np.load(LB.DIR + "/classes.npz")["centers"])
 def grow(S, faces_all, f_l, n=2):
     S = set(S)
     for _ in range(n):
@@ -245,6 +245,7 @@ for k in [5, 0, 1, 2, 3, 4]:
     labs = sorted(set(fid_label(f, f_l) for f in b.faces) - {""}); print("SLAB", nm, "faces", len(b.faces), "plates", labs)
     skin = [v.co.copy() for v in b.verts]
     # ---------------- plates
+    plate_names = []
     for pl in labs:
         if nm == "CUFF": continue
         bp = (cut(s0, s1 + 0.013) if nm == 'UPPER' else b.copy()); fl2 = bp.faces.layers.int["fid"]
@@ -255,7 +256,23 @@ for k in [5, 0, 1, 2, 3, 4]:
         for _ in range(3): S = {f for f in S if sum(h in S for h in _nb(f)) >= 2}
         bmesh.ops.delete(bp, geom=[f for f in bp.faces if f not in S], context='FACES'); islands(bp, 0.05)
         peel(bp); islands(bp, 0.05); smooth_boundary(bp, 24)
-        o = shell_plate(bp, "Arm_L_" + pl); pieces[o.name] = o; bp.free()
+        bp.faces.ensure_lookup_table(); seen_ = set(); comps_ = []
+        for f0 in bp.faces:
+            if f0.index in seen_: continue
+            st_ = [f0]; seen_.add(f0.index); c_ = []
+            while st_:
+                x_ = st_.pop(); c_.append(x_.index)
+                for e_ in x_.edges:
+                    for y_ in e_.link_faces:
+                        if y_.index not in seen_: seen_.add(y_.index); st_.append(y_)
+            comps_.append(c_)
+        ar_ = [sum(bp.faces[i].calc_area() for i in c_) for c_ in comps_]; order_ = sorted(range(len(comps_)), key=lambda i: -ar_[i])
+        for ci_, ix_ in enumerate(order_):
+            if ar_[ix_] < 0.05 * ar_[order_[0]]: continue          # rim debris is trimmed, every real fragment becomes its own removable plate
+            bq = bp.copy(); bq.faces.ensure_lookup_table(); keep_ = set(comps_[ix_])
+            bmesh.ops.delete(bq, geom=[f for f in bq.faces if f.index not in keep_], context='FACES')
+            pn_ = "Arm_L_" + pl + ("" if ci_ == 0 else "_" + "BCDEFG"[ci_ - 1]); o = shell_plate(bq, pn_); pieces[o.name] = o; plate_names.append(pn_); bq.free()
+        bp.free()
     # ---------------- bodies
     if nm in ("SHOULDER", "HAND"):
         c = b.copy(); peel(c, 8); islands(c, 0.04); c.normal_update(); cap_holes(c, 2)
@@ -263,13 +280,17 @@ for k in [5, 0, 1, 2, 3, 4]:
             ctr = Vector(L.AX * (CUTS[-1] + OFF)); bl = [v for v in c.verts if abs((v.co - ctr).dot(AXV)) < 1e-4]
             cen = sum((v.co for v in bl), Vector()) / max(len(bl), 1); rad = float(np.mean([((v.co - cen) - AXV * (v.co - cen).dot(AXV)).length for v in bl])) * 0.8
             STUB["cen"] = cen; STUB["r"] = rad
-            r = bmesh.ops.create_cone(c, cap_ends=True, cap_tris=False, segments=48, radius1=rad, radius2=rad, depth=0.09, matrix=Matrix.Translation(cen - AXV * 0.045) @ AXV.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+            r = bmesh.ops.create_cone(c, cap_ends=True, cap_tris=False, segments=48, radius1=rad, radius2=rad, depth=LB.C.get("stem", 0.09), matrix=Matrix.Translation(cen - AXV * LB.C.get("stem", 0.09) / 2) @ AXV.to_track_quat('Z', 'Y').to_matrix().to_4x4())
             for f in {f for v in r["verts"] for f in v.link_faces}: f.material_index = 3
             r2 = bmesh.ops.create_cone(c, cap_ends=True, cap_tris=False, segments=48, radius1=rad / 0.8 * 0.93, radius2=rad / 0.8 * 0.93, depth=0.022, matrix=Matrix.Translation(cen - AXV * 0.009) @ AXV.to_track_quat('Z', 'Y').to_matrix().to_4x4())
             for f in {f for v in r2["verts"] for f in v.link_faces}: f.material_index = 2   # wrist seal ring closes the cuff/hand gap
-            sm = [e for e in {e for v in r["verts"] for e in v.link_edges} if abs((e.verts[0].co - cen).dot(AXV) + 0.09) < 1e-4 and abs((e.verts[1].co - cen).dot(AXV) + 0.09) < 1e-4]
+            sm = [e for e in {e for v in r["verts"] for e in v.link_edges} if abs((e.verts[0].co - cen).dot(AXV) + LB.C.get("stem", 0.09)) < 1e-4 and abs((e.verts[1].co - cen).dot(AXV) + LB.C.get("stem", 0.09)) < 1e-4]
             if sm: bmesh.ops.bevel(c, geom=sm, offset=0.003, segments=2, affect='EDGES')
         o = new_obj(c, "Arm_L_Shoulder_Assembly" if nm == "SHOULDER" else "Arm_L_Hand"); pieces[o.name] = o; c.free()
+    elif nm == "CUFF" and LB.C.get("ring_shell"):
+        # leg ankle: the whole original skin of the ring slab becomes a lined shell (no artificial bore tube); the foot's stem and seal ring are the mechanical collar
+        cc = b.copy(); peel(cc, 6, 14.0); islands(cc, 0.05)
+        o = shell_plate(cc, "Arm_L_CUFF"); pieces[o.name] = o; cc.free()
     elif nm == "CUFF":
         # outer skin only; clean circular bore sized to the hand's wrist stem; flat annulus ends
         cc = b.copy(); allv = np.array([[v.co.dot(FR.u), v.co.dot(FR.v)] for v in cc.verts]); mid = (allv.min(0) + allv.max(0)) / 2
@@ -305,14 +326,20 @@ for k in [5, 0, 1, 2, 3, 4]:
             ring = [cc.verts.new(FR.W(cu + rb * math.cos(2 * math.pi * i / Nc), cv + rb * math.sin(2 * math.pi * i / Nc), sm)) for i in range(Nc)]
             ce = [cc.edges.new((ring[i], ring[(i + 1) % Nc])) for i in range(Nc)]
             r = bmesh.ops.bridge_loops(cc, edges=lp + ce)
-            for f in r["faces"]: f.material_index = 1
+            for f in r["faces"]: f.material_index = LB.C.get("bore_mat", 1)
             circ.append((ring, ce))
         r = bmesh.ops.bridge_loops(cc, edges=circ[0][1] + circ[1][1])
-        for f in r["faces"]: f.material_index = 1
+        for f in r["faces"]: f.material_index = LB.C.get("bore_mat", 1)
         bmesh.ops.recalc_face_normals(cc, faces=list(cc.faces))
         _be = [e for e in cc.edges if e.is_boundary]
         if _be: bmesh.ops.holes_fill(cc, edges=_be, sides=400)
-        print("CUFF closed?", all(not e.is_boundary for e in cc.edges), "bore r", round(rb, 4))
+        _be = [e for e in cc.edges if e.is_boundary]
+        if _be:
+            bmesh.ops.remove_doubles(cc, verts=list(cc.verts), dist=2e-5); _be = [e for e in cc.edges if e.is_boundary]
+            if _be:
+                try: bmesh.ops.triangle_fill(cc, use_beauty=True, use_dissolve=False, edges=_be)
+                except Exception as e_: print("TRIFILL FAIL", e_)
+        print("CUFF leftover loops", [(len(lp), round(float(np.mean([(v.co.dot(AXV) - OFF) for e in lp for v in e.verts])), 3)) for lp in bound_loops(cc)]); print("CUFF boundary edges left", sum(e.is_boundary for e in cc.edges)); print("CUFF closed?", all(not e.is_boundary for e in cc.edges), "bore r", round(rb, 4))
         o = new_obj(cc, "Arm_L_CUFF"); pieces[o.name] = o; cc.free()
     else:
         # ---------------- designed mechanical cores
@@ -323,14 +350,15 @@ for k in [5, 0, 1, 2, 3, 4]:
         elif nm == "FOREARM":
             sec = MC.housing(core, FR, sl, CS, RAD, ang, s0, s1, k=0.72, collars=((s0 + 0.006, 0.012), (s1 - 0.006, 0.012)), ribs=(s0 + (s1 - s0) * 0.5,), step=2); name = "Arm_L_Forearm_Core"
         else:
-            MC.hinge(core, FR, s0, s1, CS, RAD, ang, sl, FR.u); sec = None; name = "Arm_L_Elbow_Joint"
+            MC.hinge(core, FR, s0, s1, CS, RAD, ang, sl, FR.u, k=LB.C.get("hinge_k", 0.82)); sec = None; name = "Arm_L_Elbow_Joint"
         # mounting pads under every plate of this slab
         if sec is not None:
-            for pl in labs:
-                pts = plate_inner["Arm_L_" + pl]
+            for pn_ in plate_names:
+                pl = pn_[len("Arm_L_"):]
+                pts = plate_inner[pn_]
                 sel = farthest([p for p, n in pts], 5, lambda p: (p.dot(AXV) - OFF) < s0 + 0.014 or (p.dot(AXV) - OFF) > s1 - 0.014)
                 for p in sel:
-                    nn = min(plate_inner['Arm_L_' + pl], key=lambda q: (q[0] - p).length)[1]
+                    nn = min(plate_inner[pn_], key=lambda q: (q[0] - p).length)[1]
                     MC.mount_pad(core, FR, sec, min(max(p.dot(AXV) - OFF, s0), s1), p - nn * 0.0006, (0.024, 0.010))
         bmesh.ops.recalc_face_normals(core, faces=list(core.faces))
         o = new_obj(core, name); pieces[o.name] = o; core.free()

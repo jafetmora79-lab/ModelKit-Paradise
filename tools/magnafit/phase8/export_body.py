@@ -27,6 +27,37 @@ for o in bpy.data.objects:
         elif m:
             base = m.name.split(".")[0]; g = bpy.data.materials.get(base)
             if g and g is not m: o.data.materials[i] = g
+import bmesh, mech as MC
+from mathutils import Vector
+def wv(o): return [o.matrix_world @ v.co for v in o.data.vertices]
+def add_cyl(o, c, ax, r, L, mat):
+    bm = bmesh.new(); bm.from_mesh(o.data); MC.cylinder(bm, Vector(c), Vector(ax), r, L, mat, 32, 0.002); bm.to_mesh(o.data); bm.free()
+O = bpy.data.objects
+for limb, tor in (("Arm_L_UpperArm_Core", "Torso_Chest_Core"), ("Arm_R_UpperArm_Core", "Torso_Chest_Core"), ("Leg_L_Thigh_Core", "Torso_Pelvis_Core"), ("Leg_R_Thigh_Core", "Torso_Pelvis_Core")):
+    lo, to = O[limb], O[tor]; tv = wv(to); cx = sum(v.x for v in tv) / len(tv); cy = sum(v.y for v in tv) / len(tv); z0, z1 = min(v.z for v in tv), max(v.z for v in tv)
+    lv = sorted(wv(lo), key=lambda v: abs(v.x - cx))[:max(8, len(lo.data.vertices) // 12)]; P = sum(lv, Vector()) / len(lv)
+    T = Vector((cx, cy, min(max(P.z, z0 + 0.04), z1 - 0.04))); d = (T - P); Ln = d.length; d.normalize()
+    add_cyl(to, (P + T) / 2, d, 0.034, Ln + 0.01, 3)            # socket boss growing out of the torso core to the joint
+    add_cyl(lo, P + d * 0.03, d, 0.020, 0.07, 2)                # peg on the limb core, seated inside the boss
+    print("MOUNT", limb, "->", tor, "boss length", round(Ln, 3))
+def union_loose(o):
+    """boolean-union the loose solids of a core/joint (housing + pads + collars + pegs) into one watertight body"""
+    for x in bpy.data.objects: x.select_set(False)
+    bpy.context.view_layer.objects.active = o; o.select_set(True)
+    before = set(bpy.data.objects); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.separate(type='LOOSE'); bpy.ops.object.mode_set(mode='OBJECT')
+    parts = [o] + [x for x in bpy.data.objects if x not in before]
+    if len(parts) == 1: return 1
+    nm0 = o.name; parts.sort(key=lambda p: -len(p.data.polygons)); base = parts[0]
+    for p in parts[1:]:
+        md = base.modifiers.new("u", 'BOOLEAN'); md.operation = 'UNION'; md.solver = 'EXACT'; md.object = p
+        bpy.context.view_layer.objects.active = base
+        try: bpy.ops.object.modifier_apply(modifier=md.name)
+        except Exception as ex: print("UNION FAIL", o.name, ex); base.modifiers.remove(md)
+        bpy.data.objects.remove(p)
+    base.name = nm0; return len(parts)
+for n in ([n for n in list(O.keys()) if n.endswith("_Core") or n.endswith("Joint")] if os.environ.get("UNION") else []):   # exact boolean destroys the non-manifold housings: off by default
+    k_ = union_loose(O[n]); print("UNION", n, k_, "->", len(bpy.data.objects[n].data.polygons), "faces")
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(out, "body_all.blend")))
 # role -> prerequisites
 def req(n):
     m = re.match(r"(Arm|Leg)_(L|R)_(.*)", n)
@@ -59,7 +90,21 @@ def req(n):
     if n == "Head_Core": return ["Torso_Chest_Core"]
     if n.startswith("Head_"): return ["Head_Core"]
     return []
-info = {n: {"req": req(n), "group": "_".join(n.split("_")[:2]) if re.match(r"(Arm|Leg)_", n) else n.split("_")[0]} for n in names}
+def host(n):
+    m = re.match(r"(Arm|Leg)_(L|R)_(.*)", n)
+    if m:
+        k, s, r = m.groups(); P = f"{k}_{s}_"
+        if r.startswith("UPPER") or r.startswith("Shoulder"): return [P + "UpperArm_Core"]
+        if r.startswith("FOREARM"): return [P + "Forearm_Core"]
+        if r.startswith("THIGH") or r.startswith("Hip"): return [P + "Thigh_Core"]
+        if r.startswith("SHIN"): return [P + "Shin_Core"]
+        if r == "ANKLE_RING": return [P + "Shin_Core", P + "Foot"]
+        return req(n)
+    m = re.match(r"Torso_(Chest|Abdomen|Pelvis)_", n)
+    if m and not n.endswith("_Core"): return [f"Torso_{m.group(1)}_Core"]
+    if n.startswith("Head_") and n != "Head_Core": return ["Head_Core"]
+    return req(n)
+info = {n: {"host": host(n), "req": req(n), "group": "_".join(n.split("_")[:2]) if re.match(r"(Arm|Leg)_", n) else n.split("_")[0]} for n in names}
 json.dump(info, open(os.path.join(out, "pieces.json"), "w"), indent=1)
 bpy.ops.object.select_all(action='DESELECT')
 for o in bpy.data.objects:

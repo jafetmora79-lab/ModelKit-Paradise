@@ -1,7 +1,7 @@
 """Reusable hard-surface skeleton parts for humanoid limbs (Blender bmesh).  Everything is built in a limb frame so other models only need new measurements.
 Frame: origin point, unit axis `ax` (shoulder -> hand), unit `u`, `v`; sections are given as octagon radii measured from the original skin.
 Materials: 2 graphite, 3 gunmetal."""
-import math
+import math, os
 import numpy as np
 import bmesh
 from mathutils import Vector, Matrix
@@ -98,7 +98,7 @@ def mount_pad(bm, fr, sec, s, point_w, size=(0.024, 0.010), depth_over=0.006, ma
     """hidden pad: box from inside the housing to `point_w` (a point on the plate's inner surface)"""
     c, r = sec(s); axis_pt = fr.W(c[0], c[1], s); d = (axis_pt - point_w); dp = d - fr.ax * d.dot(fr.ax); L = dp.length
     if L < 1e-5: return None
-    rad = (-dp).normalized(); rin = float(np.mean(r)) * 0.9      # approx housing radius along this ray
+    rad = (-dp).normalized(); rin = float(np.mean(r)) * float(os.environ.get("PAD_RIN", "0.9"))      # approx housing radius along this ray
     start = L - rin + depth_over                                  # length from the plate point toward the axis, deep enough to overlap the housing
     centre = point_w - rad * (start / 2)                          # rad points toward the plate: from point toward axis is -rad
     tang = rad.cross(fr.ax).normalized(); 
@@ -118,7 +118,7 @@ def hinge(bm, fr, s0, s1, CS, RAD, ang, sl, pivot_dir, k=0.82):
         prism(bm, fr, c, np.full(8, 1.0) * np.minimum(half_w, half_t) * 1.18 * 0 + np.array([half_w * 1.04 if i % 2 else half_t * 1.04 for i in range(8)]) * 0.82, s - 0.008, c, np.array([half_w * 1.04 if i % 2 else half_t * 1.04 for i in range(8)]) * 0.82, s + 0.008, 2)
     # cheeks
     for sg in (-1, 1):
-        box(bm, fr, cen + pd * sg * (half_w - cheek_t / 2), tg, fr.ax, pd, (half_t * 1.7, L * 0.78, cheek_t), 2, 0.0025)
+        box(bm, fr, cen + pd * sg * (half_w - cheek_t / 2), tg, fr.ax, pd, (half_t * 1.7, max(L * 0.78, L - 0.028), cheek_t), 2, 0.0025)
     # barrel through both cheeks + outer collars + pin caps
     cylinder(bm, cen, pd, pr, half_w * 2 - cheek_t * 0.2, 2, 40)
     for sg in (-1, 1):

@@ -23,6 +23,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await process_frame
 	var a := OS.get_cmdline_user_args()
 	var id: String = a[0]
 	var out: String = a[1]
@@ -115,6 +116,22 @@ func _run() -> void:
 					if k >= 0:
 						expo[k] = 1
 		ang.close()
+		if exposed:
+			# both maps are sparse samples (a pixel can cover several texels): a texel counts as exposed when a texel within 3 cells
+			# was seen from outside the finished kit
+			var grown := PackedByteArray()
+			grown.resize(N)
+			for k in N:
+				if expo[k] != 0:
+					var kx := k % 512
+					var ky := k / 512
+					for dy in range(-3, 4):
+						for dx in range(-3, 4):
+							var nx := kx + dx
+							var ny := ky + dy
+							if nx >= 0 and ny >= 0 and nx < 512 and ny < 512:
+								grown[ny * 512 + nx] = 1
+			expo = grown
 		var res := PackedByteArray()
 		res.resize(N)
 		var count := 0

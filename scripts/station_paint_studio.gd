@@ -271,18 +271,19 @@ func _load_module(name: String) -> void:
 	_pick.add_child(_twin)
 	_bounds = AABB()
 	var first := true
+	var plain: Dictionary = st.data.info.get("plain", {})
 	for k in st.parts_of(name):
 		var src := hub.kit.parts[k] as MeshInstance3D
 		var xf: Transform3D = hub.kit.targets[k]
 		var a := MeshInstance3D.new()
 		a.mesh = src.mesh
 		a.transform = xf
-		a.material_override = _unit_mat
+		a.material_override = _plain_mat(String(plain[k])) if plain.has(k) else _unit_mat
 		_unit.add_child(a)
 		var b := MeshInstance3D.new()
 		b.mesh = src.mesh
 		b.transform = xf
-		b.material_override = pm
+		b.material_override = _occluder() if plain.has(k) else pm
 		_twin.add_child(b)
 		var box: AABB = xf * src.get_aabb()
 		_bounds = box if first else _bounds.merge(box)
@@ -298,6 +299,22 @@ func _load_module(name: String) -> void:
 	status = ""
 	_pose()
 	_update_ui()
+
+
+## Structural parts that have no texture of the kit's own (generated internals) are not painted: they keep one plain colour.
+func _plain_mat(hex: String) -> Material:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(hex)
+	m.roughness = 0.6
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func _occluder() -> Material:
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid fragment() { ALBEDO = vec3(0.0); }\n"
+	return m
 
 
 func _make_mat(tex: Texture2D, finished: bool) -> ShaderMaterial:
@@ -836,12 +853,13 @@ func _thumb(n: String) -> SubViewport:
 	_thumb_mats[n] = m
 	var box := AABB()
 	var first := true
+	var plain: Dictionary = st.data.info.get("plain", {})
 	for k in st.parts_of(n):
 		var src := hub.kit.parts[k] as MeshInstance3D
 		var a := MeshInstance3D.new()
 		a.mesh = src.mesh
 		a.transform = hub.kit.targets[k]
-		a.material_override = m
+		a.material_override = _plain_mat(String(plain[k])) if plain.has(k) else m
 		unit.add_child(a)
 		var bb: AABB = (hub.kit.targets[k] as Transform3D) * src.get_aabb()
 		box = bb if first else box.merge(bb)

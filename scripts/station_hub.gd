@@ -73,6 +73,17 @@ func setup(m: Node3D) -> void:
 
 # ------------------------------------------------------------------ moving about
 
+## True while the pointer is over the station panel or the top bar (a click there is for the interface).
+func over_panel(pos: Vector2) -> bool:
+	if _ui == null or not _ui.visible:
+		return false
+	return (_side != null and _side.visible and _side.get_global_rect().has_point(pos)) or (_bar != null and _bar.visible and _bar.get_global_rect().has_point(pos))
+
+
+func is_flying() -> bool:
+	return _settle > 0.0
+
+
 func away() -> bool:
 	return current != ""
 
@@ -318,6 +329,9 @@ func _process(dt: float) -> void:
 
 ## The computer takes every key and mouse event before anything else can see it.
 func _input(event: InputEvent) -> void:
+	if current == "paint" and station is StationPaint and (station as StationPaint).handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if current != "computer" or station == null:
 		return
 	if event is InputEventMouse or event is InputEventKey:

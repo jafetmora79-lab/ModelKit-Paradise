@@ -93,11 +93,13 @@ static func inputs_for(id: String) -> Dictionary:
 	var mods := {}
 	for p in kd["modules"]:
 		var mn: String = kd["modules"][p]
+		mn = "Body" if mn == "Chassis" else mn          # the kit's own module name (KitDefs._pipeline_module)
 		if not mods.has(mn):
 			mods[mn] = []
 		(mods[mn] as Array).append(String(p))
 	var kit_modules: Array = []
-	for mn in kd.get("assembly_order", mods.keys()):
+	for mn0 in kd.get("assembly_order", mods.keys()):
+		var mn: String = "Body" if mn0 == "Chassis" else mn0
 		kit_modules.append({"name": mn, "parts": mods[mn]})
 	var scene := (load("res://assets/kits/%s/%s_blockout.glb" % [id, id]) as PackedScene).instantiate() as Node3D
 	var meshes := {}

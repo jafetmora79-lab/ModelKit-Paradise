@@ -54,6 +54,8 @@ var _bar: Control
 var _row: HBoxContainer
 var _ask: Control
 var _display_btn: Button
+var studio: PaintStudio                  # Paint It Myself workflow of this build (null: classic flow)
+var _studio_btn: Button
 var _ghost_btn: Button
 var _nest_btn: Button
 var _park_btn: Button
@@ -2204,6 +2206,8 @@ func step_done(i: int) -> bool:
 					return false
 			if m.name == "Body":
 				return true
+			if studio != null and studio.stage != "final":
+				return true                    # connections between modules are held back until the paint is done
 			return members.keys().any(func(k): return (kit.mod_of[k] as Kit.Mod).name == "Body") \
 				or not kit.modules.any(func(x): return x.name == "Body")
 	return false
@@ -2919,6 +2923,7 @@ func _process(dt: float) -> void:
 	_build_btn.visible = false
 	_move_btn.visible = not _clusters().is_empty() and not done and mode != "inspect"
 	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Tidy loose pieces"
+	_studio_btn.visible = studio != null and studio.stage == "build" and mode == "bench" and studio_modules_built()
 	if not _ghosts:
 		for g in _ghost_nodes:
 			g.visible = false
@@ -2988,6 +2993,8 @@ func _build_hud(parent: Control) -> void:
 	_park_btn = add_tool_button("Box to cabinet", toggle_park_box)
 	_display_btn = add_tool_button("Display model", display_model)
 	_display_btn.visible = false
+	_studio_btn = add_tool_button("Move to painting station", studio_transfer)
+	_studio_btn.visible = false
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row.add_child(sp)
@@ -3018,6 +3025,10 @@ func refresh_coach() -> void:
 		say("Inspecting: drag to turn it, wheel zooms, Q/E roll. Esc to put it back")
 	elif mode == "build":
 		say("Building: drag a fitting piece to the glowing socket and let go. Right-drag orbits, Esc to leave")
+	elif studio != null and studio.stage == "paint":
+		say("Your modules are at the painting station. Click the spray booth in the room to continue painting")
+	elif studio != null and studio.stage == "build" and studio_modules_built():
+		say("Every module is built. Press Move to painting station (the modules are painted one by one, then joined)")
 	elif done:
 		say("The model is on display")
 	elif lid_on:
@@ -3028,6 +3039,120 @@ func refresh_coach() -> void:
 		say("Take a bag out of the box, then hold its sealed upper-left edge and drag to tear it open")
 	else:
 		say("Click two parts to join them, double-click to inspect. Dragging still works (Shift+wheel height)")
+
+
+# ------------------------------------------------------------------ Paint It Myself (build -> painting station -> final assembly)
+
+## A fresh unpainted build starts the new workflow when the kit supports it; otherwise it keeps the classic paint step.
+func _begin_studio() -> void:
+	var why := PaintStudio.unsupported_reason(self)
+	if why != "":
+		push_warning("Paint It Myself is not available for %s: %s" % [def["id"], why])
+		return
+	studio = PaintStudio.create(self)
+	_studio_apply()
+
+
+## Put the kit under the rules of the current stage.
+func _studio_apply() -> void:
+	kit.set_paint_enabled(false)                 # no whole-model paint step on the mat in this workflow
+	asm.defer_cross = studio.stage != "final"
+	kit.studio_painted = studio.stage == "final"
+	kit._paint_refresh()
+	if manual != null:
+		manual.rebuild_pages()
+
+
+## The cluster that holds every part of a module (null while it is not built).
+func studio_cluster(module_name: String) -> PhysObj:
+	for m in kit.modules:
+		if m.name != module_name:
+			continue
+		for o in _clusters():
+			var members: Dictionary = o.get_meta("members")
+			if m.part_names.all(func(k): return members.has(k)):
+				return o
+	return null
+
+
+func studio_modules_built() -> bool:
+	if studio == null:
+		return false
+	for n in studio.module_names():
+		if studio_cluster(n) == null:
+			return false
+	return true
+
+
+## "Move to painting station": the whole tray goes together; the build keeps its identity and nothing is registered as finished.
+func studio_transfer() -> void:
+	if studio == null or studio.stage != "build" or not studio_modules_built():
+		return
+	leave_mode(false)
+	studio.stage = "paint"
+	_studio_apply()
+	_studio_tray(true)
+	save()
+	if main != null and main.get("hub") != null:
+		main.hub.go("paint")
+
+
+## "Return to workbench": only once every module is painted. The modules come back separated on the mat.
+func studio_return() -> bool:
+	if studio == null or studio.stage != "paint" or not studio.all_finished():
+		return false
+	studio.stage = "final"
+	_studio_apply()
+	_studio_tray(false)
+	_studio_layout()
+	refresh_coach()
+	save()
+	return true
+
+
+## Hide (or show again) every module of the tray. Hidden modules keep their place in the save.
+func _studio_tray(away: bool) -> void:
+	for o in _clusters():
+		var po := o as PhysObj
+		if away and not po.has_meta("studio_away"):
+			po.set_meta("studio_away", [po.collision_layer, po.freeze])
+			po.visible = false
+			po.collision_layer = 0
+			po.freeze = true
+		elif not away and po.has_meta("studio_away"):
+			var was: Array = po.get_meta("studio_away")
+			po.remove_meta("studio_away")
+			po.visible = true
+			po.collision_layer = was[0]
+			po.freeze = was[1]
+			po.rest()
+
+
+## Lay the returned modules out in neat rows on the mat, clear of one another.
+func _studio_layout() -> void:
+	var list: Array = _clusters().filter(func(o): return not o.has_meta("stowed") and not o.has_meta("binned"))
+	var sized: Array = []
+	for o in list:
+		var b: AABB = (o as PhysObj).global_transform * _bounds_of(o)
+		sized.append([o, b])
+	sized.sort_custom(func(a, c): return (a[1] as AABB).size.x * (a[1] as AABB).size.z > (c[1] as AABB).size.x * (c[1] as AABB).size.z)
+	var gap := 1.2
+	var x := MAT.position.x + 2.0
+	var z := MAT.position.y + 2.0
+	var row_d := 0.0
+	for e in sized:
+		var o := e[0] as PhysObj
+		var b := e[1] as AABB
+		if x + b.size.x > MAT.end.x - 2.0:
+			x = MAT.position.x + 2.0
+			z += row_d + gap
+			row_d = 0.0
+		var goal := o.global_position + Vector3(x + b.size.x * 0.5 - b.get_center().x, 0.0, z + b.size.z * 0.5 - b.get_center().z)
+		goal.y = o.global_position.y - b.position.y + FLOOR_Y + 0.15
+		o.global_position = goal
+		o.rest()
+		x += b.size.x + gap
+		row_d = maxf(row_d, b.size.z)
 
 
 # ------------------------------------------------------------------ finish choice (asked once per kit)
@@ -3061,6 +3186,8 @@ func ask_finish(hud: Control) -> void:
 
 func choose_finish(value: String) -> void:
 	_apply_finish(value)
+	if value == "unpainted":
+		_begin_studio()
 	if _ask != null:
 		_ask.queue_free()
 		_ask = null
@@ -3089,6 +3216,8 @@ func _xf(o: Node3D) -> Array:
 func export_state() -> Dictionary:
 	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "nested": lid_nested, "parked": box_parked, "lid_yaw": box.lid_yaw, "time": _build_time, "q": quality, "stream": (stream.export_state() if stream != null else {}), "offline_pay": _offline_pay, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
+	if studio != null:
+		d["studio"] = studio.export_state()
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	d["stored"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stored"))
 	d["binned"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("binned"))
@@ -3203,6 +3332,13 @@ func load_save() -> bool:
 	_loading = true
 	if String(d.get("finish", "")) != "":
 		_apply_finish(d["finish"])
+		if d.has("studio") and String(d["finish"]) == "unpainted":
+			studio = PaintStudio.create(self)
+			if studio.data != null:
+				studio.import_state(d["studio"])
+				_studio_apply()
+			else:
+				studio = null
 	if int(d.get("v", 1)) < 3:           # a bench from before the physical workbench: keep the finish, start it fresh
 		_loading = false
 		return false
@@ -3284,6 +3420,8 @@ func load_save() -> bool:
 				_stow(p, inv * p.global_transform)
 				p.visible = false
 	manual.index = clampi(int(d.get("page", 0)), 0, manual.pages.size() - 1)
+	if studio != null and studio.stage == "paint":
+		_studio_tray(true)
 	_progress()
 	if d.get("book_open", false) and manual_out:
 		_open_book()

@@ -19,6 +19,8 @@ var changed := false
 var _stamp := PackedInt32Array()
 var _serial := 0
 var _tex: ImageTexture
+var _cache := {}
+var _clean := false
 
 
 func _init(d: PaintData, i: int) -> void:
@@ -58,6 +60,8 @@ func load_saved(rec: Dictionary) -> bool:
 func save() -> Dictionary:
 	if is_finished():
 		return {"done": true}
+	if _clean:
+		return _cache
 	var g := PackedByteArray()
 	g.resize(PaintData.N)
 	var any := false
@@ -65,9 +69,9 @@ func save() -> Dictionary:
 		g[k] = state[2 * k + 1]
 		if g[k] != 0:
 			any = true
-	if not any:
-		return {}
-	return {"g": Marshalls.raw_to_base64(g.compress(FileAccess.COMPRESSION_ZSTD))}
+	_cache = {} if not any else {"g": Marshalls.raw_to_base64(g.compress(FileAccess.COMPRESSION_ZSTD))}
+	_clean = true
+	return _cache
 
 
 func is_finished() -> bool:
@@ -154,6 +158,7 @@ func texture() -> ImageTexture:
 
 
 func _upload() -> void:
+	_clean = false
 	var im := Image.create_from_data(PaintData.SIZE, PaintData.SIZE, false, Image.FORMAT_RG8, state)
 	if _tex == null:
 		_tex = ImageTexture.create_from_image(im)

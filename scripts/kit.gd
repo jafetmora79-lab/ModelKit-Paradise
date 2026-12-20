@@ -104,9 +104,10 @@ var _tweens: Dictionary = {}
 var cut: Dictionary = {}          # String -> bool (clipped off the sprue)
 var _albedo_img: Image
 var runner_color: Dictionary = {}  # runner key -> Color (moulded plastic colour)
+var studio_painted := false        # Paint It Myself: every module was painted at the booth, parts show their original finish
 var plastic_mode: bool:
 	get:
-		return workflow and flat_layout and not prepainted   # unpainted parts show their runner's plastic colour until painted
+		return workflow and flat_layout and not prepainted and not studio_painted   # unpainted parts show their runner's plastic colour until painted
 var prepainted := false            # chosen before the box is opened: parts come moulded in their final colours
 var _gates: Dictionary = {}       # String -> Array[MeshInstance3D]
 var guided := true                # manual mode: only the current step's parts can be used
@@ -1337,7 +1338,7 @@ func set_finish(pre: bool) -> void:
 
 ## What a part should be wearing now. null = its original textured surface material.
 func _part_material(k: String) -> Material:
-	if prepainted:
+	if prepainted or studio_painted:
 		return null
 	if paint_enabled:
 		if float(_paint_prog.get(k, 0.0)) >= 1.0:

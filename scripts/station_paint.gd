@@ -12,6 +12,17 @@ var colors := {}                 # working copy while at the booth
 var yaw := 0.0
 var _model: Node3D
 var _floor := 3.0
+var studio := StationPaintStudio.new()
+
+
+## While the build is at the painting station its module tray replaces the collection booth.
+func _studio_on() -> bool:
+	studio.hub = hub
+	return studio.active_now()
+
+
+func handle(event: InputEvent) -> bool:
+	return _studio_on() and studio.handle(event)
 
 
 func title() -> String:
@@ -19,6 +30,8 @@ func title() -> String:
 
 
 func view() -> Array:
+	if _studio_on():
+		return studio.view()
 	return [CENTRE + Vector3(0, 13, 0), 58.0, PI, 0.3, 30.0, 120.0]
 
 
@@ -26,6 +39,8 @@ func stage() -> void:
 	if is_instance_valid(_model):
 		_model.free()
 	_model = null
+	if _studio_on():
+		return
 	var rec := {}
 	for m in hub.col.models:
 		if m["loc"] == "paint":
@@ -72,7 +87,19 @@ func _add_pickers() -> void:
 		(mi as Node).add_child(body)
 
 
+func panel_width() -> float:
+	return studio.panel_width() if _studio_on() else 320.0
+
+
+func process(dt: float) -> void:
+	if _studio_on():
+		studio.process(dt)
+
+
 func enter(arg: Variant) -> void:
+	if _studio_on():
+		studio.enter(arg)
+		return
 	if arg is String and not hub.col.model(arg).is_empty():
 		uid = ""
 		hub.claim(arg, "paint")
@@ -84,6 +111,9 @@ func enter(arg: Variant) -> void:
 
 
 func exit() -> void:
+	if studio.hub != null and studio.active_now():
+		studio.exit()
+		return
 	# anything not saved is dropped
 	var rec := hub.col.model(uid)
 	if not rec.is_empty():
@@ -106,6 +136,8 @@ func select(name: String) -> void:
 
 
 func click(pos: Vector2) -> void:
+	if _studio_on():
+		return
 	var cam := hub.rig.camera
 	var q := PhysicsRayQueryParameters3D.create(cam.project_ray_origin(pos), cam.project_ray_origin(pos) + cam.project_ray_normal(pos) * 500.0)
 	q.collision_mask = PICK_LAYER
@@ -155,6 +187,9 @@ func finish_work(why: String, done: String) -> void:
 
 
 func panel(box: VBoxContainer) -> void:
+	if _studio_on():
+		studio.panel(box)
+		return
 	var rec := hub.col.model(uid)
 	if rec.is_empty():
 		StationHub.label(box, "The booth is empty. Put a model in it:", true)

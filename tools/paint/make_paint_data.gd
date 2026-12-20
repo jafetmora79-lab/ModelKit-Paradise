@@ -16,12 +16,14 @@ func _init() -> void:
 	var mods := {}
 	for p in kd["modules"]:
 		var mn: String = kd["modules"][p]
+		mn = "Body" if mn == "Chassis" else mn          # the kit's own module name (KitDefs._pipeline_module)
 		if not mods.has(mn):
 			mods[mn] = []
 		(mods[mn] as Array).append(String(p))
 	var order: Array = kd.get("assembly_order", mods.keys())
 	var kit_modules: Array = []
-	for mn in order:
+	for mn0 in order:
+		var mn: String = "Body" if mn0 == "Chassis" else mn0
 		kit_modules.append({"name": mn, "parts": mods[mn]})
 	var scene := (load("res://assets/kits/%s/%s_blockout.glb" % [id, id]) as PackedScene).instantiate() as Node3D
 	var meshes := {}

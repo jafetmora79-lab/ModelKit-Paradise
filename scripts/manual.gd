@@ -57,7 +57,24 @@ func _build_pages() -> void:
 			pages.append({"t": "step", "i": i, "module": m.name, "sub": j, "subs": groups.size(), "parts": groups[j], "before": before.duplicate()})
 			before.append_array(groups[j])
 		i += 1
-	pages.append({"t": "paint"})
+	if _studio() != null:
+		pages.append({"t": "station"})
+		pages.append({"t": "final"})
+	else:
+		pages.append({"t": "paint"})
+
+
+## The Paint It Myself workflow of this build, or null.
+func _studio() -> PaintStudio:
+	return wf.get("studio") as PaintStudio if wf != null else null
+
+
+## Called when the build switches to (or leaves) the Paint It Myself workflow: the last pages change.
+func rebuild_pages() -> void:
+	var was := index
+	_build_pages()
+	index = clampi(was, 0, pages.size() - 1)
+	refresh()
 
 
 ## the module's parts in number order, cut into pages of at most SUB_MAX (evenly)
@@ -399,6 +416,10 @@ func _fill(i: int, tok: int) -> void:
 			_step(pg)
 		"paint":
 			_paint()
+		"station":
+			_station()
+		"final":
+			_final()
 
 
 func _cover() -> void:
@@ -567,10 +588,14 @@ func _step(pg: Dictionary) -> void:
 	for k in pg["parts"]:
 		runner_ids[KitPlan.runner_letter_of(kit.def, k)] = true
 	var lines: Array = []
+	var stu := _studio()
+	var held := stu != null and stu.stage == "build"
 	if subs == 1:
 		for stp in kit.def.get("steps", []):
 			if _is_step_of(stp, m):
-				lines.append_array(stp["text"])
+				for line in stp["text"]:
+					if not (held and String(line).begins_with("Fit the finished")):
+						lines.append(line)
 	else:
 		lines.append("Clip %s from runner %s." % [", ".join(ids), "/".join(runner_ids.keys())])
 		# a joint is described on the sheet where its last part turns up, never before
@@ -585,7 +610,7 @@ func _step(pg: Dictionary) -> void:
 			if _is_step_of(stp, m):
 				for line in stp["text"]:
 					var txt := String(line)
-					if txt.begins_with("Clip") or (txt.begins_with("Fit the finished") and not last_sub):
+					if txt.begins_with("Clip") or (txt.begins_with("Fit the finished") and (not last_sub or held)):
 						continue
 					if _mentions(txt, ids) and not _mentions(txt, later):
 						lines.append(line)
@@ -604,6 +629,8 @@ func _step(pg: Dictionary) -> void:
 			text += "%d. The finished Body is the main model: join the other modules to it.\n" % n
 		elif m.in_place:
 			text += "%d. This is the main model: build it on the stand.\n" % n
+		elif held:
+			text += "%d. Keep this finished module. It is painted at the painting station before final assembly.\n" % n
 		else:
 			text += "%d. Install on the model: the dashed lines show the position.\n" % n
 	else:
@@ -667,3 +694,37 @@ func _paint() -> void:
 		for i in kit.sticker_total():
 			_lbl(r, "%d. %s" % [i + 1, kit.sticker_label(i)], 12)
 	_lbl(r, "\nThe kit is finished when the last coat is dry. Take a photo!", 12, ORANGE)
+
+
+func _station() -> void:
+	_content.add_child(_band("PAINTING STATION", "paint each module on its own"))
+	var halves := _spread_pages(_content)
+	var l: VBoxContainer = halves[0]
+	var st := _studio()
+	_lbl(l, "1. Build every module on this mat (steps above).\n2. Press Move to painting station. The whole tray goes together.\n3. Spray each module at the booth. Right-drag turns it, F finds an unpainted angle, Z undoes.\n4. When every module is painted, press Return to workbench.", 14 if not docked else 10)
+	var r: VBoxContainer = halves[1]
+	_lbl(r, "MODULES", 13, ORANGE)
+	if st != null:
+		for n in st.module_names():
+			var pct := int(100.0 * st.module_progress(n))
+			_lbl(r, "%s    %s" % [n, "painted" if st.module_finished(n) else ("%d%%" % pct if pct > 0 else "not started")], 14 if not docked else 10)
+	_lbl(r, "\nThe factory palette is free. Nothing is lost if you leave the booth: your paint is saved.", 12)
+
+
+func _final() -> void:
+	_content.add_child(_band("FINAL ASSEMBLY", "join the painted modules"))
+	var halves := _spread_pages(_content)
+	var st := _studio()
+	var l: VBoxContainer = halves[0]
+	var open := st != null and st.stage == "final"
+	if not open:
+		_lbl(l, "LOCKED\n\nThe modules are joined together only after every one has been painted at the booth.", 15 if not docked else 11, ORANGE)
+	var r: VBoxContainer = halves[1]
+	var n := 1
+	for stp in kit.def.get("steps", []):
+		for line in stp["text"]:
+			if String(line).begins_with("Fit the finished"):
+				_lbl(r, "%d. %s" % [n, line], 14 if not docked else 10, INK if open else Color(0.55, 0.55, 0.55))
+				n += 1
+	if open:
+		_lbl(r, "\nThe kit is finished when the last module is on.", 12, ORANGE)

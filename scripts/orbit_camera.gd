@@ -23,7 +23,7 @@ var _panning := false
 func _ready() -> void:
 	camera = Camera3D.new()
 	camera.name = "Camera3D"
-	camera.far = 600.0
+	camera.far = 1800.0
 	camera.current = true
 	add_child(camera)
 	_apply()
@@ -62,6 +62,10 @@ func _apply() -> void:
 	if camera == null:
 		return
 	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	# Improve fixed-point depth precision during wide room shots.
+	var clip := clampf(distance * 0.025, 0.05, 14.0)
+	if not is_equal_approx(camera.near, clip):
+		camera.near = clip
 	camera.global_position = target + dir * distance
 	camera.look_at(target, Vector3.UP)
 

@@ -40,32 +40,21 @@ static func build(host: Node, id: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Box_" + id
 	var o := outer(id)
-	var t := BoxScene.WALL
-	var card := StandardMaterial3D.new()
-	card.albedo_color = Color(0.91, 0.90, 0.86)
-	card.roughness = 0.8
-	var low := 0.05
-	var h := o.y - t - low
-	for slab in [[Vector3(0, o.y - t / 2.0, 0), Vector3(o.x, t, o.z)], [Vector3(0, low + h / 2.0, -o.z / 2.0 + t / 2.0), Vector3(o.x, h, t)],
-			[Vector3(0, low + h / 2.0, o.z / 2.0 - t / 2.0), Vector3(o.x, h, t)], [Vector3(-o.x / 2.0 + t / 2.0, low + h / 2.0, 0), Vector3(t, h, o.z - 2 * t)],
-			[Vector3(o.x / 2.0 - t / 2.0, low + h / 2.0, 0), Vector3(t, h, o.z - 2 * t)], [Vector3(0, t / 2.0, 0), Vector3(o.x - 2.0 * (t + BoxScene.CLEAR), t, o.z - 2.0 * (t + BoxScene.CLEAR))]]:
-		var mi := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = slab[1]
-		mi.mesh = b
-		mi.position = slab[0]
-		mi.material_override = card
-		root.add_child(mi)
+	# The printed panels ARE the shell. No underlying white faces.
+	var low := 0.0
 	var pictures := art(host, id)
 	var x := o.x / 2.0
 	var z := o.z / 2.0
 	var y := o.y
-	var e := 0.012
+	var e := 0.0
 	var faces := {"cover": [[Vector3(x, y + e, z), Vector3(-x, y + e, z), Vector3(-x, y + e, -z), Vector3(x, y + e, -z), Vector3.UP]],
 		"side": [[Vector3(x, y, -z - e), Vector3(-x, y, -z - e), Vector3(-x, low, -z - e), Vector3(x, low, -z - e), Vector3.FORWARD],
 			[Vector3(-x, y, z + e), Vector3(x, y, z + e), Vector3(x, low, z + e), Vector3(-x, low, z + e), Vector3.BACK]],
 		"end": [[Vector3(x + e, y, z), Vector3(x + e, y, -z), Vector3(x + e, low, -z), Vector3(x + e, low, z), Vector3.RIGHT],
 			[Vector3(-x - e, y, -z), Vector3(-x - e, y, z), Vector3(-x - e, low, z), Vector3(-x - e, low, -z), Vector3.LEFT]]}
+	var bottom := StandardMaterial3D.new()
+	bottom.albedo_color = Color("dedaca")
+	root.add_child(_quad([Vector3(-x,0,z),Vector3(x,0,z),Vector3(x,0,-z),Vector3(-x,0,-z)],Vector3.DOWN,bottom))
 	for key in faces:
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = pictures[key]

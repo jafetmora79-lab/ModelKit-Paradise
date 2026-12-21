@@ -1,0 +1,184 @@
+[gd_scene format=3]
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.011881334434813665,0.020951131914781092,0.0370285141619602,1)
+roughness = 0.67
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.051122050056493396,0.08021925873621505,0.12198571316961948,1)
+roughness = 0.67
+[sub_resource type="StandardMaterial3D" id="m2"]
+albedo_color = Color(0.5417983559501369,0.25902733248960613,0.09868919754109445,1)
+roughness = 0.67
+[sub_resource type="StandardMaterial3D" id="m3"]
+albedo_color = Color(0.00455975492252602,0.5859729839496614,0.6054842999109072,1)
+roughness = 0.67
+[sub_resource type="StandardMaterial3D" id="m4"]
+albedo_color = Color(0.8512516451845149,0.8199637053235279,0.7372047873606051,1)
+roughness = 0.67
+[sub_resource type="StandardMaterial3D" id="m5"]
+albedo_color = Color(0.3066347662031576,0.37867625092984036,0.4313402138074096,1)
+roughness = 0.67
+[sub_resource type="StandardMaterial3D" id="m6"]
+albedo_color = Color(0.002585825596234168,0.006040593654849813,0.012663720031582098,1)
+roughness = 0.67
+[sub_resource type="StandardMaterial3D" id="m7"]
+albedo_color = Color(0.8512516451845149,0.2388279842720483,0.03287591694838383,1)
+roughness = 0.67
+[sub_resource type="BoxMesh" id="b0"]
+size = Vector3(92,174,2)
+material = SubResource("m6")
+[sub_resource type="BoxMesh" id="b1"]
+size = Vector3(90,6,52)
+material = SubResource("m0")
+[sub_resource type="BoxMesh" id="b2"]
+size = Vector3(100,3,60)
+material = SubResource("m2")
+[sub_resource type="BoxMesh" id="b3"]
+size = Vector3(92,5,56)
+material = SubResource("m0")
+[sub_resource type="BoxMesh" id="b4"]
+size = Vector3(3,174,58)
+material = SubResource("m0")
+[sub_resource type="BoxMesh" id="b5"]
+size = Vector3(2,168,1)
+material = SubResource("m1")
+[sub_resource type="BoxMesh" id="b6"]
+size = Vector3(3,174,58)
+material = SubResource("m0")
+[sub_resource type="BoxMesh" id="b7"]
+size = Vector3(2,168,1)
+material = SubResource("m1")
+[sub_resource type="BoxMesh" id="b8"]
+size = Vector3(92,3,56)
+material = SubResource("m1")
+[sub_resource type="BoxMesh" id="b9"]
+size = Vector3(92,3,1)
+material = SubResource("m2")
+[sub_resource type="BoxMesh" id="b10"]
+size = Vector3(7,1.4,0.6)
+material = SubResource("m3")
+[sub_resource type="BoxMesh" id="b11"]
+size = Vector3(92,3,56)
+material = SubResource("m1")
+[sub_resource type="BoxMesh" id="b12"]
+size = Vector3(92,3,1)
+material = SubResource("m2")
+[sub_resource type="BoxMesh" id="b13"]
+size = Vector3(7,1.4,0.6)
+material = SubResource("m3")
+[sub_resource type="BoxMesh" id="b14"]
+size = Vector3(92,3,56)
+material = SubResource("m1")
+[sub_resource type="BoxMesh" id="b15"]
+size = Vector3(92,3,1)
+material = SubResource("m2")
+[sub_resource type="BoxMesh" id="b16"]
+size = Vector3(7,1.4,0.6)
+material = SubResource("m3")
+[sub_resource type="BoxMesh" id="b17"]
+size = Vector3(92,3,56)
+material = SubResource("m1")
+[sub_resource type="BoxMesh" id="b18"]
+size = Vector3(92,3,1)
+material = SubResource("m2")
+[sub_resource type="BoxMesh" id="b19"]
+size = Vector3(7,1.4,0.6)
+material = SubResource("m3")
+[sub_resource type="BoxMesh" id="b20"]
+size = Vector3(92,3,56)
+material = SubResource("m1")
+[sub_resource type="BoxMesh" id="b21"]
+size = Vector3(92,3,1)
+material = SubResource("m2")
+[sub_resource type="BoxMesh" id="b22"]
+size = Vector3(7,1.4,0.6)
+material = SubResource("m3")
+[node name="kit_shelf" type="Node3D"]
+[node name="Back0" type="MeshInstance3D" parent="."]
+position = Vector3(0,93,-28)
+mesh = SubResource("b0")
+[node name="Plinth1" type="MeshInstance3D" parent="."]
+position = Vector3(0,3,0)
+mesh = SubResource("b1")
+[node name="Crown2" type="MeshInstance3D" parent="."]
+position = Vector3(0,181.5,0)
+mesh = SubResource("b2")
+[node name="Header3" type="MeshInstance3D" parent="."]
+position = Vector3(0,177.5,1)
+mesh = SubResource("b3")
+[node name="Stile4" type="MeshInstance3D" parent="."]
+position = Vector3(-47.5,93,0)
+mesh = SubResource("b4")
+[node name="Trim5" type="MeshInstance3D" parent="."]
+position = Vector3(-47.5,93,29.5)
+mesh = SubResource("b5")
+[node name="Stile6" type="MeshInstance3D" parent="."]
+position = Vector3(47.5,93,0)
+mesh = SubResource("b6")
+[node name="Trim7" type="MeshInstance3D" parent="."]
+position = Vector3(47.5,93,29.5)
+mesh = SubResource("b7")
+[node name="Deck8" type="MeshInstance3D" parent="."]
+position = Vector3(0,8.5,1)
+mesh = SubResource("b8")
+[node name="Lip9" type="MeshInstance3D" parent="."]
+position = Vector3(0,8.5,29.5)
+mesh = SubResource("b9")
+[node name="Index10" type="MeshInstance3D" parent="."]
+position = Vector3(-40,8.5,30.3)
+mesh = SubResource("b10")
+[node name="Deck11" type="MeshInstance3D" parent="."]
+position = Vector3(0,42.5,1)
+mesh = SubResource("b11")
+[node name="Lip12" type="MeshInstance3D" parent="."]
+position = Vector3(0,42.5,29.5)
+mesh = SubResource("b12")
+[node name="Index13" type="MeshInstance3D" parent="."]
+position = Vector3(-40,42.5,30.3)
+mesh = SubResource("b13")
+[node name="Deck14" type="MeshInstance3D" parent="."]
+position = Vector3(0,76.5,1)
+mesh = SubResource("b14")
+[node name="Lip15" type="MeshInstance3D" parent="."]
+position = Vector3(0,76.5,29.5)
+mesh = SubResource("b15")
+[node name="Index16" type="MeshInstance3D" parent="."]
+position = Vector3(-40,76.5,30.3)
+mesh = SubResource("b16")
+[node name="Deck17" type="MeshInstance3D" parent="."]
+position = Vector3(0,110.5,1)
+mesh = SubResource("b17")
+[node name="Lip18" type="MeshInstance3D" parent="."]
+position = Vector3(0,110.5,29.5)
+mesh = SubResource("b18")
+[node name="Index19" type="MeshInstance3D" parent="."]
+position = Vector3(-40,110.5,30.3)
+mesh = SubResource("b19")
+[node name="Deck20" type="MeshInstance3D" parent="."]
+position = Vector3(0,144.5,1)
+mesh = SubResource("b20")
+[node name="Lip21" type="MeshInstance3D" parent="."]
+position = Vector3(0,144.5,29.5)
+mesh = SubResource("b21")
+[node name="Index22" type="MeshInstance3D" parent="."]
+position = Vector3(-40,144.5,30.3)
+mesh = SubResource("b22")
+[node name="KitSlot_1" type="Marker3D" parent="."]
+position = Vector3(-23,10,1)
+[node name="KitSlot_2" type="Marker3D" parent="."]
+position = Vector3(23,10,1)
+[node name="KitSlot_3" type="Marker3D" parent="."]
+position = Vector3(-23,44,1)
+[node name="KitSlot_4" type="Marker3D" parent="."]
+position = Vector3(23,44,1)
+[node name="KitSlot_5" type="Marker3D" parent="."]
+position = Vector3(-23,78,1)
+[node name="KitSlot_6" type="Marker3D" parent="."]
+position = Vector3(23,78,1)
+[node name="KitSlot_7" type="Marker3D" parent="."]
+position = Vector3(-23,112,1)
+[node name="KitSlot_8" type="Marker3D" parent="."]
+position = Vector3(23,112,1)
+[node name="KitSlot_9" type="Marker3D" parent="."]
+position = Vector3(-23,146,1)
+[node name="KitSlot_10" type="Marker3D" parent="."]
+position = Vector3(23,146,1)

@@ -317,7 +317,11 @@ func _slot(id: String, pos: Vector3, yaw: float, builder: Callable) -> Node3D:
 	add_child(root)
 	var path := "res://assets/room/%s.glb" % id
 	var used := false
-	if ResourceLoader.exists(path):
+	if id in ["interior_door", "kit_shelf"]:
+		var replacement := load("res://storage/%s.tscn" % id) as PackedScene
+		root.add_child(replacement.instantiate())
+		used = true
+	elif ResourceLoader.exists(path):
 		var ps = load(path)
 		if ps is PackedScene:
 			var inst := (ps as PackedScene).instantiate() as Node3D
@@ -434,7 +438,7 @@ func _surface_colliders(root: Node3D) -> void:
 		if root.name == "display_cabinet" and from_asset_path("display_cabinet"):
 			sh.size = Vector3(39.5, 1.0, 21.0)                                       # one compartment each
 		else:
-			sh.size = Vector3(30.0, 1.0, 60.0 if String((m as Node).name).begins_with("KitSlot_") else 30.0)
+			sh.size = Vector3(46, 1, 56) if String(m.name).begins_with("KitSlot_") else Vector3(30, 1, 30)
 		cs.shape = sh
 		cs.position = (m as Node3D).position - Vector3(0, 0.5, 0)
 		body.add_child(cs)
@@ -527,7 +531,7 @@ func _stations() -> void:
 	_compartment_lights()
 	_grounding()
 	# Unopened model kit storage (right wall)
-	_slot("kit_shelf", Vector3(X1 - 40.0, FLOOR, -70), -90.0, _ph_kit_shelf)
+	_slot("kit_shelf", Vector3(X1 - 38.0, FLOOR, -70), -90.0, _ph_kit_shelf)
 	# Photography station (front right)
 	_slot("photo_table", Vector3(225, FLOOR, -214), 180.0, _ph_desk.bind(false))
 	var tent := _slot("light_tent", Vector3(225, 0.0, -214), 180.0, _ph_tent)
@@ -539,7 +543,7 @@ func _stations() -> void:
 		var box_at := Vector3(side[0], FLOOR, -288)
 		_softbox_setup(_slot("softbox_light", box_at, side[1], _ph_softbox))
 	_slot("tripod_camera", Vector3(225, FLOOR, -291), 0.0, _ph_tripod)
-	_slot("interior_door", Vector3(X1, FLOOR, -300.0), -90.0, _ph_door)          # decorative, right wall near the front
+	_slot("interior_door", Vector3(X1 - 5.0, FLOOR, -300.0), -90.0, _ph_door)          # decorative, right wall near the front
 	# Computer and community station (left wall, front half)
 	_slot("computer_desk", Vector3(X0 + 40.0, FLOOR, -150), 90.0, _ph_desk.bind(false))
 	_slot("office_chair", Vector3(X0 + 112.0, FLOOR + 0.55, -150), -90.0, _ph_chair)         # the computer has its own chair, with room to pull it out

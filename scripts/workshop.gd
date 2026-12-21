@@ -219,7 +219,9 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	pm.size = mat_rect.size
 	mat_top.mesh = pm
 	mat_top.material_override = mm
-	mat_top.position = Vector3(c.x, 0.045, c.y)
+	# Keep grid above the actual rubber surface. Only the slab casts.
+	mat_top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mat_top.position = Vector3(c.x, maxf(0.045, slab.get_aabb().end.y + 0.005), c.y)
 	add_child(mat_top)
 	_rulers(mat_rect)
 	# back wall with a pegboard feel

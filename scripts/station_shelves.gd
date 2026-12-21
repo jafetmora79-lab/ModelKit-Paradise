@@ -4,13 +4,13 @@ extends Station
 ## packed on the measured shelf boards. Nothing is shrunk; what cannot be placed is reported.
 
 ## boards of the shelving unit: [top surface y, clear height above it] in room cm; eye level fills first
-const LEVELS := [[9.0, 27.7], [-21.4, 26.3], [40.4, 32.0], [-52.6, 26.9]]
-const Z_FROM := -113.0           # between the uprights
+const LEVELS := [[36.0,31.0],[2.0,31.0],[-32.0,31.0],[70.0,31.0],[-66.0,31.0]]
+const Z_FROM := -115.0
 const Z_TO := -25.0
-const X_FRONT := 300.0           # front edge of the boards (the room side)
-const DEPTH := 70.0
+const X_FRONT := 310.0
+const DEPTH := 53.0
 const GAP := 1.2
-const MAX_UPRIGHT := 31.4      # tallest box that can stand normally on the roomiest board
+const MAX_UPRIGHT := 30.5
 
 var selected := ""
 var hovered := -1
@@ -26,7 +26,7 @@ func title() -> String:
 
 
 func view() -> Array:
-	return [Vector3(331, -6, -69), 150.0, -PI / 2.0, 0.17, 60.0, 230.0]
+	return [Vector3(331, 14, -70), 176.0, -PI / 2.0, 0.17, 60.0, 230.0]
 
 
 func panel_width() -> float:
@@ -91,16 +91,16 @@ static func pack(items: Array, end_on: bool) -> Array:
 		var fb := footprint(items[b]["kit"], end_on)
 		return fa.x * fa.y > fb.x * fb.y)
 	var columns := []                 # {level, along, depth, height, items: [[index, y]], at}
-	var used := [0.0, 0.0, 0.0, 0.0]
+	var used := [0.0, 0.0, 0.0, 0.0, 0.0]
 	var left := 0
 	for i in order:
 		var f := footprint(items[i]["kit"], end_on)
-		if f.y > DEPTH or f.x > Z_TO - Z_FROM:
+		if f.z > 30.5 or f.y > DEPTH or f.x > Z_TO - Z_FROM:
 			left += 1
 			continue
 		var done := false
 		for c in columns:
-			if c["items"].size() < 2 and f.x <= c["along"] + 0.1 and f.y <= c["depth"] + 0.1 and c["height"] + f.z <= float(LEVELS[c["level"]][1]) - 0.5:
+			if columns.size() >= LEVELS.size() and c["items"].size() < 2 and f.x <= c["along"] + 0.1 and f.y <= c["depth"] + 0.1 and c["height"] + f.z <= float(LEVELS[c["level"]][1]) - 0.5:
 				c["items"].append([i, c["height"]])
 				c["height"] += f.z
 				done = true
@@ -157,7 +157,7 @@ func stock_shelves() -> void:
 		if lying(item["kit"]):
 			art.position = Vector3(0, -BoxArt.outer(item["kit"]).y / 2.0, 0)
 			node.position.y += f.z / 2.0
-			node.basis = Basis(Vector3.UP, node.rotation.y) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3.ONE * Workbench.KIT_SCALE)
+			node.basis = Basis(Vector3.UP, node.rotation.y) * Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3.ONE * Workbench.KIT_SCALE)
 		var sh := ContactShadow.make(_root)          # the box rests on the shelf: a soft footprint shadow under it
 		ContactShadow.fit(sh, Vector3(at.x, float(p[3]) + 0.05, at.z), 0.0, Vector2(f.y, f.x), 0.0, 0.45, int(Graphics.s.get("contact", 2)))
 		_boxes.append({"kit": item["kit"], "project": item["project"], "node": node, "home": at.x, "shade": sh,

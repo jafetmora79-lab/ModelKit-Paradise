@@ -1306,3 +1306,11 @@ Applied MKP-Room-Fix: `storage/` scenes (interior door, five-deck kit shelf), `R
 Finding: with far = 600 the wide 700 room view drew almost nothing (28 draw calls vs 1257 now), so far/near plane were the visible part. Scripted route at 1920x1080 Compatibility (wide pan, orbit, zoom 700 to 30, bench orbit, shelf station): median 16.6 ms (vsync) before and after; clean runs show worst frames 33-63 ms, no repeating spike. Not reproduced on the target PC; MSAA A/B not run.
 Tests: stations_test PASS. room_test fails "display cabinet has a compartment per kit (18)" with 20 kits: independent of this patch (cabinet has 18 compartments). Shelf station with 21 boxes shows 13 and reports "8 more cannot be shown".
 Review build: `build/room_review` (exe is a hard link to booklet_review's).
+
+## MKP Express loading screen (branch feat/express-loading, not merged)
+
+- Delivery screen in `delivery/` (animated), hooked in `scripts/main.gd` (`_loading_screen`, `_start`).
+- Box thumbnails: `assets/ui/box_thumbs/<kit>.webp`. New kit: run `tools/box_thumbs/render_box_thumbs.gd` (see its header).
+- The load is spread over frames by `scripts/frame_budget.gd`. Setup functions must be awaited during a load; keep new
+  heavy work behind `await FrameBudget.breathe()`. Test scripts (`godot -s`) load in one go; `tests/loading_test.gd` checks the spread loader.
+- Open: full export and font check (disk full), web build not tested, `workbench_test` organizer checks fail with the old loader too.

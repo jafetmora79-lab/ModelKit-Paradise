@@ -3,6 +3,7 @@ extends SceneTree
 
 var fails := 0
 var m: Node
+var box_y := 0.0
 
 
 func ok(cond: bool, what: String) -> void:
@@ -28,6 +29,9 @@ func _wait(cond: Callable, secs: float) -> bool:
 ## Unpack the real box with the workbench's own steps and carry everything well away from it.
 func empty_box(_cat: RoomCat) -> void:
 	var wf: Workbench = m.wf
+	wf.choose_finish("prepainted")
+	if wf.unwrap != null:
+		wf.unwrap._finish()
 	var lid := wf.take_lid()
 	lid.freeze = true
 	lid.global_position = Vector3(-38, 0.2, -14)
@@ -41,6 +45,16 @@ func empty_box(_cat: RoomCat) -> void:
 		wf.box.bag_state[i] = "gone"
 		bag.visible = false
 	for k in 10:
+		await process_frame
+
+
+## Stand the real box somewhere on the desk (room centimetres).
+func put_box(x: float, z: float) -> void:
+	var o: PhysObj = m.wf._objs["box"]
+	var r: Node3D = m.hub.room
+	o.freeze = true
+	o.global_transform = Transform3D(Basis.IDENTITY.scaled(o.global_basis.get_scale()), r.to_global(Vector3(x, box_y, z)))
+	for k in 3:
 		await process_frame
 
 
@@ -118,7 +132,8 @@ func _run() -> void:
 	m.hub.to_bench()
 	await process_frame
 	await process_frame
-	ok(cat.perch == "" and a.position.y < HobbyRoom.FLOOR + 3.0 and cat.spot == "bed", "gone to bed the moment the bench is used")
+	await create_timer(1.0).timeout
+	ok(cat.perch == "desk" and a.player.current_animation == "Sleep", "lies down on its empty patch when the player sits to build")
 	ok(a.player.current_animation in ["Idle", "Sleep"], "resting")
 	ok(not cat.click(cat.screen_at()), "cannot be clicked at the bench")
 
@@ -126,12 +141,52 @@ func _run() -> void:
 	var box: BoxScene = m.wf.box
 	var boxes := m.find_children("KitBox", "", true, false).size()
 	var was := box.global_transform
+	ok(not cat.box_ready(), "an empty box at the back centre is left alone")
+	box_y = m.hub.room.to_local(m.wf._objs["box"].global_position).y
+	var wrong := 0
+	var usable := []
+	for x in [-90, -40, 0, 40, 55, 60, 65, 70, 76, 82, 90, 100]:
+		for z in [-35, -10, 5, 16, 22, 28, 35, 45]:
+			await put_box(x, z)
+			if cat.box_ready():
+				usable.append(Vector2(x, z))
+				if not RoomCat.BOX_ZONE.has_point(Vector2(x, z)):
+					wrong += 1
+	print("       usable box positions ", usable)
+	ok(wrong == 0 and usable.size() >= 4, "usable back-left only (%d positions)" % usable.size())
+	await put_box(76, 22)
+	ok(cat.box_ready(), "usable at the test spot")
+	was = box.global_transform
+	# a part lying on the way
+	var block := MeshInstance3D.new()
+	var cube := BoxMesh.new()
+	cube.size = Vector3(10, 8, 10)
+	block.mesh = cube
+	m.hub.room.add_child(block)
 	m.hub.show_room()
 	await create_timer(3.0).timeout
 	cat._place("right", &"Idle")
+	block.position = a.position.lerp(cat._floor_at("mid"), 0.5) + Vector3(0, 8, 0)
+	cat.command("box")
+	ok(cat.path.is_empty() and a.position.distance_to(cat._floor_at("right")) < 1.0, "does not set off with something on the floor route")
+	block.position = Vector3(0, -300, 0)
+	cat.command("box")
+	await create_timer(0.5).timeout
+	block.position = a.position.lerp(cat._floor_at(cat.path[0]), 0.6) + Vector3(0, 8, 0)
+	var stop_at := block.position
+	await create_timer(12.0).timeout
+	ok(cat.path.is_empty() and Vector2(a.position.x - stop_at.x, a.position.z - stop_at.z).length() > 9.0, "stops short of something dropped while walking")
+	block.position = Vector3(87, 8, -30)
+	cat._place("right", &"Idle")
+	cat.command("box")
+	await create_timer(20.0).timeout
+	ok(cat.perch == "" and not a.jumping, "no jump onto an occupied desk")
+	block.position = Vector3(0, -300, 0)
+
+	cat._place("right", &"Idle")
 	cat.command("box")
 	ok(await _wait(func(): return cat.perch == "desk", 120.0), "up to the desk first")
-	ok(cat.goal == "boxjump", "finds a clear takeoff beside the box")
+	ok(cat.goal == "boxjump" and cat._hop.x >= RoomCat.LEFT_X, "takeoff is on the left side")
 	ok(await _wait(func(): return cat.perch == "box", 120.0), "jumps into the emptied box")
 	ok(await _wait(func(): return a.player.current_animation == "Sleep", 30.0), "sits, then sleeps")
 	await create_timer(3.0).timeout
@@ -142,15 +197,67 @@ func _run() -> void:
 	print("       curled cat in box units ", body, " box ", Vector3(box.box_w, box.box_h, box.box_d))
 	ok(absf(body.position.x) <= box.box_w / 2.0 and body.end.x <= box.box_w / 2.0 and absf(body.position.z) <= box.box_d / 2.0 and body.end.z <= box.box_d / 2.0, "lies wholly within the walls")
 	ok(box.global_transform.is_equal_approx(was) and m.find_children("KitBox", "", true, false).size() == boxes and a.scale.is_equal_approx(Vector3.ONE * RoomCat.SCALE), "box not moved, copied or resized, nor the cat")
+
 	m.hub.to_bench()
-	await process_frame
-	await process_frame
-	ok(cat.perch == "" and cat.spot == "bed", "out of the box the moment the player is at the bench")
+	await create_timer(3.0).timeout
+	ok(cat.perch == "box" and a.player.current_animation == "Sleep", "stays asleep in its box while the player builds")
+	var obj: PhysObj = m.wf._objs["box"]
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = m.wf.rig.camera.unproject_position(box.to_global(Vector3(box.box_w / 2.0 - 0.2, box.box_h - 0.2, 0)))
+	m.wf.input(click)
+	ok(cat._leaving and cat.holds_box() and m.wf._press.is_empty(), "a click on the box wakes the cat and holds the box")
+	m.wf.toggle_nest()
+	ok(box.global_transform.is_equal_approx(was), "the box cannot be moved while it gets out")
+	ok(await _wait(func(): return a.jumping, 10.0), "jumps out")
+	ok(await _wait(func(): return not a.jumping, 20.0), "lands")
+	ok(not cat.holds_box() and cat.perch == "desk" and a.position.x >= RoomCat.LEFT_X and absf(a.position.y) < 1.0, "on clear desk, box released")
+	ok(await _wait(func(): return a.player.current_animation == "Sleep", 20.0), "lies down where it landed")
+	obj.global_position = m.hub.room.to_global(cat._body_at() + Vector3(0, 6, 0))
+	await create_timer(1.0).timeout
+	ok(cat.perch == "" and cat.spot == "bed", "something brought close sends it to bed")
+	await put_box(76, 22)
+
+	ok(cat.nap() and cat.perch == "desk" and a.player.current_animation == "Sleep", "naps on the empty left side at the bench")
+	cat._vacate()
+	block.scale = Vector3(6, 1, 9)
+	block.position = Vector3(94, 8, -20)
+	ok(not cat.nap(), "no nap when the left side is in use")
+	block.scale = Vector3.ONE
+	block.position = Vector3(0, -300, 0)
+
+	cat._place("box", &"Sleep")
+	block.scale = Vector3(7, 1, 3.5)
+	block.position = Vector3(90, 8, -40)
+	cat.ask_out()
+	ok(not cat.holds_box() and cat.spot == "bed", "nowhere clear to land: blinks to bed")
+	block.scale = Vector3.ONE
+	block.position = Vector3(0, -300, 0)
+
+	cat._place("box", &"Sleep")
+	await put_box(20, 30)
+	await create_timer(1.0).timeout
+	ok(cat.perch == "" and cat.spot == "bed", "a box shoved away does not take the cat with it")
+	await put_box(76, 22)
+
+	m.hub.show_room()
+	await create_timer(3.0).timeout
+	cat._place("right", &"Idle")
+	cat.command("box")
+	ok(await _wait(func(): return a.jumping and cat.goal == "boxjump", 200.0), "on its way in again")
+	m.hub.to_bench()
+	cat.ask_out()
+	ok(cat.holds_box(), "asked out in mid air: the box stays held")
+	ok(await _wait(func(): return not cat.holds_box(), 40.0), "lands, then jumps straight back out")
+	ok(cat.perch == "desk" or cat.spot == "bed", "and ends somewhere safe")
+
+	await put_box(76, 22)
 	cat._place("box", &"Sleep")
 	m.wf.box.booklet_taken = false
-	await create_timer(1.0).timeout
-	ok(cat.perch == "" and cat.spot == "bed", "leaves a box that stops being empty")
+	ok(await _wait(func(): return not cat.holds_box(), 20.0) and cat.perch != "box", "leaves a box that stops being empty")
 	m.wf.box.booklet_taken = true
+	block.free()
 
 	cat._place("bed", &"Sleep")
 	m.hub.show_room()

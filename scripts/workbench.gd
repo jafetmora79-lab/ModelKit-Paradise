@@ -809,6 +809,8 @@ func take_lid() -> PhysObj:
 ## Space saver: the removed cover goes upside down on the desk and the open box sits inside it, so the pair needs one footprint.
 ## Press again to put the cover back beside the box.
 func toggle_nest() -> void:
+	if _cat_in_box():
+		return
 	if box_parked or lid_on or not _objs.has("lid") or not _objs.has("box") or _held != null:
 		say("Take the cover off first (and put the box on the desk) to nest it under the box")
 		return
@@ -849,7 +851,7 @@ func _clamp_desk(p: Vector3) -> Vector3:
 
 ## The closed box can stand on top of the kit shelves when the desk is needed.
 func toggle_park_box() -> void:
-	if unwrap != null:
+	if unwrap != null or _cat_in_box():
 		return
 	var hub = main.get("hub")
 	var cart: Node3D = null
@@ -2588,6 +2590,8 @@ func _left_down(event: InputEventMouseButton) -> void:
 		_selected = o
 	if mode == "build" and o == _base:
 		return                                   # the work stays still
+	if o.kind == "box" and not (lid_grab and lid_on) and _cat_in_box():
+		return
 	if event.double_click and o.kind != "bag":
 		_inspect(o)
 		return
@@ -2736,6 +2740,16 @@ func _bag_release(page: Dictionary) -> void:
 	if _bag_in_box(o) and not o.held:       # a plain click leaves a boxed bag exactly where it was
 		o.set_held(true)
 		_store(o)
+
+
+## The workshop cat gets out before its box can be moved.
+func _cat_in_box() -> bool:
+	var cat := RoomCat.get_in(main)
+	if cat == null or not cat.holds_box():
+		return false
+	cat.ask_out()
+	say("The cat is getting out of the box first")
+	return true
 
 
 func _pick_up(o: PhysObj) -> void:

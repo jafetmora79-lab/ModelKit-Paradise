@@ -2,6 +2,8 @@ class_name RoomCat
 extends Node
 ## The optional workshop cat (assets and jump controller in res://cat/, supplied as is). It only lives its life while the
 ## whole room is on screen; anywhere else it stays put, and it is moved only when the camera cannot see it.
+## It never goes through anything: routes are checked before and during a walk, the only kit box it uses is one standing
+## back-left on the desk, it jumps out before that box can be moved, and at the bench it only naps on an empty patch there.
 ## All positions are room centimetres. Child of main, named "RoomCat".
 
 const Companion := preload("res://cat/Companion.gd")
@@ -21,6 +23,10 @@ const CURL := AABB(Vector3(-21.8, 0, -16.8), Vector3(26.3, 12.9, 34.0))   # the 
 const BOX_GAP := 68.0                                 # the supplied level jump covers this much (controller: 1.71 x scale)
 const DESK_LAND := Vector3(87, 0.0, -30)             # the empty right end of the desk, well clear of the mat
 const DESK_PAD := AABB(Vector3(58, 0.8, -45), Vector3(64, 30, 30))
+
+const BOX_ZONE := Rect2(58, 14, 62, 42)               # back-left of the desk from the chair: x, depth (room cm)
+const LEFT_X := 62.0                                  # the cat keeps to this side of the desk (screen-left is +x)
+const NAPS: Array[Vector3] = [Vector3(92, 0, -26), Vector3(96, 0, -6), Vector3(82, 0, -34)]
 
 var main: Node3D
 var data := {}
@@ -48,6 +54,12 @@ var _check_t := 0.0
 var _meow_wait := 20.0
 var _stream_wait := 60.0
 var _last_perch := 0.0
+var _box_at := Vector3.ZERO             # where the box stood when the cat chose it
+var _leaving := false                   # waking and jumping out of the box
+var _out_wanted := false                # asked out while still in the air
+var _out_to := Vector3.ZERO
+var _out_wait := 0.0
+var _walk_t := 0.0
 var auto := true                        # tests turn the behaviour off and drive the cat themselves
 
 
@@ -175,6 +187,8 @@ func _place(id: String, how: StringName) -> void:
 	_settle = -1.0
 	_want_box = false
 	spot = id
+	_leaving = false
+	_out_wanted = false
 	actor.set("jumping", false)
 	if id == "box":
 		perch = "box"
@@ -213,26 +227,33 @@ func _process(delta: float) -> void:
 	if now != _was:
 		_left_room(_was, now)
 		_was = now
-	_check_t -= delta
-	if perch == "box" and _check_t <= 0.0:
-		_check_t = 0.5
-		if not box_ready():                     # put away, filled again or gone: the cat is no longer in it
-			_vacate()
+	_watch(delta)
 	_meow_wait -= delta
 	_stream_wait -= delta
 	_hover()
 	if actor.get("jumping"):
+		return
+	if _leaving:
+		_out_wait -= delta
+		if _out_wait <= 0.0:
+			perch = ""
+			goal = "boxout"
+			if not actor.call("jump_to", room().to_global(_out_to), false):
+				_vacate()
+		return
+	if _settle >= 0.0:
+		_settle -= delta
+		if _settle < 0.0:
+			if perch == "box":
+				_curl_up(true)
+			else:
+				_nap_here()
 		return
 	if not _in_room():
 		_off_t -= delta
 		if _off_t <= 0.0 and auto:
 			_off_t = rng.randf_range(12.0, 30.0)
 			_move_unseen()
-		return
-	if _settle >= 0.0:
-		_settle -= delta
-		if _settle < 0.0:
-			_curl_up(true)
 		return
 	if _jump_wait >= 0.0:
 		_jump_wait -= delta
@@ -252,10 +273,8 @@ func _process(delta: float) -> void:
 
 
 func _left_room(from: String, to: String) -> void:
-	# the bench is where the player handles the desk and the box, and its view shows both: the cat is gone at once
-	# (a moment of black, so it is never seen to vanish)
-	if to == "" and (perch != "" or actor.get("jumping") or actor.position.y > FLOOR + 20.0):
-		_vacate()
+	if to == "":
+		_at_bench()
 		return
 	if from != "room":
 		return
@@ -273,6 +292,126 @@ func _left_room(from: String, to: String) -> void:
 	_off_t = rng.randf_range(3.0, 8.0)
 
 
+## The player sits down to build. The cat may stay asleep in its box or on an empty patch back-left; never in the way.
+func _at_bench() -> void:
+	path.clear()
+	_want_box = false
+	_jump_wait = -1.0
+	if _leaving or (actor.get("jumping") and goal == "boxjump"):
+		return                                  # let the jump finish
+	if perch == "box":
+		return                                  # _watch looks after it
+	goal = ""
+	_settle = -1.0
+	if actor.get("jumping") or actor.position.y > FLOOR + 20.0:
+		if actor.get("jumping") or not _clear(_nap_space(_body_at(), 4.0)):
+			if not nap():
+				_vacate()
+		else:
+			_nap_here()
+		return
+	actor.call("travel", 0.0)
+	if auto and rng.randf() < 0.35:
+		nap()
+
+
+## Found asleep on the left of the desk, but only where there is nothing at all.
+func nap() -> bool:
+	for at in NAPS:
+		if _clear(_nap_space(at, 6.0)):
+			_fade.color.a = 1.0
+			_place("desk_take", &"Idle")
+			perch = "desk"
+			actor.rotation = Vector3(0, PI / 2.0, 0)
+			actor.position = at - Basis(Vector3.UP, PI / 2.0) * Vector3(CURL.get_center().x, 0, CURL.get_center().z)
+			pose = &"Sleep"
+			actor.player.play(&"Sleep", 0)
+			return true
+	return false
+
+
+func _nap_here() -> void:
+	if not _clear(_nap_space(actor.position, 4.0)):
+		_vacate()
+		return
+	pose = &"Sleep"
+	actor.player.play(&"Sleep", 1.2)
+
+
+func _nap_space(at: Vector3, margin: float) -> AABB:
+	return AABB(Vector3(at.x - 18.0 - margin, 0.8, at.z - 15.0 - margin), Vector3(36.0 + margin * 2.0, 34.0, 30.0 + margin * 2.0))
+
+
+## The middle of the body: the curled pose lies to one side of the actor's origin.
+func _body_at() -> Vector3:
+	if pose != &"Sleep":
+		return actor.position
+	var mid := CURL.get_center()
+	return actor.position + Basis(Vector3.UP, actor.rotation.y) * Vector3(mid.x, 0, mid.z)
+
+
+## Everything that could make the cat's place unsafe, looked at often and at once while something is in the player's hand.
+func _watch(delta: float) -> void:
+	_check_t -= delta
+	var held: bool = main.wf != null and main.wf.get("_held") != null
+	if _check_t > 0.0 and not held:
+		return
+	_check_t = 0.2
+	if perch == "box" and not _leaving and not actor.get("jumping"):
+		if _box_moved():
+			_vacate()                           # shoved, reset or gone from under it
+		elif not box_ready():
+			ask_out()                           # something is on its way in
+	elif perch == "desk" and not _leaving and not actor.get("jumping") and main.hub.current == "":
+		if not _clear(_nap_space(_body_at(), 4.0)):
+			_vacate()
+
+
+func _box_moved() -> bool:
+	return main.wf == null or main.wf.box == null or room().to_local(main.wf.box.global_position).distance_to(_box_at) > 2.0
+
+
+## True while the box must not be moved: the cat is in it, or on the way in or out.
+func holds_box() -> bool:
+	return is_instance_valid(actor) and (perch == "box" or _leaving or (actor.get("jumping") and goal == "boxjump"))
+
+
+## The player wants the box: wake, stand in the middle of it and jump out to clear desk. Nowhere clear: a blink to bed.
+func ask_out() -> void:
+	if not is_instance_valid(actor) or _leaving:
+		return
+	if actor.get("jumping"):
+		_out_wanted = goal == "boxjump"
+		return
+	if perch != "box":
+		return
+	if _box_moved() or not _find_landing():
+		_vacate()
+		return
+	_leaving = true
+	_settle = -1.0
+	_out_wait = 0.9
+	pose = &"Idle"
+	var mid := _box_floor()
+	var face := atan2(_out_to.x - mid.x, _out_to.z - mid.z)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(actor, "position", mid, 0.6)
+	tw.tween_property(actor, "rotation:y", actor.rotation.y + angle_difference(actor.rotation.y, face), 0.6)
+	actor.player.play(&"Idle", 0.5)
+
+
+func _find_landing() -> bool:
+	var mid := _box_floor()
+	for deg in [270, 290, 250, 310, 230, 330, 210, 0, 180, 30, 150, 60, 120, 90]:
+		var t := Vector2(mid.x, mid.z) + Vector2.from_angle(deg_to_rad(deg)) * BOX_GAP
+		if t.x < LEFT_X or t.x > 115.0 or absf(t.y) > 50.0:
+			continue
+		if _clear(AABB(Vector3(t.x - 11.0, 0.8, t.y - 11.0), Vector3(22, 30, 22))):
+			_out_to = Vector3(t.x, 0.0, t.y)
+			return true
+	return false
+
+
 func _vacate() -> void:
 	_fade.color.a = 1.0
 	_place("bed", &"Idle")
@@ -286,6 +425,11 @@ func _move_unseen() -> void:
 		to = "bed"
 	if perch == "box" and to == "box":
 		return
+	if main.hub.current == "" and rng.randf() < 0.4:
+		for at in NAPS:
+			if not _seen(actor.position) and not _seen(at) and nap():
+				_fade.color.a = 0.0
+				return
 	var there := _box_floor() if to == "box" else _floor_at(to)
 	if _seen(actor.position) or _seen(there):
 		return
@@ -360,12 +504,45 @@ func _go(to: String, then: String) -> void:
 		path.push_front(at)
 		at = from[at]
 	pose = &"Idle"
+	var a := actor.position
+	for id in path:
+		var b := _floor_at(id)
+		if not _clear_way(a, b):
+			_stop()                             # something lies on the way: stay where it is
+			return
+		a = b
 	if path.is_empty():
 		_arrive()
 
 
+func _stop() -> void:
+	path.clear()
+	goal = ""
+	_want_box = false
+	rest_left = rng.randf_range(6.0, 12.0)
+	actor.call("travel", 0.0)
+	actor.call("rest", &"Idle")
+	pose = &"Idle"
+
+
+func _clear_way(a: Vector3, b: Vector3) -> bool:
+	var steps := maxi(int(a.distance_to(b) / 8.0), 1)
+	var low := 0.8 if a.y > FLOOR + 20.0 else 4.0      # over the rug, but not over anything lying on it
+	for i in range(1, steps + 1):
+		var p := a.lerp(b, float(i) / steps)
+		if not _clear(AABB(Vector3(p.x - 7.0, p.y + low, p.z - 7.0), Vector3(14, 20, 14))):
+			return false
+	return true
+
+
 func _walk(delta: float) -> void:
 	var target := _floor_at(path[0])
+	_walk_t -= delta
+	if _walk_t <= 0.0:
+		_walk_t = 0.2
+		if not _clear_way(actor.position, actor.position + (target - actor.position).limit_length(24.0)):
+			_stop()
+			return
 	var d := target - actor.position
 	var flat := Vector2(d.x, d.z)
 	var want := atan2(flat.x, flat.y)
@@ -433,7 +610,7 @@ func _clear(space: AABB) -> bool:
 	var stack: Array[Node] = [main]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
-		if n == actor or n == room().get_node_or_null("workbench_body"):
+		if n == actor or n == _props or n == room().get_node_or_null("workbench_body"):
 			continue
 		if n is VisualInstance3D and not (n is Light3D) and not (n is Label3D) and (n as Node3D).is_visible_in_tree():
 			var b: AABB = inv * (n as Node3D).global_transform * (n as VisualInstance3D).get_aabb()
@@ -457,6 +634,9 @@ func box_ready() -> bool:
 			return false
 	if box.global_basis.y.normalized().y < 0.99 or absf(_box_floor().y) > 3.0:
 		return false                            # tipped over, or not standing on the desk
+	var stand := _box_floor()
+	if not BOX_ZONE.has_point(Vector2(stand.x, stand.z)):
+		return false                            # only back-left, where the cat can get to it without crossing the work
 	# size: the curled cat along the long side, and a rim low enough to jump over
 	var unit := box.global_basis.x.length() / room().global_basis.x.length()      # box units to room cm
 	var inner := Vector2(box.box_w - 2.0 * BoxScene.WALL, box.box_d - 2.0 * BoxScene.WALL) * unit
@@ -495,6 +675,7 @@ func _curl_up(slowly: bool) -> void:
 		yaw += PI
 	yaw = actor.rotation.y + angle_difference(actor.rotation.y, yaw) if slowly else yaw
 	var mid := CURL.get_center()
+	_box_at = room().to_local(box.global_position)
 	var at := _box_floor() - Basis(Vector3.UP, yaw) * Vector3(mid.x, 0, mid.z)
 	pose = &"Sleep"
 	if slowly:
@@ -515,14 +696,15 @@ func _takeoff() -> bool:
 	for deg in range(0, 360, 10):
 		var dir := Vector2.from_angle(deg_to_rad(deg))
 		var t := Vector2(inside.x, inside.z) + dir * BOX_GAP
-		if absf(t.x) > 115.0 or absf(t.y) > 51.0 or (absf(t.x) < 58.0 and t.y < 16.0):
-			continue                            # off the desk, or on the cutting mat
+		if t.x < LEFT_X or t.x > 115.0 or absf(t.y) > 50.0:
+			continue                            # off the desk, or not on the cat's side of it
 		var far := t.distance_to(Vector2(actor.position.x, actor.position.z))
 		if far >= best or not _clear_line(t, t + dir * 30.0) or not _clear_line(Vector2(actor.position.x, actor.position.z), t):
 			continue
 		best = far
 		_hop = Vector3(t.x, 0.0, t.y)
 	_box_in = inside
+	_box_at = room().to_local(main.wf.box.global_position)
 	return best < INF
 
 
@@ -538,7 +720,7 @@ func _clear_line(a: Vector2, b: Vector2) -> bool:
 func _do_jump() -> void:
 	var what := goal
 	var to := _box_in if what == "boxjump" else DESK_LAND
-	var safe := _in_room() and (box_ready() if what == "boxjump" else desk_clear())
+	var safe: bool = _in_room() and (box_ready() and not _box_moved() and main.wf.get("_held") == null if what == "boxjump" else desk_clear())
 	if not safe or not actor.call("jump_to", room().to_global(to), what == "desk"):
 		goal = ""
 		_want_box = false
@@ -554,6 +736,19 @@ func _landed() -> void:
 		pose = &"Sit"
 		actor.call("rest", &"Sit")
 		_settle = 2.5
+		if _out_wanted or _box_moved():
+			_out_wanted = false
+			ask_out()
+		return
+	if what == "boxout":
+		_leaving = false
+		perch = "desk"
+		spot = "desk_take"
+		pose = &"Idle"
+		actor.call("rest", &"Idle")
+		rest_left = rng.randf_range(10.0, 20.0)
+		if main.hub.current == "":
+			_settle = 2.5                       # at the bench it lies down where it landed, if that patch is empty
 		return
 	perch = "desk"
 	pose = &"Idle"
@@ -602,6 +797,8 @@ func click(pos: Vector2) -> bool:
 
 func pet() -> void:
 	if not is_instance_valid(actor) or actor.get("jumping"):
+		return
+	if _leaving:
 		return
 	path.clear()
 	goal = ""

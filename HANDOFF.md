@@ -1386,6 +1386,12 @@ sizes at the top), `pet_data.gd` the per-mode save (`pet.json`, cleared by a new
 the introduction; rename / switch off at the computer, Settings > Pet. The cat acts only while the whole room is on
 screen. Boxes: only the player's own bench box, once lid, booklet and every bag are out and nothing lies in it
 (`box_ready()`); it jumps to the desk, then into the box, and leaves as soon as the bench is used. No generic carton.
+Safety rules (owner, 2026-12-21): the kit box is usable only standing back-left (`BOX_ZONE`; the streaming gear
+leaves roughly x 60-76, z 16-28 room cm). Routes are checked before and during walks. Grabbing or clicking an occupied
+box makes the cat jump out first (`Workbench._cat_in_box`). At the bench it may stay asleep in the box or nap on an
+empty left-side patch, and blinks to bed if anything comes close. No jump-down clip: it leaves the desk off camera or
+in a short blink. Not checked: these moments played by hand, web build.
+
 Test: `tests/cat_test.gd` (run it windowed to include the in-box bounds check). Review build:
 `build/cat_review/Play cat review.cmd` (video and screenshot beside it, not in git).
 Open: confirm the model's licence; no lie-down or jump-down animation (sit then blend to sleep; it leaves the desk or

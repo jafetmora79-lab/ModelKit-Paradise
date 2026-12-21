@@ -27,6 +27,38 @@ func _limit_room() -> void:
 	target = target.clamp(Vector3(-205,-76,-310) / room_scale, Vector3(205,75,0) / room_scale)
 	camera.h_offset = 0.0
 
+## Optional straight-on lens for one station (the display cabinet): an off-axis frustum, so the camera stays on the subject's axis while
+## the picture is shifted clear of the side panel. lens_fov 0 = the normal perspective camera. Always reset by the hub when a station is left.
+var lens_fov := 0.0
+var lens_shift_px := 0.0
+var _lens_on := false
+var _fov_base := 75.0
+
+
+func clear_lens() -> void:
+	lens_fov = 0.0
+	lens_shift_px = 0.0
+	_apply_lens(0.05)
+
+
+func _apply_lens(near: float) -> void:
+	if camera == null:
+		return
+	if lens_fov > 0.0:
+		if not _lens_on:
+			_fov_base = camera.fov
+			_lens_on = true
+		camera.fov = lens_fov                    # keeps the hub's pan speed maths right
+		camera.projection = Camera3D.PROJECTION_FRUSTUM
+		camera.size = 2.0 * near * tan(deg_to_rad(lens_fov) * 0.5)
+		camera.frustum_offset = Vector2(lens_shift_px / maxf(get_viewport().get_visible_rect().size.y, 1.0) * camera.size, 0.0)
+	elif _lens_on:
+		_lens_on = false
+		camera.fov = _fov_base
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		camera.frustum_offset = Vector2.ZERO
+
+
 var _orbiting := false
 var _panning := false
 
@@ -94,6 +126,7 @@ func _apply() -> void:
 	var clip := clampf(radius * 0.025, 0.05, 14.0)
 	if not is_equal_approx(camera.near, clip):
 		camera.near = clip
+	_apply_lens(camera.near)
 	camera.global_position = aim + dir * radius
 	camera.look_at(aim, Vector3.UP)
 

@@ -154,6 +154,7 @@ func _leave_bench() -> void:
 
 
 func _leave_station() -> void:
+	rig.clear_lens()
 	if station != null:
 		station.exit()
 		station = null
@@ -190,6 +191,8 @@ func _fly(v: Array) -> void:
 	rig.max_distance = float(v[5]) / Workbench.KIT_SCALE
 	_settle = 0.7
 	rig.enabled = true
+	if v.size() > 6:                 # optional straight-on lens: [.., fov]; the shift clear of the side panel follows the panel's width
+		rig.lens_fov = float(v[6])
 	rig.go((v[0] as Vector3) / Workbench.KIT_SCALE, float(v[1]) / Workbench.KIT_SCALE, v[2], v[3])
 
 
@@ -326,7 +329,11 @@ func _process(dt: float) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var free := station.panel_width() if station != null else 0.0
 	var wpp := 2.0 * rig.distance * tan(deg_to_rad(rig.camera.fov) * 0.5) / maxf(vp.y, 1.0)
-	rig.camera.h_offset = lerpf(rig.camera.h_offset, free * 0.5 * wpp, minf(dt * 6.0, 1.0))
+	if rig.lens_fov > 0.0:
+		rig.camera.h_offset = 0.0                         # straight-on lens: the picture is shifted off-axis, the camera never moves sideways
+		rig.lens_shift_px = lerpf(rig.lens_shift_px, free * 0.5, minf(dt * 6.0, 1.0))
+	else:
+		rig.camera.h_offset = lerpf(rig.camera.h_offset, free * 0.5 * wpp, minf(dt * 6.0, 1.0))
 	if station != null:
 		station.process(dt)
 	_place_tags()

@@ -23,7 +23,9 @@ func title() -> String:
 
 
 func view() -> Array:
-	return [Vector3(240, -10, 72), 140.0, PI, 0.02, 45.0, 220.0]          # looks square at the middle of the cabinet (slot centre y -10)
+	# on the cabinet's own axis: x 240, y -1 (middle of the body, -76..74), looking along +z at its front, pitch 0; the target is the middle of its depth
+	# (z 79). Narrow lens from further back, picture shifted clear of the side panel by the hub with an off-axis frustum (the camera does not move sideways).
+	return [Vector3(240, -1, 79), 215.0, PI, 0.0, 90.0, 420.0, 48.0]
 
 
 func enter(arg: Variant) -> void:

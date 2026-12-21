@@ -459,6 +459,10 @@ func _build_kit() -> void:
 	if kit.flat_layout:
 		_tray_board.mesh = BoxMesh.new()
 		_tray_board.visible = false
+		var holder := Node3D.new()           # in the tree so it is freed with the scene; the holder keeps it out of sight
+		holder.visible = false
+		add_child(holder)
+		holder.add_child(_tray_board)
 		await _build_bench(b)
 		return
 	var box := BoxMesh.new()

@@ -331,7 +331,7 @@ func _process(dt: float) -> void:
 		if int(col.clock) % 30 == 0:
 			col.save()
 		var pc := _stations["computer"] as StationComputer
-		for text in Commissions.tick(col, eco) + Progress.tick(col, eco) + Achievements.tick(col, eco):
+		for text in Commissions.tick(col, eco) + Progress.tick(col, eco) + Achievements.tick(col, eco) + Sponsors.tick(col, eco):
 			pc.os.notify(text)
 			if not Relaxed.quiet():          # relaxed: the computer keeps the news for later
 				say(text)

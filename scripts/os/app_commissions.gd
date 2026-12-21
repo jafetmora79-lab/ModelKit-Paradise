@@ -2,7 +2,7 @@ class_name AppCommissions
 extends OsApp
 ## CommissionDesk: customer orders for finished models.
 
-const TABS := ["Requests", "Open orders", "Completed"]
+const TABS := ["Requests", "Open orders", "Completed", "Sponsors"]
 
 var tab := "Requests"
 
@@ -17,6 +17,8 @@ func _avatar(parent: Node) -> void:
 
 func build(root: VBoxContainer) -> void:
 	Commissions.tick(col(), eco())
+	for text in Sponsors.tick(col(), eco()):
+		os.notify(text)
 	var j := col().jobs
 	var head := OsUi.flow(root)
 	head.add_child(OsIcon.make("briefcase", 31, Color(HobbyOs.APPS["commissions"][3], 0.15), HobbyOs.APPS["commissions"][3]))
@@ -30,6 +32,7 @@ func build(root: VBoxContainer) -> void:
 	match tab:
 		"Requests": _requests(body, j["offers"])
 		"Open orders": _orders(body, j["active"])
+		"Sponsors": _sponsors(body)
 		_: _done(body, j["done"])
 
 
@@ -127,6 +130,43 @@ func _orders(body: VBoxContainer, active: Array) -> void:
 
 func _score(o: Dictionary, m: Dictionary) -> int:
 	return Commissions.checklist(col(), o, m).filter(func(r): return r[1]).size()
+
+
+func _sponsors(body: VBoxContainer) -> void:
+	var j := Sponsors._state(col())
+	OsUi.label(body, "Optional. No deadlines, and your model stays yours.", "Muted", true)
+	for group in [["active", "Your sponsorships"], ["offers", "Offers"]]:
+		if (j[group[0]] as Array).is_empty():
+			continue
+		OsUi.label(body, group[1], "Heading")
+		var g := OsUi.grid(body, clampi(int((os.size.x - 96.0) / 360.0), 1, 2), 10)
+		for o in j[group[0]]:
+			var c := OsUi.card(g, OsUi.SURFACE, 10)
+			OsUi.label(c, o["sponsor"], "Heading", true)
+			OsUi.label(c, Sponsors.wants(o), "Accent", true)
+			var reward := ["$%d" % o["money"]]
+			if int(o["followers"]) > 0:
+				reward.append("+%d followers" % o["followers"])
+			if int(o["rep"]) > 0:
+				reward.append("+%d reputation" % o["rep"])
+			OsUi.label(c, "%s   |   Difficulty: %s" % [", ".join(reward), ["Easy", "Medium", "Hard"][int(o["level"]) - 1]], "Muted", true)
+			if group[0] == "active":
+				var p := Sponsors.progress(col(), eco(), o)
+				OsUi.label(c, "Progress %d / %d" % [p[0], p[1]], "Money")
+				continue
+			var a := OsUi.hbox(c)
+			OsUi.button(a, "Accept", func():
+				var why := Sponsors.accept(col(), eco(), int(o["id"]))
+				os.notify(why if why != "" else "Sponsorship accepted from %s" % o["sponsor"], false)
+				os.refresh(), "Primary").name = "Sponsor_%d" % o["id"]
+			OsUi.button(a, "Decline", func():
+				Sponsors.decline(col(), int(o["id"]))
+				Sponsors.tick(col(), eco())
+				os.refresh()).name = "SponsorNo_%d" % o["id"]
+	if not (j["done"] as Array).is_empty():
+		OsUi.label(body, "Completed", "Heading")
+		for d in j["done"]:
+			OsUi.label(body, "%s  -  %s  -  $%d" % [d["sponsor"], d["what"], d["money"]], "Muted", true)
 
 
 static func time_left(minutes: float) -> String:

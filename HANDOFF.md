@@ -1307,7 +1307,7 @@ Finding: with far = 600 the wide 700 room view drew almost nothing (28 draw call
 Tests: stations_test PASS. room_test fails "display cabinet has a compartment per kit (18)" with 20 kits: independent of this patch (cabinet has 18 compartments). Shelf station with 21 boxes shows 13 and reports "8 more cannot be shown".
 Review build: `build/room_review` (exe is a hard link to booklet_review's).
 
-## MKP Express loading screen (branch feat/express-loading, not merged)
+## MKP Express loading screen (merged into main 2026-12-20)
 
 - Delivery screen in `delivery/` (animated), hooked in `scripts/main.gd` (`_loading_screen`, `_start`).
 - Box thumbnails: `assets/ui/box_thumbs/<kit>.webp`. New kit: run `tools/box_thumbs/render_box_thumbs.gd` (see its header).

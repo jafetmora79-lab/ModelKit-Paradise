@@ -90,3 +90,6 @@ Five Meshy "Mecha" image-to-3D GLBs supplied by the project owner on 2026-12-18 
 - City window pictures (`assets/room/view/`): supplied by the owner (AI-generated).
 
 - assets/ui/icons/*.png and assets/ui/sprites/grade_{b,a,s}.png: cut from the owner-supplied "Hobby Studio OS" HUD reference sheet (purple background keyed out, icons converted to white-on-transparent). Owner-provided artwork.
+
+## Assembly booklets (`booklet/`)
+Supplied by the owner (2026-12-20): 19 generated kit booklets (`booklet/<kit>/pages.zip`, `links.json`, `manifest.json`), the paper reader (`booklet/reader.gd`, `page.gdshader`) and the approved Wolf booklet (`booklet/wolf/`, rendered from `Wolf-Booklet.pdf`). The pages are drawn from the game's own kit geometry; no third-party artwork. Fonts in the pages and reader: Rajdhani Bold and IBM Plex Mono (SIL OFL 1.1, `booklet/OFL-Rajdhani.txt`), DejaVu Sans (Bitstream Vera licence, notice in `tools/booklets/`).

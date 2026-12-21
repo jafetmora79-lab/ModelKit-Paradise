@@ -1300,3 +1300,14 @@ Still on exp/magnafit-cuts only: the cut pipeline tools (tools/magnafit/cuts) an
 - A bag with every runner out is discarded automatically (`Workbench._on_bag_emptied`, shrink animation then `_bin_it`); not when the player is holding it.
 - Dropping rubbish while the mouse points at the waste bin (any part of lid or body, enlarged aim box in `WasteBin`) throws it away; the lid opens and the item flies to the chute while aiming.
 Test: `tests/bench_fixes_test.gd -- <kit>` PASS for phantom and wolf (headless; the workbench now needs ~2 s to appear, so earlier 0.55 s waits can flake). Not hand-played; workbench_test organizer checks still fail as on main.
+
+### Illustrated assembly booklets for all 20 kits (branch `feat/booklets-19`, 2026-12-20, NOT merged)
+Owner supplied 19 booklets (+ Wolf-Booklet.pdf, reader, generator). Integrated on `feat/booklets-19` (cut from main 42d6ab1); main untouched, nothing pushed.
+- `booklet/` (reader, shader, font, per-kit `pages.zip`/`links.json`/`manifest.json`, `catalog.json`), `scripts/booklet_host.gd`, hooks in `scripts/workbench.gd` (`booklet`, `_open_booklet`, `_locate_part`, save keys `bk_page`/`bk_step`), `tools/booklets/` (README, Wolf and single-kit tools), `tests/booklet_test.gd`, `tests/booklet_shots.gd`.
+- Verified against the kit definitions: all 19 glb and kitdata hashes match (kitdata after LF normalisation); module order and parts match for 18; Ironcrest numbered 8 parts differently from the game (A08..A15 vs H01..H08) and was regenerated. Wolf pages are rendered from the approved PDF. The game's first module is "Body", the booklet's "Chassis": mapped by order.
+- Runtime guard: a booklet is used only if every part number and module matches the built kit; otherwise the classic booklet stays (legacy kits too).
+- There was no runner locator in main: clicking a part ID shows where the part is (clipped / on runner X / in bag N sealed) in a toast; it does not move anything.
+- Tests: `booklet_test` PASS for all 20 kits (headless); smoke PASS wolf, rhino; bench_fixes_test PASS (phantom). Screenshots of Rex, Lion, Eclipse taken in the real game window (1920x1080 and 1280x720).
+- SIZE: booklets add about 100 MB to the PC pck. The web preset excludes `booklet/*/*`, so the web build keeps the classic booklet until a hosting plan (fetch on demand) or a lossy re-encode is decided. Web build not exported or tested.
+- Not tested: hand-play of the whole flow, Paint It Myself booth route with the reader (the supplied pages are assembly pages; the game's own paint prompts are untouched), controller input, web.
+

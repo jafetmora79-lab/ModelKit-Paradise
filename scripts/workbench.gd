@@ -34,6 +34,8 @@ signal pause_requested       # Esc on the bare bench: main opens the pause menu
 
 var box: BoxScene
 var manual: Manual
+var booklet: BookletHost                 # the illustrated paper booklet (classic `manual` stays as the fallback)
+var _bk_step := -1                       # the step the reader was on when the booklet was last closed
 var diagram: Diagram
 var asm: Assembly
 var sounds: WbSounds
@@ -207,6 +209,14 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	manual.closed.connect(_on_book_closed)
 	manual.step_turned.connect(func(_i): _changed())
 	manual.page_changed.connect(func(_i): _changed())
+	booklet = BookletHost.new()
+	add_child(booklet)
+	booklet.setup(kit, def)
+	booklet.closed.connect(_on_booklet_closed)
+	booklet.part_selected.connect(_locate_part)
+	booklet.page_changed.connect(func(_n):
+		sounds.play("paper")
+		_changed())
 	_build_hud(hud)
 	_save_timer = Timer.new()
 	_save_timer.one_shot = true
@@ -880,6 +890,9 @@ func take_manual() -> PhysObj:
 # ------------------------------------------------------------------ the open booklet
 
 func _open_book() -> void:
+	if booklet != null and booklet.usable():
+		_open_booklet()
+		return
 	if manual.visible or not _objs.has("manual"):
 		return
 	var o := _objs["manual"] as PhysObj
@@ -906,6 +919,54 @@ func _open_book() -> void:
 	_manual_shape(o, true)
 
 
+## The step the build is on, for the booklet (-1: every module built). Painting booth: modules stay apart until the paint is done.
+func _booklet_step() -> int:
+	for i in kit.steps().size():
+		if not step_done(i):
+			return i
+	return -1
+
+
+func _open_booklet() -> void:
+	if booklet.is_open():
+		return
+	var step := _booklet_step()
+	var at := booklet.page_of_step(step)
+	if studio != null and studio.stage != "final" and step < 0:
+		at = 2                                      # modules are built and wait for paint: the part index, not the final check
+	elif _bk_step == step and booklet.page > 1:
+		at = booklet.page                           # same step as when it was closed: back to the page being read
+	booklet.open_book(at)
+	say("Arrow keys or the buttons turn pages, wheel zooms, drag pans. Esc or Close puts the booklet down. Click a part ID to find it.")
+
+
+func _on_booklet_closed() -> void:
+	_bk_step = _booklet_step()
+	sounds.play("paper")
+	_changed()
+
+
+## A part ID clicked in the booklet: say where that part is right now. Reading never clips, fits or completes anything.
+func _locate_part(id: String) -> void:
+	var key := ""
+	for k in kit.parts:
+		if String(def["numbers"].get(k, "")) == id:
+			key = k
+			break
+	if key == "":
+		return
+	var rn := KitPlan.runner_letter_of(def, key)
+	var nice := key.replace("_", " ")
+	if bool(kit.cut.get(key, false)):
+		booklet.say("%s (%s) is already clipped from runner %s" % [id, nice, rn])
+		return
+	var bi := KitPlan.bag_of_runner(def, rn)
+	var where := "on runner %s" % rn
+	if not bag_open(bi):
+		where = "on runner %s in %s (still sealed)" % [rn, String(def["bags"][bi]["name"])]
+	booklet.say("%s %s: %s" % [id, nice, where])
+
+
 func _on_book_closed() -> void:
 	_book_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if _spread != null:
@@ -930,6 +991,14 @@ func _manual_shape(o: PhysObj, open: bool) -> void:
 func read_book() -> void:
 	if not manual_out:
 		say("Take the booklet out of the box first")
+		return
+	if booklet != null and booklet.usable():
+		if booklet.is_open():
+			booklet.close_book()
+		else:
+			_open_booklet()
+			sounds.play("paper")
+			_changed()
 		return
 	if manual.visible and not _view_before.is_empty():
 		_look_back()
@@ -2368,6 +2437,10 @@ func input(event: InputEvent) -> bool:
 		elif _held == null and _press.is_empty() and mode != "cut":
 			kit.hover_gate(_gate_at(event.position))
 		return true
+	if booklet != null and booklet.is_open():
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_M, KEY_X]:
+			booklet.close_book()
+		return true                               # reading: nothing else on the bench reacts
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE: _home()
@@ -3261,7 +3334,7 @@ func _xf(o: Node3D) -> Array:
 
 func export_state() -> Dictionary:
 	var d := {"v": 3, "kit_scale": KIT_SCALE, "kit_id": def["id"], "finish": finish, "lid_on": lid_on, "nested": lid_nested, "parked": box_parked, "lid_yaw": box.lid_yaw, "time": _build_time, "q": quality, "stream": (stream.export_state() if stream != null else {}), "offline_pay": _offline_pay, "celebrated": _celebrated, "manual_out": manual_out, "done": done,
-		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
+		"page": manual.index, "book_open": manual.visible or (booklet != null and booklet.is_open()), "bk_page": (booklet.page if booklet != null else 1), "bk_step": _bk_step if not (booklet != null and booklet.is_open()) else _booklet_step(), "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	if studio != null:
 		d["studio"] = studio.export_state()
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
@@ -3469,6 +3542,9 @@ func load_save() -> bool:
 	if studio != null and studio.stage == "paint":
 		_studio_tray(true)
 	_progress()
+	if booklet != null and booklet.usable():
+		booklet.page = maxi(1, int(d.get("bk_page", 1)))
+		_bk_step = int(d.get("bk_step", -1))
 	if d.get("book_open", false) and manual_out:
 		_open_book()
 	if d.get("done", false):

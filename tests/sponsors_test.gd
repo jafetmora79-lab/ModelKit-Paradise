@@ -27,6 +27,12 @@ func _run() -> void:
 		seen[o["type"]] = true
 		check(Sponsors.NAMES.has(o["sponsor"]) and Sponsors.wants(o) != "" and int(o["money"]) > 0, "offer %d: %s" % [n, Sponsors.wants(o)]) if n < 5 else null
 	check(seen.size() >= 4, "several kinds of offer")
+	Sponsors.decline(col, int(j["offers"][0]["id"]))
+	Sponsors.tick(col, eco)
+	check(j["offers"].size() == 1, "a declined offer is not replaced at once")
+	col.clock += Sponsors.EVERY + 1.0
+	Sponsors.tick(col, eco)
+	check(j["offers"].size() == 2, "and is replaced later")
 	var build := Sponsors.make(col, eco, 0)
 	j["offers"] = [build]
 	col.add_model(String(build["kit"]), "prepainted", "storage")              # done before accepting: does not count
@@ -56,5 +62,13 @@ func _run() -> void:
 	var sc := Collection.open(se)
 	check(Sponsors.tick(sc, se).is_empty() and not sc.jobs.has("sponsor"), "none in Sandbox")
 	Profile.mode = Profile.CAREER
+	eco = Economy.new()
+	Economy.new().reset_all()
+	col = Collection.open(eco)
+	col.stock = {}
+	eco.money = 10
+	check(StationComputer.price_now("wolf", eco, col) == 0, "no boxes and no money: the starter box is free")
+	col.stock = {"wolf": 1}
+	check(StationComputer.price_now("wolf", eco, col) == StationComputer.price_of("wolf"), "but not while a box is waiting")
 	print("SPONSORS " + ("PASS" if ok else "FAIL"))
 	quit(0 if ok else 1)

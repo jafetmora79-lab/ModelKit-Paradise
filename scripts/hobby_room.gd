@@ -936,7 +936,7 @@ func _set_view(p: String, instant: bool) -> void:
 
 
 ## Restyle the scene lights for "day", "evening" or "rain". The bench's task light stays neutral white. Safe to call any time.
-func apply_preset(p: String, env: Environment = null, fill: OmniLight3D = null, spot: SpotLight3D = null) -> void:
+func apply_preset(p: String, env: Environment = null, fill: OmniLight3D = null, spot: SpotLight3D = null, fade := 0.0) -> void:
 	if not PRESETS.has(p):
 		return
 	preset = p
@@ -944,22 +944,37 @@ func apply_preset(p: String, env: Environment = null, fill: OmniLight3D = null, 
 	_set_view(p, not is_inside_tree())
 	if is_inside_tree():
 		AudioManager.get_or_create(get_tree()).set_rain(p == "rain")
+	if _light_tween != null and _light_tween.is_valid():
+		_light_tween.kill()
+	_light_tween = null
+	if fade > 0.0 and is_inside_tree():            # picked by hand: the lamps warm up or dim instead of jumping
+		_light_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	if _daylight != null:
-		_daylight.light_color = d["window"]
-		_daylight.light_energy = d["day_e"]
+		_light(_daylight, "light_color", d["window"], fade)
+		_light(_daylight, "light_energy", d["day_e"], fade)
 	if _task != null:
-		_task.light_energy = float(d["task_e"])
+		_light(_task, "light_energy", float(d["task_e"]), fade)
 	if _diffuser != null:
-		_diffuser.emission_energy_multiplier = 0.55 + 2.0 * float(d["task_e"])
+		_light(_diffuser, "emission_energy_multiplier", 0.55 + 2.0 * float(d["task_e"]), fade)
 	if env != null:
-		env.ambient_light_color = d["ambient"]
-		env.ambient_light_energy = d["ambient_e"]
+		_light(env, "ambient_light_color", d["ambient"], fade)
+		_light(env, "ambient_light_energy", d["ambient_e"], fade)
 	if fill != null:
-		fill.light_color = d["fill"]
-		fill.light_energy = d["fill_e"]
+		_light(fill, "light_color", d["fill"], fade)
+		_light(fill, "light_energy", d["fill_e"], fade)
 	if spot != null:
 		spot.light_color = Color(1.0, 0.99, 0.96)
-		spot.light_energy = d["lamp_e"]
+		_light(spot, "light_energy", d["lamp_e"], fade)
+
+
+var _light_tween: Tween
+
+
+func _light(target: Object, property: String, value: Variant, fade: float) -> void:
+	if _light_tween != null:
+		_light_tween.tween_property(target, property, value, fade)
+	else:
+		target.set(property, value)
 
 
 ## The RGB accent: LED strips, cabinet and computer glow. Subtle by design.

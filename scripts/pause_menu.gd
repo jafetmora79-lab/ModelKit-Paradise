@@ -144,7 +144,7 @@ func attach_room(room: HobbyRoom, env: Environment, fill: OmniLight3D, spot: Spo
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
-			room.apply_preset(p, env, fill, spot)
+			room.apply_preset(p, env, fill, spot, 1.2)
 			room.save_settings())
 		presets.add_child(b)
 	var sw := HBoxContainer.new()

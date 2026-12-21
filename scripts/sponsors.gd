@@ -9,6 +9,7 @@ const COLOURS := ["red", "blue", "yellow", "black", "white", "grey"]          # 
 const PAINTED_PARTS := 3
 const MAX_ACTIVE := 2
 const SHOWN := 2
+const EVERY := 360.0              # game minutes before a used offer is replaced: sponsorships cannot be farmed
 
 
 static func _state(col: Collection) -> Dictionary:
@@ -123,9 +124,11 @@ static func tick(col: Collection, eco: Economy) -> Array:
 	var j := _state(col)
 	var out := []
 	var changed := false
-	while (j["offers"] as Array).size() < SHOWN:
+	var first := int(j["seq"]) == 0
+	while (j["offers"] as Array).size() < SHOWN and (first or col.clock >= float(j.get("next", 0.0))):
 		j["offers"].append(make(col, eco, int(j["seq"])))
 		j["seq"] = int(j["seq"]) + 1
+		j["next"] = col.clock + EVERY
 		changed = true
 	for o in (j["active"] as Array).duplicate():
 		var p := progress(col, eco, o)

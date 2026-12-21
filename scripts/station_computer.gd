@@ -231,10 +231,19 @@ static func price_of(id: String) -> int:
 	return p if p > 0 else REPEAT_FREE_KIT
 
 
+## What the box costs this player now. Nobody gets stuck: with no sealed box of anything and too little money for another
+## starter kit, the starter box is on the house.
+static func price_now(id: String, eco: Economy, col: Collection) -> int:
+	var price := price_of(id)
+	if id == "wolf" and eco.money < price and col.stock.values().all(func(n): return int(n) <= 0):
+		return 0
+	return price
+
+
 ## "" on success. A first purchase follows the follower gate; further boxes only need the money.
 func buy_kit(id: String) -> String:
 	var def := KitDefs.get_def(id)
-	var price := price_of(id)
+	var price := price_now(id, hub.eco, hub.col)
 	if not hub.eco.has_kit(id):
 		var why := hub.eco.buy_kit(id, int(def["price"]), int(def["need_followers"]))
 		if why != "":

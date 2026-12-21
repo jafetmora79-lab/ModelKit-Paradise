@@ -41,7 +41,7 @@ func locked(id: String) -> bool:
 
 
 func price(id: String) -> int:
-	return os.pc.price_of(id) if eco().has_kit(id) else int(KitDefs.get_def(id)["price"])
+	return os.pc.price_now(id, eco(), col()) if eco().has_kit(id) else int(KitDefs.get_def(id)["price"])
 
 
 func status(id: String) -> String:

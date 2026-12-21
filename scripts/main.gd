@@ -60,6 +60,8 @@ var _stats_timer := 0.0
 
 
 func _ready() -> void:
+	# the project name stays "Kit Builder" because the save folder is named after it; the window shows the game's name
+	DisplayServer.window_set_title("ModelKit Paradise")
 	Graphics.load_settings()
 	Graphics.apply(get_viewport())
 	var overlay := PerfOverlay.new()

@@ -1379,7 +1379,7 @@ Door (owner asked, 2026-12-21): `scripts/hobby_door.gd`, used by the room and th
 Known visual limits: the photography set stands right inside the door; the door opens out into the hallway (inwards
 would hit a softbox); the chair is not animated; no dust particles.
 
-## Workshop cat (2026-12-21, branch feat/workshop-cat, NOT merged, awaiting owner approval)
+## Workshop cat (2026-12-21, approved by the owner and merged into main)
 
 Supplied pack in `cat/` (GLB, controller, sounds; unchanged). `scripts/room_cat.gd` is the behaviour (spots, routes and
 sizes at the top), `pet_data.gd` the per-mode save (`pet.json`, cleared by a new game), `adopt_cat.gd` the offer after

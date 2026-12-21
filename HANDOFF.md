@@ -1322,7 +1322,7 @@ Review build: `build/room_review` (exe is a hard link to booklet_review's).
   `wrap` entry of the build save. Finish is still chosen first. Stations are locked from flip until upright.
 - Script tests skip the wrap unless `Unwrap.enabled = true`; `tests/unwrap_test.gd` needs a window and an isolated APPDATA.
 
-## Bench loading screens (branch feat/bench-loading, not merged)
+## Bench loading screens (merged into main 2026-12-20)
 
 - `delivery/bench.gd` (supplied): "Preparing your bench" for sealed boxes, "Welcome back" for opened projects.
 - `delivery/delivery.gd` (MKP Express) is now only the purchase receipt (`main.express_receipt`, 1.8 s, click to close).

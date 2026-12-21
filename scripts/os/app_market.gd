@@ -37,7 +37,7 @@ static func art(id: String, which := "cover") -> Texture2D:
 
 
 func locked(id: String) -> bool:
-	return not eco().has_kit(id) and eco().followers < int(KitDefs.get_def(id)["need_followers"])
+	return not eco().has_kit(id) and not eco().meets(int(KitDefs.get_def(id)["need_followers"]))
 
 
 func price(id: String) -> int:
@@ -58,6 +58,11 @@ func status(id: String) -> String:
 
 
 func buy(id: String) -> void:
+	if Profile.sandbox():
+		var no := hub().start_kit(id)
+		if no != "":
+			os.notify(no)
+		return
 	var why := os.pc.buy_kit(id)
 	os.notify(why if why != "" else "%s delivered to your storage shelves" % KitDefs.get_def(id)["title"])
 	os.refresh()
@@ -144,12 +149,12 @@ func _fill_grid() -> void:
 		var st := status(id)
 		OsUi.label(c, st if st != "" else ("Unlocks at %d followers" % int(def["need_followers"]) if locked(id) else "Available"), "Accent" if st != "" else "Muted")
 		var row := OsUi.hbox(c, 5)
-		OsUi.label(row, "Free" if price(id) == 0 else "$%d" % price(id), "Money")
+		OsUi.label(row, "" if Profile.sandbox() else ("Free" if price(id) == 0 else "$%d" % price(id)), "Money")
 		OsUi.space(row)
 		OsUi.button(row, "Details", func():
 			detail = id
 			os.refresh()).name = "Details_" + id
-		OsUi.button(row, "Locked" if locked(id) else "Buy", buy.bind(id), "Primary", not locked(id) and eco().money >= price(id)).name = "Buy_" + id
+		OsUi.button(row, "Build" if Profile.sandbox() else ("Locked" if locked(id) else "Buy"), buy.bind(id), "Primary", not locked(id) and eco().afford(price(id))).name = "Buy_" + id
 
 
 func _size_of(id: String) -> Vector3:
@@ -187,9 +192,10 @@ func _detail(root: VBoxContainer) -> void:
 			["You have", status(id) if status(id) != "" else "Not owned yet"]]:
 		OsUi.label(facts, f[0], "Muted")
 		OsUi.label(facts, f[1])
-	OsUi.label(v, "Free" if price(id) == 0 else "$%d" % price(id), "Display")
+	if not Profile.sandbox():
+		OsUi.label(v, "Free" if price(id) == 0 else "$%d" % price(id), "Display")
 	if locked(id):
 		OsUi.label(v, "Unlocks at %d followers. You have %d." % [def["need_followers"], eco().followers], "Accent")
-	OsUi.button(v, "Buy this kit", buy.bind(id), "Primary", not locked(id) and eco().money >= price(id)).name = "Buy_" + id
-	if not locked(id) and eco().money < price(id):
+	OsUi.button(v, "Build this kit" if Profile.sandbox() else "Buy this kit", buy.bind(id), "Primary", not locked(id) and eco().afford(price(id))).name = "Buy_" + id
+	if not locked(id) and not eco().afford(price(id)):
 		OsUi.label(v, "Not enough money yet. Post photographs on Modelgram to earn more.", "Muted", true)

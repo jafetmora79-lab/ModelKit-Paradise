@@ -34,9 +34,9 @@ static func buy_paint(col: Collection, eco: Economy, id: String) -> String:
 	if col.paints.has(id):
 		return "Already yours"
 	var price: int = PAINTS[id][3]
-	if eco.money < price:
+	if not eco.afford(price):
 		return "Needs $%d" % price
-	eco.money -= price
+	eco.spend(price)
 	eco.save()
 	col.paints.append(id)
 	col.save()

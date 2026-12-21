@@ -39,12 +39,20 @@ func _initialize() -> void:
 	_run()
 
 
+func pick(t: Node, mode := "career") -> void:
+	for n in t._picker.find_children("Mode_" + mode, "Button", true, false):
+		if not n.is_queued_for_deletion():
+			(n as Button).pressed.emit()
+	await process_frame
+
+
 func _run() -> void:
 	create_timer(120.0).timeout.connect(func():
 		print("TIMEOUT")
 		quit(2))
 	var sp := ProjectSettings.globalize_path(Economy.SAVE_PATH)
 	DirAccess.remove_absolute(sp)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.path("save.json", Profile.SANDBOX)))
 	var eco := Economy.new()
 	# 1. no save
 	var starts := [0]
@@ -57,7 +65,9 @@ func _run() -> void:
 	await click(m.buttons[0])
 	check(starts[0] == 0, "no save: clicking Continue does nothing")
 	await click(m.buttons[1])
-	check(starts[0] == 1, "no save: New Game starts without asking")
+	check(t._picker.visible and starts[0] == 0, "no save: New Game asks which mode")
+	await pick(t)
+	check(starts[0] == 1, "no save: choosing Career starts without asking")
 	t.queue_free()
 	await process_frame
 	# 2. with a save
@@ -72,6 +82,7 @@ func _run() -> void:
 	await click(m.buttons[0])
 	check(starts[0] == 1 and eco.money == 777, "save: Continue starts with the existing state")
 	await click(m.buttons[1])
+	await pick(t)
 	check(t._confirm.visible and starts[0] == 1, "save: New Game asks before erasing")
 	await click(m.buttons[0])
 	check(starts[0] == 1, "confirmation open: menu clicks are ignored")
@@ -88,6 +99,7 @@ func _run() -> void:
 	check(t._sound.visible != was, "Sound toggles the audio panel")
 	# erase through the existing handler
 	await click(m.buttons[1])
+	await pick(t)
 	for n in t._confirm.find_children("*", "Button", true, false):
 		if (n as Button).text == "Erase and start":
 			(n as Button).pressed.emit()

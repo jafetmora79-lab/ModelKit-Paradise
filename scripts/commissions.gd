@@ -66,6 +66,8 @@ static func make(col: Collection, eco: Economy, n: int) -> Dictionary:
 
 ## Add offers as time passes and drop what ran out of time. Returns messages for the player.
 static func tick(col: Collection, eco: Economy) -> Array:
+	if Profile.sandbox():
+		return []
 	var j := _state(col)
 	var out := []
 	var changed := false

@@ -118,11 +118,11 @@ var _move_btn: Button
 
 
 func save_path() -> String:
-	return "user://build_%s.json" % def["id"]
+	return Profile.build(def["id"])
 
 
 static func save_exists(id: String) -> bool:
-	return FileAccess.file_exists("user://build_%s.json" % id)
+	return FileAccess.file_exists(Profile.build(id))
 
 
 func clear_save() -> void:
@@ -3682,8 +3682,9 @@ func _stream_finish() -> void:
 		for m in main.col.models:
 			if String((m as Dictionary).get("kit", "")) == String(def["id"]):
 				built += 1
-		_offline_pay = StreamManager.offline_payout(String(def["id"]), float(q2["score"]), built)
-		main.economy.money += _offline_pay
+		_offline_pay = 0 if Profile.sandbox() else StreamManager.offline_payout(String(def["id"]), float(q2["score"]), built)
+		if not Profile.sandbox():
+			main.economy.money += _offline_pay
 		main.economy.save()
 
 

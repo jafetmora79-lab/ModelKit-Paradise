@@ -19,6 +19,8 @@ static func milestones() -> Array:
 
 ## Messages for milestones passed since the last call.
 static func tick(col: Collection, eco: Economy) -> Array:
+	if Profile.sandbox():
+		return []
 	var seen := int(col.social.get("milestone", 0))
 	var out := []
 	for m in milestones():
@@ -39,6 +41,8 @@ static func next(eco: Economy) -> String:
 
 ## One line saying what is worth doing now.
 static func goal(col: Collection, eco: Economy) -> String:
+	if Profile.sandbox():
+		return "Build, paint and display whatever you like"
 	var active: Array = col.jobs.get("active", [])
 	for o in active:
 		if col.models.any(func(m): return Commissions.meets(col, o, m)):

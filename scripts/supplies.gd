@@ -27,6 +27,8 @@ const GRADES := ["", "Standard", "Clean", "Showcase"]
 
 
 static func count(col: Collection, id: String) -> int:
+	if Profile.sandbox():
+		return 99                      # consumables never run out
 	return int(col.supplies.get(id, 0))
 
 
@@ -39,9 +41,9 @@ static func buy(col: Collection, eco: Economy, id: String) -> String:
 	var permanent := int(it["uses"]) == 0
 	if permanent and owns(col, id):
 		return "Already yours"
-	if eco.money < int(it["price"]):
+	if not eco.afford(int(it["price"])):
 		return "Needs $%d" % it["price"]
-	eco.money -= int(it["price"])
+	eco.spend(int(it["price"]))
 	eco.save()
 	if PaintShop.TOOLS.has(id) and not col.tools.has(id):
 		col.tools.append(id)

@@ -55,7 +55,7 @@ func _build(model_name: String) -> void:
 	_rank = _label(left, "Muted")
 	var mid := _pill(Control.PRESET_CENTER_TOP)
 	_model = _label(mid)
-	_model.text = model_name
+	_model.text = ("SANDBOX   " if Profile.sandbox() else "") + model_name
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.custom_minimum_size = Vector2(120, 10)
@@ -73,6 +73,7 @@ func _spacer() -> Control:
 
 
 func update(eco: Economy, placed: int, total: int) -> void:
+	(_money.get_parent().get_parent() as Control).visible = not Profile.sandbox()
 	_money.text = "$%d" % eco.money
 	_followers.text = "%d" % eco.followers
 	_rank.text = "%s (%d)" % [eco.rank_name(), eco.reputation()]

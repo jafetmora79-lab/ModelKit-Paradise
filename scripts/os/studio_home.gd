@@ -93,8 +93,11 @@ func populate(data: Dictionary, go: Callable) -> void:
 	_text(canvas,"HobbyOS",81,10,33,HEAD,FG)
 	clock=_text(canvas,data.time,241,20,16,MONO,SUB)
 	_icon(canvas,"user",565,18,24,SUB)
-	_text(canvas,"%s fans" % data.fans,596,19,17,BODY,FG,137)
-	_text(canvas,"$%s" % data.money,762,17,20,MONO,GOLD,138)
+	if Profile.sandbox():
+		_text(canvas,"Sandbox",596,19,17,BODY,AQUA,137)
+	else:
+		_text(canvas,"%s fans" % data.fans,596,19,17,BODY,FG,137)
+		_text(canvas,"$%s" % data.money,762,17,20,MONO,GOLD,138)
 	var bell:=_button("Notes",Rect2(918,10,40,42),Color("152332"),AQUA)
 	_icon(bell,"bell",7,7,26,FG)
 	if data.unread>0:
@@ -130,6 +133,8 @@ func populate(data: Dictionary, go: Callable) -> void:
 	var colors:=["58e4d4","e5abfa","7bbfff","ffc46d","ff8081","b4bed1"]
 	for i in ids.size():
 		var id:String=ids[i]
+		if Profile.sandbox() and id=="commissions":
+			continue
 		var info:Array=data.apps[id]
 		var c:=Color(colors[i])
 		var tile:=_button("App_"+id,Rect2(682+290*(i%2),84+115*floori(i/2.0),280,102),Color("162333"),c)

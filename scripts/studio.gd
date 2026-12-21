@@ -151,7 +151,7 @@ func close() -> void:
 
 
 func _unlocked(i: int) -> bool:
-	return _eco.followers >= int(BACKDROPS[i]["need"])
+	return _eco.meets(int(BACKDROPS[i]["need"]))
 
 
 # ---------------------------------------------------------------- effects

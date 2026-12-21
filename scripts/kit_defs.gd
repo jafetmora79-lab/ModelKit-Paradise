@@ -48,7 +48,7 @@ static func _legacy_pair(id: String) -> Array:
 static func uses_legacy(id: String) -> bool:
 	if not LEGACY_KITS.has(id):
 		return false
-	var path := "user://build_%s.json" % id
+	var path := Profile.build(id)
 	if not FileAccess.file_exists(path):
 		return false
 	var stamp := FileAccess.get_modified_time(path)

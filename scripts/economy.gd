@@ -137,24 +137,38 @@ func reset_all() -> void:
 	owned = ["wolf"]
 	posts = []
 	stream_meta = {"name": "Builder", "earned": 0.0, "followers": 0, "streams": 0, "history": []}
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Collection.PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.path("save.json")))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.path("collection.json")))
 	for id in KitDefs.IDS:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://build_%s.json" % id))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.build(id)))
 	_dirty = false
 
 
 static func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return Profile.has_save(Profile.mode)
 
 
 func has_kit(id: String) -> bool:
-	return owned.has(id)
+	return Profile.sandbox() or owned.has(id)
+
+
+## Sandbox has no prices and no follower gates: these three are the only places that know it.
+func afford(price: int) -> bool:
+	return Profile.sandbox() or money >= price
+
+
+func spend(price: int) -> void:
+	if not Profile.sandbox():
+		money -= price
+
+
+func meets(need_followers: int) -> bool:
+	return Profile.sandbox() or followers >= need_followers
 
 
 ## Returns "" on success, else the reason it failed.
 func buy_kit(id: String, price: int, need_followers: int) -> String:
-	if owned.has(id):
+	if has_kit(id):
 		return "Already yours"
 	if followers < need_followers:
 		return "Needs %d followers" % need_followers
@@ -169,15 +183,15 @@ func buy_kit(id: String, price: int, need_followers: int) -> String:
 func save() -> void:
 	_save_timer = 0.0
 	_dirty = false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(Profile.path("save.json"), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"money": money, "followers": followers, "kits_built": kits_built, "job_rep": job_rep, "owned": owned, "posts": posts, "stream": stream_meta}))
 
 
 func load_save() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(Profile.path("save.json")):
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(Profile.path("save.json"), FileAccess.READ)
 	var data = JSON.parse_string(f.get_as_text())
 	if data is Dictionary:
 		money = int(data.get("money", money))

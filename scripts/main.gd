@@ -100,6 +100,13 @@ func _show_title() -> void:
 	t.start_game.connect(func():
 		get_tree().root.set_meta("title_seen", true)
 		t.queue_free()
+		# the chosen game's money, kits and progress (the object loaded before the choice may be the other game's)
+		economy = Economy.new()
+		economy.load_save()
+		if not Profile.has_save(Profile.mode):
+			economy.save()
+		stream.eco = economy
+		stream.reset_session()
 		_start(Collection.open(economy).active_kit)
 		if hub != null:
 			hub.show_room())            # the room is the game's front door
@@ -585,6 +592,7 @@ func _setup_workflow() -> void:
 	_pause.title.connect(func():
 		if wf != null:
 			wf.save()
+		economy.save()
 		KitDefs.selected = ""
 		get_tree().root.remove_meta("title_seen")
 		get_tree().reload_current_scene())

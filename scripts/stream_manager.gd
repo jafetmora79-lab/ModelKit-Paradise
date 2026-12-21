@@ -290,6 +290,8 @@ func _can_pay(id: String) -> bool:
 
 
 func _pay(base: float, kind: String, donate_ok: bool, donate_chance := 0.0) -> void:
+	if Profile.sandbox():
+		return
 	var amt: float = base * float(s["scale"]) * streak_mult(int(s["streak"]))
 	if amt <= 0.0:
 		return
@@ -310,7 +312,7 @@ func _pay(base: float, kind: String, donate_ok: bool, donate_chance := 0.0) -> v
 
 
 func _donate(chance: float) -> void:
-	if _rng.randf() > minf(chance, 0.5):
+	if Profile.sandbox() or _rng.randf() > minf(chance, 0.5):
 		return
 	var cap := target_total(String(s["kit"]), 100.0, 0) * 0.08 * (0.75 if int(s["repeat"]) > 0 else 1.0)
 	if float(s["donations"]) >= cap:
@@ -329,6 +331,8 @@ func _donate(chance: float) -> void:
 
 ## Money is kept fractional in the session and credited to the wallet in whole dollars, so cents are never lost or paid twice.
 func _credit(amount: float) -> void:
+	if Profile.sandbox():                       # streaming in Sandbox is company, not income
+		return
 	s["money"] += amount
 	var whole := int(floor(float(s["money"]))) - int(s["paid_out"])
 	if whole > 0:
@@ -339,7 +343,7 @@ func _credit(amount: float) -> void:
 
 
 func _give_followers(n: int) -> void:
-	if n <= 0:
+	if n <= 0 or Profile.sandbox():
 		return
 	s["fol_paid"] += n
 	eco.followers += n

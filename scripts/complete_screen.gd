@@ -280,6 +280,8 @@ func _stream_block(v: VBoxContainer, stream: Dictionary, secs: int) -> void:
 		["Completion bonus", float(stream.get("payout", 0.0)), "$%.2f", false]]
 	if not compact:
 		cells.append(["Build time", float(secs), "", false])
+	if Profile.sandbox():                       # no money in Sandbox
+		cells = cells.filter(func(c): return String(c[0]) in ["Peak viewers", "Build time"])
 	var i := 0
 	for c in cells:
 		var cell := VBoxContainer.new()

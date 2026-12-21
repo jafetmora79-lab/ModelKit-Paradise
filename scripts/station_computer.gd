@@ -240,9 +240,9 @@ func buy_kit(id: String) -> String:
 		if why != "":
 			return why
 	else:
-		if hub.eco.money < price:
+		if not hub.eco.afford(price):
 			return "Needs $%d" % price
-		hub.eco.money -= price
+		hub.eco.spend(price)
 		hub.eco.save()
 	hub.col.add_box(id)
 	hub.refresh_world()

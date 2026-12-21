@@ -376,7 +376,7 @@ func set_angle(i: int) -> void:
 func _load_cfg() -> void:
 	var c: Dictionary = hub.col.social.get("photo_cfg", {})
 	backdrop = clampi(int(c.get("backdrop", backdrop)), 0, BACKDROPS.size() - 1)
-	if hub.eco.followers < int(BACKDROPS[backdrop]["need"]):
+	if not hub.eco.meets(int(BACKDROPS[backdrop]["need"])):
 		backdrop = 0
 	if String(c.get("bd_color", "")).is_valid_html_color():
 		bd_custom = Color.html(String(c["bd_color"]))
@@ -524,7 +524,7 @@ func _build_lights() -> void:
 
 
 func set_backdrop(i: int) -> bool:
-	if hub.eco.followers < int(BACKDROPS[i]["need"]):
+	if not hub.eco.meets(int(BACKDROPS[i]["need"])):
 		hub.say("Locked: reach %d followers" % BACKDROPS[i]["need"])
 		return false
 	backdrop = i
@@ -884,7 +884,7 @@ func _sec_backdrop(box: VBoxContainer) -> void:
 		var b: Dictionary = BACKDROPS[i]
 		if b.has("env") or b.get("custom", false):
 			continue
-		var locked: bool = hub.eco.followers < int(b["need"])
+		var locked: bool = not hub.eco.meets(int(b["need"]))
 		StationHub.button(bd, ("> " if i == backdrop else "") + String(b["name"]) + (" (%d)" % b["need"] if locked else ""), set_backdrop.bind(i))
 	var cr := StationHub.row(box)
 	var custom_i := BACKDROPS.size() - 1
@@ -935,7 +935,7 @@ func _sec_backdrop(box: VBoxContainer) -> void:
 		var b: Dictionary = BACKDROPS[i]
 		if not b.has("env"):
 			continue
-		var locked: bool = hub.eco.followers < int(b["need"])
+		var locked: bool = not hub.eco.meets(int(b["need"]))
 		StationHub.button(pl, ("> " if i == backdrop else "") + String(b["name"]) + (" (%d)" % b["need"] if locked else ""), set_backdrop.bind(i))
 	StationHub.label(box, "Platform", true)
 	var pf := StationHub.row(box)

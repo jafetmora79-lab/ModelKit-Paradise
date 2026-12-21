@@ -64,7 +64,7 @@ func build(root: VBoxContainer) -> void:
 			var why := PaintShop.buy_paint(col(), eco(), id)
 			os.notify(why if why != "" else "%s added to your paint rack" % spec[0])
 			hub().refresh_world()
-			os.refresh(), "" if have else "Primary", not have and eco().money >= int(spec[3])).name = "Paint_" + id
+			os.refresh(), "" if have else "Primary", not have and eco().afford(int(spec[3]))).name = "Paint_" + id
 
 
 func _item(grid: GridContainer, id: String) -> void:
@@ -85,11 +85,11 @@ func _item(grid: GridContainer, id: String) -> void:
 	var v := OsUi.vbox(row, 0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	OsUi.label(v, it["name"], "Heading", true).add_theme_font_size_override("font_size", 20)
-	OsUi.label(v, it["group"] + ("" if permanent else "  ·  %d left" % Supplies.count(col(), id)), "Accent")
+	OsUi.label(v, it["group"] + ("" if permanent or Profile.sandbox() else "  ·  %d left" % Supplies.count(col(), id)), "Accent")
 	var text := OsUi.label(c, it["text"], "Muted", true)
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	OsUi.button(c, "Owned" if have else "Buy  $%d" % it["price"], func():
+	OsUi.button(c, "Unlimited" if Profile.sandbox() else ("Owned" if have else "Buy  $%d" % it["price"]), func():
 		var why := Supplies.buy(col(), eco(), id)
 		os.notify(why if why != "" else "%s delivered" % it["name"])
 		hub().refresh_world()
-		os.refresh(), "" if have else "Primary", not have and eco().money >= int(it["price"])).name = "Item_" + id
+		os.refresh(), "" if have else "Primary", not have and not Profile.sandbox() and eco().afford(int(it["price"]))).name = "Item_" + id

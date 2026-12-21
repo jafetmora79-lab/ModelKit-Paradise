@@ -42,7 +42,9 @@ static func slot_index(id: String) -> int:
 
 
 ## The saved collection, or one made from an older save (see `migrate`).
-static func open(eco: Economy, file := PATH) -> Collection:
+static func open(eco: Economy, file := "") -> Collection:
+	if file == "":
+		file = Profile.path("collection.json")
 	var c := Collection.new()
 	c.path = file
 	if FileAccess.file_exists(file):
@@ -81,6 +83,13 @@ static func open(eco: Economy, file := PATH) -> Collection:
 	for id in PaintShop.FREE:
 		if not c.paints.has(id):
 			c.paints.append(id)
+	if Profile.sandbox():                      # every paint and tool is simply there
+		for id in PaintShop.PAINTS:
+			if not c.paints.has(id):
+				c.paints.append(id)
+		for id in PaintShop.TOOLS.keys() + Supplies.ITEMS.keys():
+			if not c.tools.has(id):
+				c.tools.append(id)
 	return c
 
 
@@ -113,7 +122,7 @@ func migrate(eco: Economy) -> void:
 
 
 static func build_state(kit: String) -> Dictionary:
-	var p := "user://build_%s.json" % kit
+	var p := Profile.build(kit)
 	if not FileAccess.file_exists(p):
 		return {}
 	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
@@ -222,9 +231,9 @@ func mark_opened(kit: String) -> void:
 func can_start(kit: String) -> String:
 	var state := build_state(kit)
 	if state.is_empty():
-		return "" if int(stock.get(kit, 0)) > 0 else "No sealed box of this kit - buy one at the computer"
+		return "" if int(stock.get(kit, 0)) > 0 or Profile.sandbox() else "No sealed box of this kit - buy one at the computer"
 	if build_finished(state):
-		return "" if int(stock.get(kit, 0)) > 0 else "Built already - buy another box to build a second one"
+		return "" if int(stock.get(kit, 0)) > 0 or Profile.sandbox() else "Built already - buy another box to build a second one"
 	return ""                        # an open project: the bench resumes it
 
 
@@ -238,7 +247,7 @@ func start(kit: String) -> String:
 		var m := model(String(builds.get(kit, "")))
 		if not m.is_empty() and m["loc"] == "bench":
 			m["loc"] = "storage"
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://build_%s.json" % kit))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.build(kit)))
 		builds.erase(kit)
 		opened.erase(kit)
 	elif state.is_empty():

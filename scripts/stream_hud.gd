@@ -164,6 +164,8 @@ func _refresh() -> void:
 	(_vals["fol"] as Label).text = "+%d" % int(sm.s.get("fol_paid", 0))
 	(_vals["streak"] as Label).text = "%d  x%s" % [int(sm.s.get("streak", 0)), String.num(StreamManager.streak_mult(int(sm.s.get("streak", 0))), 2)]
 	_stats.visible = not _collapsed
+	for k in ["money", "fol", "streak"]:
+		(_vals[k] as Label).get_parent().visible = not Profile.sandbox()
 	_chat.visible = not _collapsed
 	_btns.visible = not _collapsed
 	_collapse.text = "+" if _collapsed else "-"

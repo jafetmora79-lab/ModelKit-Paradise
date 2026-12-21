@@ -53,8 +53,8 @@ func setup(station: StationComputer) -> void:
 	wall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wall = wall
-	if FileAccess.file_exists(WALL_PATH):
-		var img := Image.load_from_file(WALL_PATH)
+	if FileAccess.file_exists(Profile.path("wallpaper.png")):
+		var img := Image.load_from_file(Profile.path("wallpaper.png"))
 		if img != null and not img.is_empty():
 			_wall_tex = ImageTexture.create_from_image(img)
 	wall.draw.connect(_wallpaper.bind(wall))
@@ -102,15 +102,15 @@ func set_wallpaper(img: Image) -> void:
 		return
 	if img.get_width() > 1920:
 		img.resize(1920, int(img.get_height() * 1920.0 / img.get_width()), Image.INTERPOLATE_LANCZOS)
-	img.save_png(WALL_PATH)
+	img.save_png(Profile.path("wallpaper.png"))
 	_wall_tex = ImageTexture.create_from_image(img)
 	_wall.queue_redraw()
 	notify("Desktop picture changed", false)
 
 
 func clear_wallpaper() -> void:
-	if FileAccess.file_exists(WALL_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(WALL_PATH))
+	if FileAccess.file_exists(Profile.path("wallpaper.png")):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.path("wallpaper.png")))
 	_wall_tex = null
 	_wall.queue_redraw()
 
@@ -234,8 +234,11 @@ func _fill_status() -> void:
 		OsUi.label(_status, APPS[current][0], "Accent").add_theme_font_override("font", OsUi.bold())
 	OsUi.space(_status)
 	_clock = OsUi.label(_status, clock_text(), "Muted")
-	OsUi.label(_status, "$%d" % pc.hub.eco.money, "Money")
-	OsUi.label(_status, "%d %s" % [pc.hub.eco.followers, "fans" if narrow else "followers"], "Muted")
+	if Profile.sandbox():
+		OsUi.label(_status, "Sandbox", "Accent")
+	else:
+		OsUi.label(_status, "$%d" % pc.hub.eco.money, "Money")
+		OsUi.label(_status, "%d %s" % [pc.hub.eco.followers, "fans" if narrow else "followers"], "Muted")
 	var unread := pc.hub.col.unread()
 	OsUi.button(_status, str(unread) if unread > 0 else "", _toggle_notes, "Ghost", true, "bell").name = "Notes"
 	OsUi.button(_status, String(pc.hub.col.social["name"]).left(8 if narrow else 18), func():
@@ -276,6 +279,8 @@ func _fill_dock() -> void:
 	OsUi.clear(_dock)
 	var wide := size.x >= 1100.0
 	for id in ["","market","supply","collection","commissions","live","settings"]:
+		if Profile.sandbox() and id == "commissions":
+			continue
 		var spec: Array = ["Desktop","","home",StudioHome.AQUA] if id == "" else APPS[id]
 		var tint: Color = spec[3]
 		var b := OsUi.button(_dock, spec[0] if wide else "", open.bind(id), "Ghost")

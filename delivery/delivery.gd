@@ -42,23 +42,38 @@ func txt(x,y,s,px,c,font=HEAD,limit=0):
 		px=mini(px,int(px*limit/maxf(1,font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)))
 	draw_string(font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,c)
 
+# Visual time is independent of the loader. Ignore long frame gaps.
+var travel := 0.0
+var van_x := 182.0
+
+func _process(delta:float) -> void:
+	var dt := minf(delta, 0.05)
+	travel += dt
+	van_x = move_toward(van_x, 182.0 + 461.0 * progress, 112.0 * dt)
+	queue_redraw()
+
 func city():
 	draw_texture_rect(sky,Rect2(-1400,0,4080,530),false)
 	for i in range(12,0,-1):
 		draw_circle(Vector2(655,301),94+i*5,Color(1,0.86,0.54,0.038))
 	draw_circle(Vector2(655,301),94,Color("fff2b1"))
 	for p in [Vector2(468,258),Vector2(679,190),Vector2(81,310),Vector2(561,331)]:
+		p.x = fposmod(p.x + 200.0 - travel*9.0, 1560.0) - 200.0
 		poly([p,p+Vector2(33,-6),p+Vector2(91,-6),p+Vector2(109,-2),p+Vector2(164,0)],Color("ffe4ae"))
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=741
 	for j in 3:
 		var base:int=411+j*56
 		var col:Color=[Color("dc8274"),Color("975974"),Color("513d60")][j]
-		var x := -75
-		while x<1380:
+		var offset := fposmod(travel * [18.0, 46.0, 92.0][j], 1360.0)
+		var x := 0
+		while x<1360:
 			var w:=rng.randi_range(20,64)
 			var high:=rng.randi_range(29,106)
+			w=mini(w,1360-x)
 			var y:=base-high
+			var left:=x
+			x=roundi(fposmod(left-offset+68,1360.0)-68)
 			box(x,y,w,high+40,col)
 			box(x+5,y-6,w*0.45,7,col)
 			if rng.randf()<0.25:
@@ -68,27 +83,30 @@ func city():
 					for b in range(y+7,base,14):
 						if rng.randf()<0.34:
 							box(a,b,5,4,Color("ffb574") if j==2 else Color("ec947b"))
-			x+=w
+			x=left+w
 	# Rooftop aerial and utility cables
-	for x in [39,755]:
+	var pole := 39.0 - fposmod(travel*142.0,716.0)
+	for j in range(-1,3):
+		var x := pole + j*716.0
 		box(x,282,7,242,INK)
 		box(x-19,295,45,5,INK)
-		for y in [287,303]:
+		for y in [288,302,313]:
 			box(x-10,y,28,4,INK)
-	for y in [288,302,313]:
-		var cable:=PackedVector2Array()
-		for i in 61:
-			var f:=i/60.0
-			cable.append(Vector2(42+716*f,y+sin(f*PI)*(70+y-288)))
-		draw_polyline(cable,INK,1.7,true)
+			var cable:=PackedVector2Array()
+			for i in 41:
+				var f:=i/40.0
+				cable.append(Vector2(x+3+716*f,y+sin(f*PI)*(70+y-288)))
+			draw_polyline(cable,INK,1.7,true)
 	box(-1400,508,4080,212,INK)
 	box(-1400,492,4080,7,INK)
-	for x in range(-20,1340,64):
-		box(x,498,5,11,INK)
-	for x in range(-40,1340,120):
-		box(x,547,74,3,Color("51516a"))
+	for x in range(-20,1450,64):
+		box(x-fposmod(travel*270.0,64.0),498,5,11,INK)
+	for x in range(-40,1500,120):
+		box(x-fposmod(travel*360.0,120.0),547,74,3,Color("51516a"))
 
 func van():
+	var bounce := sin(travel*11.0)*1.35 + sin(travel*17.0)*0.5
+	draw_set_transform(Vector2(0,bounce)*view_scale+van_origin,0,Vector2.ONE*view_scale)
 	box(-92,-86,135,73,PAPER)
 	poly([Vector2(38,-66),Vector2(79,-66),Vector2(100,-35),Vector2(112,-31),Vector2(112,-13),Vector2(38,-13)],ORANGE)
 	poly([Vector2(54,-60),Vector2(76,-60),Vector2(92,-36),Vector2(54,-36)],INK)
@@ -99,10 +117,14 @@ func van():
 	txt(-77,-38,"MKP",40,INK)
 	for x in [0,13]:
 		poly([Vector2(x,-65),Vector2(x+9,-65),Vector2(x-1,-40),Vector2(x-10,-40)],ORANGE)
+	draw_set_transform(van_origin,0,Vector2.ONE*view_scale)
 	for x in [-57,74]:
 		draw_circle(Vector2(x,-8),18,Color("10152a"),true,-1,true)
 		draw_circle(Vector2(x,-8),10,PAPER,true,-1,true)
 		draw_circle(Vector2(x,-8),5,INK)
+		for bolt in 3:
+			var angle := (360.0*travel+van_x)/18.0 + TAU*bolt/3.0
+			draw_circle(Vector2(x,-8)+Vector2.from_angle(angle)*7.4,1.55,INK)
 	for i in 3:
 		box(-135+i*11,-68+15*i,31-i*5,3,PAPER)
 
@@ -138,6 +160,8 @@ func label():
 		x+=w+rng.randi_range(1,4)
 	txt(1048,522,kit.to_upper(),16,INK,MONO,117)
 
+var van_origin := Vector2.ZERO
+var view_scale := 1.0
 func _draw():
 	if size.x<=0 or size.y<=0:return
 	draw_rect(Rect2(Vector2.ZERO,size),INK)
@@ -145,6 +169,10 @@ func _draw():
 	var origin:=(size-Vector2(1280,720)*k)/2
 	draw_set_transform(origin,0,Vector2.ONE*k)
 	city()
+	# Mask the edges outside the illustrated stage on wide displays.
+	if origin.x>0:
+		box(-origin.x/k,0,origin.x/k,720,INK)
+		box(1280,0,origin.x/k,720,INK)
 	box(86,76,74,31,INK)
 	txt(96,100,"MKP",28,PAPER)
 	txt(175,98,"MODELKIT PARADISE",18,INK,MONO)
@@ -154,7 +182,8 @@ func _draw():
 	txt(82,199,status,80,INK,HEAD,680)
 	txt(88,237,"Returning to your build" if resume else "From the hobby shop to your door",20,INK,MONO)
 	label()
-	draw_set_transform(origin+Vector2(162+progress*495,520)*k,0,Vector2.ONE*k)
+	view_scale=k
+	van_origin=origin+Vector2(van_x,520)*k
 	van()
 	draw_set_transform(origin,0,Vector2.ONE*k)
 	box(87,618,1106,4,Color("474e63"))

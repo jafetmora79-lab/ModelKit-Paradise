@@ -86,14 +86,33 @@ func _exit_tree() -> void:
 ## Build the whole room.
 func build() -> void:
 	name = "HobbyRoom"
+	await FrameBudget.breathe()
 	_load_manifest()
+	await FrameBudget.breathe()
 	_load_settings()
+	await FrameBudget.breathe()
 	_materials()
-	_architecture()
-	_stations()
-	_lights()
+	await FrameBudget.breathe()
+	await _architecture()
+	await FrameBudget.breathe()
+	await _stations()
+	await FrameBudget.breathe()
+	await _lights()
+	await FrameBudget.breathe()
 	apply_preset(preset)
+	await FrameBudget.breathe()
 	set_accent(accent, false)
+	await FrameBudget.breathe()
+
+
+## The supplied room assets (read ahead on worker threads while the delivery screen runs).
+static func asset_paths() -> Array:
+	var out := []
+	var d = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
+	if d is Dictionary:
+		for s in d["slots"]:
+			out.append("res://assets/room/%s.glb" % String(s["id"]))
+	return out
 
 
 func _load_manifest() -> void:
@@ -459,43 +478,77 @@ func movables(slot_key: String) -> Array:
 
 func _architecture() -> void:
 	var wall := _mat(Color(0.84, 0.82, 0.78), 0.95)                   # warm neutral
+	await FrameBudget.breathe()
 	var back := _mat(Color(0.34, 0.33, 0.33), 0.9)             # graphite accent wall behind the displays
+	await FrameBudget.breathe()
 	var floor_m := _floor_material()
+	await FrameBudget.breathe()
 	var ceil_m := _mat(Color(0.93, 0.93, 0.92), 0.95)
+	await FrameBudget.breathe()
 	var w := X1 - X0
+	await FrameBudget.breathe()
 	var d := Z1 - Z0
+	await FrameBudget.breathe()
 	var h := CEIL - FLOOR
+	await FrameBudget.breathe()
 	var cx := (X0 + X1) / 2.0
+	await FrameBudget.breathe()
 	var cz := (Z0 + Z1) / 2.0
+	await FrameBudget.breathe()
 	var cy := (FLOOR + CEIL) / 2.0
+	await FrameBudget.breathe()
 	_bx(self, Vector3(w, 1.0, d), Vector3(cx, FLOOR - 0.5, cz), floor_m)
+	await FrameBudget.breathe()
 	_bx(self, Vector3(w, 1.0, d), Vector3(cx, CEIL + 0.5, cz), ceil_m).name = "Ceiling"
+	await FrameBudget.breathe()
 	# back wall in four pieces around the window opening, with the daylight card well behind it
 	for piece in [[X0, -WINDOW_HX, FLOOR, CEIL], [WINDOW_HX, X1, FLOOR, CEIL], [-WINDOW_HX, WINDOW_HX, FLOOR, WINDOW_Y0], [-WINDOW_HX, WINDOW_HX, WINDOW_Y1, CEIL]]:
 		_bx(self, Vector3(piece[1] - piece[0], piece[3] - piece[2], 1.0), Vector3((piece[0] + piece[1]) / 2.0, (piece[2] + piece[3]) / 2.0, Z1 + 0.5), back)
 	var sky := _bx(self, Vector3(WINDOW_HX * 2.0 + 60.0, WINDOW_Y1 - WINDOW_Y0 + 50.0, 0.5), Vector3(0, (WINDOW_Y0 + WINDOW_Y1) / 2.0, Z1 + 14.0), _window_mat)
+	await FrameBudget.breathe()
 	sky.name = "Sky"
+	await FrameBudget.breathe()
 	_noshadow(sky)
+	await FrameBudget.breathe()
 	var drops := QuadMesh.new()                       # drops on the glass, rain only: inside the opening, behind the frame
+	await FrameBudget.breathe()
 	drops.size = Vector2(WINDOW_HX * 2.0, WINDOW_Y1 - WINDOW_Y0)
+	await FrameBudget.breathe()
 	_drops = MeshInstance3D.new()
+	await FrameBudget.breathe()
 	_drops.name = "SkyDrops"                          # part of the view, like the card behind it
+	await FrameBudget.breathe()
 	_drops.mesh = drops
+	await FrameBudget.breathe()
 	_drops.material_override = _drops_mat
+	await FrameBudget.breathe()
 	_drops.position = Vector3(0, (WINDOW_Y0 + WINDOW_Y1) / 2.0, Z1 + 0.6)
+	await FrameBudget.breathe()
 	_drops.rotation.y = PI
+	await FrameBudget.breathe()
 	add_child(_noshadow(_drops))
+	await FrameBudget.breathe()
 	_bx(self, Vector3(w, h, 1.0), Vector3(cx, cy, Z0 - 0.5), wall).name = "NearWall"
+	await FrameBudget.breathe()
 	_bx(self, Vector3(1.0, h, d), Vector3(X0 - 0.5, cy, cz), wall)
+	await FrameBudget.breathe()
 	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, cy, cz), wall)
+	await FrameBudget.breathe()
 	# slim skirting and an accent LED strip along the back wall and the left wall (the strip takes the accent colour)
 	var skirt := _mat(Color(0.93, 0.92, 0.89), 0.6)                   # warm white baseboards
+	await FrameBudget.breathe()
 	_bx(self, Vector3(w, 6.0, 1.0), Vector3(cx, FLOOR + 3.0, Z1 - 0.5), skirt)
+	await FrameBudget.breathe()
 	_bx(self, Vector3(1.0, 6.0, d), Vector3(X0 + 0.5, FLOOR + 3.0, cz), skirt)
+	await FrameBudget.breathe()
 	_bx(self, Vector3(1.0, 6.0, d), Vector3(X1 - 0.5, FLOOR + 3.0, cz), skirt)
+	await FrameBudget.breathe()
 	_noshadow(_bx(self, Vector3(w, 0.6, 0.6), Vector3(cx, CEIL - 6.0, Z1 - 0.5), _accent_mat))      # one thin accent line, high on the back wall
+	await FrameBudget.breathe()
 	_bx(self, Vector3(w, 9.0, 1.0), Vector3(cx, FLOOR + 4.5, Z0 + 0.5), skirt)
+	await FrameBudget.breathe()
 	var plate := _mat(Color(0.95, 0.95, 0.93), 0.5)
+	await FrameBudget.breathe()
 	for o in [[-190.0, Z1 - 0.7, 0.0], [190.0, Z1 - 0.7, 0.0], [X0 + 0.7, -60.0, 90.0], [X0 + 0.7, -190.0, 90.0], [X1 - 0.7, -20.0, 90.0]]:
 		var pl := _bx(self, Vector3(7.0, 11.0, 1.0), Vector3(o[0], FLOOR + 30.0, o[1]), plate)
 		pl.rotation_degrees.y = o[2]
@@ -504,19 +557,28 @@ func _architecture() -> void:
 		_bx(pl, Vector3(1.2, 2.2, 0.3), Vector3(-1.4, -1.8, -0.55), _mat(Color(0.25, 0.25, 0.26), 0.8))
 		_bx(pl, Vector3(1.2, 2.2, 0.3), Vector3(1.4, -1.8, -0.55), _mat(Color(0.25, 0.25, 0.26), 0.8))
 	_room_shading(w, d, cx, cz)
+	await FrameBudget.breathe()
 
 
 func _stations() -> void:
 	# Main model-building station (centre): the workbench with nothing built onto it, a chair pushed out to one side
 	_slot("floor_rug", Vector3(0, FLOOR, -45), 0.0, _ph_rug)
+	await FrameBudget.breathe()
 	_slot("workbench_body", Vector3(0, FLOOR, 0), 180.0, _ph_desk.bind(true))
+	await FrameBudget.breathe()
 	_slot("office_chair", Vector3(-60, FLOOR + 0.55, -108), 18.0, _ph_chair)          # stands on the rug
+	await FrameBudget.breathe()
 	_slot("led_task_bar", Vector3(0, CEIL - 24.0, 0), 0.0, _ph_task_bar)
+	await FrameBudget.breathe()
 	_slot("window", Vector3(0, 14.0, Z1 - 2.0), 180.0, _ph_window)
+	await FrameBudget.breathe()
 	_solid_mesh(_slot("tool_organizer", ORGANIZER_AT, 180.0, _ph_organizer))         # on the workbench, clear of the play area
+	await FrameBudget.breathe()
 	# Painting and customization station (back left)
 	_slot("paint_desk", Vector3(-235, FLOOR, 55), 180.0, _ph_desk.bind(false))
+	await FrameBudget.breathe()
 	var booth := _slot("spray_booth", Vector3(-285, 0.0, 56), 180.0, _ph_booth)
+	await FrameBudget.breathe()
 	if booth != null and from_asset["spray_booth"]:
 		var lamp := OmniLight3D.new()              # the booth's chamber light (Godot, never baked into the model)
 		lamp.name = "BoothLight"
@@ -526,15 +588,22 @@ func _stations() -> void:
 		lamp.light_color = Color(0.97, 0.98, 1.0)
 		booth.add_child(lamp)
 	_slot("paint_rack", Vector3(-180, 0.0, 62), 180.0, _ph_paint_rack)      # stands on the paint desk, beside the booth
+	await FrameBudget.breathe()
 	# Model collection and display area (back right)
 	_slot("display_cabinet", Vector3(240, FLOOR, Z1 - 16.0), 180.0, _ph_cabinet)
+	await FrameBudget.breathe()
 	_compartment_lights()
+	await FrameBudget.breathe()
 	_grounding()
+	await FrameBudget.breathe()
 	# Unopened model kit storage (right wall)
 	_slot("kit_shelf", Vector3(X1 - 38.0, FLOOR, -70), -90.0, _ph_kit_shelf)
+	await FrameBudget.breathe()
 	# Photography station (front right)
 	_slot("photo_table", Vector3(225, FLOOR, -214), 180.0, _ph_desk.bind(false))
+	await FrameBudget.breathe()
 	var tent := _slot("light_tent", Vector3(225, 0.0, -214), 180.0, _ph_tent)
+	await FrameBudget.breathe()
 	if tent != null and from_asset["light_tent"] and from_asset["photo_table"]:       # the tent brings its own sweep
 		var sweep := placed["photo_table"].find_child("Backdrop", true, false) as Node3D
 		if sweep != null:
@@ -543,14 +612,22 @@ func _stations() -> void:
 		var box_at := Vector3(side[0], FLOOR, -288)
 		_softbox_setup(_slot("softbox_light", box_at, side[1], _ph_softbox))
 	_slot("tripod_camera", Vector3(225, FLOOR, -291), 0.0, _ph_tripod)
+	await FrameBudget.breathe()
 	_slot("interior_door", Vector3(X1 - 5.0, FLOOR, -300.0), -90.0, _ph_door)          # decorative, right wall near the front
+	await FrameBudget.breathe()
 	# Computer and community station (left wall, front half)
 	_slot("computer_desk", Vector3(X0 + 40.0, FLOOR, -150), 90.0, _ph_desk.bind(false))
+	await FrameBudget.breathe()
 	_slot("office_chair", Vector3(X0 + 112.0, FLOOR + 0.55, -150), -90.0, _ph_chair)         # the computer has its own chair, with room to pull it out
+	await FrameBudget.breathe()
 	_slot("monitor", Vector3(X0 + 23.0, 12.0, -135), 90.0, _ph_monitor)
+	await FrameBudget.breathe()
 	_slot("pc_tower", Vector3(X0 + 45.0, 0.0, -204.0), 90.0, _ph_tower)
+	await FrameBudget.breathe()
 	_slot("keyboard_mouse", Vector3(X0 + 62.0, 0.0, -135), 90.0, _ph_keyboard)
+	await FrameBudget.breathe()
 	_slot("mouse", Vector3(X0 + 62.0, 0.0, -167), 90.0, _ph_mouse)
+	await FrameBudget.breathe()
 
 
 # ------------------------------------------------------------------ lights (generated, never baked)
@@ -558,23 +635,40 @@ func _stations() -> void:
 func _lights() -> void:
 	# neutral white wide task light over the bench (no shadows; the desk lamp spot makes the soft shadows)
 	_task = SpotLight3D.new()
+	await FrameBudget.breathe()
 	_task.name = "TaskLight"
+	await FrameBudget.breathe()
 	_task.position = Vector3(0, CEIL - 25.0, 0)          # just under the task bar's diffuser
+	await FrameBudget.breathe()
 	_task.rotation_degrees = Vector3(-90, 0, 0)
+	await FrameBudget.breathe()
 	_task.light_color = Color(1.0, 0.99, 0.97)
+	await FrameBudget.breathe()
 	_task.spot_range = 280.0 / Workbench.KIT_SCALE
+	await FrameBudget.breathe()
 	_task.spot_angle = 62.0
+	await FrameBudget.breathe()
 	_task.spot_attenuation = 0.5
+	await FrameBudget.breathe()
 	_task.shadow_enabled = false
+	await FrameBudget.breathe()
 	add_child(_task)
+	await FrameBudget.breathe()
 	# daylight spilling in from the window, in the colour of the preset (gives the room a direction to be lit from)
 	_daylight = OmniLight3D.new()
+	await FrameBudget.breathe()
 	_daylight.name = "Daylight"
+	await FrameBudget.breathe()
 	_daylight.position = Vector3(0, 90.0, Z1 - 45.0)
+	await FrameBudget.breathe()
 	_daylight.omni_range = 420.0 / Workbench.KIT_SCALE
+	await FrameBudget.breathe()
 	_daylight.omni_attenuation = 1.2
+	await FrameBudget.breathe()
 	_daylight.shadow_enabled = false
+	await FrameBudget.breathe()
 	add_child(_daylight)
+	await FrameBudget.breathe()
 	# subtle accent glow at the display cabinets, the computer station and the kit shelf (short range: never reaches the bench)
 	for p in [Vector3(235, 60, 40), Vector3(X1 - 60.0, 60, -70)]:           # two instead of four: each omni light costs a measurable ~1 ms at 1080p
 		var o := OmniLight3D.new()
@@ -1009,6 +1103,7 @@ func populate(owned: Array, posts: Array, col: Collection = null) -> void:
 			var at := Collection.slot_index(String(m["slot"]))
 			if m["loc"] == "cabinet" and at >= 0 and at < slots.size():
 				stand_record(slots[at] as Node3D, m)
+				await FrameBudget.breathe()
 		apply_leds(col)
 	else:                                             # furniture checks: one of every built kit
 		for i in KitDefs.IDS.size():

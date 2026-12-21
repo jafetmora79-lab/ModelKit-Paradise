@@ -620,6 +620,8 @@ func _keys(dt: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if FrameBudget.loading:          # the node is in the tree while its set-up is still being spread over frames
+		return
 	if wb == null or (wb.mode != "pair" and wb.mode != "inspect"):
 		return
 	_keys(dt)
@@ -634,6 +636,8 @@ func _physics_process(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if FrameBudget.loading:          # the node is in the tree while its set-up is still being spread over frames
+		return
 	if wb == null:
 		return
 	if (wb.mode == "pair" and not _usable(base) and not _busy) or (wb.mode == "inspect" and not _usable(subject)):

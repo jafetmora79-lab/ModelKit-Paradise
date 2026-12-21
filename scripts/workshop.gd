@@ -201,58 +201,87 @@ func _cyl(r: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
 ## `mat_rect` is the area (x, z) the cutting mat covers; the wall stands behind it.
 func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	name = "Workshop"
+	await FrameBudget.breathe()
 	var c := mat_rect.get_center()
+	await FrameBudget.breathe()
 	# cutting mat (slightly raised, with a darker edge)
 	var mm := std(Color.WHITE, 0.82)
+	await FrameBudget.breathe()
 	if desk != Rect2():
 		mm.albedo_texture = mat_texture_pro(mat_rect.size * Workbench.KIT_SCALE)       # drawn in real cm, so the grid stays true
 	else:
 		mm.albedo_texture = mat_texture()
 		mm.uv1_scale = Vector3(mat_rect.size.x / 16.0, mat_rect.size.y / 16.0, 1)
 	mm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	await FrameBudget.breathe()
 	var slab := MeshInstance3D.new()
+	await FrameBudget.breathe()
 	slab.mesh = Props.stretched_mat(mat_rect.size.x + 1.0, mat_rect.size.y + 1.0)
+	await FrameBudget.breathe()
 	slab.position = Vector3(c.x, 0.0, c.y)
+	await FrameBudget.breathe()
 	add_child(slab)
+	await FrameBudget.breathe()
 	var mat_top := MeshInstance3D.new()
+	await FrameBudget.breathe()
 	var pm := PlaneMesh.new()
+	await FrameBudget.breathe()
 	pm.size = mat_rect.size
+	await FrameBudget.breathe()
 	mat_top.mesh = pm
+	await FrameBudget.breathe()
 	mat_top.material_override = mm
+	await FrameBudget.breathe()
 	# Keep grid above the actual rubber surface. Only the slab casts.
 	mat_top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	await FrameBudget.breathe()
 	mat_top.position = Vector3(c.x, maxf(0.045, slab.get_aabb().end.y + 0.005), c.y)
+	await FrameBudget.breathe()
 	add_child(mat_top)
+	await FrameBudget.breathe()
 	_rulers(mat_rect)
+	await FrameBudget.breathe()
 	# back wall with a pegboard feel
 	var around := desk if desk.size != Vector2.ZERO else mat_rect      # keep scenery outside the usable desk
+	await FrameBudget.breathe()
 	var wall_z := around.end.y + 14.0 if desk == Rect2() else HobbyRoom.Z1 / Workbench.KIT_SCALE - 1.0
+	await FrameBudget.breathe()
 	if desk == Rect2():
 		_box(Vector3(260, 70, 0.5), Vector3(c.x, 35, wall_z), std(Color(0.30, 0.34, 0.38), 0.95))
 		_box(Vector3(260, 1.0, 1.2), Vector3(c.x, 17, wall_z - 0.5), std(Color(0.35, 0.24, 0.14), 0.7))   # shelf
 	var jar_cols := [Color(0.85, 0.2, 0.15), Color(0.2, 0.45, 0.85), Color(0.95, 0.75, 0.15), Color(0.9, 0.9, 0.9), Color(0.2, 0.2, 0.22)]
+	await FrameBudget.breathe()
 	for i in range(jar_cols.size() if desk == Rect2() else 0):
 		var x: float = c.x - 14.0 + i * 3.2
 		_cyl(1.0, 2.2, Vector3(x, 18.6, wall_z - 0.6), std(Color(0.85, 0.85, 0.88), 0.3, 0.2))
 		_cyl(1.02, 1.1, Vector3(x, 19.3, wall_z - 0.6), std(jar_cols[i], 0.5))
 	# props on the bench, off to the front-right of the mat
 	var px := (mat_rect.end.x + 18.0) if desk != Rect2() else (around.end.x + 5.0)         # workflow: tools sit beside the mat, on the desk
+	await FrameBudget.breathe()
 	var pz := mat_rect.position.y + 4.0
+	await FrameBudget.breathe()
 	if desk != Rect2():                # behind the mat: the sides hold the box and the tray
 		px = -52.0 / Workbench.KIT_SCALE
 		pz = 42.0 / Workbench.KIT_SCALE - 7.0
 	Props.spawn(self, "toolroll", Vector3(px + 0.5, 0.0, pz + 7.0), 6.0)
+	await FrameBudget.breathe()
 	if spare_nippers:                  # the physical bench has its own working pair
 		Props.spawn(self, "nippers", Vector3(px, 0.02, pz + 2.0), 12.0)
 	blob_shadow(self, Vector3(px + 0.5, 0.01, pz + 7.0), Vector2(12, 5))
+	await FrameBudget.breathe()
 	if spare_nippers:
 		blob_shadow(self, Vector3(px - 1.0, 0.01, pz + 2.0), Vector2(7, 2.6))
 	blob_shadow(self, Vector3(px + 6.0, 0.02, pz + 1.0), Vector2(4.4, 4.4))
+	await FrameBudget.breathe()
 	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
+	await FrameBudget.breathe()
 	# desk lamp
 	var lamp_at := Vector3(40.0, 0.0, 46.0) / Workbench.KIT_SCALE if desk != Rect2() else Vector3(around.end.x + 4.0, 0.0, c.y + 14.0)   # back corner
+	await FrameBudget.breathe()
 	var lamp_asset := desk != Rect2() and ResourceLoader.exists(LAMP_ASSET)
+	await FrameBudget.breathe()
 	var lamp_node: Node3D
+	await FrameBudget.breathe()
 	if lamp_asset:
 		lamp_node = (load(LAMP_ASSET) as PackedScene).instantiate() as Node3D
 		lamp_node.scale = Vector3.ONE / Workbench.KIT_SCALE
@@ -261,37 +290,62 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	else:
 		lamp_node = Props.spawn(self, "lamp", lamp_at)
 	set_meta("lamp_at", lamp_at)
+	await FrameBudget.breathe()
 	_solids(lamp_node, wall_z, c.x)
+	await FrameBudget.breathe()
 	blob_shadow(self, lamp_at + Vector3(0, 0.01, 0), Vector2(14, 12) / Workbench.KIT_SCALE if lamp_asset else Vector2(5.5, 5.5))
+	await FrameBudget.breathe()
 	if desk != Rect2():
 		_stream_gear()
 	var fill := OmniLight3D.new()
+	await FrameBudget.breathe()
 	fill.position = Vector3(c.x - mat_rect.size.x / 2.0, 20.0, c.y - 8.0)
+	await FrameBudget.breathe()
 	fill.light_color = Color(0.95, 0.97, 1.0)
+	await FrameBudget.breathe()
 	fill.light_energy = 0.18
+	await FrameBudget.breathe()
 	fill_light = fill
+	await FrameBudget.breathe()
 	fill.omni_range = 110.0
+	await FrameBudget.breathe()
 	add_child(fill)
+	await FrameBudget.breathe()
 	# the desk lamp itself: a warm spot with real soft shadows (the sun casts none)
 	var spot := SpotLight3D.new()
+	await FrameBudget.breathe()
 	var head := lamp_node.find_child("LightPoint", true, false) as Node3D      # under the model's own lamp head
+	await FrameBudget.breathe()
 	spot.position = lamp_node.position + head.global_position - lamp_node.global_position if head != null else lamp_at + Vector3(-5.0, 20.0, 0)
+	await FrameBudget.breathe()
 	spot.look_at_from_position(spot.position, Vector3(c.x - 4.0, 0.0, c.y), Vector3.UP)
+	await FrameBudget.breathe()
 	spot.light_color = Color(1.0, 0.99, 0.96)          # neutral white task light: plastic colours stay accurate
+	await FrameBudget.breathe()
 	spot.light_energy = 0.55
+	await FrameBudget.breathe()
 	spot.spot_range = 90.0
+	await FrameBudget.breathe()
 	spot.spot_angle = 52.0
+	await FrameBudget.breathe()
 	spot.spot_attenuation = 0.8
+	await FrameBudget.breathe()
 	spot.shadow_enabled = true
+	await FrameBudget.breathe()
 	Graphics.tune_spot(spot, 2.0, 0.35)          # soft penumbra that widens with distance where the renderer has it, small bias
+	await FrameBudget.breathe()
 	Graphics.listen(_retune_lamp)
+	await FrameBudget.breathe()
 	add_child(spot)
+	await FrameBudget.breathe()
 	lamp_spot = spot
+	await FrameBudget.breathe()
 	ContactShadow.light_at = spot.position
+	await FrameBudget.breathe()
 	if desk != Rect2():
 		room = HobbyRoom.new()
 		add_child(room)
-		room.build()
+		await room.build()
 		room.scale = Vector3.ONE / Workbench.KIT_SCALE
 
 

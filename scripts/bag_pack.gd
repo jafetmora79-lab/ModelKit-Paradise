@@ -87,6 +87,8 @@ func setup(drape: Dictionary, seed_: int) -> void:
 		_shader = Shader.new()
 		_shader.code = SHADER
 		_slopes = _slope_map()
+	# the heavy part (vertex and normal arrays for every pose) is pure arithmetic: worker thread while the screen keeps drawing
+	var data: Array = await FrameBudget.offload(func(): return [_sheet_data(-1), _sheet_data(1)])
 	for s in [-1, 1]:
 		var mat := ShaderMaterial.new()
 		mat.shader = _shader
@@ -99,7 +101,7 @@ func setup(drape: Dictionary, seed_: int) -> void:
 		mat.set_shader_parameter("size", Vector2(width, 2.0 * half))
 		_materials.append(mat)
 		var sheet := MeshInstance3D.new()
-		sheet.mesh = _sheet_mesh(s)
+		sheet.mesh = _sheet_mesh(data[0 if s < 0 else 1])
 		var strip := MeshInstance3D.new()
 		strip.mesh = ArrayMesh.new()
 		var loose := mat.duplicate() as ShaderMaterial
@@ -224,7 +226,8 @@ func _collapsed(u: float, z: float, s: int, p: Vector3) -> Vector3:
 
 # ------------------------------------------------------------------ meshes
 
-func _sheet_mesh(s: int) -> ArrayMesh:
+## Everything the sheet mesh needs, as plain arrays (no nodes, no engine objects: safe off the main thread).
+func _sheet_data(s: int) -> Dictionary:
 	var z1 := half - STRIP
 	var nz := int(ceil((z1 + half) / BagDrape.CELL))
 	var cols := BagDrape.NX + 1
@@ -246,12 +249,9 @@ func _sheet_mesh(s: int) -> ArrayMesh:
 		for ix in cols - 1:
 			var a := iz * cols + ix
 			indices.append_array([a, a + cols, a + cols + 1, a, a + cols + 1, a + 1])
-	var mesh := ArrayMesh.new()
 	var shapes: Array = []
 	for key in KEYS:
-		mesh.add_blend_shape(key)
 		shapes.append(_blend_arrays(_surface(key, params, s), _normals(_lit(key, params, s), cols)))
-	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
 	var base := _surface("", params, s)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -260,7 +260,16 @@ func _sheet_mesh(s: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
+	return {"arrays": arrays, "shapes": shapes}
+
+
+## The mesh itself (main thread).
+func _sheet_mesh(data: Dictionary) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for key in KEYS:
+		mesh.add_blend_shape(key)
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data["arrays"], data["shapes"])
 	return mesh
 
 

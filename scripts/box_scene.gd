@@ -226,7 +226,11 @@ func _collect(n: Node3D, xf: Transform3D, out: Array) -> void:
 			_collect(c as Node3D, xf * (c as Node3D).transform, out)
 
 
+var _shells_pending := 0
+
+
 func _make_shell(i: int) -> void:
+	_shells_pending += 1
 	var d: Dictionary = {}
 	if _drapes != null and i < _drapes.bags.size():
 		d = _drapes.bags[i]
@@ -235,11 +239,12 @@ func _make_shell(i: int) -> void:
 		d = drape_bag(i)
 	var shell := BagPack.new()
 	shell.name = "Shell"
-	shell.setup(d, 11 + i)
+	await shell.setup(d, 11 + i)
 	_bags[i].add_child(shell)
 	var tag := _bags[i].get_node_or_null("Tag") as Label3D
 	if tag:
 		tag.position = Vector3(0, 0.6, -_bag_half[i] + 0.22)
+	_shells_pending -= 1
 
 
 func pack(i: int) -> BagPack:
@@ -476,7 +481,10 @@ func fill_bags(kit: Kit) -> void:
 	_runner_z.clear()
 	var baked := "res://assets/bags/%s.res" % (kit_id + "_legacy" if bool(kit.def.get("legacy", false)) else kit_id)
 	_drapes = load(baked) as BagDrape if ResourceLoader.exists(baked) else null
+	_shells_pending = 0
 	for i in bags_def.size():
+		await FrameBudget.breathe()
+		FrameBudget.progress(lerpf(FrameBudget.span_from, FrameBudget.span_to, 0.5 * float(i) / maxf(bags_def.size(), 1)))
 		var list: Array = []
 		var zs: Array = []
 		var letters: Array = bags_def[i]["runners"]
@@ -542,14 +550,19 @@ func fill_bags(kit: Kit) -> void:
 						gd.transform = _rel(ch as Node3D, src, d)
 			_strip(proxy)
 			list.append(proxy)
+			await FrameBudget.breathe()
 			y_at += bb.size.y + 0.02
 		_bag_t.append(maxf(y_at - BagDrape.FLOOR, 0.6))
 		_bag_proxies.append(list)
 		_runner_z.append(zs)
-		_make_shell(i)
+		_make_shell(i)          # not awaited: the bag meshes are computed on worker threads, all bags at once
 		if bag_state[i] == "open" or bag_state[i] == "gone":
 			for pr in list:
 				(pr as Node3D).visible = false
+	var shells := bags_def.size()
+	while _shells_pending > 0:
+		FrameBudget.progress(lerpf(FrameBudget.span_from, FrameBudget.span_to, 0.5 + 0.5 * (1.0 - float(_shells_pending) / maxf(shells, 1))))
+		await FrameBudget.wait_frame()
 	_layout_box()
 
 

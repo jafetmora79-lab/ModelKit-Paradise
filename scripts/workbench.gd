@@ -137,17 +137,29 @@ func look_at_bag(_i: int) -> void:      # BagHandling hook: the bench has one ca
 
 func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> void:
 	main = m
+	await FrameBudget.breathe()
 	kit = k
+	await FrameBudget.breathe()
 	rig = r
+	await FrameBudget.breathe()
 	def = d
+	await FrameBudget.breathe()
 	kit.physical = true
+	await FrameBudget.breathe()
 	kit.guided = false
+	await FrameBudget.breathe()
 	rig.enabled = false
+	await FrameBudget.breathe()
 	_build_bench_bodies()
+	await FrameBudget.breathe()
 	sounds = WbSounds.new()
+	await FrameBudget.breathe()
 	add_child(sounds)
+	await FrameBudget.breathe()
 	asm = Assembly.new(kit)
+	await FrameBudget.breathe()
 	var ref := kit.get_node_or_null("Reference") as Node3D
+	await FrameBudget.breathe()
 	if ref:
 		ref.visible = false
 	for key in kit.parts:
@@ -157,68 +169,127 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 		(kit.parts[key] as MeshInstance3D).material_overlay = null
 
 	box = BoxScene.new()
+	await FrameBudget.breathe()
 	box.name = "KitBox"
+	await FrameBudget.breathe()
 	main.add_child(box)
+	await FrameBudget.breathe()
 	box.kit_id = KitDefs.selected
+	await FrameBudget.breathe()
 	box.build(def["title"], def.get("bags", []))
-	box.fill_bags(kit)
+	await FrameBudget.breathe()
+	await box.fill_bags(kit)
+	await FrameBudget.breathe()
 	box.set_art(kit, KitPlan.meta(def, kit.total()))
+	await FrameBudget.breathe()
 	var body := _make("box", "box", 6.0, 0.02, 0.9, "cardboard")
+	await FrameBudget.breathe()
 	body.global_transform = _box_home()
+	await FrameBudget.breathe()
 	box.reparent(body, false)
+	await FrameBudget.breathe()
 	box.transform = Transform3D.IDENTITY
+	await FrameBudget.breathe()
 	body.flat_only = true
+	await FrameBudget.breathe()
 	_box_shapes(body, true)
+	await FrameBudget.breathe()
 	body.anchored = true
+	await FrameBudget.breathe()
 	body.set_held(false)
+	await FrameBudget.breathe()
 	_make_bin()
+	await FrameBudget.breathe()
 	focus_build = FocusBuild.new()
+	await FrameBudget.breathe()
 	add_child(focus_build)
+	await FrameBudget.breathe()
 	focus_build.setup(self)
+	await FrameBudget.breathe()
 
 	var nb := _make("nippers", "nippers", 1.0, 0.05, 0.8, "runner")
+	await FrameBudget.breathe()
 	_nippers = Nippers.new()
+	await FrameBudget.breathe()
 	_nippers.position = TIP
+	await FrameBudget.breathe()
 	_nippers.scale = Vector3.ONE * 2.0 * NIPPER_SIZE
+	await FrameBudget.breathe()
 	nb.add_child(_nippers)
+	await FrameBudget.breathe()
 	nb.add_box(Vector3(0, 0, 0), Vector3(2.6, 0.6, 5.2) * NIPPER_SIZE)
+	await FrameBudget.breathe()
 	nb.global_position = NIPPER_HOME
+	await FrameBudget.breathe()
 	nb.rotation.y = 0.5
+	await FrameBudget.breathe()
 
 	_make_tray()
+	await FrameBudget.breathe()
 
 	box.runner_taken.connect(_on_runner_taken)
+	await FrameBudget.breathe()
 	box.bag_changed.connect(func(): _changed())
+	await FrameBudget.breathe()
 	box.bag_opened.connect(_on_bag_emptied)
+	await FrameBudget.breathe()
 	kit.part_cut.connect(_on_part_cut)
+	await FrameBudget.breathe()
 	kit.paint_changed.connect(_changed)
+	await FrameBudget.breathe()
 
 	diagram = Diagram.new(kit)
+	await FrameBudget.breathe()
 	add_child(diagram)
+	await FrameBudget.breathe()
 	_book_vp = SubViewport.new()
+	await FrameBudget.breathe()
 	_book_vp.size = BOOK_PX
+	await FrameBudget.breathe()
 	_book_vp.transparent_bg = true
+	await FrameBudget.breathe()
 	_book_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	await FrameBudget.breathe()
 	add_child(_book_vp)
+	await FrameBudget.breathe()
 	manual = Manual.new()
+	await FrameBudget.breathe()
 	manual.on_desk = true
+	await FrameBudget.breathe()
 	_book_vp.add_child(manual)
+	await FrameBudget.breathe()
 	manual.setup(kit, diagram, self)
+	await FrameBudget.breathe()
 	manual.closed.connect(_on_book_closed)
+	await FrameBudget.breathe()
 	manual.step_turned.connect(func(_i): _changed())
+	await FrameBudget.breathe()
 	manual.page_changed.connect(func(_i): _changed())
+	await FrameBudget.breathe()
 	_build_hud(hud)
+	await FrameBudget.breathe()
 	_save_timer = Timer.new()
+	await FrameBudget.breathe()
 	_save_timer.one_shot = true
+	await FrameBudget.breathe()
 	_save_timer.wait_time = 1.0
+	await FrameBudget.breathe()
 	_save_timer.timeout.connect(save)
+	await FrameBudget.breathe()
 	add_child(_save_timer)
+	await FrameBudget.breathe()
 	var every := Timer.new()            # things keep settling after the last click
+	await FrameBudget.breathe()
 	every.wait_time = 4.0
+	await FrameBudget.breathe()
 	every.autostart = true
+	await FrameBudget.breathe()
 	every.timeout.connect(save)
+	await FrameBudget.breathe()
 	add_child(every)
+	await FrameBudget.breathe()
 	_home(false)
+	await FrameBudget.breathe()
 
 
 func _build_bench_bodies() -> void:
@@ -2784,6 +2855,8 @@ func _guide_lid(before: Vector3, next: Vector3, dt: float) -> Vector3:
 
 
 func _physics_process(dt: float) -> void:
+	if FrameBudget.loading:          # the node is in the tree while its set-up is still being spread over frames
+		return
 	for o in _objs.values():
 		var st := o as PhysObj
 		if st.has_meta("stowed") and _objs.has(st.get_meta("holder")):
@@ -2921,6 +2994,8 @@ func _toggle_ghosts() -> void:
 
 
 func _process(dt: float) -> void:
+	if FrameBudget.loading:          # the node is in the tree while its set-up is still being spread over frames
+		return
 	_celebrate_after_paint()
 	_tick_bin(dt)
 	_tick_pads(dt)

@@ -193,7 +193,7 @@ func setup(assembled_scene: PackedScene, flat_scene: PackedScene, tray_anchor: V
 		tray_bounds = bb
 
 	_build_modules()
-	_build_sprue()
+	await _build_sprue()
 	_build_markers()
 	_build_stickers()
 
@@ -1226,7 +1226,7 @@ func _build_sprue() -> void:
 			runner_parts[rn] = []
 		(runner_parts[rn] as Array).append(k)
 	if flat_layout:
-		_build_moulded_runners(sprue, runner_of)
+		await _build_moulded_runners(sprue, runner_of)
 	else:
 		_build_wire_runners(sprue, plastic, runner_of, rbox)
 	_snip_player = AudioStreamPlayer.new()
@@ -1277,6 +1277,7 @@ func _build_moulded_runners(sprue: Node3D, runner_of: Dictionary) -> void:
 			cut[k] = false
 			if plastic_mode:
 				(parts[k] as MeshInstance3D).material_override = RunnerBuilder.plastic_material(color, 0.025)
+		await FrameBudget.breathe()
 
 
 ## The moulding colour of one runner, taken from the kit's own texture: the dominant colour of the surfaces of its

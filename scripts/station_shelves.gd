@@ -162,6 +162,7 @@ func stock_shelves() -> void:
 		ContactShadow.fit(sh, Vector3(at.x, float(p[3]) + 0.05, at.z), 0.0, Vector2(f.y, f.x), 0.0, 0.45, int(Graphics.s.get("contact", 2)))
 		_boxes.append({"kit": item["kit"], "project": item["project"], "node": node, "home": at.x, "shade": sh,
 			"box": AABB(at - Vector3(f.y / 2.0, 0, f.x / 2.0), Vector3(f.y, f.z, f.x))})
+		await FrameBudget.breathe()
 
 
 func _pull() -> void:

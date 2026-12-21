@@ -238,16 +238,25 @@ func _start(id: String) -> void:
 	KitDefs.selected = id
 	def = KitDefs.get_def(id)
 	var ls := _loading_screen(id, def)
+	FrameBudget.begin(get_tree(), func(v: float): _load_step(ls, v, ""))
+	var ahead: Array = [def.get("assembled", ""), def.get("flat", ""), "res://assets/kits/%s/%s_albedo.png" % [id, id]] + HobbyRoom.asset_paths()
+	for m in col.models:                       # the finished models standing in the display cabinet
+		if String(m["loc"]) == "cabinet":
+			var k := String(m["kit"])
+			ahead.append_array(["res://assets/kits/%s/%s_blockout.glb" % [k, k], "res://assets/kits/%s/%s_albedo.png" % [k, k]])
+	FrameBudget.prefetch(ahead)
 	_load_step(ls, 0.05, "Opening the box")
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await FrameBudget.wait_frame()
+	await FrameBudget.wait_frame()
 	if def.get("workflow", false):
-		KitPlan.make(def)
+		await FrameBudget.load_async(def["flat"])          # read on a worker thread; KitPlan's own load() then finds it ready
+		# planning the runners touches no node of the running game, and nothing else reads `def` until it is done
+		await FrameBudget.offload(func(): KitPlan.make(def); return true)
 	_load_step(ls, 0.15, "Building the workshop and the kit")
-	await get_tree().process_frame
-	_build_kit()
+	await FrameBudget.wait_frame()
+	await _build_kit()
 	_load_step(ls, 0.7, "Setting up the interface")
-	await get_tree().process_frame
+	await FrameBudget.wait_frame()
 	_build_hud()
 	studio = Studio.new()
 	add_child(studio)
@@ -265,17 +274,20 @@ func _start(id: String) -> void:
 			(c as Control).theme = UiStyle.make_theme()
 	feed.closed.connect(func(): _hud.visible = true)
 	_load_step(ls, 0.85, "Laying out the bench")
-	await get_tree().process_frame
+	FrameBudget.span_from = 0.85
+	FrameBudget.span_to = 0.97
+	await FrameBudget.wait_frame()
 	if def.get("workflow", false):
-		_setup_workflow()
+		await _setup_workflow()
 	_refresh_hud()
 	if wf != null and (bench_node as Workshop).room != null:
 		hub = StationHub.new()
 		add_child(hub)
-		hub.setup(self)
+		await hub.setup(self)
 		wf.add_tool_button("Room", hub.show_room)
 	_load_step(ls, 1.0, "Ready")
 	await get_tree().process_frame
+	FrameBudget.finish()
 	(ls["layer"] as CanvasLayer).queue_free()
 
 
@@ -371,13 +383,19 @@ func _build_world() -> void:
 
 func _build_kit() -> void:
 	kit = Kit.new()
+	await FrameBudget.breathe()
 	kit.name = "Kit"
+	await FrameBudget.breathe()
 	add_child(kit)
+	await FrameBudget.breathe()
 	kit.def = def
+	await FrameBudget.breathe()
 	if def["stickers"] != "":
 		kit.sticker_scene = load(def["stickers"])
 	kit.marker_data = JSON.parse_string(def["markers"])
+	await FrameBudget.breathe()
 	var anchor := TRAY_ANCHOR
+	await FrameBudget.breathe()
 	if def.get("workflow", false):
 		kit.workflow = true
 		var ms: Vector2 = def["mat_size"]
@@ -387,55 +405,90 @@ func _build_kit() -> void:
 		_mat_rect = Rect2(x0 - 1.0, z0 - 1.0, ms.x + 2.0, ms.y + 2.0)
 		kit.prep_origin = Vector3(_mat_rect.get_center().x + 4.8, 0.25, -7.5)
 		kit.work_spot = Vector3(_mat_rect.get_center().x, 0.25, -11.0)
-	kit.setup(load(def["assembled"]), load(def["flat"]), anchor)
+	await kit.setup(await FrameBudget.load_async(def["assembled"]), await FrameBudget.load_async(def["flat"]), anchor)
+	await FrameBudget.breathe()
 	kit.part_placed.connect(_on_part_placed)
+	await FrameBudget.breathe()
 	kit.module_completed.connect(_on_module_completed)
+	await FrameBudget.breathe()
 	kit.module_attached.connect(_on_module_attached)
+	await FrameBudget.breathe()
 	kit.kit_completed.connect(_on_kit_completed)
+	await FrameBudget.breathe()
 	kit.auto_seated.connect(_on_auto_seated)
+	await FrameBudget.breathe()
 	kit.connected.connect(_on_connected)
+	await FrameBudget.breathe()
 	kit.set_preset(_load_pref())
+	await FrameBudget.breathe()
 
 	# Backing board behind the tray so the parts read clearly.
 	var b := kit.tray_bounds
+	await FrameBudget.breathe()
 	_tray_board = MeshInstance3D.new()
+	await FrameBudget.breathe()
 	if kit.flat_layout:
 		_tray_board.mesh = BoxMesh.new()
 		_tray_board.visible = false
-		_build_bench(b)
+		await _build_bench(b)
 		return
 	var box := BoxMesh.new()
+	await FrameBudget.breathe()
 	box.size = Vector3(b.size.x + 1.5, b.size.y + 1.5, 0.1)
+	await FrameBudget.breathe()
 	_tray_board.mesh = box
+	await FrameBudget.breathe()
 	var m := StandardMaterial3D.new()
+	await FrameBudget.breathe()
 	m.albedo_color = Color(0.2, 0.22, 0.26)
+	await FrameBudget.breathe()
 	m.roughness = 0.8
+	await FrameBudget.breathe()
 	_tray_board.material_override = m
+	await FrameBudget.breathe()
 	_tray_board.position = b.get_center() + Vector3(0, 0, 1.2)
+	await FrameBudget.breathe()
 	add_child(_tray_board)
+	await FrameBudget.breathe()
 
 	# the bench: cutting mat under the stage, pads and tray
 	var bench := Workshop.new()
+	await FrameBudget.breathe()
 	add_child(bench)
+	await FrameBudget.breathe()
 	bench_node = bench
+	await FrameBudget.breathe()
 	var xmin := minf(-kit.pads_width / 2.0 + kit.pads_center.x, -14.0) - 4.0
+	await FrameBudget.breathe()
 	var xmax := maxf(b.end.x, kit.pads_center.x + kit.pads_width / 2.0) + 4.0
-	bench.build(Rect2(xmin, -16.0, xmax - xmin, 22.0 + 2.0))
+	await FrameBudget.breathe()
+	await bench.build(Rect2(xmin, -16.0, xmax - xmin, 22.0 + 2.0))
+	await FrameBudget.breathe()
 
 	# start zoomed out so both the stage (wolf blueprint) and the parts tray are in view
 	var ov := _overview()
+	await FrameBudget.breathe()
 	rig.target = ov[0]
+	await FrameBudget.breathe()
 	rig.distance = ov[1]
+	await FrameBudget.breathe()
 
 
 func _build_bench(_b: AABB) -> void:
 	var bench := Workshop.new()
+	await FrameBudget.breathe()
 	add_child(bench)
+	await FrameBudget.breathe()
 	bench_node = bench
-	bench.build(Workbench.MAT, false, Rect2(-Workbench.HALF_X, -Workbench.HALF_Z, Workbench.HALF_X * 2.0, Workbench.HALF_Z * 2.0))
-	_fit_desk_to_room(bench)
+	await FrameBudget.breathe()
+	await bench.build(Workbench.MAT, false, Rect2(-Workbench.HALF_X, -Workbench.HALF_Z, Workbench.HALF_X * 2.0, Workbench.HALF_Z * 2.0))
+	await FrameBudget.breathe()
+	await _fit_desk_to_room(bench)
+	await FrameBudget.breathe()
 	rig.target = Vector3(0, 0, 0)
+	await FrameBudget.breathe()
 	rig.distance = 30.0
+	await FrameBudget.breathe()
 
 
 ## The wood plane is the desktop: with the hobby room it shrinks to the desk's size (the studio hides the room and wants the big plane back).
@@ -443,41 +496,67 @@ func _fit_desk_to_room(bench: Workshop) -> void:
 	if bench.room == null:
 		return
 	var pm := _floor_mesh.mesh as PlaneMesh
+	await FrameBudget.breathe()
 	var desk := Vector2(HobbyRoom.DESK_HX * 2.0, HobbyRoom.DESK_HZ * 2.0)
+	await FrameBudget.breathe()
 	pm.size = desk
+	await FrameBudget.breathe()
 	_floor_mat.uv1_scale = Vector3(desk.x / 24.0, desk.y / 24.0, 1) * Vector3(Workbench.KIT_SCALE, Workbench.KIT_SCALE, 1)
+	await FrameBudget.breathe()
 	_floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	await FrameBudget.breathe()
 	var satin := Workshop.satin_texture()
+	await FrameBudget.breathe()
 	var dress := func() -> void:
 		_floor_mat.albedo_texture = satin
 		_floor_mat.roughness = 0.42
 		_floor_mat.metallic = 0.0
 	dress.call()
+	await FrameBudget.breathe()
 	bench.visibility_changed.connect(func(): if bench.visible: dress.call())
+	await FrameBudget.breathe()
 	bench.visibility_changed.connect(func(): pm.size = desk if bench.visible else Vector2(120, 120))
-	bench.room.populate(economy.owned, economy.posts, col)
+	await FrameBudget.breathe()
+	await bench.room.populate(economy.owned, economy.posts, col)
+	await FrameBudget.breathe()
 	bench.visibility_changed.connect(func(): if bench.visible: bench.room.populate(economy.owned, economy.posts, col))
+	await FrameBudget.breathe()
 	bench.room.apply_preset(bench.room.preset, _env, bench.fill_light, bench.lamp_spot)
+	await FrameBudget.breathe()
 
 
 func _setup_workflow() -> void:
 	wf = Workbench.new()
+	await FrameBudget.breathe()
 	wf.name = "Workbench"
+	await FrameBudget.breathe()
 	add_child(wf)
+	await FrameBudget.breathe()
 	wf.stream = stream
-	wf.setup(self, kit, rig, def, _hud_root)
+	await FrameBudget.breathe()
+	await wf.setup(self, kit, rig, def, _hud_root)
+	await FrameBudget.breathe()
 	_hud_margin.visible = false
+	await FrameBudget.breathe()
 	_hud_manual_panel.visible = false
+	await FrameBudget.breathe()
 	_hud_help_bar.visible = false
+	await FrameBudget.breathe()
 	# money / followers / rank and the model's progress live in two slim pills along the top edge (PlayerHud)
 	_player_hud = PlayerHud.make(def["title"])
+	await FrameBudget.breathe()
 	_hud_root.add_child(_player_hud)
+	await FrameBudget.breathe()
 	_pause = PauseMenu.make()
+	await FrameBudget.breathe()
 	add_child(_pause)
+	await FrameBudget.breathe()
 	var ws := bench_node as Workshop
+	await FrameBudget.breathe()
 	if ws != null and ws.room != null:
 		_pause.attach_room(ws.room, _env, ws.fill_light, ws.lamp_spot)
 	_pause.kit_shop.connect(_change_kit)
+	await FrameBudget.breathe()
 	_pause.start_over.connect(func():
 		if col.builds.has(def["id"]):
 			wf.say("This model is finished and in your collection. Buy another box to build a second one.")
@@ -492,23 +571,39 @@ func _setup_workflow() -> void:
 		get_tree().root.remove_meta("title_seen")
 		get_tree().reload_current_scene())
 	wf.pause_requested.connect(_pause.open_menu)
+	await FrameBudget.breathe()
 	_live_btn = wf.add_tool_button("Go Live", _on_live_button)
+	await FrameBudget.breathe()
 	_stream_hud = StreamHud.make(stream, func(amount: float): wf.sounds.play_synth("cash", -11.0, 1.0 + minf(amount, 8.0) * 0.02))
+	await FrameBudget.breathe()
 	_hud_root.add_child(_stream_hud)
+	await FrameBudget.breathe()
 	stream.state_changed.connect(_refresh_live_button)
+	await FrameBudget.breathe()
 	wf.add_tool_button("Photo", func(): if kit.is_complete() and not kit.finish_pending(): _on_photo() else: _set_status("Finish the build and the paint first"))
+	await FrameBudget.breathe()
 	wf.add_tool_button("Style (C)", _on_style_cycle)
+	await FrameBudget.breathe()
 	wf.add_tool_button("Sound", _toggle_sound)
+	await FrameBudget.breathe()
 	wf.add_tool_button("Pause (Esc)", _pause.open_menu)
+	await FrameBudget.breathe()
 	_status_timer = Timer.new()
+	await FrameBudget.breathe()
 	_status_timer.one_shot = true
+	await FrameBudget.breathe()
 	_status_timer.wait_time = 5.0
+	await FrameBudget.breathe()
 	_status_timer.timeout.connect(func(): wf.refresh_coach())
+	await FrameBudget.breathe()
 	add_child(_status_timer)
+	await FrameBudget.breathe()
 	if not wf.load_save():
 		wf.refresh_coach()
 	_refresh_live_button()
+	await FrameBudget.breathe()
 	_stream_hud._refresh()
+	await FrameBudget.breathe()
 	if wf.finish == "":
 		wf.ask_finish(_hud_root)
 
@@ -588,7 +683,15 @@ func _process(delta: float) -> void:
 
 
 
+## While a kit loads nothing may be clicked, dragged or typed into the half-built game.
+func _input(_event: InputEvent) -> void:
+	if FrameBudget.loading:
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if FrameBudget.loading:
+		return
 	if hub != null and hub.away():
 		return
 	if kit == null or (studio != null and studio.active) or (feed != null and feed.visible):

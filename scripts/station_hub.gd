@@ -56,21 +56,31 @@ var _bench_timer := 0.0
 
 func setup(m: Node3D) -> void:
 	main = m
+	await FrameBudget.breathe()
 	rig = main.rig
+	await FrameBudget.breathe()
 	rig.bench_window_limit = func() -> float:
 		return (HobbyRoom.Z1 - 26.0) / Workbench.KIT_SCALE if current == "" else INF
 	eco = main.economy
+	await FrameBudget.breathe()
 	col = main.col
+	await FrameBudget.breathe()
 	wf = main.wf
+	await FrameBudget.breathe()
 	kit = main.kit
+	await FrameBudget.breathe()
 	room = (main.bench_node as Workshop).room
+	await FrameBudget.breathe()
 	_stations = {"cabinet": StationCabinet.new(), "photo": StationPhoto.new(), "paint": StationPaint.new(),
 		"computer": StationComputer.new(), "shelves": StationShelves.new(), "organizer": StationTools.new()}
 	for id in _stations:
 		(_stations[id] as Station).hub = self
 	_build_ui()
+	await FrameBudget.breathe()
 	_stations["computer"].build_screen()
-	refresh_world()
+	await FrameBudget.breathe()
+	await refresh_world()
+	await FrameBudget.breathe()
 
 
 # ------------------------------------------------------------------ moving about
@@ -214,12 +224,18 @@ func start_kit(id: String) -> String:
 
 ## Put every model where the collection says it is.
 func refresh_world() -> void:
-	room.populate(eco.owned, eco.posts, col)
+	await room.populate(eco.owned, eco.posts, col)
+	await FrameBudget.breathe()
 	_stations["photo"].stage()
+	await FrameBudget.breathe()
 	_stations["paint"].stage()
-	_stations["shelves"].stock_shelves()
+	await FrameBudget.breathe()
+	await _stations["shelves"].stock_shelves()
+	await FrameBudget.breathe()
 	_stations["organizer"].lay_out_tools()
+	await FrameBudget.breathe()
 	_apply_bench()
+	await FrameBudget.breathe()
 
 
 ## Send a model back to its compartment if it has one and it is free, else to storage.
@@ -290,6 +306,8 @@ func _apply_bench() -> void:
 # ------------------------------------------------------------------ per frame and input
 
 func _process(dt: float) -> void:
+	if FrameBudget.loading:          # the node is in the tree while its set-up is still being spread over frames
+		return
 	if wf == null:
 		return
 	col.clock += dt
@@ -341,6 +359,8 @@ func _process(dt: float) -> void:
 
 ## The computer takes every key and mouse event before anything else can see it.
 func _input(event: InputEvent) -> void:
+	if FrameBudget.loading:
+		return
 	if current == "paint" and station is StationPaint and (station as StationPaint).handle(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -359,6 +379,8 @@ func leave_computer() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if FrameBudget.loading:
+		return
 	if not away():
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:

@@ -225,7 +225,7 @@ func start_kit(id: String) -> String:
 	col.start(id)
 	KitDefs.selected = id
 	get_tree().root.set_meta("hub_open", "bench")
-	get_tree().reload_current_scene()
+	get_tree().reload_current_scene.call_deferred()       # after the click that asked for it has finished travelling
 	return ""
 
 
@@ -335,7 +335,10 @@ func _process(dt: float) -> void:
 			pc.os.notify(note)
 			say(note)
 		SafeSave.notes.clear()
-		for text in Commissions.tick(col, eco) + Progress.tick(col, eco) + Achievements.tick(col, eco) + Sponsors.tick(col, eco):
+		var news: Array = Commissions.tick(col, eco) + Progress.tick(col, eco) + Achievements.tick(col, eco) + Sponsors.tick(col, eco)
+		if not news.is_empty() and not Relaxed.quiet():
+			AudioManager.get_or_create(get_tree()).cue("achievement", -10.0, "UI")
+		for text in news:
 			pc.os.notify(text)
 			if not Relaxed.quiet():          # relaxed: the computer keeps the news for later
 				say(text)
@@ -386,8 +389,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouse or event is InputEventKey:
+		get_viewport().set_input_as_handled()             # first: a button may change kits, which takes this node out of the tree
 		(station as StationComputer).handle(event)
-		get_viewport().set_input_as_handled()
 
 
 func leave_computer() -> void:

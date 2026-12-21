@@ -4,7 +4,8 @@ extends OsApp
 
 const CATEGORIES := {"All": [], "Mechanical mammals": ["wolf", "rhino", "lion", "cheetah", "hyena", "panther", "bull"],
 	"Insects and arthropods": ["scorpion", "lobster"], "Reptiles": ["ironjaw"],
-	"Dinosaur series": ["rex", "ironcrest", "riftspine", "shatterback", "hellhorn"]}
+	"Dinosaur series": ["rex", "ironcrest", "riftspine", "shatterback", "hellhorn"],
+	"Humanoid frames": ["phantom", "ravager", "bastion", "velocity", "eclipse"]}
 const SORTS := ["Featured", "Price: low to high", "Price: high to low", "Most pieces"]
 
 var category := "All"

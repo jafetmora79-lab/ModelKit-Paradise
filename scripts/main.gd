@@ -61,7 +61,7 @@ var _stats_timer := 0.0
 
 func _ready() -> void:
 	# the project name stays "Kit Builder" because the save folder is named after it; the window shows the game's name
-	DisplayServer.window_set_title("ModelKit Paradise")
+	get_window().title = "ModelKit Paradise"
 	Graphics.load_settings()
 	Graphics.apply(get_viewport())
 	var overlay := PerfOverlay.new()
@@ -111,7 +111,7 @@ func _show_title() -> void:
 		stream.eco = economy
 		economy.before_flush = _flush_build
 		stream.reset_session()
-		_start(Collection.open(economy).active_kit)
+		await _start(Collection.open(economy).active_kit)    # the room only exists once the kit has loaded
 		if hub != null:
 			hub.show_room())            # the room is the game's front door
 

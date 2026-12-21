@@ -69,17 +69,33 @@ func _process(_dt: float) -> void:
 	_apply()
 
 
+# The hub supplies a safe Z in orbit units only at the workbench.
+var bench_window_limit: Callable
+
 func _apply() -> void:
 	if camera == null:
 		return
 	_limit_room()
 	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var aim := target
+	var radius := distance
+	if bench_window_limit.is_valid():
+		var edge := float(bench_window_limit.call())
+		if is_finite(edge):
+			# A temporary pan or a returning station tween can overshoot the desk.
+			aim.z = minf(aim.z, edge - minf(distance, 6.0))
+			if dir.z > 0.00001:
+				var cap := (edge - aim.z) / dir.z
+				# Smooth the approach while always remaining inside the hard bound.
+				var width := minf(4.0, cap * 0.15)
+				var blend := maxf(width - absf(distance - cap), 0.0)
+				radius = minf(distance, cap) - blend * blend / (4.0 * width)
 	# Improve fixed-point depth precision during wide room shots.
-	var clip := clampf(distance * 0.025, 0.05, 14.0)
+	var clip := clampf(radius * 0.025, 0.05, 14.0)
 	if not is_equal_approx(camera.near, clip):
 		camera.near = clip
-	camera.global_position = target + dir * distance
-	camera.look_at(target, Vector3.UP)
+	camera.global_position = aim + dir * radius
+	camera.look_at(aim, Vector3.UP)
 
 
 func _unhandled_input(event: InputEvent) -> void:

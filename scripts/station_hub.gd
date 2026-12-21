@@ -57,6 +57,8 @@ var _bench_timer := 0.0
 func setup(m: Node3D) -> void:
 	main = m
 	rig = main.rig
+	rig.bench_window_limit = func() -> float:
+		return (HobbyRoom.Z1 - 26.0) / Workbench.KIT_SCALE if current == "" else INF
 	eco = main.economy
 	col = main.col
 	wf = main.wf

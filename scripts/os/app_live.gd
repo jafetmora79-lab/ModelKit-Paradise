@@ -117,4 +117,5 @@ func _history(body: VBoxContainer) -> void:
 		_stat(r, "Earned", "$%.2f" % float(h["money"]), true)
 		_stat(r, "Followers", "+%d" % int(h["followers"]))
 		_stat(r, "Peak viewers", str(int(h["peak"])))
+		_stat(r, "Average", str(int(h.get("average", 0))))
 		_stat(r, "Best streak", str(int(h["best"])))

@@ -477,6 +477,10 @@ func _after_change(was_done: bool) -> void:
 	if coat.is_finished() and not was_done:
 		_unit_mat.set_shader_parameter("finished", true)
 		status = "%s is fully painted" % cur
+		var sm: StreamManager = hub.main.stream
+		var req := coat.required()
+		if sm != null and not req.is_empty():
+			sm.on_paint(cur, cur, String(_st().data.names[active]).to_lower() + " paint", req.size())
 		_update_thumb(cur)
 		_rebuild_later()
 	_update_ui()

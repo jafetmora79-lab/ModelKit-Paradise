@@ -3545,6 +3545,7 @@ func load_save() -> bool:
 	_build_time = float(d.get("time", 0.0))
 	_offline_pay = int(d.get("offline_pay", 0))
 	if stream != null and (d.get("stream", {}) as Dictionary).size() > 0 and not stream.is_live():
+		_stream_context()
 		stream.import_state(d["stream"])
 	_celebrated = bool(d.get("celebrated", false))
 	var bxf := (_objs["box"] as PhysObj).global_transform.affine_inverse()
@@ -3666,8 +3667,35 @@ func stream_start() -> void:
 	for m in main.col.models:
 		if String((m as Dictionary).get("kit", "")) == kit_id:
 			built += 1
+	_stream_context()
 	stream.start(kit_id, kit.total(), kit.steps().size(), built, _stream_seed_ids())
 	_changed()
+
+
+## What the audience may truthfully talk about: this kit, and what the player has really done before.
+func _stream_context() -> void:
+	if stream == null:
+		return
+	var kit_id := String(def["id"])
+	var built := {}
+	for m in main.col.models:
+		built[String((m as Dictionary).get("kit", ""))] = true
+	var flags := ["repeat" if built.has(kit_id) else "newkit"]
+	var v := {"kit": String(def["title"])}
+	var others := built.keys().filter(func(k): return k != kit_id and KitDefs.IDS.has(k))
+	if not others.is_empty():
+		flags.append("built_other")
+		v["other"] = String(KitDefs.get_def(others.pick_random())["title"])
+	var unbuilt := KitDefs.IDS.filter(func(k): return k != kit_id and not built.has(k))
+	if not unbuilt.is_empty():
+		v["want"] = String(KitDefs.get_def(unbuilt.pick_random())["title"])
+	if finish == "unpainted":
+		flags.append("unpainted")
+	if kit.total() > 44:
+		flags.append("hard")
+	if int(main.economy.stream_meta.get("streams", 0)) >= 2:
+		flags.append("veteran")
+	stream.talk.context(flags, v)
 
 
 func _stream_finish() -> void:

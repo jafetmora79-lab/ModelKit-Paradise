@@ -9,6 +9,8 @@ signal changed                                   # HUD refresh
 signal earned(amount: float, label: String)      # one entry per payment; the HUD merges rapid ones
 signal chat_line(user: String, text: String)
 signal state_changed                             # live / paused / ended
+signal notice(text: String)                      # small news for the HUD (new follower, surge, donation)
+signal ended(summary: Dictionary)                # the player stopped a stream (finishing a model has its own card)
 
 const CUT_VALUE := {"perfect": 1.0, "good": 0.5}
 const JOIN_VALUE := 2.0
@@ -19,14 +21,6 @@ const REPEAT_FACTOR := 0.75                      # a kit built again pays a quar
 const OFFLINE_FACTOR := 0.35                     # finishing a kit without streaming still pays a little: nobody gets stuck
 const NAMES := ["mecha_mia", "sprue_queen", "nippers_ned", "panel_liner", "snap_fit_sam", "topcoat_tina", "plastic_pete", "tiny_turret", "mochi_mecha",
 	"ryuji_builds", "grey_primer", "hex_bolt", "kit_witch", "build_bot_9", "lowpoly_leo", "gate_gremlin", "glue_goblin", "decal_dan", "runner_rae", "snapfan_77"]
-const MSG_CUT_GOOD := ["That cut was so clean!", "Smooth snip.", "Zero nub, nice.", "Those nippers are sharp.", "Clean gate!", "Perfect cut."]
-const MSG_CUT_BAD := ["Ooh, a bit close.", "It happens, sand it down.", "Nubs are fixable, relax.", "Take your time, no rush."]
-const MSG_JOIN := ["That snap was satisfying.", "Click! Love that sound.", "Seated perfectly.", "So satisfying.", "It fits like a glove."]
-const MSG_STEP := ["The {part} is looking great!", "Nice, that section is done.", "Another sub-assembly down.", "Progress!"]
-const MSG_STREAK := ["Streak! Keep it going!", "You are on fire.", "Not a single mistake so far.", "Craftsmanship streak, wow."]
-const MSG_AMBIENT := ["I've been waiting for this kit.", "Check the manual, I think that goes the other way.", "Take your time, no rush.", "Definitely following after this build!",
-	"First time here, love the workshop.", "What cutters are those?", "The lighting in here is so cosy.", "Which runner is that from?", "Anyone else love the sprue smell?",
-	"This kit is so underrated.", "Chat, be nice, they're concentrating.", "Hello from the other side of the world!"]
 const MSG_DONATE := ["{u} donated ${d}: \"Great stream!\"", "{u} sent ${d}. Thanks for the show!", "{u} tipped ${d} for the craftsmanship."]
 
 var eco: Economy
@@ -35,7 +29,11 @@ var chat: Array = []                             # [[user, text], ...] newest la
 var _rng := RandomNumberGenerator.new()
 var _view_t := 0.0
 var _chat_t := 4.0
-var _recent := {}                                # message text -> time, to avoid repeats
+var talk := StreamChat.new()
+var _spoke := 0.0
+var _event_t := 45.0
+var _surge := 1.0                                # a passing crowd, fading back to 1
+var _milestone_chat := 0
 
 
 func _init() -> void:
@@ -46,7 +44,7 @@ static func _fresh(kit: String, parts: int, steps: int) -> Dictionary:
 	return {"live": false, "paused": false, "kit": kit, "parts": parts, "steps": steps, "t": 0.0, "paid": {}, "streak": 0, "best": 0,
 		"money": 0.0, "paid_out": 0, "actions": 0.0, "donations": 0.0, "payout": 0.0, "fol": 0.0, "fol_paid": 0, "viewers": 0, "peak": 0,
 		"joins": 0, "steps_done": 0, "q_sum": 0.0, "q_n": 0, "done": false, "scale": 1.0, "repeat": 0, "bonus_f": 0,
-		"followers_start": 0, "money_start": 0}
+		"followers_start": 0, "money_start": 0, "view_sum": 0.0, "view_t": 0.0, "painted": 0, "progress_start": 0.0, "highlights": []}
 
 
 # ------------------------------------------------------------------ pure economy maths (also used by the simulation test)
@@ -121,10 +119,12 @@ func start(kit: String, parts: int, steps: int, built_before: int, seeded: Array
 	if s["t"] == 0.0:
 		s["followers_start"] = eco.followers
 		s["money_start"] = eco.money
+		s["progress_start"] = progress()
 	for id in seeded:                             # things already finished before going live are not paid retroactively
 		s["paid"][id] = true
-	_say("viewer", "Stream starting!")
 	_retarget(true)
+	_event_t = _rng.randf_range(35.0, 60.0)
+	_talk("start")
 	state_changed.emit()
 	changed.emit()
 
@@ -154,6 +154,7 @@ func end(save_history := true) -> Dictionary:
 		_log_history(r, false)
 	state_changed.emit()
 	changed.emit()
+	ended.emit(r)
 	return r
 
 
@@ -181,6 +182,8 @@ func import_state(d: Dictionary) -> void:
 
 func reset_session() -> void:
 	s = {}
+	_surge = 1.0
+	talk = StreamChat.new()
 	chat.clear()
 	state_changed.emit()
 	changed.emit()
@@ -197,12 +200,12 @@ func on_cut(id: String, result: String) -> void:
 			s["q_sum"] += 1.0 if result == "perfect" else 0.9
 			if result == "perfect":
 				_streak_up()
-			_say_pick(MSG_CUT_GOOD, 0.55)
+			_talk("cut_good", 0.45)
 		_:
 			s["q_sum"] += {"rough": 0.55, "close": 0.5}.get(result, 0.3)
 			if result == "rough" or result == "close" or result == "damage":
 				_streak_break()
-			_say_pick(MSG_CUT_BAD, 0.7)
+			_talk("cut_bad", 0.6)
 	s["q_n"] += 1
 	_retarget(false)
 
@@ -212,7 +215,7 @@ func on_correct(id: String) -> void:
 		return
 	_pay(FIX_VALUE, "fix", false)
 	s["q_sum"] += 0.25                            # a corrected nub makes up some of the lost craftsmanship
-	_say_pick(["Nice cleanup.", "Smooth as glass now.", "That nub is gone, well done."], 0.5)
+	_talk("fix", 0.5)
 	_retarget(false)
 
 
@@ -222,8 +225,14 @@ func on_join(id: String) -> void:
 	_pay(JOIN_VALUE, "join", true)
 	s["joins"] += 1
 	_streak_up()
-	_say_pick(MSG_JOIN, 0.4)
+	_talk("join", 0.35)
 	_retarget(false)
+	var pc := int(progress() * 100.0)
+	for mark in [75, 50, 25]:
+		if pc >= mark and _can_pay("mark:%d" % mark):
+			_talk("progress", 1.0, {"n": str(mark)})
+			_highlight("Reached %d percent" % mark)
+			break
 
 
 func on_step(id: String, part_name := "") -> void:
@@ -231,8 +240,24 @@ func on_step(id: String, part_name := "") -> void:
 		return
 	_pay(STEP_VALUE, "step", true, 0.4)
 	s["steps_done"] += 1
-	var line: String = MSG_STEP[_rng.randi() % MSG_STEP.size()]
-	_say("viewer", line.replace("{part}", part_name.to_lower() if part_name != "" else "build"))
+	var part := part_name.to_lower() if part_name != "" else "build"
+	if "leg" in part:
+		_talk("legs")
+	elif "head" in part:
+		_talk("head")
+	else:
+		_talk("step", 1.0, {"part": part})
+	_highlight("Finished the %s" % part)
+	_retarget(false)
+
+
+## A module was fully sprayed while live. Company and an audience, no money.
+func on_paint(id: String, part_name: String, colour: String, colours_used: int) -> void:
+	if not _can_pay("paint:" + id):
+		return
+	s["painted"] = int(s.get("painted", 0)) + 1
+	_talk("paint_many" if colours_used >= 3 and _rng.randf() < 0.6 else "paint", 1.0, {"part": part_name.to_lower(), "colour": colour})
+	_highlight("Painted the %s" % part_name.to_lower())
 	_retarget(false)
 
 
@@ -260,6 +285,9 @@ func on_complete(score: float, rating: String, quality: Dictionary, secs: int) -
 	r["rating"] = rating
 	r["secs"] = secs
 	s["result"] = r.duplicate()
+	_highlight("Completed the model")
+	r = summary().merged(r)
+	_talk("complete" if talk.flags.has("repeat") else "first_complete")
 	_log_history(r, true)
 	state_changed.emit()
 	changed.emit()
@@ -275,7 +303,10 @@ func summary() -> Dictionary:
 	return {"kit": s.get("kit", ""), "t": int(float(s.get("t", 0.0))), "money": float(s.get("money", 0.0)), "actions": float(s.get("actions", 0.0)),
 		"donations": float(s.get("donations", 0.0)), "payout": float(s.get("payout", 0.0)), "followers": int(s.get("fol_paid", 0)),
 		"peak": int(s.get("peak", 0)), "best": int(s.get("best", 0)), "streak": int(s.get("streak", 0)), "viewers": int(s.get("viewers", 0)),
-		"steps": int(s.get("steps_done", 0)), "joins": int(s.get("joins", 0))}
+		"steps": int(s.get("steps_done", 0)), "joins": int(s.get("joins", 0)),
+		"average": int(round(float(s.get("view_sum", 0.0)) / maxf(float(s.get("view_t", 0.0)), 0.001))), "done": bool(s.get("done", false)),
+		"progress_start": int(round(float(s.get("progress_start", 0.0)) * 100.0)), "progress": int(round(progress() * 100.0)),
+		"painted": int(s.get("painted", 0)), "highlights": (s.get("highlights", []) as Array).duplicate()}
 
 
 # ------------------------------------------------------------------ rewards
@@ -325,6 +356,8 @@ func _donate(chance: float) -> void:
 	s["donations"] += d
 	_credit(d)
 	earned.emit(d, "donation")
+	_highlight("A viewer donated $%d" % int(ceil(d)))
+	_note("Donation received")
 	var line: String = MSG_DONATE[_rng.randi() % MSG_DONATE.size()]
 	_say("system", line.replace("{u}", NAMES[_rng.randi() % NAMES.size()]).replace("{d}", ("%.2f" % d) if d != floorf(d) else "%d" % int(d)))
 
@@ -346,7 +379,14 @@ func _give_followers(n: int) -> void:
 	if n <= 0 or Profile.sandbox():
 		return
 	s["fol_paid"] += n
+	var before := eco.followers
 	eco.followers += n
+	_note("+%d follower%s" % [n, "" if n == 1 else "s"])
+	_talk("follow", 0.15)
+	for mark in [10, 25, 50, 100, 200, 400]:
+		if before < mark and eco.followers >= mark:
+			_note("Community milestone: %d followers" % mark)
+			_highlight("Reached %d followers" % mark)
 	eco.stream_meta["followers"] = int(eco.stream_meta.get("followers", 0)) + n
 	eco.mark_dirty()
 
@@ -355,7 +395,9 @@ func _streak_up() -> void:
 	s["streak"] += 1
 	s["best"] = maxi(int(s["best"]), int(s["streak"]))
 	if int(s["streak"]) in [5, 10, 15, 25]:
-		_say_pick(MSG_STREAK, 1.0)
+		_talk("streak", 1.0, {"n": str(int(s["streak"]))})
+		if int(s["streak"]) >= 10:
+			_highlight("Streak of %d" % int(s["streak"]))
 		_donate(0.3)
 
 
@@ -382,7 +424,16 @@ func viewer_target() -> float:
 	var q := 0.8 + 0.4 * _quality()
 	var st := 1.0 + 0.04 * minf(float(s.get("streak", 0)), 25.0)
 	var ms := 1.0 + 0.04 * float(s.get("steps_done", 0))
-	return base * diff * pr * q * st * ms
+	# popularity of the kit, the streamer's standing, a long friendly stream, paintwork and variety; time never takes away
+	var pop := 1.0 + 0.1 * clampf((ref_cost(String(s.get("kit", "wolf"))) - 150.0) / 200.0, 0.0, 2.0) if s.get("kit", "") != "" else 1.0
+	var rep := 1.0 + minf(eco.reputation() / 1000.0, 0.3)
+	var dur := 1.0 + 0.15 * clampf(float(s.get("t", 0.0)) / 900.0, 0.0, 1.0)
+	var paint := 1.0 + 0.03 * minf(float(s.get("painted", 0)), 6.0)
+	var kinds := {}
+	for h in eco.stream_meta.get("history", []):
+		kinds[h.get("kit", "")] = true
+	var variety := 1.0 + 0.02 * minf(float(kinds.size()), 8.0)
+	return base * diff * pr * q * st * ms * pop * rep * dur * paint * variety * _surge
 
 
 func _retarget(instant: bool) -> void:
@@ -398,36 +449,89 @@ func _process(delta: float) -> void:
 	if not is_active():
 		return
 	s["t"] += delta
+	s["view_sum"] = float(s.get("view_sum", 0.0)) + float(s.get("viewers", 0)) * delta
+	s["view_t"] = float(s.get("view_t", 0.0)) + delta
+	_surge = move_toward(_surge, 1.0, delta * 0.012)
+	_event_t -= delta
+	if _event_t <= 0.0:
+		_event_t = _rng.randf_range(55.0, 110.0)
+		_happening()
 	_view_t -= delta
 	_chat_t -= delta
 	if _view_t <= 0.0:
 		_view_t = 2.5
 		_retarget(false)
 	if _chat_t <= 0.0:
-		_chat_t = _rng.randf_range(7.0, 14.0)
-		_say("viewer", MSG_AMBIENT[_rng.randi() % MSG_AMBIENT.size()])
+		_chat_t = _rng.randf_range(9.0, 18.0)
+		_talk("ambient")
 	if int(s["t"]) != int(float(s["t"]) - delta):
 		changed.emit()
 
 
 # ------------------------------------------------------------------ chat
 
-func _say_pick(pool: Array, chance: float) -> void:
-	if _rng.randf() <= chance:
-		_say("viewer", pool[_rng.randi() % pool.size()])
-
-
-func _say(kind: String, text: String) -> void:
+## A line from the audience about something that just happened. Small talk keeps a gap between lines; news does not.
+func _talk(event: String, chance := 1.0, extra := {}) -> void:
+	if _rng.randf() > chance:
+		return
 	var now := Time.get_ticks_msec() / 1000.0
-	if kind == "viewer":
-		if _recent.has(text) and now - float(_recent[text]) < 45.0:
-			return                                 # no repeated lines
-		_recent[text] = now
-	var user: String = "HobbyLive" if kind == "system" else NAMES[_rng.randi() % NAMES.size()]
+	if event in ["cut_good", "cut_bad", "join", "ambient", "fix"] and now - _spoke < 2.5:
+		return
+	var line := talk.pick(event, extra, now)
+	if not line.is_empty():
+		_spoke = now
+		_push(line[0], line[1])
+
+
+func _say(_kind: String, text: String) -> void:
+	_push("HobbyLive", text)
+
+
+func _push(user: String, text: String) -> void:
 	chat.append([user, text])
 	if chat.size() > 6:
 		chat.pop_front()
 	chat_line.emit(user, text)
+
+
+func _note(text: String) -> void:
+	notice.emit(text)
+
+
+func _highlight(text: String) -> void:
+	var h: Array = s.get("highlights", [])
+	if not h.has(text):
+		h.append(text)
+	while h.size() > 6:
+		h.pop_front()
+	s["highlights"] = h
+
+
+## Something unexpected every minute or two. None of these pay anything.
+func _happening() -> void:
+	var meta := eco.stream_meta
+	var kinds := ["question", "surge", "follow_chat"]
+	if int(meta.get("streams", 0)) > 0:
+		kinds.append_array(["return", "return"])
+	if talk.vars.has("want"):
+		kinds.append("request")
+	match kinds[_rng.randi() % kinds.size()]:
+		"surge":
+			_surge = 1.4
+			_retarget(false)
+			_note("Audience surge")
+			_talk("surge")
+			_highlight("Audience surge at %d:%02d" % [int(s["t"]) / 60, int(s["t"]) % 60])
+		"return":
+			_note("A regular is back")
+			_talk("return")
+		"request":
+			_note("Viewer request")
+			_talk("request", 1.0, {"other": talk.vars["want"]})
+		"follow_chat":
+			_talk("ambient")
+		_:
+			_talk("question")
 
 
 func _log_history(r: Dictionary, finished: bool) -> void:
@@ -435,7 +539,7 @@ func _log_history(r: Dictionary, finished: bool) -> void:
 	meta["streams"] = int(meta.get("streams", 0)) + 1
 	var hist: Array = meta.get("history", [])
 	hist.push_front({"kit": r.get("kit", ""), "money": snappedf(float(r.get("money", 0.0)), 0.01), "followers": r.get("followers", 0), "peak": r.get("peak", 0),
-		"best": r.get("best", 0), "t": r.get("t", 0), "done": finished, "rating": r.get("rating", ""), "at": Time.get_unix_time_from_system()})
+		"best": r.get("best", 0), "average": r.get("average", 0), "t": r.get("t", 0), "done": finished, "rating": r.get("rating", ""), "at": Time.get_unix_time_from_system()})
 	if hist.size() > 10:
 		hist.resize(10)
 	meta["history"] = hist

@@ -20,6 +20,11 @@ var _pop: Label
 var _pop_sum := 0.0
 var _pop_tw: Tween
 var _sound: Callable                       # called per payment: plays the small coin tick
+var _news: Label                           # one line of small news, fading
+var _news_tw: Tween
+var _toggles: HBoxContainer
+var _chat_on := true
+var _muted := false
 
 
 static func make(manager: StreamManager, sound: Callable) -> StreamHud:
@@ -33,7 +38,10 @@ static func make(manager: StreamManager, sound: Callable) -> StreamHud:
 
 
 func blocks(pos: Vector2) -> bool:
-	return visible and _panel.get_global_rect().has_point(pos)
+	var card := get_node_or_null("StreamSummary") as StreamSummaryCard
+	if card != null and card.blocks(pos):
+		return true
+	return _panel.is_visible_in_tree() and _panel.get_global_rect().has_point(pos)
 
 
 func _label(parent: Node, text := "", variation := "") -> Label:
@@ -115,6 +123,31 @@ func _build() -> void:
 	_chat.clip_contents = true
 	_chat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_chat)
+	_news = _label(v, "", "Muted")
+	_news.add_theme_color_override("font_color", UiStyle.AMBER)
+	_news.add_theme_font_size_override("font_size", 11)
+	_news.visible = false
+	_toggles = HBoxContainer.new()
+	_toggles.add_theme_constant_override("separation", 6)
+	v.add_child(_toggles)
+	_chat_on = bool(Prefs.get_value("stream_chat", true))
+	_muted = bool(Prefs.get_value("stream_muted", false))
+	for spec in [["ChatToggle", "Hides the chat lines"], ["MuteToggle", "No coin sounds or news lines"]]:
+		var b := Button.new()
+		b.name = spec[0]
+		b.tooltip_text = spec[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 12)
+		b.pressed.connect(func():
+			if spec[0] == "ChatToggle":
+				_chat_on = not _chat_on
+				Prefs.set_value("stream_chat", _chat_on)
+			else:
+				_muted = not _muted
+				Prefs.set_value("stream_muted", _muted)
+			_refresh())
+		_toggles.add_child(b)
 	_btns = HBoxContainer.new()
 	_btns.add_theme_constant_override("separation", 6)
 	v.add_child(_btns)
@@ -139,6 +172,13 @@ func _build() -> void:
 	sm.state_changed.connect(_refresh)
 	sm.chat_line.connect(func(_u, _t): _refresh_chat())
 	sm.earned.connect(_on_earned)
+	sm.notice.connect(_on_notice)
+	sm.ended.connect(func(r):
+		var old := get_node_or_null("StreamSummary")
+		if old != null:
+			old.free()
+		if float(r.get("t", 0)) >= 5.0:
+			add_child(StreamSummaryCard.make(r)))
 	_collapsed = (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size.x < 1000.0
 	_refresh()
 
@@ -149,8 +189,8 @@ func _process(_d: float) -> void:
 
 
 func _refresh() -> void:
-	visible = sm.is_live()
-	if not visible:
+	_panel.visible = sm.is_live() and not Relaxed.hide_stream()
+	if not _panel.visible:
 		return
 	var paused := sm.is_paused()
 	_state.text = "PAUSED" if paused else "LIVE"
@@ -166,7 +206,12 @@ func _refresh() -> void:
 	_stats.visible = not _collapsed
 	for k in ["money", "fol", "streak"]:
 		(_vals[k] as Label).get_parent().visible = not Profile.sandbox()
-	_chat.visible = not _collapsed
+	_chat.visible = not _collapsed and _chat_on
+	_toggles.visible = not _collapsed
+	(_toggles.get_node("ChatToggle") as Button).text = "Hide chat" if _chat_on else "Show chat"
+	(_toggles.get_node("MuteToggle") as Button).text = "Unmute" if _muted else "Mute"
+	if _muted:
+		_news.visible = false
 	_btns.visible = not _collapsed
 	_collapse.text = "+" if _collapsed else "-"
 	_collapse.tooltip_text = "Show the stream panel" if _collapsed else "Collapse the stream panel"
@@ -174,7 +219,7 @@ func _refresh() -> void:
 
 
 func _refresh_chat() -> void:
-	if not visible or _collapsed:
+	if not _panel.visible or _collapsed or not _chat_on:
 		return
 	for c in _chat.get_children():
 		c.queue_free()
@@ -193,7 +238,22 @@ func _refresh_chat() -> void:
 
 
 ## "+$1.00" floats up under the panel; payments within a moment of each other merge into one number.
+func _on_notice(text: String) -> void:
+	if not _panel.visible or _muted or _collapsed or Relaxed.quiet():
+		return
+	_news.text = text
+	_news.visible = true
+	_news.modulate.a = 1.0
+	if _news_tw != null and _news_tw.is_valid():
+		_news_tw.kill()
+	_news_tw = create_tween()
+	_news_tw.tween_property(_news, "modulate:a", 0.0, 1.0).set_delay(4.0)
+	_news_tw.tween_callback(_news.hide)
+
+
 func _on_earned(amount: float, _label_kind: String) -> void:
+	if _muted or not _panel.visible:
+		return
 	if _sound.is_valid():
 		_sound.call(amount)
 	if _pop == null or not is_instance_valid(_pop) or _pop_tw == null or not _pop_tw.is_valid():

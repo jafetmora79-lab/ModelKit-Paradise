@@ -1300,3 +1300,9 @@ Still on exp/magnafit-cuts only: the cut pipeline tools (tools/magnafit/cuts) an
 - A bag with every runner out is discarded automatically (`Workbench._on_bag_emptied`, shrink animation then `_bin_it`); not when the player is holding it.
 - Dropping rubbish while the mouse points at the waste bin (any part of lid or body, enlarged aim box in `WasteBin`) throws it away; the lid opens and the item flies to the chute while aiming.
 Test: `tests/bench_fixes_test.gd -- <kit>` PASS for phantom and wolf (headless; the workbench now needs ~2 s to appear, so earlier 0.55 s waits can flake). Not hand-played; workbench_test organizer checks still fail as on main.
+
+### Room stability and kit storage (branch `fix/room-stability`, 2026-12-20, NOT merged)
+Applied MKP-Room-Fix: `storage/` scenes (interior door, five-deck kit shelf), `Room.patch` (box art solid panels, camera far 1800 and adaptive near plane, mat above the rubber surface and not shadow casting, shelf decks/packing, slot colliders and positions). Frame probe copied to `storage/frame_probe.gd` and NOT attached.
+Finding: with far = 600 the wide 700 room view drew almost nothing (28 draw calls vs 1257 now), so far/near plane were the visible part. Scripted route at 1920x1080 Compatibility (wide pan, orbit, zoom 700 to 30, bench orbit, shelf station): median 16.6 ms (vsync) before and after; clean runs show worst frames 33-63 ms, no repeating spike. Not reproduced on the target PC; MSAA A/B not run.
+Tests: stations_test PASS. room_test fails "display cabinet has a compartment per kit (18)" with 20 kits: independent of this patch (cabinet has 18 compartments). Shelf station with 21 boxes shows 13 and reports "8 more cannot be shown".
+Review build: `build/room_review` (exe is a hard link to booklet_review's).

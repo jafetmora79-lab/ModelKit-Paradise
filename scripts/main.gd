@@ -598,8 +598,10 @@ func _setup_workflow() -> void:
 	await FrameBudget.breathe()
 	add_child(_status_timer)
 	await FrameBudget.breathe()
+	var had_save := Workbench.save_exists(def["id"])
 	if not wf.load_save():
 		wf.refresh_coach()
+	wf.wrap_new_box(had_save, bool(col.opened.get(KitDefs.selected, false)))
 	_refresh_live_button()
 	await FrameBudget.breathe()
 	_stream_hud._refresh()

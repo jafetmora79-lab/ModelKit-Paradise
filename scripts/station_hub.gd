@@ -100,7 +100,16 @@ func away() -> bool:
 	return current != ""
 
 
+func _wrapping() -> bool:
+	if wf == null or wf.unwrap == null or not wf.unwrap.busy():
+		return false
+	wf.say("Finish unwrapping the box first (or use Quick unwrap)")
+	return true
+
+
 func show_room() -> void:
+	if _wrapping():
+		return
 	_leave_station()
 	_leave_bench()
 	current = "room"
@@ -119,7 +128,7 @@ func go(id: String, arg: Variant = null) -> void:
 	if id == "bench":
 		to_bench()
 		return
-	if not _stations.has(id):
+	if not _stations.has(id) or _wrapping():
 		return
 	var from := current
 	_leave_station()

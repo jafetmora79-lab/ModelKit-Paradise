@@ -42,6 +42,8 @@ var view := "package"                   # BagHandling only tears in the close-up
 var active_step := 0
 var coach: Label
 var lid_on := true
+var unwrap: Unwrap                     # shrink-wrap still on the box (null otherwise)
+var wrap_state := {}                   # its progress, saved with the build
 var lid_nested := false              # the removed cover lies upside down on the desk with the open box sitting in it
 var box_parked := false              # the closed box stands on the rolling tool cabinet
 var manual_out := false
@@ -844,6 +846,8 @@ func _clamp_desk(p: Vector3) -> Vector3:
 
 ## The closed box can stand on top of the kit shelves when the desk is needed.
 func toggle_park_box() -> void:
+	if unwrap != null:
+		return
 	var hub = main.get("hub")
 	var cart: Node3D = null
 	if hub != null:
@@ -2378,6 +2382,8 @@ func _inspect(o: PhysObj) -> void:
 func input(event: InputEvent) -> bool:
 	if finish == "":
 		return true
+	if unwrap != null and unwrap.blocks(event):
+		return true
 	var cam := rig.camera
 	if _sanding_input(event):
 		return true
@@ -3108,6 +3114,9 @@ func say(text: String) -> void:
 
 
 func refresh_coach() -> void:
+	if unwrap != null and unwrap.seal != null:
+		say(unwrap.hint())
+		return
 	if manual != null and manual.visible and not _view_before.is_empty():
 		say("Page buttons or arrow keys turn pages. M sits back, X closes, drag the booklet to move it")
 	elif mode == "cut":
@@ -3339,6 +3348,8 @@ func export_state() -> Dictionary:
 		"page": manual.index, "book_open": manual.visible, "objs": {}, "bags": box.export_state(), "gates": {}, "runners": {}, "clusters": []}
 	if studio != null:
 		d["studio"] = studio.export_state()
+	if not wrap_state.is_empty():
+		d["wrap"] = wrap_state
 	d["stowed"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stowed"))
 	d["stored"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("stored"))
 	d["binned"] = _objs.keys().filter(func(u): return (_objs[u] as PhysObj).has_meta("binned"))
@@ -3444,6 +3455,19 @@ func _box_home() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, PI / 2.0 if turned else 0.0), Vector3(x, FLOOR_Y, z))
 
 
+## Wrap the box if it is new: no earlier save of this build and not opened before, or unwrapping was interrupted.
+func wrap_new_box(had_save: bool, opened: bool) -> void:
+	if not Unwrap.enabled or not lid_on:
+		return
+	if not wrap_state.is_empty():
+		if int(wrap_state.get("stage", 0)) < Unwrap.Seal.DONE:
+			unwrap = Unwrap.attach(self, wrap_state)
+	elif not had_save and not opened:
+		unwrap = Unwrap.attach(self, {})
+	if unwrap != null:
+		refresh_coach()
+
+
 func load_save() -> bool:
 	if not save_exists(def["id"]):
 		return false
@@ -3463,6 +3487,7 @@ func load_save() -> bool:
 	if int(d.get("v", 1)) < 3:           # a bench from before the physical workbench: keep the finish, start it fresh
 		_loading = false
 		return false
+	wrap_state = d.get("wrap", {})
 	var objs: Dictionary = d.get("objs", {})
 	if not is_equal_approx(float(d.get("kit_scale", 1.0)), KIT_SCALE):
 		_migrate_layout(d)

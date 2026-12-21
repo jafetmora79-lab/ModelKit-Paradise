@@ -1321,3 +1321,10 @@ Review build: `build/room_review` (exe is a hard link to booklet_review's).
 - A box is wrapped only if the build has no save and was not opened (`Workbench.wrap_new_box`); progress is the
   `wrap` entry of the build save. Finish is still chosen first. Stations are locked from flip until upright.
 - Script tests skip the wrap unless `Unwrap.enabled = true`; `tests/unwrap_test.gd` needs a window and an isolated APPDATA.
+
+## Bench loading screens (branch feat/bench-loading, not merged)
+
+- `delivery/bench.gd` (supplied): "Preparing your bench" for sealed boxes, "Welcome back" for opened projects.
+- `delivery/delivery.gd` (MKP Express) is now only the purchase receipt (`main.express_receipt`, 1.8 s, click to close).
+  `station_hub._input` gives a click to the receipt first so it cannot reach the computer screen under it.
+- Test: `tests/bench_loading_test.gd` (window, isolated APPDATA). Not tested: web export, legacy menu shop receipt.

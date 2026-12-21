@@ -246,6 +246,7 @@ func buy_kit(id: String) -> String:
 		hub.eco.save()
 	hub.col.add_box(id)
 	hub.refresh_world()
+	hub.main.call("express_receipt", id)
 	return ""
 
 

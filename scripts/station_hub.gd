@@ -375,6 +375,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if current != "computer" or station == null:
 		return
+	if is_instance_valid(main.receipt_layer) and event is InputEventMouse:   # a click closes the receipt, never the shop under it
+		if event is InputEventMouseButton and event.pressed:
+			main.receipt_layer.queue_free()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouse or event is InputEventKey:
 		(station as StationComputer).handle(event)
 		get_viewport().set_input_as_handled()

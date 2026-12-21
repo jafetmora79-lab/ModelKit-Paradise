@@ -150,7 +150,7 @@ func label():
 	for x in [811,1192]:
 		draw_circle(Vector2(x,424),6,INK)
 	txt(837,452,"SHIP TO",13,Color("874627"),MONO)
-	txt(837,482,"Your workbench",29,INK)
+	txt(837,482,"Your kit shelf",29,INK)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=kit.hash()
 	var x:=837

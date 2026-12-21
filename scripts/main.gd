@@ -185,6 +185,7 @@ func _fill_shop() -> void:
 				if err != "":
 					_menu_stats.text = err
 					return
+				express_receipt(id)
 				_fill_shop()
 				_menu_stats.text = "Bought %s! Click it to build." % d["title"]
 				return
@@ -206,11 +207,28 @@ func _fill_shop() -> void:
 
 ## Start a kit behind a loading screen: the build is cut into stages, one per frame, so the bar is real progress and the window
 ## never looks frozen (the build itself is the cost: about 7 s of mesh and room set-up, measured).
-func _loading_screen(id: String, d: Dictionary) -> Dictionary:
+var receipt_layer: CanvasLayer         # the purchase receipt, while it is up
+
+
+# Purchases already arrived in inventory. Show a dismissible receipt without delaying the transaction.
+func express_receipt(id: String) -> void:
+	var receipt := _loading_screen(id, KitDefs.get_def(id), true)
+	var layer := receipt["layer"] as CanvasLayer
+	receipt_layer = layer
+	var screen := receipt["screen"] as Control
+	screen.call("update_progress", 1.0)
+	screen.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed:
+			screen.accept_event()
+			layer.queue_free())
+	layer.create_tween().tween_callback(layer.queue_free).set_delay(1.8)
+
+
+func _loading_screen(id: String, d: Dictionary, receipt := false) -> Dictionary:
 	var layer := CanvasLayer.new()
 	layer.layer = 90
 	add_child(layer)
-	var screen := preload("res://delivery/delivery.gd").new()
+	var screen: Control = preload("res://delivery/delivery.gd").new() if receipt else preload("res://delivery/bench.gd").new()
 	layer.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# the sealed retail box (transparent thumbnail made offline by tools/box_thumbs), else the old cover picture
@@ -221,7 +239,7 @@ func _loading_screen(id: String, d: Dictionary) -> Dictionary:
 	var art: Texture2D = load(cover) if ResourceLoader.exists(cover) else null
 	var n: int = d["numbers"].size() if d.has("numbers") else int(str(d.get("blurb", "0")).split(" ")[0])
 	var level := str(d.get("difficulty", "LEVEL 1 - BEGINNER" if n < 40 else "LEVEL 2 - INTERMEDIATE"))
-	screen.setup(id, str(d.get("title", id)), n, level, art, bool(col.opened.get(id, false)))
+	screen.call("setup", id, str(d.get("title", id)), n, level, art, not receipt and bool(col.opened.get(id, false)))
 	return {"layer": layer, "screen": screen}
 
 

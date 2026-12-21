@@ -1329,7 +1329,7 @@ Review build: `build/room_review` (exe is a hard link to booklet_review's).
   `station_hub._input` gives a click to the receipt first so it cannot reach the computer screen under it.
 - Test: `tests/bench_loading_test.gd` (window, isolated APPDATA). Not tested: web export, legacy menu shop receipt.
 
-## Player experience and Sandbox expansion (2026-12-20, branch feat/player-experience-sandbox, NOT merged)
+## Player experience and Sandbox expansion (2026-12-20, merged into main 2026-12-21)
 - **Modes** (`scripts/profile.gd`): Career keeps the old `user://` paths, so existing saves need no migration. Sandbox saves
   (save, collection, build_*, room, wallpaper) live in `user://sandbox/`. Sound, graphics and comfort settings are shared.
   Sandbox rules are checks (`Economy.afford/spend/meets/has_kit`), not a fake balance. Commissions, sponsorships,
@@ -1348,7 +1348,7 @@ Review build: `build/room_review` (exe is a hard link to booklet_review's).
 - **Tests**: sandbox, streaming, achievements, sponsors, relaxed, completion (windowed). Known before this branch and
   unchanged: room_test compartment count; workbench_test organizer checks.
 
-## Stability and release pass (2026-12-21, branch feat/player-experience-sandbox, NOT merged)
+## Stability and release pass (2026-12-21, merged into main 2026-12-21)
 
 Full report, test results, measurements, remaining issues and the owner playtest: `docs/OVERNIGHT_REPORT.md`.
 Release audit: `docs/RELEASE_READINESS.md`.
@@ -1367,7 +1367,7 @@ Cabinet: 20 compartments (owner asked, 2026-12-21): rows A-F of three, G1 and G2
 after PASS; no display settings; OWNER licensing items.
 Next: owner playtest (in the report), then decide on merging.
 
-## New game introduction (2026-12-21, branch feat/cinematic-introduction, NOT merged, awaiting visual approval)
+## New game introduction (2026-12-21, approved by the owner, merged into main)
 
 A 12 s first-person walk into the room on every new Career or Sandbox game, ending on the normal workbench camera.
 `scripts/cinematic_intro.gd` (path and look keys at the top), procedural sounds in `audio_manager.gd`, "Replay

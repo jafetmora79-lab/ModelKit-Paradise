@@ -123,9 +123,9 @@ func _try(m: Dictionary) -> void:
 	_drop_preview()
 	var model := ModelView.build(m)
 	var yaw := 0.0
-	if not fits(ModelView.size_at(model, yaw)):
+	if not fits(ModelView.cabinet_size(model, yaw)):
 		for y in [PI / 2.0, -PI / 2.0, PI / 4.0, -PI / 4.0]:
-			if fits(ModelView.size_at(model, y)):
+			if fits(ModelView.cabinet_size(model, y)):
 				yaw = y
 				break
 	model.free()
@@ -147,7 +147,7 @@ static func clamp_offset(size_units: Vector3, dx: float, dz: float) -> Vector2:
 
 
 func _preview_fits() -> bool:
-	return is_instance_valid(_ghost) and fits(ModelView.size_at(_ghost.get_child(0), float(preview["yaw"])))
+	return is_instance_valid(_ghost) and fits(ModelView.cabinet_size(_ghost.get_child(0), float(preview["yaw"])))
 
 
 func _show_preview() -> void:
@@ -178,7 +178,7 @@ func _adjust(turn: float, mx: float, mz: float) -> void:
 		preview = {"uid": m["uid"], "yaw": float(m["yaw"]), "dx": float(m["dx"]), "dz": float(m["dz"])}
 		_show_preview()
 	preview["yaw"] = wrapf(float(preview["yaw"]) + turn, -PI, PI)
-	var size := ModelView.size_at(_ghost.get_child(0), float(preview["yaw"]))
+	var size := ModelView.cabinet_size(_ghost.get_child(0), float(preview["yaw"]))
 	var at := clamp_offset(size, float(preview["dx"]) + mx, float(preview["dz"]) + mz)
 	preview["dx"] = at.x
 	preview["dz"] = at.y
@@ -267,7 +267,7 @@ func panel(box: VBoxContainer) -> void:
 	if not preview.is_empty():
 		var m := hub.col.model(String(preview["uid"]))
 		StationHub.label(box, "Trying: " + hub.col.label(m))
-		var size := ModelView.size_at(_ghost.get_child(0), float(preview["yaw"])) * Workbench.KIT_SCALE
+		var size := ModelView.cabinet_size(_ghost.get_child(0), float(preview["yaw"])) * Workbench.KIT_SCALE
 		StationHub.label(box, "%d x %d x %d cm" % [roundi(size.x), roundi(size.y), roundi(size.z)], true)
 		if not _preview_fits():
 			StationHub.label(box, "Does not fit this compartment at this angle. Turn it, or keep it in storage.")

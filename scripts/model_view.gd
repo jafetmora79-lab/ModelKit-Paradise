@@ -39,6 +39,23 @@ void fragment() {
 
 static var _shader: Shader
 
+## Display-only scale of finished models in the display cabinet (never saved, never applied at the bench, paint booth, photo stage or packaging).
+const CABINET_SCALE := {"phantom": 1.6, "ravager": 1.6, "bastion": 1.6, "velocity": 1.6, "eclipse": 1.6}
+
+
+static func cabinet_scale(kit: String) -> float:
+	return float(CABINET_SCALE.get(kit, 1.0))
+
+
+## The humanoids are modelled facing away from the cabinet front: turn them half a circle for display (their footprint is symmetric, so fit checks are unaffected).
+static func cabinet_yaw(kit: String) -> float:
+	return PI if CABINET_SCALE.has(kit) else 0.0
+
+
+## size_at() as the cabinet shows it (bench units, including the display scale).
+static func cabinet_size(model: Node3D, yaw: float) -> Vector3:
+	return size_at(model, yaw) * cabinet_scale(String(model.get_meta("kit")))
+
 
 static func _make_shader() -> Shader:
 	if _shader == null:

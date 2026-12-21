@@ -32,7 +32,16 @@ func _run() -> void:
 		if bool(room.manifest[sid].get("enabled", true)) and bool(room.manifest[sid].get("wired", true)) and not room.placed.has(sid):
 			missing.append(sid)
 	check(missing.is_empty(), "all %d manifest slots are placed (missing %s)" % [room.manifest.size(), str(missing)])
-	check(room.display_slots().size() >= KitDefs.IDS.size(), "the display cabinet has a compartment per kit (%d)" % room.display_slots().size())
+	# the cabinet is a fixed 3 x 6 wall (approved art); with more kits than that, the player chooses what stands in it
+	check(room.display_slots().size() == Collection.SLOT_ROWS.length() * Collection.SLOT_COLS, "the display cabinet has every compartment (%d)" % room.display_slots().size())
+	var col: Collection = Collection.new()
+	col.path = "user://cabinet_full_test.json"
+	for i in room.display_slots().size() + 1:
+		var m: Dictionary = col.add_model(KitDefs.IDS[i % KitDefs.IDS.size()], "prepainted", "storage")
+		var placed := col.move(m["uid"], "cabinet", Collection.slot_id(mini(i, room.display_slots().size() - 1)))
+		if i == room.display_slots().size():
+			check(not placed and col.model(m["uid"])["loc"] == "storage", "a full cabinet refuses one more and keeps it in storage")
+	SafeSave.remove(col.path)
 	check(room.kit_slots().size() >= 10, "kit shelf has kit slots (%d)" % room.kit_slots().size())
 	var meshes := room.find_children("*", "MeshInstance3D", true, false).size()
 	check(meshes < 400, "room mesh count stays web-friendly (%d)" % meshes)

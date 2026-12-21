@@ -1259,9 +1259,11 @@ func _on_bag_emptied(i: int) -> void:
 			# an emptied bag is rubbish: it goes by itself (the player never has to carry it to the bin)
 			box.discard(i, true)
 			sounds.play("paper")
+			var bag_ref: WeakRef = weakref(o)
 			get_tree().create_timer(0.4).timeout.connect(func():
-				if is_instance_valid(o) and not o.has_meta("binned"):
-					_bin_it(o)
+				var bag := bag_ref.get_ref() as PhysObj
+				if bag != null and not bag.has_meta("binned"):
+					_bin_it(bag)
 					_changed())
 	_changed()
 
@@ -2230,10 +2232,12 @@ func _all_joined() -> bool:
 func _celebrate(o: PhysObj) -> void:
 	leave_mode(false)
 	sounds.fanfare()
+	var model_ref: WeakRef = weakref(o)
 	get_tree().create_timer(0.45).timeout.connect(func():
-		if is_instance_valid(o) and not done:
-			var b := _bounds_of(o)
-			rig.go(o.global_transform * b.get_center(), clampf(b.size.length() * 1.4 + 3.0, 7.0, 34.0), PI + 0.5, 0.5))
+		var model := model_ref.get_ref() as PhysObj
+		if model != null and not done:
+			var b := _bounds_of(model)
+			rig.go(model.global_transform * b.get_center(), clampf(b.size.length() * 1.4 + 3.0, 7.0, 34.0), PI + 0.5, 0.5))
 	_stream_finish()
 	_show_panel()
 	_changed()
@@ -2959,9 +2963,18 @@ func _wake_floaters() -> void:
 			p.sleeping = false
 
 
-## Keep the rotated footprint of a cut part inside the mat.
+## Keep the rotated footprint of a cut part inside the mat. The open box and the organizer stand off the mat: a part in
+## one of them stays there, and a part in the hand may be carried across to them.
 func _keep_part_on_mat(p: PhysObj) -> void:
 	if p.kind != "part":
+		return
+	var area := MAT
+	if p == _held or p.held:
+		for c in _containers():
+			var half := _inside_size(c)
+			var at: Vector3 = (c as PhysObj).global_position
+			area = area.merge(Rect2(at.x - half.x, at.z - half.z, half.x * 2.0, half.z * 2.0))
+	elif _container_under(p.global_position, p) != null:
 		return
 	var local := _bounds_of(p)
 	if not local.has_volume():
@@ -2969,14 +2982,14 @@ func _keep_part_on_mat(p: PhysObj) -> void:
 	var bounds: AABB = p.global_transform * local
 	var dx := 0.0
 	var dz := 0.0
-	if bounds.size.x <= MAT.size.x:
-		dx = clampf(0.0, MAT.position.x - bounds.position.x, MAT.end.x - bounds.end.x)
+	if bounds.size.x <= area.size.x:
+		dx = clampf(0.0, area.position.x - bounds.position.x, area.end.x - bounds.end.x)
 	else:
-		dx = MAT.get_center().x - bounds.get_center().x
-	if bounds.size.z <= MAT.size.y:
-		dz = clampf(0.0, MAT.position.y - bounds.position.z, MAT.end.y - bounds.end.z)
+		dx = area.get_center().x - bounds.get_center().x
+	if bounds.size.z <= area.size.y:
+		dz = clampf(0.0, area.position.y - bounds.position.z, area.end.y - bounds.end.z)
 	else:
-		dz = MAT.get_center().y - bounds.get_center().z
+		dz = area.get_center().y - bounds.get_center().z
 	if absf(dx) + absf(dz) < 0.0001:
 		return
 	p.global_position += Vector3(dx, 0.0, dz)

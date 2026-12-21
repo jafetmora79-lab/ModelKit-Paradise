@@ -36,6 +36,8 @@ func enter(arg: Variant) -> void:
 		if not m.is_empty():
 			slot = _free_slot(m)
 			_try(m)
+			if not hub.col.in_slot(slot).is_empty() and hub.col.in_slot(slot)["uid"] != m["uid"]:
+				hub.say("Every compartment is full - take a model down first")
 	hub.hide_furniture("tool_cabinet")
 	hub.room.set_door("Door_L", true)
 	hub.room.set_door("Door_R", true)

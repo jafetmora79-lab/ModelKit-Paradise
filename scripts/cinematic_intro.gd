@@ -149,15 +149,12 @@ func _build_hallway() -> void:
 	var floor_y := HobbyRoom.FLOOR
 	var h := HobbyRoom.CEIL - floor_y
 	var x := HobbyRoom.X1 + 0.5
-	var z_a := -346.0                    # the opening, inside the door frame
-	var z_b := -254.0
+	var z_a := -347.0                    # the opening: its edges are buried in the door frame, never flush with it
+	var z_b := -253.0
 	var top := floor_y + 208.0
 	_box(set_, Vector3(1.0, h, z_a - HobbyRoom.Z0), Vector3(x, floor_y + h / 2.0, (HobbyRoom.Z0 + z_a) / 2.0), wall)
 	_box(set_, Vector3(1.0, h, HobbyRoom.Z1 - z_b), Vector3(x, floor_y + h / 2.0, (z_b + HobbyRoom.Z1) / 2.0), wall)
 	_box(set_, Vector3(1.0, HobbyRoom.CEIL - top, z_b - z_a), Vector3(x, (top + HobbyRoom.CEIL) / 2.0, (z_a + z_b) / 2.0), wall)
-	for jamb in [z_a - 2.5, z_b + 2.5]:  # close the slim gap between the frame and the wall
-		_box(set_, Vector3(6.0, top - floor_y, 5.0), Vector3(373.0, floor_y + (top - floor_y) / 2.0, jamb), Color(0.85, 0.82, 0.74))
-	_box(set_, Vector3(6.0, 6.0, z_b - z_a + 10.0), Vector3(373.0, top + 3.0, (z_a + z_b) / 2.0), Color(0.85, 0.82, 0.74))
 	var hall := Color(0.30, 0.29, 0.31)
 	var x1 := 690.0
 	var cx := (x + x1) / 2.0
@@ -176,52 +173,22 @@ func _build_hallway() -> void:
 	set_.add_child(lamp)
 
 
-## A copy of the door with its leaf on a hinge. It opens into the hallway: inwards it would sweep through the softbox.
+## A second copy of the room's door, so the real one is never touched. It opens into the hallway: inwards it would sweep
+## through the softbox.
 func _build_door() -> void:
 	var real := _room.placed.get("interior_door") as Node3D
 	if real == null:
 		return
 	_hide(real)
-	var copy := (load("res://storage/interior_door.tscn") as PackedScene).instantiate() as Node3D
 	var holder := Node3D.new()
 	holder.position = real.position
 	holder.rotation = real.rotation
 	_room.add_child(holder)
 	_temp.append(holder)
+	var copy := HobbyDoor.build()
 	holder.add_child(copy)
-	var reveal := copy.get_node_or_null("Reveal0") as Node3D
-	if reveal != null:
-		reveal.visible = false
-	_door = Node3D.new()
-	_door.position = Vector3(43.5, 0.0, 2.0)
-	copy.add_child(_door)
-	for n in ["Leaf1", "Panel8", "Panel9"]:
-		var part := copy.get_node_or_null(n) as Node3D
-		if part != null:
-			copy.remove_child(part)
-			part.position -= _door.position
-			_door.add_child(part)
-	for n in ["Plate3", "Latch5"]:
-		var part := copy.get_node_or_null(n) as Node3D
-		if part != null:
-			copy.remove_child(part)
-			part.position -= _door.position
-			_door.add_child(part)
-	# the handle on the hallway side, the one that turns
-	var brass := Color(0.62, 0.55, 0.40)
-	var plate := _box(_door, Vector3(5.0, 18.0, 1.0), Vector3(-36.0, 99.0, -0.4) - _door.position, brass, 0.35)
-	(plate.material_override as StandardMaterial3D).metallic = 0.7
-	_lever = Node3D.new()
-	_lever.position = Vector3(-36.0, 100.0, -3.0) - _door.position
-	_door.add_child(_lever)
-	var grip := _box(_lever, Vector3(15.0, 2.6, 2.6), Vector3(6.5, 0.0, -0.8), brass, 0.3)
-	(grip.material_override as StandardMaterial3D).metallic = 0.7
-	_box(_lever, Vector3(3.0, 3.0, 4.0), Vector3(0.0, 0.0, 1.0), brass, 0.35)
-	var inside := copy.get_node_or_null("Lever4") as Node3D
-	if inside != null:
-		copy.remove_child(inside)
-		inside.position -= _door.position
-		_door.add_child(inside)
+	_door = copy.get_node("Hinge") as Node3D
+	_lever = _door.get_node("Lever_-1") as Node3D
 
 
 func _build_overlay() -> void:

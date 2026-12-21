@@ -1374,5 +1374,7 @@ A 12 s first-person walk into the room on every new Career or Sandbox game, endi
 introduction" in the pause menu, Esc or holding Space skips. The hallway, door copy and camera are temporary; the real
 room is unchanged (the right wall and its shading are only hidden while it plays). Test: `tests/intro_test.gd`.
 Review build: `build/intro_review/Play intro review.cmd` (own save folder), video beside it (not in git).
+Door (owner asked, 2026-12-21): `scripts/hobby_door.gd`, used by the room and the intro; the old
+`storage/interior_door.tscn` is no longer loaded.
 Known visual limits: the photography set stands right inside the door; the door opens out into the hallway (inwards
 would hit a softbox); the chair is not animated; no dust particles.

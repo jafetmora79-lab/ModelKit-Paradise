@@ -334,7 +334,10 @@ func _slot(id: String, pos: Vector3, yaw: float, builder: Callable) -> Node3D:
 	add_child(root)
 	var path := "res://assets/room/%s.glb" % id
 	var used := false
-	if id in ["interior_door", "kit_shelf"]:
+	if id == "interior_door":
+		root.add_child(HobbyDoor.build())
+		used = true
+	elif id == "kit_shelf":
 		var replacement := load("res://storage/%s.tscn" % id) as PackedScene
 		root.add_child(replacement.instantiate())
 		used = true

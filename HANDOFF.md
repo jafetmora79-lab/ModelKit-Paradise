@@ -3,7 +3,7 @@
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
 ## START HERE (for the next agent, updated 2026-12-17)
-Newest section: "Gameplay and usability pass: commissions, community, supplies" at the end of this file. Rules are in `CLAUDE.md`. The owner does the hands-on
+Newest section: "Stability and release pass (2026-12-21)" at the end of this file. Rules are in `CLAUDE.md`. The owner does the hands-on
 gameplay and visual testing; keep changes small, spend zero Meshy credits, commit and push `origin main` after each piece
 of work. The tutorial stays deferred. Older sections are history; the newest one wins where they differ.
 
@@ -1347,3 +1347,21 @@ Review build: `build/room_review` (exe is a hard link to booklet_review's).
 - **Deferred**: automatic camera assistance in Relaxed Mode, new tool/equipment sounds and ambient movement, Steam hooks.
 - **Tests**: sandbox, streaming, achievements, sponsors, relaxed, completion (windowed). Known before this branch and
   unchanged: room_test compartment count; workbench_test organizer checks.
+
+## Stability and release pass (2026-12-21, branch feat/player-experience-sandbox, NOT merged)
+
+Full report, test results, measurements, remaining issues and the owner playtest: `docs/OVERNIGHT_REPORT.md`.
+Release audit: `docs/RELEASE_READINESS.md`.
+
+| Item | State |
+|---|---|
+| Save protection (`scripts/safe_save.gd`) | done, `tests/save_recovery_test.gd` |
+| Career and Sandbox journeys (`tests/journey_test.gd`) | pass; parts of assembly are internal calls |
+| UI fit at five sizes (`tests/ui_fit_test.gd`) | pass |
+| Performance (`tests/perf_test.gd`) | measured; room with full cabinet about 61 fps |
+| Soak (`tests/soak_test.gd -- <minutes> <csv>`) | see report |
+| Windows build (`build/windows-standalone/`, not in git) | launches; not tried on another PC |
+
+Known issues: cabinet 18 compartments for 20 kits (owner decision); stations and relaxed tests crash on engine exit
+after PASS; no display settings; OWNER licensing items.
+Next: owner playtest (in the report), then decide on merging.

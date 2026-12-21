@@ -2241,19 +2241,32 @@ func _show_panel() -> void:
 	_close_panel()
 	var q := quality_summary()
 	sync_quality()
-	var actions := [["Customize and paint", func(): _close_panel(); display_model()],
-		["Photography mode", func():
+	var actions := [["Photograph model", func():
 			_close_panel()
 			display_model()
 			if kit.finish_pending():
 				say("Finish the paint first, then press Photo")
 			else:
 				main._on_photo()],
-		["Display it in the cabinet", func(): _close_panel(); main.on_display_model()],
-		["Continue at the bench", func(): _close_panel(); _home()]]
-	var card := CompleteScreen.make(def, kit.total(), int(_build_time), q, actions, stream_summary())
+		["Place in display cabinet", func(): _close_panel(); display_model(); main.on_display_model()],
+		["Store model", func(): _close_panel(); display_model(); main.on_store_model()],
+		["Start another project", func(): _close_panel(); display_model(); main.on_next_project()],
+		["Customize and paint", func(): _close_panel(); display_model()],
+		["Return to workshop", func(): _close_panel(); display_model(); _home(); main.on_leave_bench()]]
+	var card := CompleteScreen.make(def, kit.total(), int(_build_time), q, actions, stream_summary(), _completion_info())
 	_hud.add_child(card)
 	_panel = card
+
+
+## What makes this finish worth remembering: style, date, whether it is the first of its kit, and anything it earned.
+func _completion_info() -> Dictionary:
+	var before := 0
+	if main != null and main.col != null:
+		var mine := String(main.col.builds.get(String(def["id"]), ""))
+		before = main.col.models.filter(func(m): return String(m["kit"]) == String(def["id"]) and String(m["uid"]) != mine).size()
+	var date := Time.get_date_dict_from_system()
+	return {"style": "Painted by hand" if finish == "unpainted" else "Factory colours", "first": before == 0,
+		"date": "%04d-%02d-%02d" % [date["year"], date["month"], date["day"]], "number": before + 1, "secs": int(_build_time)}
 
 
 func _close_panel() -> void:

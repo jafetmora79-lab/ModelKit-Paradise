@@ -166,7 +166,7 @@ func _run() -> void:
 		await create_timer(0.5).timeout
 		audit(pc.os, res + " os:supply-" + cat)
 	var q := {"rating": "S", "score": 98, "cutting": 99, "perfect": 40, "good": 10, "corrected": 12, "rough": 11, "residue": 12, "close": 13, "damage": 14, "blemish": 15}
-	var card := CompleteScreen.make(KitDefs.get_def("riftspine"), 120, 12345, q, [["Customize and paint", func(): pass], ["Photography mode", func(): pass], ["Display it in the cabinet", func(): pass], ["Continue at the bench", func(): pass]], {"money": 4321.55, "followers": 123, "peak": 4567, "best": 31, "donations": 88.5, "payout": 1200.25, "t": 3725})
+	var card := CompleteScreen.make(KitDefs.get_def("riftspine"), 120, 12345, q, [["Photograph model", func(): pass], ["Place in display cabinet", func(): pass], ["Store model", func(): pass], ["Start another project", func(): pass], ["Customize and paint", func(): pass], ["Return to workshop", func(): pass]], {"money": 4321.55, "followers": 123, "peak": 4567, "best": 31, "donations": 88.5, "payout": 1200.25, "t": 3725})
 	hub._ui.add_child(card)
 	await create_timer(0.6).timeout
 	audit(card, res + " completion")

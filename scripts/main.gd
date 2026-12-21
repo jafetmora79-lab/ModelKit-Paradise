@@ -1319,6 +1319,31 @@ func on_display_model() -> void:
 	hub.go("cabinet", {"place": made["uid"]})
 
 
+func on_store_model() -> void:
+	if hub == null:
+		return
+	var made := hub.bench_model()
+	if made.is_empty():
+		wf.say("Finish the paint first, then store it")
+		return
+	hub.col.move(String(made["uid"]), "storage")
+	hub.refresh_world()
+	hub.show_room()
+	hub.say("Stored. You will find it under MyCollection")
+
+
+func on_next_project() -> void:
+	if hub != null:
+		hub.bench_model()                      # registers the finished model before the player walks away
+		hub.go("computer")
+
+
+func on_leave_bench() -> void:
+	if hub != null:
+		hub.bench_model()
+		hub.show_room()
+
+
 func _on_photo() -> void:
 	if hub != null:                                   # photographs are taken in the real light tent
 		var made := hub.bench_model()

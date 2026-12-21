@@ -11,14 +11,17 @@ var compact := false
 var _pivot: Node3D
 var _spin := 0.0
 var _primary: Button
+var _skip := Callable()
 var _frame: Control
+var _info := {}                             # style, date, first time (see Workbench._completion_info)
 
 
-static func make(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Array, stream := {}) -> CompleteScreen:
+static func make(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Array, stream := {}, info := {}) -> CompleteScreen:
 	var s := CompleteScreen.new()
 	s.theme = UiStyle.make_theme()
 	s.set_anchors_preset(Control.PRESET_FULL_RECT)
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s._info = info
 	s._build(def, parts, secs, q, actions, stream)
 	return s
 
@@ -69,6 +72,17 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_font_override("font", UiStyle.F_HEAD)
 	v.add_child(title)
+	if not _info.is_empty():
+		var about := Label.new()
+		about.name = "About"
+		var secs_ := int(_info.get("secs", secs))
+		about.text = "%d pieces   |   %s   |   %s   |   %s\n%s" % [parts, "%d min %02d s building" % [secs_ / 60, secs_ % 60], _info.get("style", ""), _info.get("date", ""),
+			"First %s you have completed!" % def["title"] if bool(_info.get("first", false)) else "%s number %d for your collection" % [def["title"], _info.get("number", 2)]]
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		about.add_theme_font_size_override("font_size", 12)
+		if bool(_info.get("first", false)):
+			about.add_theme_color_override("font_color", UiStyle.AMBER)
+		v.add_child(about)
 	# the grade: big badge plus its name
 	var gr := HBoxContainer.new()
 	gr.add_theme_constant_override("separation", 14)
@@ -131,15 +145,16 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 		badge.pivot_offset = badge.custom_minimum_size * 0.5
 		badge.scale = Vector2(0.4, 0.4)
 		create_tween().tween_property(badge, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.15)
+	# the main action across the card, the rest two to a row so six choices still fit a short screen
+	var gb := GridContainer.new()
+	gb.columns = 2
+	gb.add_theme_constant_override("h_separation", 6)
+	gb.add_theme_constant_override("v_separation", 4)
 	var btns: Container = v
-	if compact:
-		var gb := GridContainer.new()
-		gb.columns = 2
-		gb.add_theme_constant_override("h_separation", 6)
-		gb.add_theme_constant_override("v_separation", 4)
-		v.add_child(gb)
-		btns = gb
 	for i in actions.size():
+		if i == 1:
+			v.add_child(gb)
+			btns = gb
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.text = String(actions[i][0])
@@ -151,8 +166,17 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 		if compact:
 			b.add_theme_font_size_override("font_size", 14)
 		btns.add_child(b)
+	if not actions.is_empty():
+		_skip = actions[-1][1]
 	if _primary != null:
 		_primary.grab_focus.call_deferred()      # Enter / Space takes the primary action; Tab and arrows reach the rest
+
+
+## Escape skips the card: it is the last action (back to the workshop).
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _skip.is_valid() and is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_skip.call()
 
 
 func _score_row(label: String, value: int, col: Color) -> Control:

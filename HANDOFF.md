@@ -1417,3 +1417,9 @@ Premium Mythic Frame Series dragon. 48 parts, 47 peg/socket joints (keyed, axle,
   by a negligible amount along its peg. Flat cut faces, not a modelled inner frame.
 - Thin cut flaps on Hips, Leg_FL_Lower, Leg_FL_Paw and Leg_FR_Lower were trimmed (bp.TRIM); a small spike remains on Leg_FR_Lower.
 - Not checked: hand play (mouse cutting, picking up, peg feel), photo and cabinet placement by hand, web build, frame rate.
+
+### Azure Emperor retail box (2026-12-21, branch feat/azure-emperor-box, not pushed or merged)
+- Printed faces `assets/kits/azure_emperor/retail/{cover,side,end}.jpg` (catalogue 021, MYTHIC FRAME SERIES, 48 PARTS), made with the supplied MKP box kit generator (`panels.py`, patched copy so no leftover "29 PARTS" fragment shows by the slashes). Side/end heights follow the real closed box 18.36 x 8.37 x 12.96 (1024x467, 820x530).
+- Art: transparent render of the real assembled model (`tools/dragon/box_model.py`), backdrop painted from the game's Frozen Frontier diorama (`box_scene.py`, `box_paint.py`), offline three-quarter proof (`box_3q.py`). Nothing generated or paid for.
+- `BoxArt.SIZES` has azure_emperor (17.80, 8.17, 12.40); thumbnail `assets/ui/box_thumbs/azure_emperor.webp` made with `tools/box_thumbs/render_box_thumbs.gd`.
+- Checked in game by screenshot: closed box on the bench (next to Rex). Not checked by hand: lid lift (the finish prompt was open in the capture), X-cut, shelf with this kit stored, delivery screen picture, shop art path, web build.

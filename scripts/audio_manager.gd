@@ -344,6 +344,47 @@ func _start_ambience() -> void:
 static var _samples := {}
 
 
+func _make_noise(secs: float, level: float, attack: float, release: float) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * secs)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / rate
+		var white := rng.randf_range(-1.0, 1.0)
+		low = lerpf(low, white, 0.35)                 # the difference is the airy top end
+		var env := minf(t / attack, 1.0) * minf((secs - t) / release, 1.0)
+		data.encode_s16(i * 2, int(clampf((white - low) * level * env, -1.0, 1.0) * 30000.0))
+	return _wav(data, rate)
+
+
+func _make_notes(notes: Array, gap: float, decay: float, level: float) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * (gap * notes.size() + decay * 3.0))
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var v := 0.0
+		for k in notes.size():
+			var u: float = t - gap * k
+			if u >= 0.0:
+				v += sin(TAU * float(notes[k]) * u) * level * minf(u / 0.004, 1.0) * exp(-u / decay)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+	return _wav(data, rate)
+
+
+func _wav(data: PackedByteArray, rate: int) -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	return w
+
+
 static func sample(key: String) -> AudioStream:
 	if not _samples.has(key):
 		var r := AudioStreamRandomizer.new()
@@ -445,7 +486,8 @@ func cue(key: String, volume_db := -4.0, bus := "SFX") -> void:
 	var p := AudioStreamPlayer.new()
 	p.bus = bus
 	p.stream = _cues[key]
-	p.volume_db = volume_db
+	p.volume_db = volume_db + (0.0 if key == "test" else randf_range(-1.0, 1.0))
+	p.pitch_scale = 1.0 if key == "test" else randf_range(0.96, 1.04)
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
@@ -454,6 +496,11 @@ func cue(key: String, volume_db := -4.0, bus := "SFX") -> void:
 func _make_cue(key: String) -> AudioStreamWAV:
 	if key == "test":
 		return _make_chime()
+	match key:
+		"spray": return _make_noise(0.55, 0.22, 0.06, 0.16)                       # air brush: a soft hiss that opens and closes
+		"achievement": return _make_notes([784.0, 988.0, 1319.0], 0.09, 0.22, 0.30)
+		"notify": return _make_notes([880.0, 1175.0], 0.08, 0.10, 0.22)         # stream news
+		"glass": return _make_notes([2093.0, 2637.0], 0.015, 0.09, 0.12)        # a model set down behind the cabinet glass
 	if key != "shutter":
 		return null
 	var rate := 22050

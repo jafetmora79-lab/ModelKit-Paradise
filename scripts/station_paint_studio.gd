@@ -643,6 +643,7 @@ func handle(event: InputEvent) -> bool:
 func _begin_stroke(all: bool) -> void:
 	_drag = true
 	_last_sp = _mouse
+	AudioManager.get_or_create(hub.get_tree()).cue("spray", -10.0)
 	_coat().snapshot()
 	if _dirty:
 		_pending = [_mouse, all, active]               # clicks are queued while the pick map refreshes

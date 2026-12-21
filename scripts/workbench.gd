@@ -58,6 +58,7 @@ var _ask: Control
 var _display_btn: Button
 var studio: PaintStudio                  # Paint It Myself workflow of this build (null: classic flow)
 var _studio_btn: Button
+var _frame_btn: Button
 var _ghost_btn: Button
 var _nest_btn: Button
 var _park_btn: Button
@@ -2373,6 +2374,32 @@ func _home(smooth := true) -> void:
 		rig.pitch = HOME[2]
 
 
+## Camera help, only when asked (button or T): look at what is being worked on. The held or selected piece if there is one,
+## else every loose piece, else the runners, else the box. The player's heading is kept and any mouse input takes over.
+func frame_work() -> void:
+	if not Relaxed.camera_help() or not (mode == "bench" or mode == "cut"):
+		return
+	var list: Array = []
+	if _held != null:
+		list = [_held]
+	elif mode == "cut" and _station != null:
+		list = [_station]
+	if list.is_empty():
+		list = _clusters().filter(func(o): return not o.has_meta("stowed"))
+	if list.is_empty():
+		list = _objs.values().filter(func(o): return o.kind == "runner" and not o.has_meta("binned") and not o.has_meta("stowed"))
+	if list.is_empty():
+		list = [_objs["box"]]
+	var all := AABB()
+	for i in list.size():
+		var o := list[i] as PhysObj
+		var b: AABB = o.global_transform * _bounds_of(o)
+		all = b if i == 0 else all.merge(b)
+	_view_before = []
+	rig.go(all.get_center(), clampf(all.size.length() * 1.2 + 6.0, 9.0, ZOOM_MAX), rig.yaw, clampf(rig.pitch, 0.9, 1.25))
+	say("Framed. Right drag or the wheel takes the camera back at any time")
+
+
 ## Kept for the shared game code (kit completed -> look at the model).
 func go_view(v: String, _force := false) -> void:
 	if v == "paint":
@@ -2423,12 +2450,15 @@ func input(event: InputEvent) -> bool:
 				else:
 					_left_up(event)
 			MOUSE_BUTTON_RIGHT:
+				rig.stop_flight()
 				_turning = event.pressed and _held != null
 				_orbit = event.pressed and _held == null
 			MOUSE_BUTTON_MIDDLE:
+				rig.stop_flight()
 				_pan = event.pressed
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				if event.pressed:
+					rig.stop_flight()
 					var up: bool = event.button_index == MOUSE_BUTTON_WHEEL_UP
 					if _held != null and _held.kind == "part" and not event.shift_pressed:
 						if _zoom_back.is_empty():
@@ -2486,6 +2516,7 @@ func input(event: InputEvent) -> bool:
 			KEY_Q: _roll(0.26)
 			KEY_E: _roll(-0.26)
 			KEY_G: gather()
+			KEY_T: frame_work()
 			KEY_V: trim_nub()
 			KEY_F: sand_stroke()
 			KEY_I:
@@ -3031,6 +3062,8 @@ func _process(dt: float) -> void:
 	if FrameBudget.loading:          # the node is in the tree while its set-up is still being spread over frames
 		return
 	_celebrate_after_paint()
+	if _frame_btn != null:
+		_frame_btn.visible = Relaxed.camera_help() and (mode == "bench" or mode == "cut")
 	_tick_bin(dt)
 	_tick_pads(dt)
 	_update_shadows()
@@ -3106,6 +3139,9 @@ func _build_hud(parent: Control) -> void:
 	add_tool_button("Manual (M)", toggle_manual)
 	add_tool_button("Bench view (Space)", func(): _home())
 	add_tool_button("Gather loose (G)", gather)
+	_frame_btn = add_tool_button("Frame my pieces (T)", frame_work)
+	_frame_btn.tooltip_text = "Relaxed Mode: move the camera to show what you are working on. It only moves when you ask"
+	_frame_btn.visible = false
 	_ghost_btn = add_tool_button("Hints: OFF (H)", _toggle_ghosts)
 	if Relaxed.on():                        # placement hints start switched on
 		_toggle_ghosts()

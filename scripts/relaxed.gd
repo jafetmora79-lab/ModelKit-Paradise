@@ -17,6 +17,11 @@ static func set_on(v: bool) -> void:
 	Prefs.set_value("relaxed", v)
 
 
+## The optional camera framing inside Relaxed Mode; it can be switched off on its own.
+static func camera_help() -> bool:
+	return on() and bool(Prefs.get_value("relaxed_camera", true))
+
+
 static func quiet() -> bool:
 	return on()
 

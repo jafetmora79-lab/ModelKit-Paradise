@@ -72,8 +72,23 @@ func _ready() -> void:
 	_apply()
 
 
+var _flight: Tween
+
+
+func _new_flight() -> Tween:
+	stop_flight()
+	_flight = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	return _flight
+
+
+## The player took hold of the camera: whatever it was flying to is dropped where it is.
+func stop_flight() -> void:
+	if _flight != null and _flight.is_valid():
+		_flight.kill()
+
+
 func focus(new_target: Vector3, new_distance: float) -> void:
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tw := _new_flight()
 	tw.tween_property(self, "target", new_target, 0.45)
 	tw.tween_property(self, "distance", new_distance, 0.45)
 
@@ -81,7 +96,7 @@ func focus(new_target: Vector3, new_distance: float) -> void:
 ## Fly to look at `new_target` from the side the surface normal points to.
 func focus_view(new_target: Vector3, new_distance: float, normal: Vector3) -> void:
 	var want_yaw := atan2(normal.x, normal.z)
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tw := _new_flight()
 	tw.tween_property(self, "target", new_target, 0.6)
 	tw.tween_property(self, "distance", new_distance, 0.6)
 	tw.tween_property(self, "yaw", yaw + angle_difference(yaw, want_yaw), 0.6)
@@ -90,7 +105,7 @@ func focus_view(new_target: Vector3, new_distance: float, normal: Vector3) -> vo
 
 ## Fly to an explicit view (used by the photo studio's angle presets).
 func go(new_target: Vector3, new_distance: float, new_yaw: float, new_pitch: float) -> void:
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tw := _new_flight()
 	tw.tween_property(self, "target", new_target, 0.6)
 	tw.tween_property(self, "distance", new_distance, 0.6)
 	tw.tween_property(self, "yaw", yaw + angle_difference(yaw, new_yaw), 0.6)
@@ -137,6 +152,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if ui_blocks.is_valid() and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN) and ui_blocks.call(event.position):
 			return
+		if event.pressed and event.button_index != MOUSE_BUTTON_LEFT:
+			stop_flight()
 		match event.button_index:
 			MOUSE_BUTTON_RIGHT:
 				_orbiting = event.pressed and not Input.is_key_pressed(KEY_SHIFT)

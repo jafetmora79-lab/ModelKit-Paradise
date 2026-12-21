@@ -12,6 +12,7 @@ var _root: Control
 var _sound: AudioPanel
 var _confirm: Control
 var _relaxed_btn: Button
+var _camera_help: CheckBox
 var _controls: Label
 var open := false
 var _vbox: VBoxContainer
@@ -59,6 +60,14 @@ func _build() -> void:
 	_relaxed_btn.name = "Relaxed"
 	_relaxed_btn.tooltip_text = "More forgiving snapping, hints on, fewer notifications, no stream panel"
 	_relaxed_text()
+	_camera_help = CheckBox.new()
+	_camera_help.name = "CameraHelp"
+	_camera_help.text = "Camera framing help (T)"
+	_camera_help.focus_mode = Control.FOCUS_NONE
+	_camera_help.button_pressed = bool(Prefs.get_value("relaxed_camera", true))
+	_camera_help.visible = Relaxed.on()
+	_camera_help.toggled.connect(func(on_: bool): Prefs.set_value("relaxed_camera", on_))
+	v.add_child(_camera_help)
 	_add(v, "Controls", func(): _controls.visible = not _controls.visible)
 	_controls = Label.new()
 	_controls.name = "ControlsList"
@@ -86,6 +95,7 @@ const CONTROLS := "Drag: pick up and place     Right drag: look around\nWheel: z
 func _toggle_relaxed() -> void:
 	Relaxed.set_on(not Relaxed.on())
 	_relaxed_text()
+	_camera_help.visible = Relaxed.on()
 
 
 func _relaxed_text() -> void:

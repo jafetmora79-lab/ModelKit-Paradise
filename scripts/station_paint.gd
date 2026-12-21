@@ -161,6 +161,7 @@ func apply(id: String, whole := false) -> void:
 		else:
 			colors[n] = id
 	_repaint()
+	AudioManager.get_or_create(hub.get_tree()).cue("spray", -8.0)
 	hub.say("Preview - press Save paint to keep it")
 
 

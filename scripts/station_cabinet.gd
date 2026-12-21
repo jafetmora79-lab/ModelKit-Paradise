@@ -204,6 +204,8 @@ func confirm() -> bool:
 	moving = ""
 	hub.refresh_world()
 	_mark()
+	if ok:
+		AudioManager.get_or_create(hub.get_tree()).cue("glass", -10.0)
 	hub.say("Placed in %s" % slot if ok else "That compartment is taken")
 	hub.refresh_panel()
 	return ok

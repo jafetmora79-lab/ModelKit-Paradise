@@ -241,6 +241,7 @@ func _refresh_chat() -> void:
 func _on_notice(text: String) -> void:
 	if not _panel.visible or _muted or _collapsed or Relaxed.quiet():
 		return
+	AudioManager.get_or_create(get_tree()).cue("notify", -14.0, "UI")
 	_news.text = text
 	_news.visible = true
 	_news.modulate.a = 1.0

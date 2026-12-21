@@ -27,7 +27,7 @@ static func build(kit: String) -> String:
 
 
 static func has_save(which: String) -> bool:
-	return FileAccess.file_exists(path("save.json", which))
+	return SafeSave.exists(path("save.json", which))
 
 
 static func label() -> String:

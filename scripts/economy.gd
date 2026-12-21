@@ -23,6 +23,7 @@ var posts: Array = []        # newest first
 var stream_meta := {"name": "Builder", "earned": 0.0, "followers": 0, "streams": 0, "history": []}   # HobbyLive lifetime numbers
 var legacy_modelgram_income := false        # the old photo post payouts; off while HobbyLive is the income (posts are kept)
 var _dirty := false
+var before_flush := Callable()
 var _save_timer := 0.0
 
 
@@ -104,6 +105,8 @@ func tick(delta: float) -> bool:
 			_dirty = true
 	_save_timer += delta
 	if _dirty and _save_timer > 5.0:
+		if before_flush.is_valid():
+			before_flush.call()          # the build records which rewards are paid: it goes to disk first
 		save()
 	return changed
 
@@ -137,10 +140,10 @@ func reset_all() -> void:
 	owned = ["wolf"]
 	posts = []
 	stream_meta = {"name": "Builder", "earned": 0.0, "followers": 0, "streams": 0, "history": []}
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.path("save.json")))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.path("collection.json")))
+	SafeSave.remove(Profile.path("save.json"))
+	SafeSave.remove(Profile.path("collection.json"))
 	for id in KitDefs.IDS:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.build(id)))
+		SafeSave.remove(Profile.build(id))
 	_dirty = false
 
 
@@ -183,17 +186,12 @@ func buy_kit(id: String, price: int, need_followers: int) -> String:
 func save() -> void:
 	_save_timer = 0.0
 	_dirty = false
-	var f := FileAccess.open(Profile.path("save.json"), FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"money": money, "followers": followers, "kits_built": kits_built, "job_rep": job_rep, "owned": owned, "posts": posts, "stream": stream_meta}))
+	SafeSave.write(Profile.path("save.json"), {"money": money, "followers": followers, "kits_built": kits_built, "job_rep": job_rep, "owned": owned, "posts": posts, "stream": stream_meta})
 
 
 func load_save() -> void:
-	if not FileAccess.file_exists(Profile.path("save.json")):
-		return
-	var f := FileAccess.open(Profile.path("save.json"), FileAccess.READ)
-	var data = JSON.parse_string(f.get_as_text())
-	if data is Dictionary:
+	var data := SafeSave.read(Profile.path("save.json"), ["money"])
+	if not data.is_empty():
 		money = int(data.get("money", money))
 		followers = int(data.get("followers", followers))
 		kits_built = int(data.get("kits_built", kits_built))

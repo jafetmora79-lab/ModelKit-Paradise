@@ -67,6 +67,7 @@ func _ready() -> void:
 	add_child(overlay)
 	economy.load_save()
 	stream.eco = economy
+	economy.before_flush = _flush_build
 	stream.name = "StreamManager"
 	add_child(stream)
 	if OS.has_feature("web"):
@@ -106,6 +107,7 @@ func _show_title() -> void:
 		if not Profile.has_save(Profile.mode):
 			economy.save()
 		stream.eco = economy
+		economy.before_flush = _flush_build
 		stream.reset_session()
 		_start(Collection.open(economy).active_kit)
 		if hub != null:
@@ -687,6 +689,26 @@ func _focus_tray() -> void:
 
 
 # ---------------------------------------------------------------- input
+
+func _flush_build() -> void:
+	if wf != null and stream.is_live():
+		wf.save()
+
+
+## Closing the window: everything in progress goes to disk first.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_all()
+
+
+func save_all() -> void:
+	if wf != null:
+		wf.save()
+	if hub != null and hub.col != null:
+		hub.col.save()
+	if wf != null or hub != null:
+		economy.save()
+
 
 func _process(delta: float) -> void:
 	economy.tick(delta)

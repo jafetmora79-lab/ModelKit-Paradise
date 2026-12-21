@@ -124,10 +124,8 @@ func _load_manifest() -> void:
 
 
 func _load_settings() -> void:
-	if not FileAccess.file_exists(Profile.path("room.json")):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(Profile.path("room.json")))
-	if d is Dictionary:
+	var d := SafeSave.read(Profile.path("room.json"))
+	if not d.is_empty():
 		if PRESETS.has(String(d.get("preset", ""))):
 			preset = d["preset"]
 		var a = d.get("accent", null)
@@ -136,9 +134,7 @@ func _load_settings() -> void:
 
 
 func save_settings() -> void:
-	var f := FileAccess.open(Profile.path("room.json"), FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify({"preset": preset, "accent": [accent.r, accent.g, accent.b]}))
+	SafeSave.write(Profile.path("room.json"), {"preset": preset, "accent": [accent.r, accent.g, accent.b]})
 
 
 # ------------------------------------------------------------------ materials

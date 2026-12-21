@@ -47,9 +47,8 @@ static func open(eco: Economy, file := "") -> Collection:
 		file = Profile.path("collection.json")
 	var c := Collection.new()
 	c.path = file
-	if FileAccess.file_exists(file):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(file))
-		if d is Dictionary:
+	var d := SafeSave.read(file, ["models"])
+	if not d.is_empty():
 			c.next = int(d.get("next", 1))
 			c.models = d.get("models", [])
 			c.stock = d.get("stock", {})
@@ -94,10 +93,8 @@ static func open(eco: Economy, file := "") -> Collection:
 
 
 func save() -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"v": 1, "next": next, "models": models, "stock": stock, "builds": builds, "opened": opened,
-			"leds": leds, "paints": paints, "tools": tools, "photos": photos, "active_kit": active_kit, "bench_empty": bench_empty, "clock": clock, "social": social, "shipped": shipped, "supplies": supplies, "jobs": jobs}))
+	SafeSave.write(path, {"v": 1, "next": next, "models": models, "stock": stock, "builds": builds, "opened": opened,
+			"leds": leds, "paints": paints, "tools": tools, "photos": photos, "active_kit": active_kit, "bench_empty": bench_empty, "clock": clock, "social": social, "shipped": shipped, "supplies": supplies, "jobs": jobs})
 
 
 ## Saves from before the collection existed: finished builds and posted kits become models, untouched owned kits
@@ -123,10 +120,7 @@ func migrate(eco: Economy) -> void:
 
 static func build_state(kit: String) -> Dictionary:
 	var p := Profile.build(kit)
-	if not FileAccess.file_exists(p):
-		return {}
-	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
-	return d if d is Dictionary else {}
+	return SafeSave.read(p)
 
 
 static func build_finished(state: Dictionary) -> bool:
@@ -247,7 +241,7 @@ func start(kit: String) -> String:
 		var m := model(String(builds.get(kit, "")))
 		if not m.is_empty() and m["loc"] == "bench":
 			m["loc"] = "storage"
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.build(kit)))
+		SafeSave.remove(Profile.build(kit))
 		builds.erase(kit)
 		opened.erase(kit)
 	elif state.is_empty():

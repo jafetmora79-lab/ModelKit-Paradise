@@ -122,13 +122,12 @@ func save_path() -> String:
 
 
 static func save_exists(id: String) -> bool:
-	return FileAccess.file_exists(Profile.build(id))
+	return SafeSave.exists(Profile.build(id))
 
 
 func clear_save() -> void:
 	_loading = true                     # nothing may write it back while the scene reloads
-	if FileAccess.file_exists(save_path()):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path()))
+	SafeSave.remove(save_path())
 
 
 func look_at_bag(_i: int) -> void:      # BagHandling hook: the bench has one camera
@@ -3398,9 +3397,7 @@ func export_state() -> Dictionary:
 func save() -> void:
 	if _loading or kit == null or finish == "" or not is_inside_tree():
 		return
-	var f := FileAccess.open(save_path(), FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(export_state()))
+	SafeSave.write(save_path(), export_state())
 
 
 func _place(o: PhysObj, a: Array) -> void:
@@ -3489,8 +3486,8 @@ func wrap_new_box(had_save: bool, opened: bool) -> void:
 func load_save() -> bool:
 	if not save_exists(def["id"]):
 		return false
-	var d = JSON.parse_string(FileAccess.get_file_as_string(save_path()))
-	if not (d is Dictionary) or d.get("kit_id", "") != def["id"]:
+	var d := SafeSave.read(save_path())
+	if d.get("kit_id", "") != def["id"]:
 		return false
 	_loading = true
 	if String(d.get("finish", "")) != "":
@@ -3722,6 +3719,8 @@ func _stream_finish() -> void:
 	if stream.is_live():
 		var q := quality_summary()
 		stream.on_complete(float(q["score"]), String(q["rating"]), q, int(_build_time))
+		save()                              # "paid" reaches the disk before the money does
+		main.economy.save()
 	elif _offline_pay == 0 and not (stream.s.has("result") and String(stream.s.get("kit", "")) == String(def["id"])):
 		var q2 := quality_summary()
 		var built := 0
@@ -3729,6 +3728,7 @@ func _stream_finish() -> void:
 			if String((m as Dictionary).get("kit", "")) == String(def["id"]):
 				built += 1
 		_offline_pay = 0 if Profile.sandbox() else StreamManager.offline_payout(String(def["id"]), float(q2["score"]), built)
+		save()                              # recorded as paid first: a crash here can lose the payment, never repeat it
 		if not Profile.sandbox():
 			main.economy.money += _offline_pay
 		main.economy.save()

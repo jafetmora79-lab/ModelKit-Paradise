@@ -50,6 +50,8 @@ static func uses_legacy(id: String) -> bool:
 		return false
 	var path := Profile.build(id)
 	if not FileAccess.file_exists(path):
+		SafeSave.read(path)          # an interrupted save: put the good copy back before looking at it
+	if not SafeSave.exists(path):
 		return false
 	var stamp := FileAccess.get_modified_time(path)
 	if _legacy_cache.has(id) and _legacy_cache[id][0] == stamp:

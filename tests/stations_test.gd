@@ -649,11 +649,11 @@ func _run() -> void:
 	check(second["uid"] != uid and main.col.models.size() == 2, "two wolves are two collectibles")
 
 	# ---- a save from before the collection
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Collection.PATH))
+	SafeSave.remove(Collection.PATH)                # no backup either: these saves never had one
 	var eco := Economy.new()
 	eco.owned = ["wolf", "lion"]
 	eco.posts = [{"kit": "Sabertooth Lion"}]
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://build_wolf.json"))
+	SafeSave.remove("user://build_wolf.json")
 	var old := Collection.open(eco)
 	check(old.models.size() == 1 and old.models[0]["kit"] == "lion" and int(old.stock.get("wolf", 0)) == 1, "old save: posted lion is a model, wolf a sealed box")
 

@@ -886,6 +886,11 @@ func _open_book() -> void:
 	var yaw := o.global_rotation.y
 	o.global_rotation = Vector3(0, yaw, 0)
 	o.global_position.y = maxf(o.global_position.y, FLOOR_Y + 0.2)
+	# the illustrated booklet is drawn at twice the resolution so fine print stays sharp when you lean in
+	var sharp := manual.premium_on()
+	_book_vp.size = BOOK_PX * 2 if sharp else BOOK_PX
+	_book_vp.size_2d_override = BOOK_PX if sharp else Vector2i.ZERO
+	_book_vp.size_2d_override_stretch = sharp
 	manual.open_book(manual.index, false)
 	_book_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if _spread == null:
@@ -947,6 +952,32 @@ func _look_back() -> void:
 	if not _view_before.is_empty():
 		rig.go(_view_before[0], _view_before[1], _view_before[2], _view_before[3])
 		_view_before = []
+
+
+## The mouse wheel over the open illustrated booklet zooms the page under the pointer instead of the camera.
+func _book_wheel(event: InputEventMouseButton) -> bool:
+	if manual == null or not manual.visible or not manual.premium_on() or _spread == null or not _spread.visible or _held != null:
+		return false
+	var from := rig.camera.project_ray_origin(event.position)
+	var dir := rig.camera.project_ray_normal(event.position)
+	var hit = Plane(Vector3.UP, _spread.global_position).intersects_ray(from, dir)
+	if hit == null:
+		return false
+	var l := _spread.global_transform.affine_inverse() * (hit as Vector3)
+	if absf(l.x) > BOOK.x * 0.5 or absf(l.z) > BOOK.y * 0.5:
+		return false
+	var px := Vector2((l.x / BOOK.x + 0.5) * BOOK_PX.x, (l.z / BOOK.y + 0.5) * BOOK_PX.y)
+	var move := InputEventMouseMotion.new()
+	move.position = px
+	move.global_position = px
+	_book_vp.push_input(move, true)
+	var e := InputEventMouseButton.new()
+	e.button_index = event.button_index
+	e.pressed = true
+	e.position = px
+	e.global_position = px
+	_book_vp.push_input(e, true)
+	return true
 
 
 ## A click on the open pages is passed to the booklet's own buttons.
@@ -2332,6 +2363,8 @@ func input(event: InputEvent) -> bool:
 			MOUSE_BUTTON_MIDDLE:
 				_pan = event.pressed
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				if event.pressed and _book_wheel(event):
+					return true
 				if event.pressed:
 					var up: bool = event.button_index == MOUSE_BUTTON_WHEEL_UP
 					if _held != null and _held.kind == "part" and not event.shift_pressed:
@@ -2386,6 +2419,15 @@ func input(event: InputEvent) -> bool:
 			KEY_RIGHT:
 				if manual.visible:
 					manual.turn(1)
+			KEY_EQUAL, KEY_KP_ADD:
+				if manual.visible:
+					manual.zoom_by(1.25)
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				if manual.visible:
+					manual.zoom_by(0.8)
+			KEY_0, KEY_KP_0:
+				if manual.visible:
+					manual.zoom_fit()
 			KEY_R: _align_held()
 			KEY_Q: _roll(0.26)
 			KEY_E: _roll(-0.26)
@@ -3245,6 +3287,8 @@ func _apply_finish(value: String) -> void:
 	finish = value
 	kit.set_finish(value == "prepainted")
 	box.refresh_proxy_materials(kit)
+	if manual != null:
+		manual.rebuild_pages()                 # the booklet follows the chosen way of building (pre-painted / paint it myself)
 
 
 # ------------------------------------------------------------------ save / restore
@@ -3465,7 +3509,7 @@ func load_save() -> bool:
 			if p.has_meta("boxed") or ((d.get("stowed", []) as Array).has(uid) and uid != "tray"):
 				_stow(p, inv * p.global_transform)
 				p.visible = false
-	manual.index = clampi(int(d.get("page", 0)), 0, manual.pages.size() - 1)
+	manual.restore_index(int(d.get("page", 0)))
 	if studio != null and studio.stage == "paint":
 		_studio_tray(true)
 	_progress()

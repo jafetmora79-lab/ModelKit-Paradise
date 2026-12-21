@@ -1,0 +1,76 @@
+{
+ "kit": "eclipse",
+ "routes": {
+  "pre": {
+   "ok": true,
+   "problems": [],
+   "pages": 12,
+   "links": 40,
+   "flags": {
+    "clipped_labels": [],
+    "flagged_joins": [
+     "A04 onto A03: no verified peg or socket, seated alignment only",
+     "A05 onto A03: no verified peg or socket, seated alignment only",
+     "B03 onto B01: no verified peg or socket, seated alignment only",
+     "module Leg R onto A04: seated alignment only",
+     "module Leg R onto A04: seated alignment only",
+     "C03 onto C01: no verified peg or socket, seated alignment only",
+     "module Leg L onto A04: seated alignment only",
+     "module Leg L onto A04: seated alignment only",
+     "module Arm R onto A01: seated alignment only",
+     "E03 onto E02: no verified peg or socket, seated alignment only",
+     "E05 onto E03: no verified peg or socket, seated alignment only",
+     "module Arm L onto A01: seated alignment only",
+     "module Head onto A01: seated alignment only"
+    ],
+    "occluded": [],
+    "notes": []
+   }
+  },
+  "paint": {
+   "ok": true,
+   "problems": [],
+   "pages": 13,
+   "links": 41,
+   "flags": {
+    "clipped_labels": [],
+    "flagged_joins": [
+     "A04 onto A03: no verified peg or socket, seated alignment only",
+     "A05 onto A03: no verified peg or socket, seated alignment only",
+     "B03 onto B01: no verified peg or socket, seated alignment only",
+     "module Leg R onto A04: seated alignment only",
+     "module Leg R onto A04: seated alignment only",
+     "C03 onto C01: no verified peg or socket, seated alignment only",
+     "module Leg L onto A04: seated alignment only",
+     "module Leg L onto A04: seated alignment only",
+     "module Arm R onto A01: seated alignment only",
+     "E03 onto E02: no verified peg or socket, seated alignment only",
+     "E05 onto E03: no verified peg or socket, seated alignment only",
+     "module Arm L onto A01: seated alignment only",
+     "module Head onto A01: seated alignment only"
+    ],
+    "occluded": [],
+    "notes": []
+   }
+  }
+ },
+ "text_vs_joints_mismatch": [],
+ "module_flags": [],
+ "joints_without_peg": [
+  "F01-A01",
+  "E01-A01",
+  "D01-A01",
+  "A04-A03",
+  "F02-A01",
+  "A05-A03",
+  "E03-E02",
+  "C01-A04",
+  "B01-A04",
+  "E05-E03",
+  "D04-D02",
+  "C02-A04",
+  "C03-C01",
+  "B02-A04",
+  "B03-B01"
+ ]
+}

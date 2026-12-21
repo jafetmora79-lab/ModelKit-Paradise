@@ -1,0 +1,47 @@
+{
+ "kit": "wolf",
+ "routes": {
+  "pre": {
+   "ok": true,
+   "problems": [],
+   "pages": 14,
+   "links": 40,
+   "flags": {
+    "clipped_labels": [],
+    "flagged_joins": [
+     "E04 onto E03: no verified peg or socket, seated alignment only",
+     "E05 onto E04: no verified peg or socket, seated alignment only",
+     "module Pod L onto C03: seated alignment only",
+     "module Pod R onto C06: seated alignment only"
+    ],
+    "occluded": [],
+    "notes": []
+   }
+  },
+  "paint": {
+   "ok": true,
+   "problems": [],
+   "pages": 17,
+   "links": 43,
+   "flags": {
+    "clipped_labels": [],
+    "flagged_joins": [
+     "E04 onto E03: no verified peg or socket, seated alignment only",
+     "E05 onto E04: no verified peg or socket, seated alignment only",
+     "final: module Pod L onto C03: seated alignment only",
+     "final: module Pod R onto C06: seated alignment only"
+    ],
+    "occluded": [],
+    "notes": []
+   }
+  }
+ },
+ "text_vs_joints_mismatch": [],
+ "module_flags": [],
+ "joints_without_peg": [
+  "E04-E03",
+  "E05-E04",
+  "F01-C03",
+  "F02-C06"
+ ]
+}

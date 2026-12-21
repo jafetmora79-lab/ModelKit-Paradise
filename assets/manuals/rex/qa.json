@@ -1,0 +1,32 @@
+{
+ "kit": "rex",
+ "routes": {
+  "pre": {
+   "ok": true,
+   "problems": [],
+   "pages": 20,
+   "links": 72,
+   "flags": {
+    "clipped_labels": [],
+    "flagged_joins": [],
+    "occluded": [],
+    "notes": []
+   }
+  },
+  "paint": {
+   "ok": true,
+   "problems": [],
+   "pages": 21,
+   "links": 73,
+   "flags": {
+    "clipped_labels": [],
+    "flagged_joins": [],
+    "occluded": [],
+    "notes": []
+   }
+  }
+ },
+ "text_vs_joints_mismatch": [],
+ "module_flags": [],
+ "joints_without_peg": []
+}

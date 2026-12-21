@@ -110,6 +110,8 @@ func open_book(at_page: int) -> void:
 	visible = true
 	_mat.visible = true
 	reader.open_book(paths, links, at_page)
+	if OS.is_stdout_verbose():
+		print("[booklet] %s open at page %d of %d, texture %s" % [kit_id, reader.page, paths.size(), reader.pages[0].texture != null])
 
 
 func close_book() -> void:

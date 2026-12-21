@@ -3122,6 +3122,7 @@ func _build_hud(parent: Control) -> void:
 	_bar.anchor_bottom = 1.0
 	_bar.anchor_right = 1.0
 	_bar.offset_top = -80
+	_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN      # an extra line opens upwards, never off the screen
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.07, 0.09, 0.75)
 	sb.set_content_margin_all(6)
@@ -3142,6 +3143,9 @@ func _build_hud(parent: Control) -> void:
 	_frame_btn = add_tool_button("Frame my pieces (T)", frame_work)
 	_frame_btn.tooltip_text = "Relaxed Mode: move the camera to show what you are working on. It only moves when you ask"
 	_frame_btn.visible = false
+	_frame_btn.reparent(v)                  # its own line above the toolbar, which is already full at 1280 wide
+	v.move_child(_frame_btn, _row.get_index())
+	_frame_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_ghost_btn = add_tool_button("Hints: OFF (H)", _toggle_ghosts)
 	if Relaxed.on():                        # placement hints start switched on
 		_toggle_ghosts()

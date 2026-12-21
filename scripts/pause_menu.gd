@@ -80,12 +80,7 @@ func _build() -> void:
 	_root.add_child(_confirm)
 
 
-const CONTROLS := """Drag: pick up and place     Right drag: look around
-Wheel: zoom                 Space: bench view
-M: manual    H: hints       G: gather loose pieces
-R: line up   Q / E: turn    I: inspect a piece
-V: trim nub  F: sand        C: build style
-Esc: back, then pause"""
+const CONTROLS := "Drag: pick up and place     Right drag: look around\nWheel: zoom                 Space: bench view\nM: manual    H: hints       G: gather loose pieces\nR: line up   Q / E: turn    I: inspect a piece\nV: trim nub  F: sand        C: build style\nEsc: back, then pause"
 
 
 func _toggle_relaxed() -> void:

@@ -102,6 +102,7 @@ func _show_title() -> void:
 	add_child(t)
 	t.start_game.connect(func():
 		get_tree().root.set_meta("title_seen", true)
+		var new_game := t._fresh or not Profile.has_save(Profile.mode)     # the introduction belongs to a new game only
 		t.queue_free()
 		# the chosen game's money, kits and progress (the object loaded before the choice may be the other game's)
 		economy = Economy.new()
@@ -113,7 +114,19 @@ func _show_title() -> void:
 		stream.reset_session()
 		await _start(Collection.open(economy).active_kit)    # the room only exists once the kit has loaded
 		if hub != null:
-			hub.show_room())            # the room is the game's front door
+			if new_game:
+				play_intro()
+			else:
+				hub.show_room())        # the room is the game's front door
+
+
+## The walk into the workshop. It ends at the workbench; on a skip too.
+func play_intro() -> void:
+	if wf == null or hub == null or get_node_or_null("CinematicIntro") != null:
+		return
+	if hub.current != "":
+		hub.to_bench()
+	CinematicIntro.play(self)
 
 
 
@@ -589,6 +602,7 @@ func _setup_workflow() -> void:
 	if ws != null and ws.room != null:
 		_pause.attach_room(ws.room, _env, ws.fill_light, ws.lamp_spot)
 	_pause.kit_shop.connect(_change_kit)
+	_pause.replay_intro.connect(play_intro)
 	await FrameBudget.breathe()
 	_pause.start_over.connect(func():
 		if col.builds.has(def["id"]):

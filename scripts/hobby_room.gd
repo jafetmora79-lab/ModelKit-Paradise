@@ -251,9 +251,11 @@ func _room_shading(w: float, d: float, cx: float, cz: float) -> void:
 	_shade(Vector2(w, band), Vector3(cx, FLOOR + 0.15, Z1 - band / 2.0), Vector3(-PI / 2.0, PI, 0), 0.42, true)     # floor, back wall
 	_shade(Vector2(d, band), Vector3(X0 + band / 2.0, FLOOR + 0.2, cz), Vector3(-PI / 2.0, -PI / 2.0, 0), 0.34, true)
 	_shade(Vector2(d, band), Vector3(X1 - band / 2.0, FLOOR + 0.2, cz), Vector3(-PI / 2.0, PI / 2.0, 0), 0.34, true)
+	get_child(get_child_count() - 1).name = "RightShade0"
 	_shade(Vector2(w, band), Vector3(cx, FLOOR + band / 2.0, Z1 - 0.12), Vector3(0, PI, 0), 0.30, true)            # up the back wall
 	_shade(Vector2(d, band), Vector3(X0 + 0.12, FLOOR + band / 2.0, cz), Vector3(0, PI / 2.0, 0), 0.24, true)
 	_shade(Vector2(d, band), Vector3(X1 - 0.12, FLOOR + band / 2.0, cz), Vector3(0, -PI / 2.0, 0), 0.24, true)
+	get_child(get_child_count() - 1).name = "RightShade1"
 
 
 ## Contact shadows under the furniture and the desk organizer.
@@ -528,7 +530,7 @@ func _architecture() -> void:
 	await FrameBudget.breathe()
 	_bx(self, Vector3(1.0, h, d), Vector3(X0 - 0.5, cy, cz), wall)
 	await FrameBudget.breathe()
-	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, cy, cz), wall)
+	_bx(self, Vector3(1.0, h, d), Vector3(X1 + 0.5, cy, cz), wall).name = "RightWall"
 	await FrameBudget.breathe()
 	# slim skirting and an accent LED strip along the back wall and the left wall (the strip takes the accent colour)
 	var skirt := _mat(Color(0.93, 0.92, 0.89), 0.6)                   # warm white baseboards
@@ -537,7 +539,7 @@ func _architecture() -> void:
 	await FrameBudget.breathe()
 	_bx(self, Vector3(1.0, 6.0, d), Vector3(X0 + 0.5, FLOOR + 3.0, cz), skirt)
 	await FrameBudget.breathe()
-	_bx(self, Vector3(1.0, 6.0, d), Vector3(X1 - 0.5, FLOOR + 3.0, cz), skirt)
+	_bx(self, Vector3(1.0, 6.0, d), Vector3(X1 - 0.5, FLOOR + 3.0, cz), skirt).name = "RightSkirt"
 	await FrameBudget.breathe()
 	_noshadow(_bx(self, Vector3(w, 0.6, 0.6), Vector3(cx, CEIL - 6.0, Z1 - 0.5), _accent_mat))      # one thin accent line, high on the back wall
 	await FrameBudget.breathe()

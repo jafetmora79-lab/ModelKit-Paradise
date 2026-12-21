@@ -117,6 +117,8 @@ func press(text: String, what := "") -> bool:
 func ready_world() -> void:
 	var saw_loading := false
 	for i in 6000:
+		if main.get_node_or_null("CinematicIntro") != null:
+			break                                  # a new game: the introduction is up
 		if i > 5 and main.get("hub") != null and main.hub.current == "":
 			saw_loading = true                      # still on its way in
 			await process_frame
@@ -241,7 +243,17 @@ func _run() -> void:
 		await press("Erase and start")
 	await ready_world()
 	check(Profile.mode == (Profile.CAREER if career else Profile.SANDBOX), "%s game started from the title screen" % mode)
-	check(main.hub.current == "room", "the room is the front door (%s)" % main.hub.current)
+	check(main.get_node_or_null("CinematicIntro") != null, "the introduction plays for a new game")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	for i in 3:
+		await process_frame
+	check(main.get_node_or_null("CinematicIntro") == null and main.hub.current == "", "Escape skips it, to the workbench")
+	main.hub.show_room()                        # AUTO: the journey goes on from the room
+	print("AUTO back to the room after the introduction")
+	await wait(1.0)
 	await shot("room")
 
 	# ---- obtain a kit

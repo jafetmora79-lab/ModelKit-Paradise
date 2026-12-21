@@ -361,6 +361,47 @@ func _make_noise(secs: float, level: float, attack: float, release: float) -> Au
 	return _wav(data, rate)
 
 
+## A few short knocks, each [start, pitch Hz, decay s, level], with `grain` parts noise: steps, clicks, a chair.
+func _make_thuds(hits: Array, secs: float, grain: float) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * secs)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / rate
+		low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.22)
+		var v := 0.0
+		for h in hits:
+			var u: float = t - float(h[0])
+			if u >= 0.0:
+				v += (sin(TAU * float(h[1]) * u) * (1.0 - grain) + low * 2.0 * grain) * float(h[3]) * exp(-u / float(h[2]))
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+	return _wav(data, rate)
+
+
+## A door swinging: soft moving air with a faint, uneven hinge tone.
+func _make_creak(secs: float) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * secs)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var low := 0.0
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / rate
+		low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.08)
+		var env := sin(PI * t / secs)
+		phase += (190.0 + 60.0 * sin(t * 5.0) + 25.0 * sin(t * 17.0)) / rate
+		var v := low * 0.35 * env + sin(TAU * phase) * 0.035 * env * env * (0.6 + 0.4 * sin(t * 31.0))
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
+	return _wav(data, rate)
+
+
 func _make_notes(notes: Array, gap: float, decay: float, level: float) -> AudioStreamWAV:
 	var rate := 22050
 	var n := int(rate * (gap * notes.size() + decay * 3.0))
@@ -497,6 +538,12 @@ func _make_cue(key: String) -> AudioStreamWAV:
 	if key == "test":
 		return _make_chime()
 	match key:
+		"footstep": return _make_thuds([[0.0, 95.0, 0.035, 0.55], [0.012, 60.0, 0.05, 0.35]], 0.22, 0.10)
+		"door_handle": return _make_thuds([[0.0, 1400.0, 0.006, 0.30], [0.09, 900.0, 0.012, 0.35], [0.16, 420.0, 0.03, 0.25]], 0.30, 0.25)
+		"door_open": return _make_creak(1.35)
+		"lamp_switch": return _make_thuds([[0.0, 2200.0, 0.004, 0.45], [0.035, 700.0, 0.012, 0.3]], 0.12, 0.35)
+		"chair": return _make_thuds([[0.0, 130.0, 0.09, 0.3], [0.14, 210.0, 0.06, 0.18], [0.30, 85.0, 0.12, 0.35]], 0.7, 0.18)
+		"title_accent": return _make_notes([392.0, 523.25, 659.25, 783.99], 0.16, 0.55, 0.16)
 		"spray": return _make_noise(0.55, 0.22, 0.06, 0.16)                       # air brush: a soft hiss that opens and closes
 		"achievement": return _make_notes([784.0, 988.0, 1319.0], 0.09, 0.22, 0.30)
 		"notify": return _make_notes([880.0, 1175.0], 0.08, 0.10, 0.22)         # stream news

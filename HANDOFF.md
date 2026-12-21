@@ -1366,3 +1366,13 @@ Cabinet: 20 compartments (owner asked, 2026-12-21): rows A-F of three, G1 and G2
 `tools/room/build_furniture.py`. Known issues: `furniture_test` is out of date; stations and relaxed tests crash on engine exit
 after PASS; no display settings; OWNER licensing items.
 Next: owner playtest (in the report), then decide on merging.
+
+## New game introduction (2026-12-21, branch feat/cinematic-introduction, NOT merged, awaiting visual approval)
+
+A 12 s first-person walk into the room on every new Career or Sandbox game, ending on the normal workbench camera.
+`scripts/cinematic_intro.gd` (path and look keys at the top), procedural sounds in `audio_manager.gd`, "Replay
+introduction" in the pause menu, Esc or holding Space skips. The hallway, door copy and camera are temporary; the real
+room is unchanged (the right wall and its shading are only hidden while it plays). Test: `tests/intro_test.gd`.
+Review build: `build/intro_review/Play intro review.cmd` (own save folder), video beside it (not in git).
+Known visual limits: the photography set stands right inside the door; the door opens out into the hallway (inwards
+would hit a softbox); the chair is not animated; no dust particles.

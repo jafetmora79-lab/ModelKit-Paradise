@@ -7,6 +7,7 @@ signal resumed
 signal kit_shop
 signal start_over
 signal title
+signal replay_intro
 
 var _root: Control
 var _sound: AudioPanel
@@ -79,6 +80,7 @@ func _build() -> void:
 	_add(v, "Kit shop", func(): _leave(kit_shop))
 	_add(v, "Start this kit over", func(): _confirm.visible = true, "Danger")
 	_add(v, "Title screen", func(): _leave(title))
+	_add(v, "Replay introduction", func(): _leave(replay_intro))
 	_graphics_section(v)
 	_sound = AudioPanel.make(AudioManager.get_or_create(get_tree()))
 	_sound.process_mode = Node.PROCESS_MODE_ALWAYS

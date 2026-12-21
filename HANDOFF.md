@@ -1328,3 +1328,22 @@ Review build: `build/room_review` (exe is a hard link to booklet_review's).
 - `delivery/delivery.gd` (MKP Express) is now only the purchase receipt (`main.express_receipt`, 1.8 s, click to close).
   `station_hub._input` gives a click to the receipt first so it cannot reach the computer screen under it.
 - Test: `tests/bench_loading_test.gd` (window, isolated APPDATA). Not tested: web export, legacy menu shop receipt.
+
+## Player experience and Sandbox expansion (2026-12-20, branch feat/player-experience-sandbox, NOT merged)
+- **Modes** (`scripts/profile.gd`): Career keeps the old `user://` paths, so existing saves need no migration. Sandbox saves
+  (save, collection, build_*, room, wallpaper) live in `user://sandbox/`. Sound, graphics and comfort settings are shared.
+  Sandbox rules are checks (`Economy.afford/spend/meets/has_kit`), not a fake balance. Commissions, sponsorships,
+  achievements, follower notices and money HUD are off there. New game and Continue ask which mode.
+- **HobbyLive**: chat lines in `scripts/stream_chat.gd` (7 personas; a line needs its conditions to be true), audience
+  events, notices, Hide chat / Mute, end-of-stream card (`stream_summary.gd`). Surges and requests pay nothing.
+- **Completion card**: style, date, first-time note; Photograph / Cabinet / Store / Next project / Paint / Workshop; Esc skips.
+- **Achievements** (`scripts/achievements.gd`, Awards app): 15, stable ids, paid once; an existing save records what it
+  already had without back pay.
+- **Sponsorships** (`scripts/sponsors.gd`, CommissionDesk > Sponsors): only work done after accepting counts.
+- **Relaxed Mode** (pause menu): snap reach x1.6, hints on, news stays on the computer, stream panel hidden.
+- **Balance changes**: starter box free when there is no sealed box and too little money (avoids a soft lock).
+  Achievement rewards are one-time (about $1,000 in total across all 15). Sponsorships pay $35-150 for real work; a used
+  offer is replaced after 360 s of play. No established prices or payouts were changed.
+- **Deferred**: automatic camera assistance in Relaxed Mode, new tool/equipment sounds and ambient movement, Steam hooks.
+- **Tests**: sandbox, streaming, achievements, sponsors, relaxed, completion (windowed). Known before this branch and
+  unchanged: room_test compartment count; workbench_test organizer checks.

@@ -19,7 +19,7 @@ func build(root: VBoxContainer) -> void:
 	Commissions.tick(col(), eco())
 	for text in Sponsors.tick(col(), eco()):
 		os.notify(text)
-	var j := col().jobs
+	var j := Commissions._state(col())         # empty in a game that never ticks orders (Sandbox)
 	var head := OsUi.flow(root)
 	head.add_child(OsIcon.make("briefcase", 31, Color(HobbyOs.APPS["commissions"][3], 0.15), HobbyOs.APPS["commissions"][3]))
 	OsUi.label(head, "CommissionDesk", "Heading")

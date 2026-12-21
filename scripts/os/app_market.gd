@@ -28,13 +28,18 @@ func back() -> bool:
 	return true
 
 
+static var _art := {}       # box pictures stay loaded, so reopening the shop does not read them from disk again
+
+
 static func art(id: String, which := "cover") -> Texture2D:
-	if which == "cover":
+	var key := id + ":" + which
+	if not _art.has(key):
+		var p := "res://assets/kits/%s/%s_%s.jpg" % [id, id, which]
 		var stage := "res://assets/ui/kit_stage/%s.jpg" % id
-		if ResourceLoader.exists(stage):
-			return load(stage)
-	var p := "res://assets/kits/%s/%s_%s.jpg" % [id, id, which]
-	return load(p) if ResourceLoader.exists(p) else null
+		if which == "cover" and ResourceLoader.exists(stage):
+			p = stage
+		_art[key] = load(p) if ResourceLoader.exists(p) else null
+	return _art[key]
 
 
 func locked(id: String) -> bool:

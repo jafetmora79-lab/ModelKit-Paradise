@@ -1397,7 +1397,7 @@ Test: `tests/cat_test.gd` (run it windowed to include the in-box bounds check). 
 Open: confirm the model's licence; no lie-down or jump-down animation (sit then blend to sleep; it leaves the desk or
 box behind a brief black frame when the bench opens); the box is the plain inner tray (the art is on the sleeve).
 
-## Azure Emperor, MF-01 (2026-12-21, branch feat/azure-emperor, NOT merged - owner approves first)
+## Azure Emperor, MF-01 (2026-12-21, merged into main on the owner's instruction; the owner makes the retail box and manual art themselves)
 Premium Mythic Frame Series dragon. 48 parts, 47 peg/socket joints (keyed, axle, rectangular tab), price $1800, 450 followers.
 - Source: `source/dragon/` (master split in three; see its README). Build: `sh tools/dragon/build.sh`.
   `bp.py` = `planes.json` (owner's validated 20-piece tree) plus local refinements; `cut.py` is from `tools/dino/cut.py`

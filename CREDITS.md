@@ -104,3 +104,7 @@ Edited to a single meow, high-pass filtered, faded, level adjusted and converted
 “Whiskers' purr edit” by Adam Cuerden, edited by X!
 https://commons.wikimedia.org/wiki/File:Whiskers%27_purr_edit.ogg
 Released into the public domain. Filtered, faded and resampled to mono WAV.
+
+## Azure Emperor kit (MF-01, Meshy-derived)
+Textured Meshy "Mechanical Eastern Dragon" GLB supplied by the project owner (`source/dragon/master.glb.part*`), cut by
+`tools/dragon/`. Original design. Check Meshy's plan terms (commercial use) before release.

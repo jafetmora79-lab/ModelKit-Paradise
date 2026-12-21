@@ -6,6 +6,8 @@ extends RefCounted
 
 const HUMANOIDS := ["phantom", "ravager", "bastion", "velocity", "eclipse"]
 const DINOSAURS := ["rex", "ironcrest", "ironjaw", "riftspine", "shatterback", "hellhorn"]
+## Premium kits outside the three families, so no existing achievement gets harder.
+const MYTHIC := ["azure_emperor"]
 ## id, title, what to do, counter, target, money, followers, reputation
 const LIST := [
 	["first_build", "First Build", "Finish your first kit.", "kits", 1, 20, 0, 0],
@@ -27,7 +29,7 @@ const LIST := [
 
 
 static func animals() -> Array:
-	return KitDefs.IDS.filter(func(k): return not HUMANOIDS.has(k) and not DINOSAURS.has(k))
+	return KitDefs.IDS.filter(func(k): return not HUMANOIDS.has(k) and not DINOSAURS.has(k) and not MYTHIC.has(k))
 
 
 static func family(counter: String) -> Array:

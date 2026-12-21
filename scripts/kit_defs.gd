@@ -2,7 +2,11 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity", "eclipse"]
+const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity", "eclipse", "azure_emperor"]
+## Mythic Frame Series (premium): [title, designation, price, followers needed, blurb]
+const MYTHIC := {
+	"azure_emperor": ["Azure Emperor", "MF-01", 1800, 450, "sapphire eastern dragon with horns, dorsal blades and a flame-crest tail"],
+}
 ## Prehistoric Assault Series: [title, designation, price, followers needed, blurb]
 const DINOS := {
 	"rex": ["Rex Havoc", "PX-01", 900, 150, "mechanical tyrannosaurus with a cockpit and segmented tail"],
@@ -81,7 +85,7 @@ static func pipeline_data(id: String) -> Dictionary:
 			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT,
 			"phantom": PhantomKitData.JSON_TEXT, "ravager": RavagerKitData.JSON_TEXT,
 			"bastion": BastionKitData.JSON_TEXT, "velocity": VelocityKitData.JSON_TEXT,
-			"eclipse": EclipseKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+			"eclipse": EclipseKitData.JSON_TEXT, "azure_emperor": AzureEmperorKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 		PartMerge.apply(id, _pdata[id])
 		VerifiedGraph.apply(id, _pdata[id])
 	return _pdata[id]
@@ -168,6 +172,10 @@ static func _pipeline_module(id: String, n: String) -> String:
 	return "Body" if m == "Chassis" else m
 
 
+static func azure_emperor_module(n: String) -> String:
+	return _pipeline_module("azure_emperor", n)
+
+
 static func get_def(id: String) -> Dictionary:
 	if id != "wolf":
 		var eid := effective_id(id)
@@ -177,7 +185,8 @@ static func get_def(id: String) -> Dictionary:
 			if m != "Chassis":
 				order.append(m)
 		var mecha: bool = MECHAS.has(id)
-		var dino: Array = DINOS.get(id, MECHAS.get(id, []))
+		var mythic: bool = MYTHIC.has(id)
+		var dino: Array = DINOS.get(id, MECHAS.get(id, MYTHIC.get(id, [])))
 		var meta: Array = [dino[0], dino[2], dino[3], dino[4], "", [], "", [], 2.8] if not dino.is_empty() else {
 			"lion": ["Sabertooth Lion", 150, 5, "cannon-backed lion with a fused mane", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.0],
 			"rhino": ["Rhino Mech", 250, 20, "heavy armoured rhino", "Chassis", ["Front_Leg", "Hind_Leg"], "Head", ["Tail", "Top_Mount"], 3.2],
@@ -198,6 +207,9 @@ static func get_def(id: String) -> Dictionary:
 		if mecha:
 			paint = [{"name": "Chassis", "prefix": ["Torso", "Pelvis"]}, {"name": "Arms", "prefix": ["Arm_"]},
 				{"name": "Legs", "prefix": ["Leg_"]}, {"name": "Head", "prefix": ["Head"]}]
+		elif mythic:
+			paint = [{"name": "Body", "prefix": ["Chest", "Body", "Hips", "Neck"]}, {"name": "Legs", "prefix": ["Leg_"]},
+				{"name": "Head", "prefix": ["Head"]}, {"name": "Blades and tail", "prefix": ["Blades", "Tail"]}]
 		elif not dino.is_empty():
 			paint = [{"name": "Skeleton", "prefix": ["Torso", "Pelvis"]}, {"name": "Limbs", "prefix": ["Leg_", "Arm_"]},
 				{"name": "Head", "prefix": ["Head", "Neck", "Frill"]}, {"name": "Armour and tail", "prefix": ["Armour", "Tail"]}]
@@ -218,7 +230,7 @@ static func get_def(id: String) -> Dictionary:
 		}
 		if not dino.is_empty():
 			def["designation"] = dino[1]
-			def["collection"] = "NEURAL FRAME SERIES" if mecha else "PREHISTORIC ASSAULT SERIES"
+			def["collection"] = "MYTHIC FRAME SERIES" if mythic else ("NEURAL FRAME SERIES" if mecha else "PREHISTORIC ASSAULT SERIES")
 			def["difficulty"] = "LEVEL 3 - ADVANCED"
 		return def
 	return {

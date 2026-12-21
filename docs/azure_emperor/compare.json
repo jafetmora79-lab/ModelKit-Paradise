@@ -1,0 +1,30 @@
+{
+ "left": {
+  "silhouette_differs_pct": 0.17,
+  "mean_colour_diff_of_255": 3.59
+ },
+ "right": {
+  "silhouette_differs_pct": 0.17,
+  "mean_colour_diff_of_255": 3.87
+ },
+ "front": {
+  "silhouette_differs_pct": 0.124,
+  "mean_colour_diff_of_255": 2.89
+ },
+ "back": {
+  "silhouette_differs_pct": 0.142,
+  "mean_colour_diff_of_255": 2.56
+ },
+ "top": {
+  "silhouette_differs_pct": 0.122,
+  "mean_colour_diff_of_255": 3.35
+ },
+ "quarter": {
+  "silhouette_differs_pct": 0.099,
+  "mean_colour_diff_of_255": 3.47
+ },
+ "head": {
+  "silhouette_differs_pct": 0.161,
+  "mean_colour_diff_of_255": 4.24
+ }
+}

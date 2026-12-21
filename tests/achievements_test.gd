@@ -23,7 +23,7 @@ func _run() -> void:
 	await process_frame
 	var ids := Achievements.LIST.map(func(a): return a[0])
 	check(ids.size() == ids.filter(func(i): return ids.count(i) == 1).size(), "ids are unique")
-	check(Achievements.HUMANOIDS.size() + Achievements.DINOSAURS.size() + Achievements.animals().size() == KitDefs.IDS.size()
+	check(Achievements.HUMANOIDS.size() + Achievements.DINOSAURS.size() + Achievements.animals().size() + Achievements.MYTHIC.size() == KitDefs.IDS.size()
 		and (Achievements.HUMANOIDS + Achievements.DINOSAURS).all(func(k): return KitDefs.IDS.has(k)), "families cover the kits")
 	var p := fresh()
 	var eco: Economy = p[0]

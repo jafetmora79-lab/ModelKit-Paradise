@@ -1,0 +1,6 @@
+# Keep only the master parts and notes in git; everything else here is generated.
+*
+!.gitignore
+!.gdignore
+!README.md
+!master.glb.part0*

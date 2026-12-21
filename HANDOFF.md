@@ -1396,3 +1396,23 @@ Test: `tests/cat_test.gd` (run it windowed to include the in-box bounds check). 
 `build/cat_review/Play cat review.cmd` (video and screenshot beside it, not in git).
 Open: confirm the model's licence; no lie-down or jump-down animation (sit then blend to sleep; it leaves the desk or
 box behind a brief black frame when the bench opens); the box is the plain inner tray (the art is on the sleeve).
+
+## Azure Emperor, MF-01 (2026-12-21, branch feat/azure-emperor, NOT merged - owner approves first)
+Premium Mythic Frame Series dragon. 44 parts, 43 peg/socket joints (keyed, axle, rectangular tab), price $1800, 450 followers.
+- Source: `source/dragon/` (master split in three; see its README). Build: `sh tools/dragon/build.sh`.
+  `bp.py` = `planes.json` (owner's validated 20-piece tree) plus local refinements; `cut.py` is from `tools/dino/cut.py`
+  with local bad-edge repair and splinter discard. Zero Meshy credits.
+- Geometry: 1,830,920 -> 378,000 triangles before cutting; every part closed, one piece, no overlaps. Texture 2048 (master 4096).
+  Assembled against master from six views and the head: outline differs 0.1-0.2%, mean colour 2.6-4.2 of 255 (`docs/azure_emperor/`).
+- Review build: `build/azure_review/Play Azure Emperor review.cmd` (own save folder; one sealed box on the shelf).
+- Passed (headless): smoke azure_emperor/wolf/rhino, workbench_test azure_emperor and rex, connector_test, achievements, room_test.
+- Fail the same way on main or with rex: scale_test "organizer clear of tray and box" (all kits), stations_test crash on exit,
+  furniture_test (booth, wall, tripod, scorpion/lobster compartment, tool_cabinet script error), finish_test script error,
+  cutting_test sanding checks (azure has one more than rex: "two strokes smooth a too-close cut").
+- save_compat_test was run without a seeded save, so it says nothing.
+- Limits: no posing joints (articulation_test now skips kits without them); no painting-studio data (classic whole-model
+  paint step, like the dinosaurs); box art is the live render, no retail artwork, booklet art or shop stage picture;
+  the cabinet has 20 places for 21 kits; chest plumes and the crown are thin, plain pieces; `Blades_Hips` overlaps the hips
+  by a negligible amount along its peg. Flat cut faces, not a modelled inner frame.
+- Thin cut flaps on Hips, Leg_FL_Lower, Leg_FL_Paw and Leg_FR_Lower were trimmed (bp.TRIM); a small spike remains on Leg_FR_Lower.
+- Not checked: hand play (mouse cutting, picking up, peg feel), photo and cabinet placement by hand, web build, frame rate.

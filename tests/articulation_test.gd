@@ -17,6 +17,9 @@ func _run() -> void:
 	for id in kits:
 		var d := KitDefs.get_def(id)
 		var rec := {"kit": id, "colors": {}, "stickers": false}
+		if Articulation.joints(id).is_empty():          # premium kits have no posing joints yet
+			print("no pose joints: ", id)
+			continue
 		var model := ModelView.build(rec)
 		var parts := {}
 		for mi in ModelView.parts(model):

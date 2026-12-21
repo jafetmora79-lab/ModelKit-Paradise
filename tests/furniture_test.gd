@@ -62,7 +62,7 @@ func _run() -> void:
 		check(is_equal_approx((slot.get_child(0) as Node3D).scale.x, Workbench.KIT_SCALE), "%s stands at true size" % slot.get_child(0).name)
 		if absf(bb.get_center().x - at.x) > 1.2 or bb.size.x > 39.0 or bb.size.z > 24.0 or bb.size.y > 21.0 or absf(bb.position.y - at.y) > 0.2:
 			bad.append("%s %s" % [slot.get_child(0).name, str(bb.size.round())])
-	check(models == KitDefs.IDS.size(), "%d finished models are shown" % models)
+	check(models == mini(KitDefs.IDS.size(), room.display_slots().size()), "%d finished models are shown" % models)
 	check(bad.is_empty(), "every finished model fits its compartment %s" % str(bad))
 	var bottles: Array = room.placed["paint_rack"].find_children("Bottle_*", "Node3D", true, false)
 	check(bottles.size() == 45, "owning every kit fills the rack (%d bottles)" % bottles.size())

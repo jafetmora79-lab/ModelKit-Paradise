@@ -210,49 +210,19 @@ func _loading_screen(id: String, d: Dictionary) -> Dictionary:
 	var layer := CanvasLayer.new()
 	layer.layer = 90
 	add_child(layer)
-	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.07, 0.09)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(bg)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.add_theme_constant_override("separation", 10)
-	box.custom_minimum_size = Vector2(420, 0)
-	bg.add_child(box)
+	var screen := preload("res://delivery/delivery.gd").new()
+	layer.add_child(screen)
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var cover := "res://assets/kits/%s/%s_cover.jpg" % [id, id]
-	if ResourceLoader.exists(cover):
-		var tr := TextureRect.new()
-		tr.texture = load(cover)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.custom_minimum_size = Vector2(420, 260)
-		box.add_child(tr)
+	var art: Texture2D = load(cover) if ResourceLoader.exists(cover) else null
 	var n: int = d["numbers"].size() if d.has("numbers") else int(str(d.get("blurb", "0")).split(" ")[0])
-	var t := Label.new()
-	t.text = "%s" % d.get("title", id)
-	t.add_theme_font_size_override("font_size", 26)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(t)
-	var info := Label.new()
-	info.text = "%d pieces  -  %s" % [n, str(d.get("difficulty", "LEVEL 1 - BEGINNER" if n < 40 else "LEVEL 2 - INTERMEDIATE"))]
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(info)
-	var bar := ProgressBar.new()
-	bar.max_value = 1.0
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(420, 14)
-	box.add_child(bar)
-	var step := Label.new()
-	step.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(step)
-	return {"layer": layer, "bar": bar, "step": step}
+	var level := str(d.get("difficulty", "LEVEL 1 - BEGINNER" if n < 40 else "LEVEL 2 - INTERMEDIATE"))
+	screen.setup(id, str(d.get("title", id)), n, level, art, bool(col.opened.get(id, false)))
+	return {"layer": layer, "screen": screen}
 
 
-func _load_step(ls: Dictionary, v: float, what: String) -> void:
-	(ls["bar"] as ProgressBar).value = v
-	(ls["step"] as Label).text = what
+func _load_step(ls: Dictionary, v: float, _what: String) -> void:
+	ls["screen"].update_progress(v)
 
 
 func _start(id: String) -> void:

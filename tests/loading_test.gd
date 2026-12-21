@@ -52,5 +52,8 @@ func _run() -> void:
 		id, "spread" if FrameBudget.spread else "one-go", total, gaps.size(), longest, slow, 1000.0 * gaps.size() / total])
 	print("pieces %d, numbers %d, opened %s, cam %s" % [main.kit.total(), (main.def.get("numbers", {}) as Dictionary).size(),
 		main.col.opened.get(id, false), main.rig.camera.global_position.snapped(Vector3.ONE * 0.01)])
+	var blocks: Array = FrameBudget.long_slices.duplicate()
+	blocks.sort_custom(func(a, b): return a[0] > b[0])
+	print("longest unbroken stretches [ms, where]: ", blocks.slice(0, 5))
 	print("PASS" if ok else "FAILED")
 	quit(0 if ok else 1)

@@ -236,7 +236,16 @@ func _make_shell(i: int) -> void:
 		d = _drapes.bags[i]
 	# a stale bake (runners changed since) is ignored rather than used
 	if d.is_empty() or not d.has("s") or absf(float(d["w"]) - _bag_w[i]) > 0.05 or absf(float(d["h"]) - _bag_half[i]) > 0.05:
-		d = drape_bag(i)
+		# same result as drape_bag(), with the triangles read here and the arithmetic on a worker thread
+		var meshes: Array = []
+		for proxy in _bag_proxies[i]:
+			_collect(proxy as Node3D, (proxy as Node3D).transform, meshes)
+		for m in meshes:
+			m[0] = (m[0] as Mesh).get_faces()
+		var w: float = _bag_w[i]
+		var h: float = _bag_half[i]
+		var seed_ := 11 + i * 5 + hash(kit_id) % 97
+		d = await FrameBudget.offload(func(): return BagDrape.compute(meshes, w, h, seed_))
 	var shell := BagPack.new()
 	shell.name = "Shell"
 	await shell.setup(d, 11 + i)

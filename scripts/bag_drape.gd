@@ -24,7 +24,7 @@ static func compute(meshes: Array, w: float, half: float, seed_: int) -> Diction
 	var dx := w / NX
 	var dz := 2.0 * half / nz
 	for m in meshes:
-		var faces: PackedVector3Array = (m[0] as Mesh).get_faces()
+		var faces: PackedVector3Array = m[0] if m[0] is PackedVector3Array else (m[0] as Mesh).get_faces()
 		var xf: Transform3D = m[1]
 		for t in range(0, faces.size(), 3):
 			var a := xf * faces[t]

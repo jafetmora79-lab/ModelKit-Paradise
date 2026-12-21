@@ -468,6 +468,18 @@ func _process(delta: float) -> void:
 		changed.emit()
 
 
+## The workshop cat showed up or was petted: one viewer remarks on it. False when nobody is watching.
+func cat_moment(pet_name: String, petted: bool) -> bool:
+	if not is_active():
+		return false
+	var lines := ["aww, %s gets pets", "%s is purring, I can hear it", "best moderator: %s"] if petted \
+		else ["is that a cat?? hi %s", "%s spotted!", "%s just stole the show", "the carton belongs to %s now"]
+	var users := ["mika_builds", "nubline", "GateTrimmer", "softbrush", "kitstack"]
+	var line: String = lines[_rng.randi() % (lines.size() - (0 if petted else 1))]
+	_push(users[_rng.randi() % users.size()], line % pet_name)
+	return true
+
+
 # ------------------------------------------------------------------ chat
 
 ## A line from the audience about something that just happened. Small talk keeps a gap between lines; news does not.

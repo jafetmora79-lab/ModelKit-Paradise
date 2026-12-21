@@ -413,7 +413,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			_press = event.position
 		elif _press.distance_to(event.position) < 8.0:
-			if current == "room":
+			var cat := RoomCat.get_in(main)
+			if current == "room" and cat != null and cat.click(event.position):
+				pass                        # a stroke, not a trip to the furniture behind
+			elif current == "room":
 				var id := station_at(event.position)
 				if id != "":
 					go(id)

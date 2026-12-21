@@ -251,6 +251,12 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	check(main.get_node_or_null("CinematicIntro") == null and main.hub.current == "", "Escape skips it, to the workbench")
+	for i in 5:
+		await process_frame
+	var offer := main.get_node_or_null("AdoptCat") as AdoptCat
+	check(offer != null, "a new game offers the cat")
+	if offer != null:
+		offer.decide(true)                       # AUTO: adopted, so the rest of the journey runs with the cat about
 	main.hub.show_room()                        # AUTO: the journey goes on from the room
 	print("AUTO back to the room after the introduction")
 	await wait(1.0)

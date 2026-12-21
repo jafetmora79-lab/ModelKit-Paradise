@@ -1,0 +1,10 @@
+Include these credits with the game and any public preview containing the sounds.
+
+“Cat Meow 2” by Cat Stevens, SoundBible
+https://soundbible.com/1954-Cat-Meow-2.html
+Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/
+Edited to a single meow, high-pass filtered, faded, level adjusted and converted to mono WAV.
+
+“Whiskers' purr edit” by Adam Cuerden, edited by X!
+https://commons.wikimedia.org/wiki/File:Whiskers%27_purr_edit.ogg
+Released into the public domain. Filtered, faded and resampled to mono WAV.

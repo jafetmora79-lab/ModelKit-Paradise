@@ -116,6 +116,9 @@ func _show_title() -> void:
 		if hub != null:
 			if new_game:
 				play_intro()
+				var walk := get_node_or_null("CinematicIntro") as CinematicIntro
+				if walk != null and not PetData.load_pet()["decided"]:
+					walk.finished.connect(func(): AdoptCat.offer(self), CONNECT_DEFERRED)
 			else:
 				hub.show_room())        # the room is the game's front door
 
@@ -326,6 +329,7 @@ func _start(id: String) -> void:
 		hub = StationHub.new()
 		add_child(hub)
 		await hub.setup(self)
+		RoomCat.setup(self)
 		wf.add_tool_button("Room", hub.show_room)
 	_load_step(ls, 1.0, "Ready")
 	await get_tree().process_frame

@@ -22,6 +22,7 @@ func _initialize() -> void:
 	for font in ["Rajdhani", "Inter", "IBMPlexMono"]:
 		out.append("\n== %s font (SIL Open Font License 1.1) ==\n%s" % [font, FileAccess.get_file_as_string("res://assets/ui/fonts/OFL-%s.txt" % font)])
 	out.append("\n== Handling sounds ==\nKenney (kenney.nl) 'RPG Audio', 'Impact Sounds', 'Interface Sounds', CC0 1.0.")
+	out.append("\n== Workshop cat sounds ==\n\"Cat Meow 2\" by Cat Stevens, SoundBible (https://soundbible.com/1954-Cat-Meow-2.html), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), edited.\n\"Whiskers' purr edit\" by Adam Cuerden, edited by X! (Wikimedia Commons), public domain, edited.")
 	var f := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 	f.store_string("\n".join(out))
 	f.close()

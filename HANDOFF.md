@@ -1378,3 +1378,15 @@ Door (owner asked, 2026-12-21): `scripts/hobby_door.gd`, used by the room and th
 `storage/interior_door.tscn` is no longer loaded.
 Known visual limits: the photography set stands right inside the door; the door opens out into the hallway (inwards
 would hit a softbox); the chair is not animated; no dust particles.
+
+## Workshop cat (2026-12-21, branch feat/workshop-cat, NOT merged, awaiting owner approval)
+
+Supplied pack in `cat/` (GLB, controller, sounds; unchanged). `scripts/room_cat.gd` is the behaviour (spots, routes and
+sizes at the top), `pet_data.gd` the per-mode save (`pet.json`, cleared by a new game), `adopt_cat.gd` the offer after
+the introduction; rename / switch off at the computer, Settings > Pet. The cat acts only while the whole room is on
+screen. Boxes: only the player's own bench box, once lid, booklet and every bag are out and nothing lies in it
+(`box_ready()`); it jumps to the desk, then into the box, and leaves as soon as the bench is used. No generic carton.
+Test: `tests/cat_test.gd` (run it windowed to include the in-box bounds check). Review build:
+`build/cat_review/Play cat review.cmd` (video and screenshot beside it, not in git).
+Open: confirm the model's licence; no lie-down or jump-down animation (sit then blend to sleep; it leaves the desk or
+box behind a brief black frame when the bench opens); the box is the plain inner tray (the art is on the sleeve).

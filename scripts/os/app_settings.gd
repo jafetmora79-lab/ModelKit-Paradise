@@ -18,7 +18,7 @@ func build(root: VBoxContainer) -> void:
 	var head := OsUi.flow(root)
 	head.add_child(OsIcon.make("gear", 31, Color(HobbyOs.APPS["settings"][3], 0.15), HobbyOs.APPS["settings"][3]))
 	OsUi.label(head, "Settings", "Heading")
-	for page in ["Profile","Display","Graphics","Cutting","Audio"]:
+	for page in ["Profile","Display","Graphics","Cutting","Audio","Pet"]:
 		OsUi.chip(head, page, section == page, func():
 			section = page
 			os.refresh()).name = "Page" + page
@@ -29,6 +29,7 @@ func build(root: VBoxContainer) -> void:
 		"Display": _display(body)
 		"Cutting": _cutting(body)
 		"Audio": _audio(body)
+		"Pet": _pet(body)
 
 
 func _profile(body: VBoxContainer) -> void:
@@ -153,3 +154,36 @@ func _audio(body: VBoxContainer) -> void:
 		sl.value_changed.connect(func(x): am.set_volume(row[0], x))
 		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		channel.add_child(sl)
+
+
+func _pet(body: VBoxContainer) -> void:
+	var d := PetData.load_pet()
+	var c := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(c, "Workshop cat", "Muted")
+	OsUi.label(c, "A tabby for the hobby room. No feeding, costs or chores. Click it in the room view to pet it." if not d["adopted"]
+		else ("%s lives in the hobby room." % d["name"] if d["enabled"] else "%s is switched off." % d["name"]), "", true)
+	var name := LineEdit.new()
+	name.name = "CatNameEdit"
+	name.text = d["name"]
+	name.max_length = PetData.MAX_NAME
+	c.add_child(name)
+	var row := OsUi.flow(c)
+	var keep := func(changes: Dictionary, message: String):
+		var now := PetData.load_pet()
+		now.merge(changes, true)
+		now["decided"] = true
+		now["name"] = PetData.clean_name(name.text)
+		PetData.save_pet(now)
+		var cat := RoomCat.get_in(os.pc.hub.main)
+		if cat != null:
+			cat.refresh()
+		os.notify(message, false)
+		os.refresh()
+	if not d["adopted"]:
+		OsUi.button(row, "Adopt", keep.bind({"adopted": true, "enabled": true}, "Welcome to the workshop"), "Primary").name = "AdoptCat"
+	else:
+		OsUi.button(row, "Save name", keep.bind({}, "Name saved"), "Primary").name = "RenameCat"
+		OsUi.button(row, "Switch off" if d["enabled"] else "Switch on", keep.bind({"enabled": not d["enabled"]}, "Saved")).name = "ToggleCat"
+	var credit := OsUi.card(body, OsUi.SURFACE, 14)
+	OsUi.label(credit, "Cat sound credits", "Muted")
+	OsUi.label(credit, "\"Cat Meow 2\" by Cat Stevens, SoundBible (soundbible.com/1954-Cat-Meow-2.html), CC BY 3.0 (creativecommons.org/licenses/by/3.0). Edited to a single meow, filtered, faded, level adjusted, mono.\n\"Whiskers' purr edit\" by Adam Cuerden, edited by X! (Wikimedia Commons), public domain. Filtered, faded, resampled, mono.", "Muted", true)

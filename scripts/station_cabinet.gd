@@ -23,7 +23,7 @@ func title() -> String:
 
 
 func view() -> Array:
-	return [Vector3(240, 0, 72), 132.0, PI, 0.06, 45.0, 220.0]
+	return [Vector3(240, -10, 72), 140.0, PI, 0.02, 45.0, 220.0]          # looks square at the middle of the cabinet (slot centre y -10)
 
 
 func enter(arg: Variant) -> void:

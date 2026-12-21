@@ -1315,7 +1315,7 @@ Review build: `build/room_review` (exe is a hard link to booklet_review's).
   heavy work behind `await FrameBudget.breathe()`. Test scripts (`godot -s`) load in one go; `tests/loading_test.gd` checks the spread loader.
 - Open: full export and font check (disk full), web build not tested, `workbench_test` organizer checks fail with the old loader too.
 
-## X-cut shrink-wrap unboxing (branch feat/xcut-unwrap, NOT merged; owner approves first)
+## X-cut shrink-wrap unboxing (merged into main 2026-12-20)
 
 - `wrap/` (seal.gd + flap/film shaders, supplied by the owner, used unchanged) driven by `scripts/unwrap.gd`.
 - A box is wrapped only if the build has no save and was not opened (`Workbench.wrap_new_box`); progress is the

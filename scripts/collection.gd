@@ -8,8 +8,9 @@ const PATH := "user://collection.json"
 const MAX_PHOTOS := 24
 ## Where a model can be. A model is in one place only, so moving it can never copy it.
 const LOCATIONS := ["bench", "storage", "cabinet", "photo", "paint"]
-const SLOT_ROWS := "ABCDEF"
+const SLOT_ROWS := "ABCDEFG"
 const SLOT_COLS := 3
+const SLOT_COUNT := 20            # six rows of three and a bottom row of two (G1, G2), one for every kit
 
 var path := PATH
 var next := 1
@@ -38,7 +39,9 @@ static func slot_id(index: int) -> String:                 # 0 = top left
 static func slot_index(id: String) -> int:
 	if id.length() != 2 or SLOT_ROWS.find(id[0]) < 0:
 		return -1
-	return SLOT_ROWS.find(id[0]) * SLOT_COLS + int(id[1]) - 1
+	var column := int(id[1])
+	var index := SLOT_ROWS.find(id[0]) * SLOT_COLS + column - 1
+	return index if column >= 1 and column <= SLOT_COLS and index < SLOT_COUNT else -1
 
 
 ## The saved collection, or one made from an older save (see `migrate`).

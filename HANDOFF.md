@@ -1362,6 +1362,7 @@ Release audit: `docs/RELEASE_READINESS.md`.
 | Soak (`tests/soak_test.gd -- <minutes> <csv>`) | see report |
 | Windows build (`build/windows-standalone/`, not in git) | launches; not tried on another PC |
 
-Known issues: cabinet 18 compartments for 20 kits (owner decision); stations and relaxed tests crash on engine exit
+Cabinet: 20 compartments (owner asked, 2026-12-21): rows A-F of three, G1 and G2 below; rebuilt with
+`tools/room/build_furniture.py`. Known issues: `furniture_test` is out of date; stations and relaxed tests crash on engine exit
 after PASS; no display settings; OWNER licensing items.
 Next: owner playtest (in the report), then decide on merging.

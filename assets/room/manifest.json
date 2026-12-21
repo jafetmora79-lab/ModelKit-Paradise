@@ -126,14 +126,14 @@
   },
   {
    "id": "display_cabinet",
-   "name": "Glass display cabinet, 3 x 6 compartments",
+   "name": "Glass display cabinet, 3 x 6 compartments and 2 more below",
    "size": [
     130,
     30.2,
-    150
+    172.3
    ],
    "orientation": "glTF front (+Z) towards the user/player side, Y up, origin at bottom centre",
-   "function": "ModelSlot_01..36 (01 top left); each finished, photographed kit stands in the compartment of its kit number. CompartmentLight_01..36 are added in Godot, off.",
+   "function": "ModelSlot_01..20 (01 top left); each finished, photographed kit stands in the compartment of its kit number. CompartmentLight_01..20 are added in Godot, off.",
    "collision": "Shelf surfaces get thin colliders at each ModelSlot (built in code). Frame needs none.",
    "movable": "Door_L, Door_R (hinged on the outer edges)",
    "used_in": "Collection area on the back wall, right (two instances; a larger cabinet is a career unlock)",

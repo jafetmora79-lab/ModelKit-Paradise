@@ -32,8 +32,8 @@ func _run() -> void:
 		if bool(room.manifest[sid].get("enabled", true)) and bool(room.manifest[sid].get("wired", true)) and not room.placed.has(sid):
 			missing.append(sid)
 	check(missing.is_empty(), "all %d manifest slots are placed (missing %s)" % [room.manifest.size(), str(missing)])
-	# the cabinet is a fixed 3 x 6 wall (approved art); with more kits than that, the player chooses what stands in it
-	check(room.display_slots().size() == Collection.SLOT_ROWS.length() * Collection.SLOT_COLS, "the display cabinet has every compartment (%d)" % room.display_slots().size())
+	# one compartment for every kit: six rows of three and two below them
+	check(room.display_slots().size() == Collection.SLOT_COUNT, "the display cabinet has every compartment (%d)" % room.display_slots().size())
 	var col: Collection = Collection.new()
 	col.path = "user://cabinet_full_test.json"
 	for i in room.display_slots().size() + 1:

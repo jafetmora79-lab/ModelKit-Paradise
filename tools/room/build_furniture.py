@@ -158,44 +158,53 @@ def export(name):
 
 LEGENDS_USED = [False]
 
-# ================================================================ display cabinet: 130 x 28 x 150, 3 x 6 compartments (41 wide: a 27 cm model fits)
-W, H = 65.0, 150.0
+# ================================================================ display cabinet: 130 x 28 x 172, 3 x 6 compartments and two more below (41 wide: a 27 cm model fits)
+W = 65.0
+E = 134 / 6                                                            # the bottom row: two compartments, same size as the rest
+H = 150.0 + E
 for sx in (-1, 1):                                                     # feet
     box("Body", "dark", sx * 56 - 6, sx * 56 + 6, -12, 12, 0, 4.2, 0.6)
 box("Body", "graphite", -W, W, -13.5, 14, 4, 10, 0.8)                  # plinth
-box("Body", "graphite", -W, W, -13.5, 14, 144, 150, 0.8)               # crown
+box("Body", "graphite", -W, W, -13.5, 14, 144 + E, H, 0.8)             # crown
 for sx in (-1, 1):
     for y0, y1 in ((-11.6, -8.6), (11, 14)):                           # corner posts
-        box("Body", "graphite", min(sx * 62, sx * 65), max(sx * 62, sx * 65), y0, y1, 9.8, 144.2, 0.5)
-    box("Body", "glass", sx * 63.6 - 0.15, sx * 63.6 + 0.15, -8.7, 11.1, 10, 144, 0)
+        box("Body", "graphite", min(sx * 62, sx * 65), max(sx * 62, sx * 65), y0, y1, 9.8, 144.2 + E, 0.5)
+    box("Body", "glass", sx * 63.6 - 0.15, sx * 63.6 + 0.15, -8.7, 11.1, 10, 144 + E, 0)
     cap("Body", sx * 59, -14.6, 4.6, sx, 10, 3, 4.6)
-    cap("Body", sx * 59, -14.6, 144.8, sx, 10, 3, 4.6)
-box("Body", "satin", -62, 62, 12.2, 13.2, 10, 144, 0)                  # back panel
-IW, IZ0, IZ1 = 61.6, 10.0, 144.0
-cw, ch = 2 * IW / 3, (IZ1 - IZ0) / 6
+    cap("Body", sx * 59, -14.6, 144.8 + E, sx, 10, 3, 4.6)
+box("Body", "satin", -62, 62, 12.2, 13.2, 10, 144 + E, 0)                  # back panel
+IW, IZ0, IZ1 = 61.6, 10.0, 144.0 + E
+cw, ch = 2 * IW / 3, (IZ1 - IZ0) / 7
 for i in range(1, 3):
     x = -IW + i * cw
-    box("Body", "satin", x - 0.4, x + 0.4, -9.4, 12.4, IZ0, IZ1, 0.2, 1)
-for i in range(1, 6):
+    box("Body", "satin", x - 0.4, x + 0.4, -9.4, 12.4, IZ0 + ch, IZ1, 0.2, 1)
+for x in (-cw, 0.0, cw):                                               # bottom row: two compartments in the middle
+    box("Body", "satin", x - 0.4, x + 0.4, -9.4, 12.4, IZ0, IZ0 + ch, 0.2, 1)
+for a, b in ((-IW, -cw), (cw, IW)):                                    # closed panels either side of them
+    box("Body", "graphite", a, b, -9.4, -8.4, IZ0, IZ0 + ch, 0.2, 1)
+for i in range(1, 7):
     z = IZ0 + i * ch
     box("Body", "silver", -IW - 0.4, IW + 0.4, -10, 12.4, z - 0.5, z + 0.5, 0.25, 1)
 box("Body", "silver", -IW, IW, -10, 12.4, IZ0 - 0.1, IZ0 + 0.5, 0.2, 1)
 n = 1
 for row in range(6):                                                   # 01 is top left as the player sees it
     for col in range(3):
-        anchor("ModelSlot_%02d" % n, (-IW + (col + 0.5) * cw, 1.0, IZ0 + (5 - row) * ch + 0.5))
+        anchor("ModelSlot_%02d" % n, (-IW + (col + 0.5) * cw, 1.0, IZ0 + (6 - row) * ch + 0.5))
         n += 1
+for x in (-cw / 2, cw / 2):                                            # 19, 20: the bottom row
+    anchor("ModelSlot_%02d" % n, (x, 1.0, IZ0 + 0.5))
+    n += 1
 for side, name in ((-1, "Door_L"), (1, "Door_R")):
     a, b = sorted((side * 0.15, side * 61.9))
     pivots[name] = (side * 61.9, -12.6, 10)
-    for x0, x1, z0, z1 in ((a, a + 2.4, 10.2, 143.8), (b - 2.4, b, 10.2, 143.8), (a + 2.3, b - 2.3, 10.2, 12.8), (a + 2.3, b - 2.3, 141.2, 143.8)):
+    for x0, x1, z0, z1 in ((a, a + 2.4, 10.2, 143.8 + E), (b - 2.4, b, 10.2, 143.8 + E), (a + 2.3, b - 2.3, 10.2, 12.8), (a + 2.3, b - 2.3, 141.2 + E, 143.8 + E)):
         box(name, "graphite", x0, x1, -13.6, -11.7, z0, z1, 0.35)
-    box(name, "glass", a + 2.3, b - 2.3, -12.7, -12.5, 12.7, 141.3, 0)
+    box(name, "glass", a + 2.3, b - 2.3, -12.7, -12.5, 12.7, 141.3 + E, 0)
     hx = side * 3.0
-    box(name, "silver", hx - 0.7, hx + 0.7, -16.2, -15.0, 68, 90, 0.5)
-    for z in (70, 88):
+    box(name, "silver", hx - 0.7, hx + 0.7, -16.2, -15.0, 68 + E / 2, 90 + E / 2, 0.5)
+    for z in (70 + E / 2, 88 + E / 2):
         box(name, "silver", hx - 0.5, hx + 0.5, -15.2, -13.4, z - 0.8, z + 0.8, 0.2, 1)
-    for z in (22, 130):
+    for z in (22, 130 + E):
         box(name, "silver", side * 61.9 - 1.3, side * 61.9 + 1.3, -14.3, -13.3, z - 3, z + 3, 0.35)
         cyl("Body", "silver", (side * 62.6, -12.6, z), 0.7, 7.0, "z", 12, 0.15)
 export("display_cabinet")

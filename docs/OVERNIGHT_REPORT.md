@@ -90,7 +90,8 @@ The export templates (official Godot 4.5) were added to `%APPDATA%\Godot\export_
 
 ## Remaining issues
 
-1. The cabinet holds 18 models and there are 20 kits. Owner decision: add two compartments, or keep it.
+1. Done after this report: the cabinet now holds 20 (a bottom row, G1 and G2). `tests/furniture_test.gd` is out of date
+   (booth, tripod, the removed tool cabinet, two model depths) and fails on those; it was not part of the regression set.
 2. Tests crash on exit (stations, Relaxed) after passing.
 3. Full hand-built assembly of a kit needs a human playtest.
 4. No resolution, fullscreen or vsync setting.

@@ -136,8 +136,8 @@ func _run() -> void:
 	main.hub.refresh_world()
 	await wait(3.0)
 	process_frame.disconnect(_tick)
-	report["fill_cabinet_18"] = {"longest_freeze_ms": int(_worst)}
-	print("PERF %-28s %s (%d ms)" % ["fill_cabinet_18", JSON.stringify(report["fill_cabinet_18"]), Time.get_ticks_msec() - gap_from])
+	report["fill_cabinet"] = {"longest_freeze_ms": int(_worst)}
+	print("PERF %-28s %s (%d ms)" % ["fill_cabinet", JSON.stringify(report["fill_cabinet"]), Time.get_ticks_msec() - gap_from])
 	await measure("room_overview_full_cabinet")
 	main.hub.go("cabinet")
 	await wait(2.0)

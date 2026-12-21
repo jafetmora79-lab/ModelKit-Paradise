@@ -19,7 +19,7 @@ const LIST := [
 	["animals", "Menagerie", "Finish every mechanical animal.", "animals", -1, 150, 10, 25],
 	["dinosaurs", "Dig Site", "Finish every dinosaur.", "dinosaurs", -2, 150, 10, 25],
 	["humanoids", "Neural Frames", "Finish every humanoid frame.", "humanoids", -3, 150, 10, 25],
-	["cabinet_full", "Full House", "Fill every place in the display cabinet.", "cabinet", 18, 100, 5, 20],
+	["cabinet_full", "Full House", "Fill every place in the display cabinet.", "cabinet", 20, 100, 5, 20],
 	["followers_25", "Small Crowd", "Reach 25 followers.", "followers", 25, 30, 0, 0],
 	["followers_100", "Community", "Reach 100 followers.", "followers", 100, 80, 0, 10],
 	["followers_500", "Headliner", "Reach 500 followers.", "followers", 500, 200, 0, 25],

@@ -1,6 +1,6 @@
 class_name StationCabinet
 extends Station
-## The glass display cabinet: eighteen compartments (rows A - F, columns 1 - 3, A1 top left), each with its own LED
+## The glass display cabinet: twenty compartments (rows A - F of three and G1, G2 below them, A1 top left), each with its own LED
 ## strip. Models stand in them at true size; one that does not fit is refused, never shrunk.
 
 ## usable inside of a compartment, cm
@@ -23,9 +23,9 @@ func title() -> String:
 
 
 func view() -> Array:
-	# on the cabinet's own axis: x 240, y -1 (middle of the body, -76..74), looking along +z at its front, pitch 0; the target is the middle of its depth
+	# on the cabinet's own axis: x 240, y 10 (middle of the body, -76..96), looking along +z at its front, pitch 0; the target is the middle of its depth
 	# (z 79). Narrow lens from further back, picture shifted clear of the side panel by the hub with an off-axis frustum (the camera does not move sideways).
-	return [Vector3(240, -1, 79), 215.0, PI, 0.0, 90.0, 420.0, 48.0]
+	return [Vector3(240, 10, 79), 244.0, PI, 0.0, 90.0, 420.0, 48.0]
 
 
 func enter(arg: Variant) -> void:

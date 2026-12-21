@@ -41,7 +41,7 @@ func _run() -> void:
 	var names := {}
 	for m in room.display_slots():
 		names[String((m as Node).name)] = true
-	check(room.display_slots().size() == 18 and names.size() == 18 and names.has("ModelSlot_01") and names.has("ModelSlot_18"), "18 compartments (%d)" % names.size())
+	check(room.display_slots().size() == 20 and names.size() == 20 and names.has("ModelSlot_01") and names.has("ModelSlot_20"), "20 compartments (%d)" % names.size())
 	var bottle_marks: Array = room.placed["paint_rack"].find_children("BottleSlot_*", "Node3D", true, false)
 	check(bottle_marks.size() == 45, "45 bottle slots (%d)" % bottle_marks.size())
 	var posts := []
@@ -101,7 +101,7 @@ func _run() -> void:
 	room.set_compartment_light(1, true)
 	var after: int = room.placed["display_cabinet"].find_children("Lamp", "OmniLight3D", true, false).size()
 	room.set_compartment_light(1, false)
-	check(lit == 0 and after == 1 and room.placed["display_cabinet"].find_children("CompartmentLight_*", "MeshInstance3D", true, false).size() == 18, "18 compartment lights, all off at the start")
+	check(lit == 0 and after == 1 and room.placed["display_cabinet"].find_children("CompartmentLight_*", "MeshInstance3D", true, false).size() == 20, "20 compartment lights, all off at the start")
 	# ---- batch 04
 	for id in ["light_tent", "softbox_light", "computer_desk", "led_task_bar", "floor_rug"]:
 		check(room.from_asset.get(id, false), "%s uses its model" % id)

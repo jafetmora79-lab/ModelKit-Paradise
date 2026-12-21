@@ -995,7 +995,7 @@ func set_door(door: String, open: bool, seconds := 0.6) -> void:
 			create_tween().tween_property(d, "rotation_degrees:y", a, seconds)
 
 
-## One small lamp per compartment (CompartmentLight_01..18), built dark: emissive strip and light only while switched on.
+## One small lamp per compartment (CompartmentLight_01..20), built dark: emissive strip and light only while switched on.
 func _compartment_lights() -> void:
 	for m in display_slots():
 		var strip := MeshInstance3D.new()
@@ -1235,7 +1235,7 @@ var _leds := {}                    # slot id -> the light that falls on what sta
 
 
 ## Show every compartment's saved LED strip: the strip glows, a soft wash climbs the back panel and the model picks up
-## the colour. No lights are created, so eighteen strips cost almost nothing.
+## the colour. No lights are created, so twenty strips cost almost nothing.
 func apply_leds(col: Collection) -> void:
 	var slots := display_slots()
 	_leds.clear()

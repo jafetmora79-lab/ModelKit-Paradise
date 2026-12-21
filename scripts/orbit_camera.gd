@@ -16,6 +16,17 @@ var enabled := true:
 		enabled = v
 		_orbiting = false      # never leave a stale orbit/pan latched when the hand takes over the mouse
 		_panning = false
+var room_scale := 0.0  # cm per rig unit. Zero outside the overview.
+const ROOM_ARC := PI / 3.0
+
+func _limit_room() -> void:
+	if room_scale <= 0.0:
+		return
+	yaw = PI + clampf(angle_difference(PI, yaw), -ROOM_ARC, ROOM_ARC)
+	pitch = clampf(pitch, 0.32, 1.30)
+	target = target.clamp(Vector3(-205,-76,-310) / room_scale, Vector3(205,75,0) / room_scale)
+	camera.h_offset = 0.0
+
 var _orbiting := false
 var _panning := false
 
@@ -61,6 +72,7 @@ func _process(_dt: float) -> void:
 func _apply() -> void:
 	if camera == null:
 		return
+	_limit_room()
 	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	# Improve fixed-point depth precision during wide room shots.
 	var clip := clampf(distance * 0.025, 0.05, 14.0)
@@ -88,7 +100,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				distance = minf(max_distance, distance * 1.1)
 	elif event is InputEventMouseMotion:
 		if _orbiting:
-			yaw -= event.relative.x * 0.006
+			if room_scale > 0.0:
+				_limit_room()
+				yaw = clampf(yaw - event.relative.x * 0.006, PI - ROOM_ARC, PI + ROOM_ARC)
+			else:
+				yaw -= event.relative.x * 0.006
 			pitch = clampf(pitch + event.relative.y * 0.006, -0.2, 1.45)
 		elif _panning:
 			var right := camera.global_transform.basis.x

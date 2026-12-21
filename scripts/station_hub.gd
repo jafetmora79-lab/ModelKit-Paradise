@@ -92,6 +92,7 @@ func show_room() -> void:
 	_leave_station()
 	_leave_bench()
 	current = "room"
+	rig.room_scale = Workbench.KIT_SCALE
 	# a doll's-house view: the ceiling and the near wall are lifted away so that every station can be seen and clicked
 	_hide_shell(true)
 	_fly([Vector3(0, -55, -135), 540.0, PI, 1.0, 250.0, 700.0])
@@ -115,6 +116,7 @@ func go(id: String, arg: Variant = null) -> void:
 	if id == "computer" and from != "computer":
 		back_to = "bench" if from == "" else "room"
 	current = id
+	rig.room_scale = 0.0
 	station = _stations[id]
 	message = ""
 	_ui.visible = true
@@ -127,6 +129,7 @@ func to_bench() -> void:
 	_leave_station()
 	_hide_shell(false)
 	current = ""
+	rig.room_scale = 0.0
 	_ui.visible = false
 	rig.camera.h_offset = 0.0
 	(main.bench_node as Workshop).lamp_spot.shadow_enabled = true

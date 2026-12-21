@@ -80,9 +80,13 @@ func _mark() -> void:
 	_frame.position = mark.position + Vector3(0, 0, 11.0)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.72, 0.2)
-	for bar in [[Vector3(40, 0.5, 0.5), Vector3(0, 0.3, 0)], [Vector3(40, 0.5, 0.5), Vector3(0, 21.3, 0)],
-			[Vector3(0.5, 21.3, 0.5), Vector3(-20, 10.8, 0)], [Vector3(0.5, 21.3, 0.5), Vector3(20, 10.8, 0)]]:
+	mat.albedo_color = Color("83f5ff")
+	var bars := []
+	for x in [-1.0, 1.0]:
+		for y in [-1.0, 1.0]:
+			bars.append([Vector3(3.6, 0.46, 0.36), Vector3(x * 18.0, 10.8 + y * 10.25, 0)])
+			bars.append([Vector3(0.46, 2.5, 0.36), Vector3(x * 19.57, 10.8 + y * 8.77, 0)])
+	for bar in bars:
 		var mi := MeshInstance3D.new()
 		var b := BoxMesh.new()
 		b.size = bar[0]
@@ -107,8 +111,8 @@ func _light() -> void:
 	mark.get_parent().add_child(_lamp)
 	_lamp.position = mark.position + Vector3(0, 17.0, 6.0)
 	_lamp.omni_range = 26.0 / Workbench.KIT_SCALE
-	_lamp.light_color = Color(String(l["color"]))
-	_lamp.light_energy = 0.9 * float(l["level"])
+	_lamp.light_color = Color("fff6ea")
+	_lamp.light_energy = 0.52 * float(l["level"])
 
 
 # ------------------------------------------------------------------ trying a model in a compartment

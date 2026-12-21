@@ -895,19 +895,21 @@ func _compartment_lights() -> void:
 	for m in display_slots():
 		var strip := MeshInstance3D.new()
 		var b := BoxMesh.new()
-		b.size = Vector3(26.0, 0.4, 1.0)
+		b.size = Vector3(31.0, 0.66, 1.15)
 		strip.mesh = b
 		strip.name = "CompartmentLight_" + String((m as Node).name).get_slice("_", 1)
-		strip.material_override = _mat(Color(0.62, 0.64, 0.68), 0.5)
+		strip.material_override = _mat(Color("455362"), 0.48)
 		strip.position = (m as Node3D).position + Vector3(0, 21.0, 6.0)
 		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(m as Node3D).get_parent().add_child(strip)
 		# ambient shading inside the compartment: the floor and the back wall darken toward their edges and corners
 		var holder := (m as Node3D).get_parent()
 		var fl := ContactShadow.shade(holder, Vector2(39.6, 20.4), 0.40, true)
+		_cabinet_graphite(fl, 0.54)
 		fl.name = "Shade_floor_" + String((m as Node).name).get_slice("_", 1)
 		fl.position = (m as Node3D).position + Vector3(0, 0.06, 0)
 		var bk := ContactShadow.shade(holder, Vector2(39.6, 20.6), 0.44, false)
+		_cabinet_graphite(bk, 0.86)
 		bk.name = "Shade_back_" + String((m as Node).name).get_slice("_", 1)
 		bk.position = (m as Node3D).position + Vector3(0, 10.6, -10.15)
 
@@ -918,7 +920,7 @@ func set_compartment_light(number: int, on: bool) -> void:
 	var strip := placed["display_cabinet"].find_child("CompartmentLight_%02d" % number, true, false) as MeshInstance3D
 	if strip == null:
 		return
-	strip.material_override = _led_white if on else _mat(Color(0.62, 0.64, 0.68), 0.5)
+	strip.material_override = _led_white if on else _mat(Color("455362"), 0.48)
 	var lamp := strip.get_node_or_null("Lamp") as OmniLight3D
 	if on and lamp == null:
 		lamp = OmniLight3D.new()
@@ -1149,8 +1151,8 @@ func apply_leds(col: Collection) -> void:
 			if strip != null:
 				var m := Workshop.std(color.darkened(0.3), 0.5)
 				m.emission_enabled = true
-				m.emission = color
-				m.emission_energy_multiplier = 0.5 + 1.3 * level
+				m.emission = color.lerp(Color.WHITE, 0.30)
+				m.emission_energy_multiplier = 0.13 + 1.42 * level
 				strip.material_override = m
 			if glow == null:
 				glow = MeshInstance3D.new()
@@ -1164,8 +1166,10 @@ func apply_leds(col: Collection) -> void:
 			var gm := StandardMaterial3D.new()
 			gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gm.render_priority = 2
+			gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 			gm.albedo_texture = _wash_texture()
-			gm.albedo_color = Color(color.r, color.g, color.b, 0.25 + level * 0.6)
+			gm.albedo_color = Color(color.r, color.g, color.b, 0.94 * level)
 			glow.material_override = gm
 			glow.visible = true
 			# the strip lights the compartment: a coloured wash on its floor and sides (additive, no cost), and while the preset's
@@ -1175,7 +1179,7 @@ func apply_leds(col: Collection) -> void:
 		else:
 			_led_off(holder, i + 1)
 			if strip != null:
-				strip.material_override = _mat(Color(0.62, 0.64, 0.68), 0.5)
+				strip.material_override = _mat(Color("455362"), 0.48)
 			if glow != null:
 				glow.visible = false
 		for c in mark.get_children():
@@ -1210,8 +1214,9 @@ func _led_wash(holder: Node, n: int, mark: Node3D, color: Color, level: float) -
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_texture = ContactShadow.texture(true)
-	m.albedo_color = Color(color.r, color.g, color.b, 0.10 + level * 0.28)
+	m.render_priority = 2
+	m.albedo_texture = _wash_texture()
+	m.albedo_color = Color(color.r, color.g, color.b, level * 0.44)
 	w.material_override = m
 	w.visible = true
 
@@ -1231,8 +1236,8 @@ func _led_light(holder: Node, n: int, mark: Node3D, color: Color, level: float, 
 		holder.add_child(l)
 		l.position = mark.position + Vector3(0, 17.0, 3.0)
 	l.omni_range = 24.0 / Workbench.KIT_SCALE
-	l.light_color = Color(color.r, color.g, color.b)
-	l.light_energy = 0.25 + 0.9 * level
+	l.light_color = color.lerp(Color.WHITE, 0.65)
+	l.light_energy = 0.95 * level
 	l.visible = true
 	return left - 1
 
@@ -1244,13 +1249,35 @@ func _led_off(holder: Node, n: int) -> void:
 			node.visible = false
 
 
+var _graphite_tex: ImageTexture
+
+func _cabinet_graphite(panel: MeshInstance3D, opacity: float) -> void:
+	if _graphite_tex == null:
+		var img := Image.create(128, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 128:
+				var p := Vector2((x - 63.5) / 64.0, (y - 31.5) / 32.0)
+				var edge := smoothstep(0.48, 1.16, p.length())
+				img.set_pixel(x, y, Color("263346").lerp(Color("090e17"), edge))
+		img.generate_mipmaps()
+		_graphite_tex = ImageTexture.create_from_image(img)
+	var mat := panel.material_override as StandardMaterial3D
+	mat.albedo_texture = _graphite_tex
+	mat.albedo_color = Color(1, 1, 1, opacity)
+	mat.render_priority = -2
+
+
 func _wash_texture() -> ImageTexture:
 	if _wash == null:
-		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-		for y in 32:
-			for x in 32:
-				var across := 1.0 - pow(absf(x - 15.5) / 16.0, 3.0)
-				img.set_pixel(x, y, Color(1, 1, 1, pow(1.0 - y / 31.0, 1.6) * across))      # brightest under the strip
+		var img := Image.create(128, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 128:
+				var u := absf(x - 63.5) / 64.0
+				var v := y / 63.0
+				var halo := (1.0 - smoothstep(0.62, 1.0, u)) * exp(-v * 13.0)
+				var pool := (1.0 - u * u) * pow(1.0 - v, 1.8)
+				img.set_pixel(x, y, Color(1, 1, 1, 0.60 * halo + 0.40 * pool))
+		img.generate_mipmaps()
 		_wash = ImageTexture.create_from_image(img)
 	return _wash
 

@@ -656,7 +656,7 @@ func _apply_hold(dt: float) -> void:
 	n.global_position += (goal - c) * step
 	_after_move()
 	if hand_mode and bool(PRESETS[preset]["auto_seat"]):
-		if align_angle_deg(n) <= tol_deg() * 0.5 and subject_distance(n) <= SNAP_DISTANCE * 0.7:
+		if align_angle_deg(n) <= tol_deg() * 0.5 and subject_distance(n) <= SNAP_DISTANCE * 0.7 * Relaxed.snap_factor():
 			_hold_t += dt
 			if _hold_t > 0.35:
 				_drag = null
@@ -789,9 +789,9 @@ func _can_snap(n: Node3D, cam: Camera3D) -> bool:
 	if n is MeshInstance3D and placed.get(String(n.name), true):
 		return false
 	var d := subject_distance(n)
-	if d <= SNAP_DISTANCE:
+	if d <= SNAP_DISTANCE * Relaxed.snap_factor():
 		return true
-	return cam != null and d <= _far(n) and _screen_distance(cam, subject_center(n), subject_target_center(n)) <= SNAP_SCREEN_PX * (1.0 if n is MeshInstance3D else 1.6)
+	return cam != null and d <= _far(n) and _screen_distance(cam, subject_center(n), subject_target_center(n)) <= SNAP_SCREEN_PX * Relaxed.snap_factor() * (1.0 if n is MeshInstance3D else 1.6)
 
 
 func _far(n: Node3D) -> float:

@@ -276,7 +276,10 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	await FrameBudget.breathe()
 	_save_timer.wait_time = 1.0
 	await FrameBudget.breathe()
-	_save_timer.timeout.connect(save)
+	_save_timer.timeout.connect(func():
+		save()                              # the save that follows something the player did
+		if main != null and main.get("_player_hud") != null:
+			(main.get("_player_hud") as PlayerHud).flash_saved())
 	await FrameBudget.breathe()
 	add_child(_save_timer)
 	await FrameBudget.breathe()
@@ -3092,6 +3095,8 @@ func _build_hud(parent: Control) -> void:
 	add_tool_button("Bench view (Space)", func(): _home())
 	add_tool_button("Gather loose (G)", gather)
 	_ghost_btn = add_tool_button("Hints: OFF (H)", _toggle_ghosts)
+	if Relaxed.on():                        # placement hints start switched on
+		_toggle_ghosts()
 	_leave_btn = add_tool_button("Leave", func(): leave_mode())
 	_swap_btn = add_tool_button("Swap pieces (S)", func(): focus_build.swap())
 	_swap_btn.visible = false

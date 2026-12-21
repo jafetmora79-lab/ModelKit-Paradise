@@ -333,7 +333,8 @@ func _process(dt: float) -> void:
 		var pc := _stations["computer"] as StationComputer
 		for text in Commissions.tick(col, eco) + Progress.tick(col, eco) + Achievements.tick(col, eco):
 			pc.os.notify(text)
-			say(text)
+			if not Relaxed.quiet():          # relaxed: the computer keeps the news for later
+				say(text)
 			if current == "computer":
 				pc.os.refresh_for_news()
 		if nippers_away and wf.mode == "cut":

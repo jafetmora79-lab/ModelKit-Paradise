@@ -9,6 +9,8 @@ var _rank: Label
 var _model: Label
 var _count: Label
 var _bar: ProgressBar
+var _saved: Label
+var _saved_tw: Tween
 
 
 static func make(model_name: String) -> PlayerHud:
@@ -63,6 +65,20 @@ func _build(model_name: String) -> void:
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mid.add_child(_bar)
 	_count = _label(mid, "Muted")
+	_saved = _label(mid, "Muted")
+	_saved.text = "Saved"
+	_saved.modulate.a = 0.0
+
+
+## A quiet word that the project is safe on disk; it fades and never moves anything.
+func flash_saved() -> void:
+	if _saved == null or not is_inside_tree():
+		return
+	if _saved_tw != null and _saved_tw.is_valid():
+		_saved_tw.kill()
+	_saved.modulate.a = 1.0
+	_saved_tw = create_tween()
+	_saved_tw.tween_property(_saved, "modulate:a", 0.0, 0.6).set_delay(1.2)
 
 
 func _spacer() -> Control:

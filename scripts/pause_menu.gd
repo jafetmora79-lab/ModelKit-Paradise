@@ -11,6 +11,8 @@ signal title
 var _root: Control
 var _sound: AudioPanel
 var _confirm: Control
+var _relaxed_btn: Button
+var _controls: Label
 var open := false
 var _vbox: VBoxContainer
 
@@ -52,6 +54,19 @@ func _build() -> void:
 	v.add_child(h)
 	_add(v, "Resume", close)
 	_add(v, "Sound", func(): _sound.toggle())
+	_add(v, "", _toggle_relaxed)
+	_relaxed_btn = v.get_child(v.get_child_count() - 1) as Button
+	_relaxed_btn.name = "Relaxed"
+	_relaxed_btn.tooltip_text = "More forgiving snapping, hints on, fewer notifications, no stream panel"
+	_relaxed_text()
+	_add(v, "Controls", func(): _controls.visible = not _controls.visible)
+	_controls = Label.new()
+	_controls.name = "ControlsList"
+	_controls.text = CONTROLS
+	_controls.theme_type_variation = "Muted"
+	_controls.add_theme_font_size_override("font_size", 13)
+	_controls.visible = false
+	v.add_child(_controls)
 	_add(v, "Kit shop", func(): _leave(kit_shop))
 	_add(v, "Start this kit over", func(): _confirm.visible = true, "Danger")
 	_add(v, "Title screen", func(): _leave(title))
@@ -63,6 +78,23 @@ func _build() -> void:
 	_root.add_child(_sound)
 	_confirm = _make_confirm()
 	_root.add_child(_confirm)
+
+
+const CONTROLS := """Drag: pick up and place     Right drag: look around
+Wheel: zoom                 Space: bench view
+M: manual    H: hints       G: gather loose pieces
+R: line up   Q / E: turn    I: inspect a piece
+V: trim nub  F: sand        C: build style
+Esc: back, then pause"""
+
+
+func _toggle_relaxed() -> void:
+	Relaxed.set_on(not Relaxed.on())
+	_relaxed_text()
+
+
+func _relaxed_text() -> void:
+	_relaxed_btn.text = "Relaxed Mode: %s" % ("ON" if Relaxed.on() else "OFF")
 
 
 ## Graphics quality: only the presets this build offers (the browser stops at Medium), saved, applied at once. The lines below the

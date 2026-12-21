@@ -27,11 +27,13 @@ def rename(src, new): OPS.append((src, new, None))
 for tag, x0, x1 in (("L", 0.022, 0.3), ("R", -0.3, -0.022)):
     cut("head", "Head_Horn_" + tag, side([(-0.775, 0.34), (-0.70, 0.362), (-0.62, 0.374), (-0.52, 0.364), (-0.45, 0.372), (-0.38, 0.41),
                                           (-0.38, 0.52), (-0.70, 0.52), (-0.785, 0.372)], x0, x1))
-for tag, x0, x1 in (("L", 0.042, 0.4), ("R", -0.4, -0.042)):
-    cut("head", "Head_Whisker_" + tag, rect(-1.05, -0.815, 0.17, 0.46, x0, x1))
+for tag, x0, x1, zlo, ztop in (("L", 0.030, 0.4, 0.19, 0.46), ("R", -0.4, -0.074, 0.20, 0.34)):   # the mesh is not exactly symmetric: the left arc rises higher
+    cut("head", "Head_Whisker_" + tag, rect(-1.05, -0.815, zlo, ztop, x0, x1))
+# the outer arc of each whisker curls back past that box and, beyond the cheeks, belongs to the whisker too
+cut("head", "+Head_Whisker_L", rect(-0.815, -0.62, 0.19, 0.46, 0.09, 0.4))
+cut("head", "+Head_Whisker_R", rect(-0.96, -0.88, 0.21, 0.34, -0.078, -0.040))     # a small plug of snout at the root to carry the peg (the right tube leaves the snout further out)
 cut("head", "Head_Jaw", side([(-1.0, 0.04), (-1.0, 0.196), (-0.87, 0.200), (-0.81, 0.214), (-0.765, 0.212), (-0.752, 0.175),
                               (-0.79, 0.11), (-0.85, 0.05)], -0.075, 0.075))
-cut("head", "Head_Crown", side([(-0.93, 0.292), (-0.83, 0.318), (-0.772, 0.335), (-0.782, 0.372), (-0.81, 0.43), (-0.93, 0.43)], -0.07, 0.07))
 for tag, x0, x1 in (("L", 0.0, 0.4), ("R", -0.4, 0.0)):
     cut("head", "Head_Mane_" + tag, side([(-0.648, 0.10), (-0.665, 0.25), (-0.64, 0.40), (-0.35, 0.40), (-0.35, 0.10)], x0, x1))
 rename("head", "Head_Skull")
@@ -75,6 +77,15 @@ rename("rise1", "Tail_2")
 cut("trail", "Tail_4", plane((0.0, 0.83, 0.56), 0.645))
 rename("trail", "Tail_3")
 rename("flame", "Tail_Flame")
+# dorsal crests of the four tail segments, each a thin slab above a line just under the skin, and the flame split into base and tips
+CREST = (("Tail_1", [(0.3854, -0.26), (0.4141, -0.03), (0.30, -0.03), (0.30, -0.26)], -0.045, 0.042),
+         ("Tail_2", [(0.40, -0.0273), (0.62, 0.1336), (0.62, 0.25), (0.35, 0.25), (0.35, -0.0273)], -0.070, -0.004),
+         ("Tail_3", [(0.55, 0.075), (0.76, 0.092), (0.76, 0.25), (0.55, 0.25)], -0.045, 0.0),
+         ("Tail_4", [(0.69, 0.070), (0.84, 0.1645), (0.84, 0.30), (0.69, 0.30)], -0.025, 0.017))
+for seg, pts, x0, x1 in CREST:
+    cut(seg, "Blades_" + seg, side(pts, x0, x1))
+_n = (0.0, -0.081, 1.0); _l = (_n[1] ** 2 + _n[2] ** 2) ** 0.5
+cut("Tail_Flame", "Tail_Flame_Tip", plane((0.0, _n[1] / _l, _n[2] / _l), (_n[1] * 0.775 + _n[2] * 0.20) / _l))
 
 # ---- assembly tree: child -> (module, parent).  The root has no parent.
 TREE = {"Chest_Core": ("Chassis", None), "Chest_Back": ("Chassis", "Chest_Core"), "Chest_Plume_L": ("Chassis", "Chest_Back"), "Chest_Plume_R": ("Chassis", "Chest_Back"),
@@ -82,9 +93,10 @@ TREE = {"Chest_Core": ("Chassis", None), "Chest_Back": ("Chassis", "Chest_Core")
         "Blades_Body_1": ("Chassis", "Body_1"), "Blades_Body_2": ("Chassis", "Body_2"), "Blades_Body_3": ("Chassis", "Body_3"), "Blades_Hips": ("Chassis", "Hips"),
         "Neck_1": ("Head", "Chest_Core"), "Neck_2": ("Head", "Neck_1"), "Neck_3": ("Head", "Neck_2"), "Neck_4": ("Head", "Neck_3"), "Neck_Blades": ("Head", "Neck_3"),
         "Head_Skull": ("Head", "Neck_4"), "Head_Jaw": ("Head", "Head_Skull"), "Head_Horn_L": ("Head", "Head_Skull"), "Head_Horn_R": ("Head", "Head_Skull"),
-        "Head_Whisker_L": ("Head", "Head_Skull"), "Head_Whisker_R": ("Head", "Head_Skull"), "Head_Crown": ("Head", "Head_Skull"),
+        "Head_Whisker_L": ("Head", "Head_Skull"), "Head_Whisker_R": ("Head", "Head_Skull"), 
         "Head_Mane_L": ("Head", "Head_Skull"), "Head_Mane_R": ("Head", "Head_Skull"),
-        "Tail_1": ("Tail", "Hips"), "Tail_2": ("Tail", "Tail_1"), "Tail_3": ("Tail", "Tail_2"), "Tail_4": ("Tail", "Tail_3"), "Tail_Flame": ("Tail", "Tail_4")}
+        "Tail_1": ("Tail", "Hips"), "Tail_2": ("Tail", "Tail_1"), "Tail_3": ("Tail", "Tail_2"), "Tail_4": ("Tail", "Tail_3"), "Tail_Flame": ("Tail", "Tail_4"), "Tail_Flame_Tip": ("Tail", "Tail_Flame"),
+        "Blades_Tail_1": ("Tail", "Tail_1"), "Blades_Tail_2": ("Tail", "Tail_2"), "Blades_Tail_3": ("Tail", "Tail_3"), "Blades_Tail_4": ("Tail", "Tail_4")}
 for tag, side_, chest in (("FL", "Front Leg L", "Chest_Back"), ("FR", "Front Leg R", "Chest_Core"), ("RL", "Rear Leg L", "Hips"), ("RR", "Rear Leg R", "Hips")):
     TREE["Leg_%s_Upper" % tag] = (side_, chest); TREE["Leg_%s_Lower" % tag] = (side_, "Leg_%s_Upper" % tag); TREE["Leg_%s_Paw" % tag] = (side_, "Leg_%s_Lower" % tag)
 TREE["Leg_FL_Blade"] = ("Front Leg L", "Leg_FL_Lower")

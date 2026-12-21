@@ -1398,7 +1398,7 @@ Open: confirm the model's licence; no lie-down or jump-down animation (sit then 
 box behind a brief black frame when the bench opens); the box is the plain inner tray (the art is on the sleeve).
 
 ## Azure Emperor, MF-01 (2026-12-21, branch feat/azure-emperor, NOT merged - owner approves first)
-Premium Mythic Frame Series dragon. 44 parts, 43 peg/socket joints (keyed, axle, rectangular tab), price $1800, 450 followers.
+Premium Mythic Frame Series dragon. 48 parts, 47 peg/socket joints (keyed, axle, rectangular tab), price $1800, 450 followers.
 - Source: `source/dragon/` (master split in three; see its README). Build: `sh tools/dragon/build.sh`.
   `bp.py` = `planes.json` (owner's validated 20-piece tree) plus local refinements; `cut.py` is from `tools/dino/cut.py`
   with local bad-edge repair and splinter discard. Zero Meshy credits.
@@ -1410,6 +1410,7 @@ Premium Mythic Frame Series dragon. 44 parts, 43 peg/socket joints (keyed, axle,
   furniture_test (booth, wall, tripod, scorpion/lobster compartment, tool_cabinet script error), finish_test script error,
   cutting_test sanding checks (azure has one more than rex: "two strokes smooth a too-close cut").
 - save_compat_test was run without a seeded save, so it says nothing.
+- Owner review 2026-12-21: tail crests (four) and the flame tips split off, whiskers cut as a mirrored pair, crown merged into the skull.
 - Limits: no posing joints (articulation_test now skips kits without them); no painting-studio data (classic whole-model
   paint step, like the dinosaurs); box art is the live render, no retail artwork, booklet art or shop stage picture;
   the cabinet has 20 places for 21 kits; chest plumes and the crown are thin, plain pieces; `Blades_Hips` overlaps the hips

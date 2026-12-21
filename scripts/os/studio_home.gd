@@ -92,6 +92,8 @@ func populate(data: Dictionary, go: Callable) -> void:
 	canvas.draw.connect(_brand)
 	_text(canvas,"HobbyOS",81,10,33,HEAD,FG)
 	clock=_text(canvas,data.time,241,20,16,MONO,SUB)
+	var awards:=_button("App_awards",Rect2(390,10,120,42),Color("152332"),GOLD)
+	_text(awards,"Awards",28,10,16,BODY,GOLD)
 	_icon(canvas,"user",565,18,24,SUB)
 	if Profile.sandbox():
 		_text(canvas,"Sandbox",596,19,17,BODY,AQUA,137)

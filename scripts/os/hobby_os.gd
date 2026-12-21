@@ -15,6 +15,7 @@ const APPS := {
 	"modelgram": ["Modelgram", "Legacy feed", "camera", Color("#8b5fbf")],
 	"collection": ["MyCollection", "Your models", "grid", Color("7bbfff")],
 	"commissions": ["CommissionDesk", "Customer orders", "briefcase", Color("ffc46d")],
+	"awards": ["Awards", "Rank and achievements", "grid", Color("ffd978")],
 	"settings": ["Settings", "Preferences", "gear", Color("b4bed1")],
 }
 
@@ -46,7 +47,7 @@ func setup(station: StationComputer) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	apps = {"market": AppMarket.new(), "supply": AppSupply.new(), "live": AppLive.new(), "modelgram": AppModelgram.new(), "collection": AppCollection.new(),
-		"commissions": AppCommissions.new(), "settings": AppSettings.new()}
+		"commissions": AppCommissions.new(), "awards": AppAwards.new(), "settings": AppSettings.new()}
 	for id in apps:
 		(apps[id] as OsApp).os = self
 	var wall := Control.new()
@@ -278,7 +279,7 @@ func _app_theme(tint: Color) -> void:
 func _fill_dock() -> void:
 	OsUi.clear(_dock)
 	var wide := size.x >= 1100.0
-	for id in ["","market","supply","collection","commissions","live","settings"]:
+	for id in ["","market","supply","collection","commissions","live","awards","settings"]:
 		if Profile.sandbox() and id == "commissions":
 			continue
 		var spec: Array = ["Desktop","","home",StudioHome.AQUA] if id == "" else APPS[id]
@@ -288,7 +289,7 @@ func _fill_dock() -> void:
 		b.tooltip_text = spec[0]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_constant_override("h_separation", 10)
-		b.custom_minimum_size = Vector2(182 if wide else 40, clampf((size.y-105)/7.0, 25, 50))
+		b.custom_minimum_size = Vector2(182 if wide else 40, clampf((size.y-105)/8.0, 24, 50))
 		b.icon = OsIcon.texture(spec[2], tint, 21 if size.y >= 340 else 17)
 		b.add_theme_font_size_override("font_size", 16)
 		b.add_theme_stylebox_override("normal", OsUi.sb(Color(tint, 0.13 if id == current else 0.0), 9, 5))

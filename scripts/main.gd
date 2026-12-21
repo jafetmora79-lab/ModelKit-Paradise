@@ -213,7 +213,11 @@ func _loading_screen(id: String, d: Dictionary) -> Dictionary:
 	var screen := preload("res://delivery/delivery.gd").new()
 	layer.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var cover := "res://assets/kits/%s/%s_cover.jpg" % [id, id]
+	# the sealed retail box (transparent thumbnail made offline by tools/box_thumbs), else the old cover picture
+	var base := id.trim_suffix("_legacy")
+	var cover := "res://assets/ui/box_thumbs/%s.webp" % base
+	if not ResourceLoader.exists(cover):
+		cover = "res://assets/kits/%s/%s_cover.jpg" % [id, id]
 	var art: Texture2D = load(cover) if ResourceLoader.exists(cover) else null
 	var n: int = d["numbers"].size() if d.has("numbers") else int(str(d.get("blurb", "0")).split(" ")[0])
 	var level := str(d.get("difficulty", "LEVEL 1 - BEGINNER" if n < 40 else "LEVEL 2 - INTERMEDIATE"))

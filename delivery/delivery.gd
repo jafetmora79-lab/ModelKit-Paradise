@@ -137,8 +137,8 @@ func label():
 	box(836,131,330,2,INK)
 	if art:
 		var sz:=Vector2(art.get_size())
-		sz*=minf(332/sz.x,180/sz.y)
-		draw_texture_rect(art,Rect2(Vector2(1001,233)-sz/2,sz),false)
+		sz*=minf(338/sz.x,196/sz.y)                       # the box thumbnail: as large as the label allows without touching text
+		draw_texture_rect(art,Rect2(Vector2(1001,236)-sz/2,sz),false)
 	else:
 		txt(850,252,"MKP",78,INK)
 	txt(836,370,title,40,INK,HEAD,331)

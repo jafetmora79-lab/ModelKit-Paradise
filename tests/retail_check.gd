@@ -10,7 +10,7 @@ func _run() -> void:
 		var printed := -1
 		var tex := 0
 		for f in ["cover", "side", "end"]:
-			if load("res://assets/kits/%s/retail/%s.jpg" % [id, f]) != null: tex += 1
+			if FileAccess.file_exists("res://assets/kits/%s/retail/%s.jpg" % [id, f]): tex += 1
 		var stage := ResourceLoader.exists("res://assets/ui/kit_stage/%s.jpg" % id)
 		print("RETAIL %-12s parts=%d printed=%d %s tex=%d stage=%s" % [id, n, printed, "OK" if n == printed else "MISMATCH", tex, stage])
 		if n == printed and tex == 3 and stage: n_ok += 1

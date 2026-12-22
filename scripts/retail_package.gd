@@ -108,9 +108,7 @@ static func make_art(host: Node, models: Array, meta: Dictionary, id := "", box 
 		var printed := {}
 		for face in ["cover", "side", "end"]:
 			var path := "res://assets/kits/%s/retail/%s.jpg" % [id, face]
-			if not ResourceLoader.exists(path):
-				break
-			var label := load(path) as Texture2D
+			var label := _printed_face(path)
 			if label == null:
 				break
 			printed[face] = label
@@ -281,3 +279,23 @@ static func _cover_text(vp: SubViewport, meta: Dictionary) -> void:
 		_rect(ui, Rect2(bx, COVER_H - 176 + i * 54, 292, 44), Color(0.95, 0.5, 0.1) if i == 0 else Color(0.14, 0.18, 0.3))
 		_label(ui, txt[i], Vector2(bx + 14, COVER_H - 172 + i * 54), 28, white)
 	_label(ui, String(meta.get("difficulty", "")), Vector2(34, 108), 26, white, 5, Color(0.02, 0.03, 0.06))
+
+
+## The printed box art ships as the original JPG (importer "keep"): as an imported lossless texture it took three times the space.
+## Same pixels; the WeakRef lets every box of one kit share the texture while any of them is alive.
+static var _faces := {}
+
+
+static func _printed_face(path: String) -> Texture2D:
+	if _faces.has(path):
+		var alive: Texture2D = (_faces[path] as WeakRef).get_ref()
+		if alive != null:
+			return alive
+	if not FileAccess.file_exists(path):
+		return null
+	var img := Image.new()
+	if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+		return null
+	var tex := ImageTexture.create_from_image(img)
+	_faces[path] = weakref(tex)
+	return tex

@@ -40,7 +40,7 @@ void fragment() {
 static var _shader: Shader
 
 ## Display-only scale of finished models in the display cabinet (never saved, never applied at the bench, paint booth, photo stage or packaging).
-const CABINET_SCALE := {"phantom": 1.6, "ravager": 1.6, "bastion": 1.6, "velocity": 1.6, "eclipse": 1.6, "seraph": 1.6, "ronin": 1.6}
+const CABINET_SCALE := {"phantom": 1.6, "ravager": 1.6, "bastion": 1.6, "velocity": 1.6, "eclipse": 1.6, "seraph": 1.6, "ronin": 1.6, "chibi_phantom": 2.0, "chibi_eclipse": 2.0}
 
 
 static func cabinet_scale(kit: String) -> float:

@@ -2,7 +2,7 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity", "eclipse", "azure_emperor", "seraph", "ronin"]
+const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity", "eclipse", "azure_emperor", "seraph", "ronin", "chibi_phantom", "chibi_eclipse"]
 ## Mythic Frame Series (premium): [title, designation, price, followers needed, blurb]
 const MYTHIC := {
 	"azure_emperor": ["Azure Emperor", "MF-01", 1800, 450, "sapphire eastern dragon with horns, dorsal blades and a flame-crest tail"],
@@ -23,6 +23,8 @@ const MECHAS := {
 	"velocity": ["Velocity", "NF-04", 1500, 390, "blue and white high-speed frame with swept shoulder fins"],
 	"eclipse": ["Eclipse", "NF-05", 1600, 420, "purple and white stealth frame with bronze trim and blade skirts"],
 	"seraph": ["Seraph", "NF-06", 2000, 500, "winged white and gold frame with feather-blade wings, a halo crest and a backpack mount"],
+	"chibi_phantom": ["Chibi Phantom", "CF-01", 700, 150, "chibi black and gold frame with a big helmet, swept wing blades and a backpack"],
+	"chibi_eclipse": ["Chibi Eclipse", "CF-02", 700, 150, "chibi purple and white frame with a crested helmet and flared hip skirt"],
 	"ronin": ["Ronin", "NF-07", 2000, 500, "samurai frame in navy and gold lamellar armour with a katana and wakizashi on the left hip"],
 }
 static var selected := ""
@@ -87,7 +89,7 @@ static func pipeline_data(id: String) -> Dictionary:
 			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT,
 			"phantom": PhantomKitData.JSON_TEXT, "ravager": RavagerKitData.JSON_TEXT,
 			"bastion": BastionKitData.JSON_TEXT, "velocity": VelocityKitData.JSON_TEXT,
-			"eclipse": EclipseKitData.JSON_TEXT, "azure_emperor": AzureEmperorKitData.JSON_TEXT, "seraph": SeraphKitData.JSON_TEXT, "ronin": RoninKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+			"eclipse": EclipseKitData.JSON_TEXT, "azure_emperor": AzureEmperorKitData.JSON_TEXT, "seraph": SeraphKitData.JSON_TEXT, "ronin": RoninKitData.JSON_TEXT, "chibi_phantom": Chibi_phantomKitData.JSON_TEXT, "chibi_eclipse": Chibi_eclipseKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 		PartMerge.apply(id, _pdata[id])
 		VerifiedGraph.apply(id, _pdata[id])
 	return _pdata[id]
@@ -186,6 +188,14 @@ static func ronin_module(n: String) -> String:
 	return _pipeline_module("ronin", n)
 
 
+static func chibi_phantom_module(n: String) -> String:
+	return _pipeline_module("chibi_phantom", n)
+
+
+static func chibi_eclipse_module(n: String) -> String:
+	return _pipeline_module("chibi_eclipse", n)
+
+
 static func get_def(id: String) -> Dictionary:
 	if id != "wolf":
 		var eid := effective_id(id)
@@ -217,6 +227,8 @@ static func get_def(id: String) -> Dictionary:
 		if id == "seraph":
 			paint = [{"name": "Torso and skirt", "prefix": ["Chest", "Abdomen", "Waist", "Hips", "Skirt", "Backpack", "Neck"]}, {"name": "Shoulders and arms", "prefix": ["Shoulder", "Arm_"]},
 				{"name": "Legs", "prefix": ["Leg_"]}, {"name": "Head", "prefix": ["Head", "Helmet", "Face"]}, {"name": "Wings", "prefix": ["Wing"]}]
+		elif id.begins_with("chibi_"):
+			paint = [{"name": "Torso", "prefix": ["Chest", "Waist", "Hips", "Backpack"]}, {"name": "Arms", "prefix": ["Arm_"]}, {"name": "Legs", "prefix": ["Leg_"]}, {"name": "Head", "prefix": ["Head", "Helmet", "Face"]}]
 		elif id == "ronin":
 			paint = [{"name": "Torso and skirt", "prefix": ["Chest", "Backplate", "Waist", "Hips", "Obi", "Skirt", "Neck"]}, {"name": "Shoulders and arms", "prefix": ["Shoulder", "Sode", "Arm_"]},
 				{"name": "Legs", "prefix": ["Leg_"]}, {"name": "Helmet", "prefix": ["Head", "Helmet", "Face"]}, {"name": "Swords", "prefix": ["Daisho"]}]
@@ -246,7 +258,7 @@ static func get_def(id: String) -> Dictionary:
 		}
 		if not dino.is_empty():
 			def["designation"] = dino[1]
-			def["collection"] = "MYTHIC FRAME SERIES" if mythic else ("NEURAL FRAME SERIES" if mecha else "PREHISTORIC ASSAULT SERIES")
+			def["collection"] = "MYTHIC FRAME SERIES" if mythic else ("CHIBI FRAME SERIES" if id.begins_with("chibi_") else "NEURAL FRAME SERIES" if mecha else "PREHISTORIC ASSAULT SERIES")
 			def["difficulty"] = "LEVEL 3 - ADVANCED"
 		return def
 	return {

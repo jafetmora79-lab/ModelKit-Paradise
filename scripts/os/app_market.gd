@@ -6,6 +6,7 @@ const CATEGORIES := {"All": [], "Mechanical mammals": ["wolf", "rhino", "lion", 
 	"Insects and arthropods": ["scorpion", "lobster"], "Reptiles": ["ironjaw"],
 	"Dinosaur series": ["rex", "ironcrest", "riftspine", "shatterback", "hellhorn"],
 	"Humanoid frames": ["phantom", "ravager", "bastion", "velocity", "eclipse", "seraph", "ronin"],
+	"Chibi frames": ["chibi_phantom", "chibi_eclipse"],
 	"Mythic Frame Series": ["azure_emperor"]}
 const SORTS := ["Featured", "Price: low to high", "Price: high to low", "Most pieces"]
 

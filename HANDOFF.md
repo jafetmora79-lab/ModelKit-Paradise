@@ -1442,3 +1442,12 @@ Premium Mythic Frame Series dragon. 48 parts, 47 peg/socket joints (keyed, axle,
   Palette blocks of the flat-colour daisho materials in the albedo were not checked for edge bleeding at a close zoom.
 - Not checked: hand play, posing (no articulation joints yet), painting studio data (classic whole-model paint step), web build, frame rate, the Ronin
   scabbard fit by hand, an Seraph/Ronin save made on a real save file.
+
+## Chibi Phantom (CF-01, 024) and Chibi Eclipse (CF-02, 025) - 2026-12-21, branch feat/chibi, NOT merged
+- Owner-supplied Meshy chibi GLBs of Phantom (black/gold) and Eclipse (purple), 19 simple pieces each (3 per leg, 3 per arm, helmet/face/head back, chest/waist/hips, backpack),
+  18 physical pegs each, no clip joints. Shared blueprint `tools/humanoid/bp_chibi.py` plus levels in `bp_chibi_<kit>.py`; export with `HSCALE=1.7` (height 3.23, about 65% of the big humanoids).
+  The cut is plain flat bands on purpose (owner asked for simple cuts). Eclipse head back overlaps its face by a small nested-shell volume in the master (order.py reports it blocked at 0.003).
+- Boxes: same footprint, lower (inner 17.80 x 5.60 x 12.40, printed 18.36 x 5.80 x 12.96), "Chibi Frame Series", numbers 024/025 (my choice: next free numbers, confirm), 19 PARTS.
+  Backdrops reuse the Ronin sunset (Phantom) and Seraph dawn (Eclipse). Cabinet scale 2.0. Market category "Chibi frames", price 700 / 150 followers (placeholder).
+- Passed: smoke, workbench_test (windowed), unwrap_test quick for both; achievements_test; cabinet and bench screenshots in `docs/chibi_*`.
+- Not checked: hand play, posing, painting studio data, web build, furniture_test.

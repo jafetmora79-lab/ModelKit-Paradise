@@ -5,7 +5,7 @@ Flat-colour accessory materials (pal_*) are painted into texture blocks that no 
 import json, struct, io, os, sys, collections
 import numpy as np
 from PIL import Image
-S = 2.6; TRAY_W, GAP, RUN_W = 17.0, 0.6, 8.2; kit = sys.argv[1]; TEX = 2048; CLS = kit.capitalize() + "KitData"
+S = float(os.environ.get("HSCALE", 2.6)); TRAY_W, GAP, RUN_W = 17.0, 0.6, 8.2; kit = sys.argv[1]; TEX = 2048; CLS = kit.capitalize() + "KitData"
 from PIL import ImageDraw
 def load(p):
     b = open(p, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; return json.loads(b[20:20+n]), b[28+n:]

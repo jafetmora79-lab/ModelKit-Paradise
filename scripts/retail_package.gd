@@ -96,6 +96,8 @@ static func make_art(host: Node, models: Array, meta: Dictionary, id := "", box 
 		"azure_emperor": 48,
 		"ronin": 64,
 		"seraph": 64,
+		"chibi_phantom": 19,
+		"chibi_eclipse": 19,
 		"phantom": 33,
 		"ravager": 33,
 		"bastion": 33,

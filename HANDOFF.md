@@ -2,7 +2,7 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
-## Optimization pass (2026-12-22), branch `perf/game-optimization`, NOT merged (owner approves first)
+## Optimization pass (2026-12-22), from `perf/game-optimization`, merged into main at the owner's request
 
 Owner playtest follow-up (679f8d5): fixed paint dots (pick-map colour round trip; `tests/paint_pick_test.gd`, windowed, both
 renderers), unpainted look in bags, ~500 ms freeze on leaving stations (rebuild on change only; `tests/station_cache_test.gd`);
@@ -24,7 +24,7 @@ Not done: LOD for displayed models (Godot's LOD generator rewrites part vertex a
 loading still has frames of 130-170 ms (hub restage in `scripts/station_hub.gd` refresh_world); streaming and empty-room
 scenarios not measured; web build not tested.
 
-At merge: delete the untracked `delivery/.gdignore` in the owner's main checkout, or exports from it would skip `delivery/`.
+The untracked `delivery/.gdignore` in the owner's main checkout was removed at merge.
 
 ## Booklets (2026-12-22), merged into main (owner approved the screenshots)
 

@@ -4,6 +4,10 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 
 ## Optimization pass (2026-12-22), branch `perf/game-optimization`, NOT merged (owner approves first)
 
+Owner playtest follow-up (679f8d5): fixed paint dots (pick-map colour round trip; `tests/paint_pick_test.gd`, windowed, both
+renderers), unpainted look in bags, ~500 ms freeze on leaving stations (rebuild on change only; `tests/station_cache_test.gd`);
+added the time-to-paint popup and eased the box flip. First entry to the booth can still stall (~340 ms once).
+
 Done: booklet pages lossless WebP (127 -> 79 MiB, pixel-identical; run `python -I tools/booklets/to_webp.py` after adding a booklet);
 box art shipped as the original JPG (`importer="keep"`); one mesh scene per kit (`_parts_flat` excluded from exports);
 shorter loading stalls (runner colours on a worker thread, drapes loaded async, booth click shapes on demand);

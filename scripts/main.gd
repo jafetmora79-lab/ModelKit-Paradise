@@ -288,7 +288,8 @@ func _start(id: String) -> void:
 	for m in col.models:                       # the finished models standing in the display cabinet
 		if String(m["loc"]) == "cabinet":
 			var k := String(m["kit"])
-			ahead.append_array(["res://assets/kits/%s/%s_blockout.glb" % [k, k], "res://assets/kits/%s/%s_albedo.png" % [k, k]])
+			ahead.append("res://assets/kits/%s/%s_blockout.glb" % [k, k])
+			ahead.append("res://assets/kits/%s/%s_%s.png" % [k, k, "display" if Graphics.s.get("small_display", false) else "albedo"])
 	FrameBudget.prefetch(ahead)
 	_load_step(ls, 0.05, "Opening the box")
 	await FrameBudget.wait_frame()

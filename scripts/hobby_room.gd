@@ -1202,7 +1202,7 @@ func _stand_model(mark: Node3D, id: String) -> void:
 	var model := ps.instantiate() as Node3D
 	holder.add_child(model)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load("res://assets/kits/%s/%s_albedo.png" % [id, id])
+	mat.albedo_texture = ModelView.albedo(id, bool(Graphics.s.get("small_display", false)))
 	mat.roughness = 0.85
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var bb := AABB()
@@ -1226,7 +1226,7 @@ func stand_record(mark: Node3D, rec: Dictionary, pose := {}) -> Node3D:
 	mark.add_child(holder)
 	holder.scale = Vector3.ONE * Workbench.KIT_SCALE * ModelView.cabinet_scale(String(rec["kit"]))          # display-only scale for the humanoids
 	holder.position = Vector3(float(p["dx"]), 0, float(p["dz"]))
-	var model := ModelView.build(rec)
+	var model := ModelView.build(rec, bool(Graphics.s.get("small_display", false)))
 	model.rotation.y = float(p["yaw"]) + ModelView.cabinet_yaw(String(rec["kit"]))          # display-only; the saved yaw is untouched
 	holder.add_child(model)
 	var slot := Collection.slot_id(display_slots().find(mark))

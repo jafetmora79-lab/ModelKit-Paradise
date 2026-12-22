@@ -64,15 +64,23 @@ static func _make_shader() -> Shader:
 	return _shader
 
 
+## The kit's texture; `small` picks the half-size copy (tools/display_textures.py) for models only looked at in the room.
+static func albedo(id: String, small := false) -> Texture2D:
+	var half := "res://assets/kits/%s/%s_display.png" % [id, id]
+	if small and ResourceLoader.exists(half):
+		return load(half) as Texture2D
+	return load("res://assets/kits/%s/%s_albedo.png" % [id, id]) as Texture2D
+
+
 ## Build the model for a collection record. Parts are named children of the node "Parts".
-static func build(rec: Dictionary) -> Node3D:
+static func build(rec: Dictionary, small := false) -> Node3D:
 	var id := String(rec["kit"])
 	var root := Node3D.new()
 	root.name = "Model_" + id
 	var scene := (load("res://assets/kits/%s/%s_blockout.glb" % [id, id]) as PackedScene).instantiate() as Node3D
 	scene.name = "Parts"
 	root.add_child(scene)
-	var tex := load("res://assets/kits/%s/%s_albedo.png" % [id, id]) as Texture2D
+	var tex := albedo(id, small)
 	var bb := AABB()
 	var first := true
 	for n in scene.find_children("*", "MeshInstance3D", true, false):

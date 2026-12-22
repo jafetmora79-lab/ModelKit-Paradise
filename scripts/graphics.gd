@@ -13,16 +13,17 @@ const NAMES := ["Low", "Medium", "High", "Ultra"]
 ## filter = RenderingServer soft-shadow filter (0 hard .. 5 ultra), fps = frame limit (0 = none), casters = most shadow-casting
 ## studio lights, contact = contact shadow level (1 simple, 2 footprint + height, 3 stronger and wider), ao = screen-space AO,
 ## reflect = sky reflections for metals, cab_lights = most real (unshadowed) LED lights in the display cabinet,
+## small_display = half-size textures on the models standing in the display cabinet, applied when the workshop loads,
 ## photo_hq = render scale of the captured photograph (1 = same as the preview), photo_msaa = MSAA used only for the capture
 const PRESETS := {
 	"Low": {"scale": 0.75, "msaa": 0, "atlas": 1024, "dir_atlas": 1024, "filter": 1, "fps": 60, "casters": 1, "contact": 1, "ao": false,
-		"reflect": false, "cab_lights": 3, "photo_hq": 1.0, "photo_msaa": 2},
+		"reflect": false, "cab_lights": 3, "photo_hq": 1.0, "photo_msaa": 2, "small_display": true},
 	"Medium": {"scale": 1.0, "msaa": 0, "atlas": 2048, "dir_atlas": 2048, "filter": 2, "fps": 0, "casters": 2, "contact": 2, "ao": false,
-		"reflect": false, "cab_lights": 6, "photo_hq": 1.5, "photo_msaa": 2},
+		"reflect": false, "cab_lights": 6, "photo_hq": 1.5, "photo_msaa": 2, "small_display": false},
 	"High": {"scale": 1.0, "msaa": 2, "atlas": 4096, "dir_atlas": 4096, "filter": 3, "fps": 0, "casters": 3, "contact": 2, "ao": true,
-		"reflect": true, "cab_lights": 10, "photo_hq": 2.0, "photo_msaa": 4},
+		"reflect": true, "cab_lights": 10, "photo_hq": 2.0, "photo_msaa": 4, "small_display": false},
 	"Ultra": {"scale": 1.0, "msaa": 4, "atlas": 8192, "dir_atlas": 8192, "filter": 4, "fps": 0, "casters": 4, "contact": 3, "ao": true,
-		"reflect": true, "cab_lights": 18, "photo_hq": 3.0, "photo_msaa": 8},
+		"reflect": true, "cab_lights": 18, "photo_hq": 3.0, "photo_msaa": 8, "small_display": false},
 }
 
 static var s := {}
@@ -59,6 +60,8 @@ static func describe(name: String) -> Array:
 		out.append("Metal reflections")
 	if int(p["msaa"]) > 0:
 		out.append("%dx anti-aliasing" % int(p["msaa"]))
+	if bool(p.get("small_display", false)):
+		out.append("Smaller textures on displayed models (needs a reload)")
 	out.append("Photo capture x%.1f, %dx AA" % [float(p["photo_hq"]), effective_photo_msaa(p)])
 	return out
 

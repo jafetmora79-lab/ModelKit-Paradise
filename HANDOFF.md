@@ -2,7 +2,7 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
-## Booklets (2026-12-22), branch `feat/booklets-five`, NOT merged: waiting for the owner to approve the screenshots
+## Booklets (2026-12-22), merged into main (owner approved the screenshots)
 
 * `feat/booklets-19` (illustrated booklets for the first 20 kits, never merged before) is merged here, plus five supplied booklets: azure_emperor, seraph, ronin, chibi_phantom, chibi_eclipse. 25 kits total. Sheets: `docs/booklets/*.jpg`.
 * `booklet/Rajdhani-Bold.ttf` was removed: a second copy of that font crashed `godot --import` (signal 11). The reader and host use `assets/ui/fonts/`.

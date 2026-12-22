@@ -62,7 +62,8 @@ func stage() -> void:
 	_model.add_child(ModelView.build(rec))
 	ModelView.paint(_model.get_child(0), colors)
 	(_model.get_child(0) as Node3D).rotation.y = yaw + PI
-	_add_pickers()
+	if not FrameBudget.loading:          # the click shapes are only needed in the booth: enter() makes them
+		_add_pickers()
 
 
 ## Height of the booth's tray above the desk, cm.
@@ -108,6 +109,8 @@ func enter(arg: Variant) -> void:
 		if not rec.is_empty():
 			colors = (rec.get("colors", {}) as Dictionary).duplicate()
 			_repaint()
+	if is_instance_valid(_model) and _model.find_children("*", "StaticBody3D", true, false).is_empty():
+		_add_pickers()
 
 
 func exit() -> void:

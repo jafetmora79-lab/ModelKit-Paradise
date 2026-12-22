@@ -1267,7 +1267,8 @@ func _build_moulded_runners(sprue: Node3D, runner_of: Dictionary) -> void:
 	for rn in by_runner:
 		var letter: String = String(def.get("runners", {}).get(rn, {}).get("letter", rn))
 		var pc: Dictionary = def.get("plastic", {})
-		var color: Color = pc.get(rn, _texture_color(by_runner[rn], RunnerBuilder.plastic_color(def, String(rn), idx)))
+		var color: Color = pc[rn] if pc.has(rn) else await _texture_color(by_runner[rn], RunnerBuilder.plastic_color(def, String(rn), idx))
+		await FrameBudget.breathe()            # sampling and moulding are each tens of milliseconds
 		idx += 1
 		var res := RunnerBuilder.build(sprue, String(rn), letter, by_runner[rn], bbs, parts, tray_xf, marks, def.get("numbers", {}), color)
 		runner_nodes[rn] = res["group"]
@@ -1289,28 +1290,15 @@ func _texture_color(keys: Array, fallback: Color) -> Color:
 		_albedo_img = _albedo_tex.get_image()
 		if _albedo_img.is_compressed():
 			_albedo_img.decompress()
-	var w := _albedo_img.get_width()
-	var h := _albedo_img.get_height()
-	var weight := {}
-	var sum := {}
+	var surfaces := []                        # read on the main thread; the pixel sampling then runs on a worker
 	for k in keys:
+		await FrameBudget.breathe()
 		var mesh := (parts[k] as MeshInstance3D).mesh
 		for s in mesh.get_surface_count():
-			var arr := mesh.surface_get_arrays(s)
-			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
-			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-			var n := idx.size() if idx.size() > 0 else v.size()
-			for t in range(0, n - 2, 6):          # every second triangle is plenty
-				var a := idx[t] if idx.size() > 0 else t
-				var b := idx[t + 1] if idx.size() > 0 else t + 1
-				var c := idx[t + 2] if idx.size() > 0 else t + 2
-				var m := (uv[a] + uv[b] + uv[c]) / 3.0
-				var col := _albedo_img.get_pixel(clampi(int(fposmod(m.x, 1.0) * w), 0, w - 1), clampi(int(fposmod(m.y, 1.0) * h), 0, h - 1))
-				var area := (v[b] - v[a]).cross(v[c] - v[a]).length()
-				var key := int(col.r * 5.99) * 36 + int(col.g * 5.99) * 6 + int(col.b * 5.99)
-				weight[key] = float(weight.get(key, 0.0)) + area
-				sum[key] = (sum.get(key, Vector3.ZERO) as Vector3) + Vector3(col.r, col.g, col.b) * area
+			surfaces.append(mesh.surface_get_arrays(s))
+	var sampled: Array = await FrameBudget.offload(_sample_colours.bind(_albedo_img, surfaces))
+	var weight: Dictionary = sampled[0]
+	var sum: Dictionary = sampled[1]
 	var best := -1
 	var best_score := 0.0
 	for key in weight:
@@ -1329,6 +1317,30 @@ func _texture_color(keys: Array, fallback: Color) -> Color:
 		out.s *= 0.4                          # very dark: keep it a neutral grey rather than an inflated tint
 	out.v = clampf(out.v, 0.3, 0.86)       # keep shape readable: no crushed black or burnt-out white
 	return out
+
+
+## Area-weighted colour buckets of the textured triangles: pure number crunching, safe on a worker thread.
+static func _sample_colours(img: Image, surfaces: Array) -> Array:
+	var w := img.get_width()
+	var h := img.get_height()
+	var weight := {}
+	var sum := {}
+	for arr in surfaces:
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var n := idx.size() if idx.size() > 0 else v.size()
+		for t in range(0, n - 2, 6):          # every second triangle is plenty
+			var a := idx[t] if idx.size() > 0 else t
+			var b := idx[t + 1] if idx.size() > 0 else t + 1
+			var c := idx[t + 2] if idx.size() > 0 else t + 2
+			var m := (uv[a] + uv[b] + uv[c]) / 3.0
+			var col := img.get_pixel(clampi(int(fposmod(m.x, 1.0) * w), 0, w - 1), clampi(int(fposmod(m.y, 1.0) * h), 0, h - 1))
+			var area := (v[b] - v[a]).cross(v[c] - v[a]).length()
+			var key := int(col.r * 5.99) * 36 + int(col.g * 5.99) * 6 + int(col.b * 5.99)
+			weight[key] = float(weight.get(key, 0.0)) + area
+			sum[key] = (sum.get(key, Vector3.ZERO) as Vector3) + Vector3(col.r, col.g, col.b) * area
+	return [weight, sum]
 
 
 ## The finish chosen for this kit, before the box is opened.

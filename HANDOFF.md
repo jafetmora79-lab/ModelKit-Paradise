@@ -2,6 +2,13 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Booklets (2026-12-22), branch `feat/booklets-five`, NOT merged: waiting for the owner to approve the screenshots
+
+* `feat/booklets-19` (illustrated booklets for the first 20 kits, never merged before) is merged here, plus five supplied booklets: azure_emperor, seraph, ronin, chibi_phantom, chibi_eclipse. 25 kits total. Sheets: `docs/booklets/*.jpg`.
+* `booklet/Rajdhani-Bold.ttf` was removed: a second copy of that font crashed `godot --import` (signal 11). The reader and host use `assets/ui/fonts/`.
+* Classic manual (`scripts/manual.gd`): the owner's game crashed on opening it (log: "Method expected 2 argument(s), but called with 0", then signal 11). Not reproduced. The only deferred two-capture lambda (`_spread_pages`) is now a bound method; treat the fix as unconfirmed.
+* Web export still excludes `booklet/*/*`: the web build shows the classic manual.
+
 ## START HERE (for the next agent, updated 2026-12-17)
 Newest section: "Stability and release pass (2026-12-21)" at the end of this file. Rules are in `CLAUDE.md`. The owner does the hands-on
 gameplay and visual testing; keep changes small, spend zero Meshy credits, commit and push `origin main` after each piece
@@ -1451,3 +1458,13 @@ Premium Mythic Frame Series dragon. 48 parts, 47 peg/socket joints (keyed, axle,
   Backdrops reuse the Ronin sunset (Phantom) and Seraph dawn (Eclipse). Cabinet scale 2.0. Market category "Chibi frames", price 700 / 150 followers (placeholder).
 - Passed: smoke, workbench_test (windowed), unwrap_test quick for both; achievements_test; cabinet and bench screenshots in `docs/chibi_*`.
 - Not checked: hand play, posing, painting studio data, web build, furniture_test.
+### Illustrated assembly booklets for all 20 kits (branch `feat/booklets-19`, 2026-12-20, NOT merged)
+Owner supplied 19 booklets (+ Wolf-Booklet.pdf, reader, generator). Integrated on `feat/booklets-19` (cut from main 42d6ab1); main untouched, nothing pushed.
+- `booklet/` (reader, shader, font, per-kit `pages.zip`/`links.json`/`manifest.json`, `catalog.json`), `scripts/booklet_host.gd`, hooks in `scripts/workbench.gd` (`booklet`, `_open_booklet`, `_locate_part`, save keys `bk_page`/`bk_step`), `tools/booklets/` (README, Wolf and single-kit tools), `tests/booklet_test.gd`, `tests/booklet_shots.gd`.
+- Verified against the kit definitions: all 19 glb and kitdata hashes match (kitdata after LF normalisation); module order and parts match for 18; Ironcrest numbered 8 parts differently from the game (A08..A15 vs H01..H08) and was regenerated. Wolf pages are rendered from the approved PDF. The game's first module is "Body", the booklet's "Chassis": mapped by order.
+- Runtime guard: a booklet is used only if every part number and module matches the built kit; otherwise the classic booklet stays (legacy kits too).
+- There was no runner locator in main: clicking a part ID shows where the part is (clipped / on runner X / in bag N sealed) in a toast; it does not move anything.
+- Tests: `booklet_test` PASS for all 20 kits (headless); smoke PASS wolf, rhino; bench_fixes_test PASS (phantom). Screenshots of Rex, Lion, Eclipse taken in the real game window (1920x1080 and 1280x720).
+- SIZE: booklets add about 100 MB to the PC pck. The web preset excludes `booklet/*/*`, so the web build keeps the classic booklet until a hosting plan (fetch on demand) or a lossy re-encode is decided. Web build not exported or tested.
+- Not tested: hand-play of the whole flow, Paint It Myself booth route with the reader (the supplied pages are assembly pages; the game's own paint prompts are untouched), controller input, web.
+

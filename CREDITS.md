@@ -113,3 +113,6 @@ Textured Meshy "Mechanical Eastern Dragon" GLB supplied by the project owner (`s
 Textured Meshy GLBs supplied by the project owner (`source/seraph/master.glb.part*`, `source/ronin/master.glb.part*`), cut by `tools/humanoid/`. Original designs.
 Ronin's katana, wakizashi and scabbards are the owner's own repaired GLB (`assets/kits/ronin_src/ronin_daisho.glb`). Retail boxes use the supplied MKP box kit
 (Rajdhani and IBM Plex Mono, licences included in the kit); backdrops are drawn by `tools/humanoid/box_backdrop.py`. Check Meshy's plan terms (commercial use) before release.
+## Assembly booklets (`booklet/`)
+Supplied by the owner (2026-12-20): 19 generated kit booklets (`booklet/<kit>/pages.zip`, `links.json`, `manifest.json`), the paper reader (`booklet/reader.gd`, `page.gdshader`) and the approved Wolf booklet (`booklet/wolf/`, rendered from `Wolf-Booklet.pdf`). The pages are drawn from the game's own kit geometry; no third-party artwork. Fonts in the pages and reader: Rajdhani Bold and IBM Plex Mono (SIL OFL 1.1, `booklet/OFL-Rajdhani.txt`), DejaVu Sans (Bitstream Vera licence, notice in `tools/booklets/`).
+- 2026-12-22: five more booklets supplied by the owner (azure_emperor, seraph, ronin, chibi_phantom, chibi_eclipse), pages used as supplied. The reader and host use the game's own copy of Rajdhani Bold in `assets/ui/fonts/`.

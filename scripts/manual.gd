@@ -347,17 +347,22 @@ func _spread_pages(parent: Control) -> Array:
 		var box := VBoxContainer.new()
 		box.name = "page%d" % side
 		holder.add_child(box)
-		var fit := func():
-			if not is_instance_valid(box) or not is_instance_valid(holder) or holder.size.y <= 0.0:
-				return
-			var need := box.get_combined_minimum_size()
-			var s := minf(1.0, minf(holder.size.x / maxf(need.x, 1.0), holder.size.y / maxf(need.y, 1.0)))
-			box.scale = Vector2(s, s)
-			box.size = holder.size / s
+		# A bound method, not a lambda: a deferred lambda with captures crashed the game once ("expected 2 arguments, called with 0")
+		var fit := _fit_page.bind(box, holder)
 		box.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
 		holder.resized.connect(fit, CONNECT_DEFERRED)
 		out.append(box)
 	return out
+
+
+## Shrinks a page's content when it would run off the paper. Untyped: either node may have been freed by a rebuild.
+func _fit_page(box, holder) -> void:
+	if not is_instance_valid(box) or not is_instance_valid(holder) or holder.size.y <= 0.0:
+		return
+	var need: Vector2 = box.get_combined_minimum_size()
+	var s := minf(1.0, minf(holder.size.x / maxf(need.x, 1.0), holder.size.y / maxf(need.y, 1.0)))
+	box.scale = Vector2(s, s)
+	box.size = holder.size / s
 
 
 func _band(text: String, sub := "") -> Control:

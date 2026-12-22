@@ -172,12 +172,17 @@ func _run() -> void:
 	# booklet opens on the desk and its page buttons work
 	wb.read_book()
 	await wait(1.0)
-	var page: int = wb.manual.index
-	var nx: Rect2 = wb.manual._next.get_global_rect()
-	var at: Vector2 = nx.get_center() / Vector2(Workbench.BOOK_PX) - Vector2(0.5, 0.5)
-	wb._click_page(wb._spread.global_transform * Vector3(at.x * Workbench.BOOK.x, 0, at.y * Workbench.BOOK.y))
-	await wait(0.55)
-	check(wb.manual.index == page + 1, "page button on the desk booklet (%d -> %d)" % [page, wb.manual.index])
+	if wb.booklet.usable():
+		var at_page: int = wb.booklet.page
+		wb.booklet.reader._action("Next")
+		check(wb.booklet.is_open() and wb.booklet.page > at_page, "Next in the illustrated booklet (%d -> %d)" % [at_page, wb.booklet.page])
+	else:
+		var page: int = wb.manual.index
+		var nx: Rect2 = wb.manual._next.get_global_rect()
+		var at: Vector2 = nx.get_center() / Vector2(Workbench.BOOK_PX) - Vector2(0.5, 0.5)
+		wb._click_page(wb._spread.global_transform * Vector3(at.x * Workbench.BOOK.x, 0, at.y * Workbench.BOOK.y))
+		await wait(0.55)
+		check(wb.manual.index == page + 1, "page button on the desk booklet (%d -> %d)" % [page, wb.manual.index])
 	wb.read_book()
 
 	# a piece put in the organizer travels with it

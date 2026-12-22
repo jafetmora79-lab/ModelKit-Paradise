@@ -1,0 +1,127 @@
+{
+  "bastion": {
+    "title": "Bastion",
+    "pages": 28,
+    "parts": 33
+  },
+  "bull": {
+    "title": "Ironhorn Bull",
+    "pages": 28,
+    "parts": 24
+  },
+  "cheetah": {
+    "title": "Sunstreak Cheetah",
+    "pages": 32,
+    "parts": 38
+  },
+  "eclipse": {
+    "title": "Eclipse",
+    "pages": 20,
+    "parts": 29
+  },
+  "hellhorn": {
+    "title": "Hellhorn",
+    "pages": 36,
+    "parts": 52
+  },
+  "hyena": {
+    "title": "Ashfang Hyena",
+    "pages": 28,
+    "parts": 30
+  },
+  "ironcrest": {
+    "title": "Ironcrest",
+    "pages": 40,
+    "parts": 50
+  },
+  "ironjaw": {
+    "title": "Ironjaw Komodo",
+    "pages": 36,
+    "parts": 46
+  },
+  "lion": {
+    "title": "Sabertooth Lion",
+    "pages": 32,
+    "parts": 38
+  },
+  "lobster": {
+    "title": "Tidebreaker Lobster",
+    "pages": 36,
+    "parts": 37
+  },
+  "panther": {
+    "title": "Nightprowl Panther",
+    "pages": 24,
+    "parts": 38
+  },
+  "phantom": {
+    "title": "Phantom",
+    "pages": 28,
+    "parts": 33
+  },
+  "ravager": {
+    "title": "Ravager",
+    "pages": 28,
+    "parts": 33
+  },
+  "rex": {
+    "title": "Rex Havoc",
+    "pages": 36,
+    "parts": 53
+  },
+  "rhino": {
+    "title": "Rhino Mech",
+    "pages": 40,
+    "parts": 50
+  },
+  "riftspine": {
+    "title": "Riftspine",
+    "pages": 36,
+    "parts": 55
+  },
+  "scorpion": {
+    "title": "Venomstrike Scorpion",
+    "pages": 36,
+    "parts": 45
+  },
+  "shatterback": {
+    "title": "Shatterback",
+    "pages": 36,
+    "parts": 55
+  },
+  "velocity": {
+    "title": "Velocity",
+    "pages": 20,
+    "parts": 29
+  },
+  "wolf": {
+    "title": "Wolf Mech",
+    "pages": 24,
+    "parts": 27
+  },
+  "azure_emperor": {
+    "title": "Azure Emperor",
+    "pages": 36,
+    "parts": 48
+  },
+  "seraph": {
+    "title": "Seraph",
+    "pages": 48,
+    "parts": 64
+  },
+  "ronin": {
+    "title": "Ronin",
+    "pages": 48,
+    "parts": 64
+  },
+  "chibi_phantom": {
+    "title": "Chibi Phantom",
+    "pages": 20,
+    "parts": 19
+  },
+  "chibi_eclipse": {
+    "title": "Chibi Eclipse",
+    "pages": 20,
+    "parts": 19
+  }
+}

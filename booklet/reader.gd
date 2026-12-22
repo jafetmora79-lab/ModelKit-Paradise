@@ -164,5 +164,5 @@ func _texture(path:String) -> Texture2D:
 	var data=z.read_file(path.get_file())
 	z.close()
 	var img=Image.new()
-	if img.load_png_from_buffer(data)!=OK:return null
+	if img.load_webp_from_buffer(data)!=OK:return null
 	return ImageTexture.create_from_image(img)

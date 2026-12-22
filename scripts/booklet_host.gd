@@ -82,7 +82,7 @@ func _check(k: Kit, def: Dictionary) -> String:
 	var n := int(meta.get("pages", 0))
 	paths = []
 	for i in range(1, n + 1):
-		paths.append(ROOT + kit_id + "/%02d.png" % i)
+		paths.append(ROOT + kit_id + "/%02d.webp" % i)
 	var z := ZIPReader.new()
 	if n < 4 or z.open(ROOT + kit_id + "/pages.zip") != OK:
 		return "page archive unreadable"

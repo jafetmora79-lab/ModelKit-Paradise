@@ -25,3 +25,5 @@ The supplied Ironcrest pages numbered eight parts A08..A15; the game splits runn
 
 ## Web
 The web export excludes `booklet/*/*` (about 100 MB of PNG archives); the web build keeps the classic booklet. See HANDOFF.
+
+Pages are stored as lossless WebP (`NN.webp`): after adding or regenerating a kit run `python -I tools/booklets/to_webp.py`.

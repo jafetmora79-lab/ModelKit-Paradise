@@ -1,6 +1,6 @@
 extends Control
-const HEAD = preload("res://delivery/Rajdhani-Bold.ttf")
-const MONO = preload("res://delivery/IBMPlexMono-Medium.ttf")
+const HEAD = preload("res://assets/ui/fonts/Rajdhani-Bold.ttf")
+const MONO = preload("res://assets/ui/fonts/IBMPlexMono-Medium.ttf")
 const INK = Color("171f38")
 const PAPER = Color("fff6df")
 const ORANGE = Color("fa641c")

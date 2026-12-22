@@ -35,16 +35,23 @@ func view() -> Array:
 	return [CENTRE + Vector3(0, 13, 0), 58.0, PI, 0.3, 30.0, 120.0]
 
 
+var _staged := 0
+
+
 func stage() -> void:
+	var rec := {}
+	for m in hub.col.models:
+		if m["loc"] == "paint":
+			rec = m
+	# rebuilding the booth model stalls the game, and this runs on every station change: keep it while nothing changed
+	var sig := [rec.hash(), colors.hash(), yaw, _tray_top()].hash()
+	if not _studio_on() and is_instance_valid(_model) and sig == _staged:
+		return
 	if is_instance_valid(_model):
 		_model.free()
 	_model = null
 	if _studio_on():
 		return
-	var rec := {}
-	for m in hub.col.models:
-		if m["loc"] == "paint":
-			rec = m
 	var was := uid
 	uid = String(rec.get("uid", ""))
 	if rec.is_empty():
@@ -62,8 +69,7 @@ func stage() -> void:
 	_model.add_child(ModelView.build(rec))
 	ModelView.paint(_model.get_child(0), colors)
 	(_model.get_child(0) as Node3D).rotation.y = yaw + PI
-	if not FrameBudget.loading:          # the click shapes are only needed in the booth: enter() makes them
-		_add_pickers()
+	_staged = [rec.hash(), colors.hash(), yaw, _floor].hash()       # the click shapes are only needed in the booth: enter() makes them
 
 
 ## Height of the booth's tray above the desk, cm.

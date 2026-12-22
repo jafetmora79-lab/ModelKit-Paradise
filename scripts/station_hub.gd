@@ -157,8 +157,7 @@ func to_bench() -> void:
 	rig.enabled = false
 	rig.min_distance = 2.0
 	rig.max_distance = 90.0
-	main._hud.visible = true
-	refresh_world()
+	main._hud.visible = true           # _leave_station() above already refreshed the world
 	var v := wf.home_view()
 	rig.go(v[0], v[1], Workbench.HOME[1], Workbench.HOME[2])
 

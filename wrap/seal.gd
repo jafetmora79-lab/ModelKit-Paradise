@@ -102,8 +102,11 @@ func refresh():
 	root.rotation.x=theta
 	root.position.y=maxf(0.,-cos(theta)*dims.y)+absf(sin(theta))*(dims.z*.5+1.5)+2.*smoothstep(.02,.5,peel)*(1.-smoothstep(.72,1.,peel))
 	visible=phase<RETURN
-	blade.visible=phase==CUT_A or phase==CUT_B
-	if blade.visible:
+	var cutting:=phase==CUT_A or phase==CUT_B
+	# drawn from the start, far too small to see, so its shaders are ready and the first cut does not stall
+	blade.visible=cutting or phase==SEALED
+	blade.scale=Vector3.ONE*(1. if cutting else .001)
+	if cutting:
 		blade.position=axis_point(value())
 		blade.rotation=Vector3(.12,.32,-1.08 if phase==CUT_A else -2.06)
 		tip.position.x=0. if dragging or auto else 1.12

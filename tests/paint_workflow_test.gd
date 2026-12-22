@@ -107,7 +107,12 @@ func _run() -> void:
 	check(mod_done, "every manual step counts as done without final connections (no deadlock)")
 	# stage change
 	var coll_before: int = main.col.models.size()
-	wb.studio_transfer()
+	var ok := wb._hud.find_child("PaintOk", true, false) as Button
+	check(ok != null, "all assembled: the time-to-paint popup is up")
+	if ok != null:
+		ok.pressed.emit()                  # OK takes the modules to the booth
+	else:
+		wb.studio_transfer()
 	await wait(0.6)
 	check(wb.studio.stage == "paint", "tray moved to the painting station")
 	check(wb._clusters().all(func(o): return o.has_meta("studio_away")), "all modules left the mat")

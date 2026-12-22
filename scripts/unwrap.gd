@@ -20,6 +20,7 @@ var _quick_btn: Button
 var _hidden: Array[Button] = []
 var _phase := -1
 var _dragging := false
+var _from: Array = []              # the player's view when the box started to turn: the camera eases away from it
 
 
 static func attach(w: Workbench, data: Dictionary) -> Unwrap:
@@ -104,7 +105,9 @@ func _process(_dt: float) -> void:
 	var f := smoothstep(0.0, 1.0, float(seal.flip))
 	_place(f)
 	var here := not _away()
-	if busy() and here:
+	if not busy():
+		_from = [wf.rig.target, wf.rig.distance, wf.rig.yaw, wf.rig.pitch]
+	elif here:
 		_camera(f)
 	for o in wf._shadows:             # the box's soft shadow waits where the box will come back to
 		if o == wf._objs.get("box") and busy():
@@ -130,10 +133,21 @@ func _camera(f: float) -> void:
 	var h: float = seal.dims.y
 	var spot := Vector3(Workbench.MAT.get_center().x, h, Workbench.MAT.get_center().y)
 	var rig := wf.rig
-	rig.target = (view[0] as Vector3).lerp(spot, f) + Vector3(0, mid * 2.0, 0)
-	rig.distance = lerpf(view[1], 25.0 + h * 0.3, f) + mid * 6.0
-	rig.yaw = Workbench.HOME[1]
-	rig.pitch = lerpf(Workbench.HOME[2], OVERHEAD, f)
+	var target := (view[0] as Vector3).lerp(spot, f) + Vector3(0, mid * 2.0, 0)
+	var distance := lerpf(view[1], 25.0 + h * 0.3, f) + mid * 6.0
+	var yaw: float = Workbench.HOME[1]
+	var pitch := lerpf(Workbench.HOME[2], OVERHEAD, f)
+	# ease from wherever the player was looking; only on the way over, the way back ends on the home view
+	var w := smoothstep(0.0, 0.5, float(seal.flip)) if seal.phase == Seal.TURN else 1.0
+	if w < 1.0 and _from.size() == 4:
+		target = (_from[0] as Vector3).lerp(target, w)
+		distance = lerpf(_from[1], distance, w)
+		yaw = lerp_angle(_from[2], yaw, w)
+		pitch = lerpf(_from[3], pitch, w)
+	rig.target = target
+	rig.distance = distance
+	rig.yaw = yaw
+	rig.pitch = pitch
 
 
 func _finish() -> void:
@@ -205,6 +219,10 @@ func _play(kind: String) -> void:
 
 
 func _draw_guide() -> void:
+	if seal != null and seal.phase == Seal.SEALED:      # off screen: gets the line and dot shaders ready before the first cut
+		_guide.draw_line(Vector2(-90, -90), Vector2(-60, -90), Color.WHITE, 3, true)
+		_guide.draw_dashed_line(Vector2(-90, -70), Vector2(-60, -70), Color.WHITE, 3, 11)
+		_guide.draw_circle(Vector2(-75, -50), 8, Color.WHITE)
 	if seal == null or seal.phase < Seal.CUT_A or seal.phase > Seal.PEEL:
 		return
 	var peeling: bool = seal.phase == Seal.PEEL

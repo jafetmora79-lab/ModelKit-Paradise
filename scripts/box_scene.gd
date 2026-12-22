@@ -548,7 +548,7 @@ func fill_bags(kit: Kit) -> void:
 				var src := kit.parts[k] as MeshInstance3D
 				var d := MeshInstance3D.new()
 				d.mesh = src.mesh
-				d.material_override = src.material_override
+				_dress(d, src)
 				_proxy_parts.append([d, k])
 				proxy.add_child(d)
 				d.transform = kit.tray_xf[k]
@@ -715,9 +715,16 @@ func bag_top(i: int) -> float:
 	return BagDrape.FLOOR + _bag_t[i]
 
 
+## The bagged copy wears what the part wears. Factory paint is a per-surface override, so those are copied too.
+func _dress(copy: MeshInstance3D, src: MeshInstance3D) -> void:
+	copy.material_override = src.material_override
+	for i in mini(copy.mesh.get_surface_count(), src.get_surface_override_material_count()):
+		copy.set_surface_override_material(i, src.get_surface_override_material(i))
+
+
 func refresh_proxy_materials(kit: Kit) -> void:
 	for pair in _proxy_parts:
-		(pair[0] as MeshInstance3D).material_override = (kit.parts[pair[1]] as MeshInstance3D).material_override
+		_dress(pair[0] as MeshInstance3D, kit.parts[pair[1]] as MeshInstance3D)
 
 
 func _rel(ch: Node3D, src: Node3D, dst: Node3D) -> Transform3D:

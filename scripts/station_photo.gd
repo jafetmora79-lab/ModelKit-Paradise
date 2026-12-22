@@ -113,14 +113,22 @@ func _compute_limits() -> void:
 
 
 ## The model waiting in the tent stays visible from the room.
+var _staged := 0
+
+
 func stage() -> void:
-	if is_instance_valid(_model):
-		_model.free()
-	_model = null
 	var rec := {}
 	for m in hub.col.models:
 		if m["loc"] == "photo":
 			rec = m
+	# as in the paint booth: outside the studio set, keep the model that stands there while its record is unchanged
+	if not is_instance_valid(_set) and is_instance_valid(_model) and rec.hash() == _staged:
+		_pose()
+		return
+	_staged = rec.hash()
+	if is_instance_valid(_model):
+		_model.free()
+	_model = null
 	var changed := String(rec.get("uid", "")) != uid
 	uid = String(rec.get("uid", ""))
 	if rec.is_empty():

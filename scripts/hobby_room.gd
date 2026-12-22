@@ -1106,11 +1106,33 @@ func set_softbox(k: String, on: bool) -> void:
 
 ## Fill the cabinet and the paint rack from what the save already records. A kit's finished model stands in the compartment with
 ## its kit number once it has been photographed and posted; each owned kit puts three bottles, in its own colours, on the rack.
+var _populated := 0
+
+
+## Everything the cabinet and the paint rack are built from, including the nodes standing there now.
+func _populate_signature(owned: Array, col: Collection, slots: Array) -> int:
+	var state: Array = [owned.hash(), col.paints.hash(), Graphics.s.get("small_display", false), placed.get("paint_rack")]
+	for m in col.models:
+		if m["loc"] == "cabinet":
+			state.append(m.hash())
+	for s in slots:
+		state.append((s as Node3D).get_instance_id())
+		for c in (s as Node3D).get_children():
+			state.append(c.get_instance_id())
+	return state.hash()
+
+
 func populate(owned: Array, posts: Array, col: Collection = null) -> void:
 	var built := {}
 	for p in posts:
 		built[String((p as Dictionary).get("kit", ""))] = true
 	var slots := display_slots()
+	# standing all the models again stalls the game, and this runs on every station change: skip it while nothing changed
+	var sig := _populate_signature(owned, col, slots) if col != null else 0
+	if col != null and sig == _populated:
+		apply_leds(col)
+		return
+	_populated = 0
 	for m in slots:
 		for c in (m as Node3D).get_children():
 			c.free()
@@ -1138,6 +1160,7 @@ func populate(owned: Array, posts: Array, col: Collection = null) -> void:
 			if col.paints.has(id) and n < marks.size():
 				_bottle(marks[n] as Node3D, n + 1, PaintShop.colour(id))
 				n += 1
+		_populated = _populate_signature(owned, col, slots)
 		return
 	for i in KitDefs.IDS.size():
 		var id: String = KitDefs.IDS[i]

@@ -57,6 +57,8 @@ var _objs: Dictionary = {}              # uid -> PhysObj
 var _bar: Control
 var _row: HBoxContainer
 var _ask: Control
+var _paint_popup: Control
+var _offer_t := 0.0
 var _display_btn: Button
 var studio: PaintStudio                  # Paint It Myself workflow of this build (null: classic flow)
 var _studio_btn: Button
@@ -3148,6 +3150,7 @@ func _toggle_ghosts() -> void:
 func _process(dt: float) -> void:
 	if FrameBudget.loading:          # the node is in the tree while its set-up is still being spread over frames
 		return
+	_offer_painting(dt)
 	_celebrate_after_paint()
 	if _frame_btn != null:
 		_frame_btn.visible = Relaxed.camera_help() and (mode == "bench" or mode == "cut")
@@ -3354,6 +3357,51 @@ func studio_transfer() -> void:
 	save()
 	if main != null and main.get("hub") != null:
 		main.hub.go("paint")
+
+
+## The last part of a kit to be painted is on: say so, and OK takes the modules to the booth.
+func _offer_painting(dt: float) -> void:
+	if is_instance_valid(_paint_popup):
+		if studio == null or studio.stage != "build" or not studio_modules_built():     # taken apart, or already moved
+			_paint_popup.queue_free()
+			_paint_popup = null
+		return
+	_offer_t -= dt
+	if _offer_t > 0.0:
+		return
+	_offer_t = 0.3
+	if studio == null or studio.stage != "build" or _ask != null or _hud == null or not _press.is_empty():
+		return
+	if main == null or main.get("hub") == null or main.hub.away() or not studio_modules_built():
+		return
+	_paint_popup = ColorRect.new()
+	(_paint_popup as ColorRect).color = Color(0, 0, 0, 0.45)
+	_paint_popup.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud.add_child(_paint_popup)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_paint_popup.add_child(center)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	panel.add_child(v)
+	var t := Label.new()
+	t.text = "All parts are assembled.\nTime to paint the pieces!"
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var ok := Button.new()
+	ok.name = "PaintOk"
+	ok.text = "OK"
+	ok.custom_minimum_size = Vector2(210, 40)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.pressed.connect(func():
+		_paint_popup.queue_free()
+		_paint_popup = null
+		_offer_t = 1.0
+		studio_transfer())
+	v.add_child(ok)
 
 
 ## "Return to workbench": only once every module is painted. The modules come back separated on the mat.

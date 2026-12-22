@@ -119,6 +119,7 @@ PARTS.sort(key=lambda x: (x[2] is None, depth_of(x[0])))
 for n, o in parts.items(): repair(o, n)
 # ---- loose pieces left by a cut go back to the part whose cut face they share (a real contact), never to a merely near one
 moves = []
+rescued = []        # bp.RESCUE: sizeable pieces no cut face claims (separate shells in the master) are kept, not thrown away
 def shared(piece, other_tree):
     a = 0.0
     for p in piece.data.polygons:
@@ -139,7 +140,9 @@ def settle():
         for frm, o in loose:
             areas = {n: shared(o, trees[n]) for n in parts if n != frm}; to = max(areas, key=areas.get); v = volume(o)
             if areas[to] <= 0 or abs(v) < 2e-8:
-                moves.append(dict(from_=frm, to=None, volume=v, faces=len(o.data.polygons), contact=areas[to])); print("DROP loose from", frm, len(o.data.polygons), v); drop(o); continue
+                moves.append(dict(from_=frm, to=None, volume=v, faces=len(o.data.polygons), contact=areas[to])); 
+                if getattr(bp, "RESCUE", False) and abs(v) > 2e-6: rescued.append((frm, o)); continue
+                print("DROP loose from", frm, len(o.data.polygons), v); drop(o); continue
             u = boolean(parts[to], o, "UNION", to)
             if open_edges(u) > open_edges(parts[to]):          # a splinter that would leave a pinhole is discarded instead
                 print("DROP splinter", frm, len(o.data.polygons), v); drop(u); drop(o); continue
@@ -157,6 +160,39 @@ for part, to, cell in bp.TRIM:                           # trim a flap off one p
 settle()
 for o in parts.values():                                # triangles only: a face's centre must lie on the face for the contact tests
     nb = bmesh.new(); nb.from_mesh(o.data); bmesh.ops.triangulate(nb, faces=nb.faces[:]); nb.to_mesh(o.data); nb.free()
+def rescue():
+    for frm, o in sorted(rescued, key=lambda x: -abs(volume(x[1]))):
+        def gap(n):
+            t = tree(parts[n]); best = (1e9, None, None)
+            for w in o.data.vertices:
+                h = t.find_nearest(w.co, min(best[0], 1.0))
+                if h[0] is not None and h[3] < best[0]: best = (h[3], w.co.copy(), h[0])
+            return best
+        g = {n: gap(n) for n in parts}; to = min(g, key=lambda n: g[n][0]); d, p0, p1 = g[to]
+        had = len(components(parts[to].data))
+        u = boolean(parts[to], o, "UNION", to)
+        if len(components(u.data)) > had:          # it does not overlap: a short hidden stem joins it to its neighbour
+            drop(u); axis = p1 - p0
+            if axis.length < 1e-4: axis = Vector((0, 0, 0.001))
+            axis.normalize(); bm = bmesh.new()
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.006, radius2=0.006, depth=d + 0.02)
+            bmesh.ops.transform(bm, matrix=Matrix.Translation((p0 + p1) / 2) @ axis.to_track_quat("Z", "Y").to_matrix().to_4x4(), verts=bm.verts)
+            me = bpy.data.meshes.new("stem"); bm.to_mesh(me); bm.free()
+            for m in o.data.materials: me.materials.append(m)
+            for f in me.polygons: f.material_index = 1
+            st = bpy.data.objects.new("stem", me); SC.collection.objects.link(st)
+            t1 = boolean(parts[to], st, "UNION", to); u = boolean(t1, o, "UNION", to); drop(t1); drop(st)
+        print("RESCUE", frm, "->", to, len(o.data.polygons), round(d, 4), "pieces now", len(components(u.data)), "open", open_edges(u))
+        drop(parts[to]); drop(o); parts[to] = u; u.name = to
+    rescued.clear()
+    for n in list(parts):                      # crumbs a union leaves behind
+        comps = components(parts[n].data)
+        if len(comps) < 2: continue
+        bits = [subset(parts[n], c, n + "_bit") for c in comps]; bits.sort(key=lambda o: -abs(volume(o)))
+        print("PIECES", n, [(len(o.data.polygons), round(abs(volume(o)) * 1e6, 1)) for o in bits[:4]], len(bits))
+        for o in bits[1:]: drop(o)
+        drop(parts[n]); parts[n] = bits[0]; bits[0].name = n
+rescue()
 for n, o in parts.items(): repair(o, n)
 cut_volume = {n: volume(o) for n, o in parts.items()}
 print("volume after cut", sum(cut_volume.values()), "of", SOURCE_VOLUME)

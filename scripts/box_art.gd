@@ -9,7 +9,7 @@ const SIZES := {
 	"panther": Vector3(17.80, 9.84, 12.40), "bull": Vector3(17.80, 10.62, 12.40), "lobster": Vector3(17.80, 7.38, 12.40),
 	"ironjaw": Vector3(17.80, 12.53, 12.40), "rex": Vector3(17.80, 11.13, 12.40), "ironcrest": Vector3(17.80, 19.59, 12.40),
 	"riftspine": Vector3(17.80, 9.60, 12.40), "shatterback": Vector3(17.80, 13.48, 12.40), "hellhorn": Vector3(17.80, 11.69, 12.40),
-	"seraph": Vector3(17.80, 9.00, 12.40), "ronin": Vector3(17.80, 9.00, 12.40),
+	"seraph": Vector3(17.80, 9.00, 12.40), "reaper": Vector3(17.80, 9.00, 12.40), "ronin": Vector3(17.80, 9.00, 12.40),
 	"chibi_phantom": Vector3(17.80, 5.60, 12.40), "chibi_eclipse": Vector3(17.80, 5.60, 12.40),
 }
 

@@ -12,7 +12,7 @@ func _run() -> void:
 	root.add_child(main)
 	await create_timer(2.0).timeout
 	var room: HobbyRoom = main.bench_node.room
-	var show := ["chibi_phantom", "chibi_eclipse", "phantom", "eclipse", "seraph", "ronin", "ravager", "bastion", "wolf", "rex"]   # the real game places models by collection slot; here the first slots show the newest kits next to the older ones
+	var show := ["chibi_phantom", "chibi_eclipse", "phantom", "eclipse", "seraph", "reaper", "ronin", "ravager", "bastion", "wolf", "rex"]   # the real game places models by collection slot; here the first slots show the newest kits next to the older ones
 	var slots := room.display_slots()
 	for m in slots:
 		for c in (m as Node3D).get_children():

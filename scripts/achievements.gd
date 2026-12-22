@@ -4,7 +4,7 @@ extends RefCounted
 ## Career save and a target. Awarded exactly once: the id and date are written to the save before the reward is paid.
 ## Career only: Sandbox has no progression to earn.
 
-const HUMANOIDS := ["phantom", "ravager", "bastion", "velocity", "eclipse", "seraph", "ronin", "chibi_phantom", "chibi_eclipse"]
+const HUMANOIDS := ["phantom", "ravager", "bastion", "velocity", "eclipse", "seraph", "ronin", "reaper", "chibi_phantom", "chibi_eclipse"]
 const DINOSAURS := ["rex", "ironcrest", "ironjaw", "riftspine", "shatterback", "hellhorn"]
 ## Premium kits outside the three families, so no existing achievement gets harder.
 const MYTHIC := ["azure_emperor"]

@@ -2,6 +2,16 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Reaper (NF-08, catalogue 026) - 2026-12-22, on main
+- Winged black/white/violet frame with a war scythe in its left hand, built the Seraph way: 64 parts, 63 joints (3 clip joints: both head
+  blades and the right thigh). Parts list and file map for other tools: `docs/reaper/README.md`. Game scale 2.6, 4.83 x 4.94 x 3.01 (fits a compartment).
+- **Waiting on the owner:** printed booklet (`booklet/reaper/`) and box art (`assets/kits/reaper/retail/`). Until then the box is generated
+  and there is no `assets/ui/box_thumbs/reaper.webp`.
+- `cut.py` gained `RESCUE` (set in `bp_reaper.py`): sizeable loose pieces that no cut face claims (separate shells in the master) are joined
+  to the nearest part instead of dropped. Reaper keeps all but 0.06% of its volume; Seraph loses about 4% without it and was not rebuilt.
+- Tests passed: smoke reaper, wolf, rhino; workbench_test reaper (windowed); achievements_test. Not checked: hand play, painting, web build,
+  frame rate. Mirrored pegs do not match left to right (the arms are posed differently).
+
 ## Optimization pass (2026-12-22), from `perf/game-optimization`, merged into main at the owner's request
 
 Owner playtest follow-up (679f8d5): fixed paint dots (pick-map colour round trip; `tests/paint_pick_test.gd`, windowed, both

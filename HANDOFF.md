@@ -2,6 +2,26 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Optimization pass (2026-12-22), branch `perf/game-optimization`, NOT merged (owner approves first)
+
+Done: booklet pages lossless WebP (127 -> 79 MiB, pixel-identical; run `python -I tools/booklets/to_webp.py` after adding a booklet);
+box art shipped as the original JPG (`importer="keep"`); one mesh scene per kit (`_parts_flat` excluded from exports);
+shorter loading stalls (runner colours on a worker thread, drapes loaded async, booth click shapes on demand);
+half-size cabinet textures on Low (`python -I tools/display_textures.py` after changing an albedo); duplicate delivery fonts removed.
+
+Measured (Windows export, Radeon RX550, 1600x900, Medium): pck 605 -> 449 MiB; warm start 6.2 s -> 6.4 s (same);
+stalls over 100 ms at start 9 -> 4; frame rates and draw calls unchanged; video memory unchanged on Medium,
+about 240 MB lower on Low (run from source). Screenshots match main.
+
+Tests: 43 runs on the branch; every failure/crash/timeout also occurs on unchanged main (finish, cat, paint_modes are
+the flaky or long-failing ones to look at separately). Audit tool: `tests/perf_audit.gd`.
+
+Not done: LOD for displayed models (Godot's LOD generator rewrites part vertex arrays, which paint data depends on);
+loading still has frames of 130-170 ms (hub restage in `scripts/station_hub.gd` refresh_world); streaming and empty-room
+scenarios not measured; web build not tested.
+
+At merge: delete the untracked `delivery/.gdignore` in the owner's main checkout, or exports from it would skip `delivery/`.
+
 ## Booklets (2026-12-22), merged into main (owner approved the screenshots)
 
 * `feat/booklets-19` (illustrated booklets for the first 20 kits, never merged before) is merged here, plus five supplied booklets: azure_emperor, seraph, ronin, chibi_phantom, chibi_eclipse. 25 kits total. Sheets: `docs/booklets/*.jpg`.

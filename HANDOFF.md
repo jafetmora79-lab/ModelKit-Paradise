@@ -1417,3 +1417,28 @@ Premium Mythic Frame Series dragon. 48 parts, 47 peg/socket joints (keyed, axle,
   by a negligible amount along its peg. Flat cut faces, not a modelled inner frame.
 - Thin cut flaps on Hips, Leg_FL_Lower, Leg_FL_Paw and Leg_FR_Lower were trimmed (bp.TRIM); a small spike remains on Leg_FR_Lower.
 - Not checked: hand play (mouse cutting, picking up, peg feel), photo and cabinet placement by hand, web build, frame rate.
+
+## Seraph (NF-06, catalogue 022) and Ronin (NF-07, catalogue 023) - 2026-12-21, branch feat/seraph-ronin, NOT merged (owner reviews the visuals first)
+- Both are 64 pieces. Seraph: 64 parts, 63 joints (54 physical pegs/sockets, 15 extra pegs, 9 clip joints: wing feathers F1/F3/F4/F5 left and F3/F4 right,
+  head crest, right shoulder gold, right thigh side, which are too thin to hold a peg). Ronin: 64 parts (60 armour + the Daisho), 63 joints, 63 physical, 27 extra pegs.
+- Pipeline `tools/humanoid/` (generalised from `tools/dragon`): `prep.py` (weld + decimate, custom normals), `ronin_fix.py` + `ronin_body.py` (the Meshy hands
+  had the swords fused in: hardware removed and the left hand rebuilt by mirroring the right), `bp_<key>.py` (cut blueprint), `cut.py` (HKEY=ronin|seraph,
+  auto assembly tree by contact area), `daisho.py` (Ronin only), `fixparts.py` (drops sliver shells, fixes an inside-out part), `order.py` (in `tools/dino`),
+  `export_game.py`, `colorcuts.py`, `review_sheets.py`, `box_*.py`. Rebuild: `HKEY=ronin sh tools/humanoid/build.sh`, then `HMASTER=<master.glb> python -I tools/humanoid/export_game.py ronin`.
+  Masters are stored split in `source/ronin/` and `source/seraph/` (README in each). Game scale 2.6, height 4.94, the figures face -z like the other humanoids.
+- Ronin's Daisho is the owner's repaired GLB (`assets/kits/ronin_src/ronin_daisho.glb`): four parts with their own materials (katana, katana saya, wakizashi,
+  wakizashi saya). Each scabbard is pegged to the left hip skirt plate with two pegs; each sword is a separate piece that slides into its scabbard
+  (marker joint only: the blade is longer than a peg could be). Both hands stay empty.
+- Seraph wings: root disc plus seven angular feather modules per side (mirrored, "Wing L"/"Wing R" modules, last in the build order).
+- Tests passed (headless unless noted): smoke seraph, ronin, wolf, rhino; workbench_test seraph and ronin (windowed: full build, booklet, completion);
+  unwrap_test seraph,ronin quick (shrink-wrap X-cut, stage save and restore); achievements_test; articulation_test. `furniture_test` fails the same way as before
+  (scorpion/lobster compartments, booth, wall, tripod) and its compartment check does not reach kits past the 20th, so the new kits were checked with
+  `tests/cabinet_shot.gd` (prints the real sizes: Seraph 4.60 x 4.95 x 2.32, Ronin 3.91 x 4.94 x 2.43, well inside a compartment; screenshot `docs/cabinet_seraph_ronin.png`).
+- Box art (MKP box kit, "Neural Frame Series", 022 / 023, 64 PARTS, 18.36 x 9.20 x 12.96): `assets/kits/<id>/retail/`, thumbnails `assets/ui/box_thumbs/`,
+  backdrops drawn procedurally by `tools/humanoid/box_backdrop.py` (nothing generated or paid). Booklet is the generic kit_plan booklet (runner letters, bag steps, diagrams).
+- Known imperfections: Seraph loses about 4% of its volume (loose slivers with no contact, mostly skirt and shoulder pad, max surface deviation 0.19 units, 2650 of 49,847
+  samples over 1 mm) and its wing feathers are held by clip joints, not pegs; Ronin loses 0.6% (obi rope bits, tassels), thin connectors on Backplate_1, Helmet,
+  Helmet_Wing_R, Head_Crest and some sode bands; mirrored pegs do not always match left to right; the cabinet has 20 places for 23 kits;
+  Palette blocks of the flat-colour daisho materials in the albedo were not checked for edge bleeding at a close zoom.
+- Not checked: hand play, posing (no articulation joints yet), painting studio data (classic whole-model paint step), web build, frame rate, the Ronin
+  scabbard fit by hand, an Seraph/Ronin save made on a real save file.

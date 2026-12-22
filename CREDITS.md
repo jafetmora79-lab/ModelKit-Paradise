@@ -108,3 +108,8 @@ Released into the public domain. Filtered, faded and resampled to mono WAV.
 ## Azure Emperor kit (MF-01, Meshy-derived)
 Textured Meshy "Mechanical Eastern Dragon" GLB supplied by the project owner (`source/dragon/master.glb.part*`), cut by
 `tools/dragon/`. Original design. Check Meshy's plan terms (commercial use) before release.
+
+## Seraph and Ronin kits (NF-06 and NF-07, Meshy-derived)
+Textured Meshy GLBs supplied by the project owner (`source/seraph/master.glb.part*`, `source/ronin/master.glb.part*`), cut by `tools/humanoid/`. Original designs.
+Ronin's katana, wakizashi and scabbards are the owner's own repaired GLB (`assets/kits/ronin_src/ronin_daisho.glb`). Retail boxes use the supplied MKP box kit
+(Rajdhani and IBM Plex Mono, licences included in the kit); backdrops are drawn by `tools/humanoid/box_backdrop.py`. Check Meshy's plan terms (commercial use) before release.

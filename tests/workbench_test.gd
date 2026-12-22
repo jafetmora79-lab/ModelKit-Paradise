@@ -26,6 +26,10 @@ func _boot(id: String) -> Node:
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
 	await wait(0.55)
+	var waited := 0.0
+	while m.get("wf") == null and waited < 120.0:      # big premium kits take a while to build their workbench
+		await wait(0.5)
+		waited += 0.5
 	return m
 
 

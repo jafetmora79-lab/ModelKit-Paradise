@@ -2,7 +2,7 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity", "eclipse", "azure_emperor"]
+const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity", "eclipse", "azure_emperor", "seraph", "ronin"]
 ## Mythic Frame Series (premium): [title, designation, price, followers needed, blurb]
 const MYTHIC := {
 	"azure_emperor": ["Azure Emperor", "MF-01", 1800, 450, "sapphire eastern dragon with horns, dorsal blades and a flame-crest tail"],
@@ -22,6 +22,8 @@ const MECHAS := {
 	"bastion": ["Bastion", "NF-03", 1400, 360, "yellow and grey heavy frame with layered leg armour"],
 	"velocity": ["Velocity", "NF-04", 1500, 390, "blue and white high-speed frame with swept shoulder fins"],
 	"eclipse": ["Eclipse", "NF-05", 1600, 420, "purple and white stealth frame with bronze trim and blade skirts"],
+	"seraph": ["Seraph", "NF-06", 2000, 500, "winged white and gold frame with feather-blade wings, a halo crest and a backpack mount"],
+	"ronin": ["Ronin", "NF-07", 2000, 500, "samurai frame in navy and gold lamellar armour with a katana and wakizashi on the left hip"],
 }
 static var selected := ""
 
@@ -85,7 +87,7 @@ static func pipeline_data(id: String) -> Dictionary:
 			"ironcrest": IroncrestKitData.JSON_TEXT, "riftspine": RiftspineKitData.JSON_TEXT, "shatterback": ShatterbackKitData.JSON_TEXT, "hellhorn": HellhornKitData.JSON_TEXT,
 			"phantom": PhantomKitData.JSON_TEXT, "ravager": RavagerKitData.JSON_TEXT,
 			"bastion": BastionKitData.JSON_TEXT, "velocity": VelocityKitData.JSON_TEXT,
-			"eclipse": EclipseKitData.JSON_TEXT, "azure_emperor": AzureEmperorKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
+			"eclipse": EclipseKitData.JSON_TEXT, "azure_emperor": AzureEmperorKitData.JSON_TEXT, "seraph": SeraphKitData.JSON_TEXT, "ronin": RoninKitData.JSON_TEXT}.get(id, LionKitData.JSON_TEXT))
 		PartMerge.apply(id, _pdata[id])
 		VerifiedGraph.apply(id, _pdata[id])
 	return _pdata[id]
@@ -176,6 +178,14 @@ static func azure_emperor_module(n: String) -> String:
 	return _pipeline_module("azure_emperor", n)
 
 
+static func seraph_module(n: String) -> String:
+	return _pipeline_module("seraph", n)
+
+
+static func ronin_module(n: String) -> String:
+	return _pipeline_module("ronin", n)
+
+
 static func get_def(id: String) -> Dictionary:
 	if id != "wolf":
 		var eid := effective_id(id)
@@ -204,7 +214,13 @@ static func get_def(id: String) -> Dictionary:
 			{"name": "Head / claws", "prefix": [meta[6]]},
 			{"name": "Tail & extras", "prefix": meta[7]},
 		]
-		if mecha:
+		if id == "seraph":
+			paint = [{"name": "Torso and skirt", "prefix": ["Chest", "Abdomen", "Waist", "Hips", "Skirt", "Backpack", "Neck"]}, {"name": "Shoulders and arms", "prefix": ["Shoulder", "Arm_"]},
+				{"name": "Legs", "prefix": ["Leg_"]}, {"name": "Head", "prefix": ["Head", "Helmet", "Face"]}, {"name": "Wings", "prefix": ["Wing"]}]
+		elif id == "ronin":
+			paint = [{"name": "Torso and skirt", "prefix": ["Chest", "Backplate", "Waist", "Hips", "Obi", "Skirt", "Neck"]}, {"name": "Shoulders and arms", "prefix": ["Shoulder", "Sode", "Arm_"]},
+				{"name": "Legs", "prefix": ["Leg_"]}, {"name": "Helmet", "prefix": ["Head", "Helmet", "Face"]}, {"name": "Swords", "prefix": ["Daisho"]}]
+		elif mecha:
 			paint = [{"name": "Chassis", "prefix": ["Torso", "Pelvis"]}, {"name": "Arms", "prefix": ["Arm_"]},
 				{"name": "Legs", "prefix": ["Leg_"]}, {"name": "Head", "prefix": ["Head"]}]
 		elif mythic:

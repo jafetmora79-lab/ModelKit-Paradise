@@ -245,7 +245,8 @@ static func get_def(id: String) -> Dictionary:
 			"id": id, "price": meta[1], "need_followers": meta[2],
 			"title": meta[0],
 			"blurb": ("%d parts - " + meta[3]) % kd["numbers"].size(),
-			"assembled": "res://assets/kits/%s/%s_blockout.glb" % [eid, eid], "flat": "res://assets/kits/%s/%s_parts_flat.glb" % [eid, eid],
+			# "flat" is the same scene: KitPlan lays the tray out itself, so a second copy of the meshes would only cost disk and memory
+			"assembled": "res://assets/kits/%s/%s_blockout.glb" % [eid, eid], "flat": "res://assets/kits/%s/%s_blockout.glb" % [eid, eid],
 			"legacy": eid != id, "solid_inside": eid != id,
 			"markers": JSON.stringify(kd["markers"]), "stickers": "",
 			"module_fn": Callable(KitDefs, id + "_module"),
@@ -263,7 +264,7 @@ static func get_def(id: String) -> Dictionary:
 		return def
 	return {
 		"id": "wolf", "price": 0, "need_followers": 0, "title": "Wolf Mech", "blurb": "27 parts - a fast, light starter kit",
-		"assembled": "res://assets/kits/wolf/wolf_blockout.glb", "flat": "res://assets/kits/wolf/wolf_parts_flat.glb",
+		"assembled": "res://assets/kits/wolf/wolf_blockout.glb", "flat": "res://assets/kits/wolf/wolf_blockout.glb",
 		"markers": WolfMarkers.JSON_TEXT, "stickers": "res://assets/kits/wolf/wolf_stickers.glb",
 		"module_fn": Callable(Kit, "module_name"),
 		"albedo": "res://assets/kits/wolf/wolf_albedo.png",

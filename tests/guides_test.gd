@@ -50,6 +50,7 @@ func _run() -> void:
 	Guides.begin_new_game()
 	root.set_meta("title_seen", true)
 	root.set_meta("guides", true)
+	Unwrap.enabled = true
 	KitDefs.selected = "wolf"
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -62,11 +63,15 @@ func _run() -> void:
 	var kit: Kit = main.kit
 	var hub: StationHub = main.hub
 
-	await expect("first.look")
-	main.rig.yaw += 0.6
 	await expect("first.finish", "01_finish")
 	wb.choose_finish("unpainted")
 	await wait(0.6)
+	await expect("first.look", "01b_look")
+	check(not g().lets("lid") and not g().lets("box"), "looking around: nothing on the bench can be taken")
+	check(refused("Room") and refused("Quick unwrap") and refused("Go Live"), "looking around: the other buttons wait")
+	check(not refused("Pause") and not refused("Bench view"), "the pause menu and the view always work")
+	check(blocked(KEY_M) and blocked(KEY_C) and not blocked(KEY_ESCAPE), "looking around: the keys wait, Esc does not")
+	main.rig.yaw += 0.6
 	if wb.unwrap != null:
 		await expect("first.unwrap", "02_unwrap")
 	if wb.unwrap != null:
@@ -76,8 +81,11 @@ func _run() -> void:
 		await wait(0.5)
 		waited += 0.5
 	await expect("first.cover", "03_cover")
+	check(g().lets("lid") and not g().lets("box") and not g().lets("nippers"), "only the cover can be taken")
+	check(marker_on(wb._objs["box"]), "the marker is on the box")
 	wb.take_lid().global_position = Vector3(-24, 6, 14)
-	await expect("first.booklet")
+	await expect("first.booklet", "03b_booklet")
+	check(g().lets("manual") and not g().lets("bag", 0) and g().lets("lid"), "only the booklet (and the cover) can be taken")
 	wb.take_manual()
 	await wait(0.5)
 	wb.read_book()
@@ -88,13 +96,19 @@ func _run() -> void:
 	elif wb.manual.visible:
 		wb._look_back()
 	await wait(1.0)
-	await expect("first.bag")
+	await expect("first.bag", "03c_bag")
+	check(g().lets("bag", 0) and not g().lets("manual") and not blocked(KEY_M), "now a bag can be taken; the booklet can still be read")
 	wb.take_bag(0)
+	await wait(0.4)
+	if shots != "":
+		root.get_viewport().get_texture().get_image().save_png("%s/03d_tear.png" % shots)
 	wb.box.finish_tear(0)
 	await expect("first.runner", "04_runner")
+	check(g().lets("bag", 0) and (wb.box.bag_state.size() < 2 or not g().lets("bag", 1)), "only the opened bag can be used")
 	wb.box.take_runner(0, 0, true)
 	await wait(1.2)
 	await expect("first.cut", "05_cut")
+	check(g().lets("gate") and not g().lets("part") and not g().lets("bag", 0), "only gates can be cut")
 	var rn: String = wb._station.get_meta("rn")
 	for key in kit.runner_parts[rn]:
 		for gi in (kit._gates.get(key, []) as Array).size():
@@ -127,6 +141,7 @@ func _run() -> void:
 	await expect("first.helpers", "06_helpers")
 	g()._advance()
 	await expect("first.free", "07_free")
+	check(g().lets("box") and g().lets("part") and g().lets("bag", 0), "the bench is free again")
 	await merge(wb, 80)
 	await expect("first.tobooth", "08_tobooth")
 	wb.studio_transfer()
@@ -134,8 +149,10 @@ func _run() -> void:
 	hub.go("paint")
 	await wait(1.5)
 	await expect("paint.intro", "09_paint")
+	check(click_blocked(root.get_visible_rect().size * 0.5), "the card is read first")
 	g()._advance()
 	await expect("paint.spray")
+	check(not click_blocked(root.get_visible_rect().size * 0.5), "spraying is allowed")
 	var st: StationPaintStudio = (hub._stations["paint"] as StationPaint).studio
 	var first_cur := st.cur
 	st._coat().fill_all()
@@ -179,6 +196,11 @@ func _run() -> void:
 	hub.go("computer")
 	await wait(2.5)
 	await expect("pc.home", "15_pc")
+	press(g()._next)
+	await expect("pc.market", "15b_market")
+	check(g()._ring_rect.size.x > 60, "the marker is on the app's tile")
+	press_at(g()._ring_rect.get_center())
+	await expect("pc.supply")
 	g()._close()
 	hub.go("room")
 	await wait(0.8)
@@ -194,6 +216,53 @@ func _run() -> void:
 	await expect("pc.home")
 	print("FAILS ", fails)
 	quit(1 if fails > 0 else 0)
+
+
+func blocked(key: Key) -> bool:
+	var e := InputEventKey.new()
+	e.keycode = key
+	e.pressed = true
+	return g().blocks(e)
+
+
+func click_blocked(at_pos: Vector2) -> bool:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = at_pos
+	var no := g().blocks(e)
+	g()._ate = false
+	return no
+
+
+func refused(text: String) -> bool:
+	for b in main.wf._row.get_children():
+		if b is Button and (b as Button).text.begins_with(text):
+			var was: bool = b.visible
+			b.visible = true
+			var no := click_blocked((b as Button).get_global_rect().get_center())
+			b.visible = was
+			return no
+	return true
+
+
+func marker_on(o: Node3D) -> bool:
+	return g()._ring_rect.size.x > 0 and g()._ring_rect.get_center().distance_to(main.rig.camera.unproject_position(o.global_position)) < 220.0
+
+
+## A real click through the window, so the order of the input handlers counts.
+func press_at(p: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = p
+		e.global_position = p
+		root.push_input(e, true)
+
+
+func press(b: Button) -> void:
+	press_at(b.get_global_rect().get_center())
 
 
 func merge(wb: Workbench, limit: int) -> void:

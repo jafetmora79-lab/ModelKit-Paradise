@@ -1009,6 +1009,9 @@ func _booklet_step() -> int:
 	return -1
 
 
+var _told_pages := false
+
+
 func _open_booklet() -> void:
 	if booklet.is_open():
 		return
@@ -1019,7 +1022,10 @@ func _open_booklet() -> void:
 	elif _bk_step == step and booklet.page > 1:
 		at = booklet.page                           # same step as when it was closed: back to the page being read
 	booklet.open_book(at)
-	say("Arrow keys or the buttons turn pages, wheel zooms, drag pans. Esc or Close puts the booklet down. Click a part ID to find it.")
+	if not _told_pages:
+		_told_pages = true
+		booklet.say("Drag a page to turn it")
+	say("Drag a page, use the arrow keys or the buttons to turn pages. The wheel zooms. Esc or Close puts the booklet down. Click a part ID to find it.")
 
 
 func _on_booklet_closed() -> void:
@@ -2637,19 +2643,25 @@ func _ray(pos: Vector2, extra_mask := 0) -> Dictionary:
 
 func _left_down(event: InputEventMouseButton) -> void:
 	_press = {}
+	var guides := main.get_node_or_null("Guides") as Guides      # the tutorial: only the step it is on
 	if mode == "cut" and _view_before.is_empty():
 		if not _gate.is_empty():
-			_cut(_gate)
+			if guides == null or guides.lets("gate"):
+				_cut(_gate)
 			return
 	else:
 		var gate := _gate_at(event.position)
 		if not gate.is_empty():                  # first click on a gate brings that runner to the cutting station
+			if guides != null and not guides.lets("gate"):
+				return
 			enter_cut(_objs["r:" + kit.runner_of_part(gate["part"])])
 			return
 	var hit := _ray(event.position)
 	if hit.is_empty():
 		return
 	var body := hit["collider"] as Node
+	if guides != null and not guides.lets(_press_kind(body, hit["normal"]), _press_bag_idx(body)):
+		return
 	var o: PhysObj = body as PhysObj
 	var lid_grab := false
 	if body.has_meta("act"):
@@ -2679,6 +2691,19 @@ func _left_down(event: InputEventMouseButton) -> void:
 		_press_bag(o, hit["position"], event.position)
 	if o.kind == "manual" and manual.visible:
 		_press["page"] = hit["position"]
+
+
+## What a press on this body would take hold of: "lid" (the cover, on or off the box), "box", "manual", "bag", "runner", "part"...
+func _press_kind(body: Node, normal: Vector3) -> String:
+	var kind: String = {"booklet": "manual"}.get(String(body.get_meta("act")), String(body.get_meta("act"))) if body.has_meta("act") else \
+			((body as PhysObj).kind if body is PhysObj else "")
+	return "box" if kind == "lid" and lid_on and normal.y <= 0.6 else ("lid" if kind == "box" and lid_on and normal.y > 0.6 else kind)
+
+
+func _press_bag_idx(body: Node) -> int:
+	if body.has_meta("bag"):
+		return int(body.get_meta("bag"))
+	return _bag_idx(body) if body is PhysObj and (body as PhysObj).kind == "bag" else -1
 
 
 ## Bags: moving is a drag on the body; tearing is a drag from the sealed upper-left corner; runners slide out of a torn bag
@@ -3276,6 +3301,10 @@ func say(text: String) -> void:
 
 
 func refresh_coach() -> void:
+	var guides := main.get_node_or_null("Guides") as Guides
+	if guides != null and guides.leads():             # the tutorial card says what to do; a second voice would only confuse
+		say("")
+		return
 	if unwrap != null and unwrap.seal != null:
 		say(unwrap.hint())
 		return

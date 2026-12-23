@@ -1,7 +1,9 @@
 class_name Guides
 extends CanvasLayer
-## The tutorial: a small card that says what to do next and a ring round the thing to use. It only watches the game and
-## never blocks it. Four guides, each shown once per saved game:
+## The tutorial: a small card that says what to do next and a marker on the thing to use. Until a step is done or skipped the
+## game only takes what that step needs (blocks() for clicks and keys, lets() for things on the bench); looking around, the
+## pause menu and the card itself always work, and whatever an earlier skipped step left undone stays possible, so nobody
+## gets stuck. Four guides, each shown once per saved game:
 ##   first   the first build of a new game (task steps, ticked off from the game's own state)
 ##   paint   the first visit to the painting station with modules to paint      (booth: with a finished model)
 ##   photo   the first visit to the photo booth with a model in the tent
@@ -28,6 +30,20 @@ var _skip_all: Button
 var _ring: Control
 var _ring_rect := Rect2()
 var _t := 0.0
+var _warn: Label
+var _warn_left := 0.0
+var _ate := false                # the press was refused: its release is too
+var _pair := []                  # two pieces that fit each other, looked up a few times a second
+var _pair_at := -1.0
+
+const LOOK := "look"             # a step's "lock": only the view may be moved ...
+const STAY := "stay"             # ... or everything in this station, but not another station; "" = nothing is locked
+## Bench keys and buttons the tutorial holds back, with the first step that has them.
+const KEYS := {KEY_M: "booklet", KEY_V: "trim", KEY_F: "trim", KEY_G: "trim", KEY_I: "join", KEY_H: "join", KEY_R: "join", KEY_Q: "join",
+	KEY_E: "join", KEY_T: "join", KEY_C: "end"}
+const BUTTONS := {"Flip box": "unwrap", "Quick unwrap": "unwrap", "Manual": "booklet", "Gather loose": "trim", "Tidy loose": "join", "Hints": "join",
+	"Bring fitting": "join", "Room": "tobooth", "Photo": "end", "Go Live": "end", "End stream": "end", "Style": "end", "Box to": "end", "Lid ": "end"}
+const ORDER := ["finish", "look", "unwrap", "cover", "booklet", "bag", "runner", "cut", "trim", "sand", "join", "helpers", "free", "tobooth", "display", "end"]
 var _held := false
 
 
@@ -68,6 +84,122 @@ func over_card(pos: Vector2) -> bool:
 	return visible and _card.visible and _card.get_global_rect().has_point(pos)
 
 
+# ------------------------------------------------------------------ one step at a time
+
+func _locks() -> bool:
+	return visible and _guide != "" and _guide != "note" and _step.has("id") and not (main._pause != null and main._pause.open) \
+			and not (main._sound_panel != null and main._sound_panel.visible)
+
+
+## Has the first-build guide reached this step?
+func _reached(id: String) -> bool:
+	return ORDER.find(_step["id"]) >= ORDER.find(id)
+
+
+## The first-build card is telling the player exactly what to do (up to the first joined parts).
+func leads() -> bool:
+	return visible and _guide == "first" and _step.has("id") and not _reached("free")
+
+
+## Buttons that have to wait look like it.
+func _dim_buttons(wf: Workbench) -> void:
+	var on := _locks() and _guide == "first"
+	for b in wf._row.get_children():
+		if b is Button:
+			(b as Button).modulate.a = 0.35 if on and _waits(b) else 1.0
+
+
+func _waits(b: Button) -> bool:
+	for k in BUTTONS:
+		if b.text.begins_with(k):
+			return not _reached(BUTTONS[k])
+	return false
+
+
+## The bench asks before anything is picked up, opened or cut.
+func lets(kind: String, bag := -1) -> bool:
+	if not _locks() or _guide != "first":
+		return true
+	var wf: Workbench = main.wf
+	var ok := false
+	match String(_step["id"]):
+		"free", "tobooth", "display", "end", "join":
+			ok = true
+		"finish", "look", "unwrap", "helpers":
+			ok = false
+		"cover":
+			ok = kind == "lid"
+		"booklet":
+			ok = kind == "lid" or kind == "manual"
+		"bag":
+			ok = kind == "lid" or kind == "bag"
+		"runner":
+			ok = kind in ["lid", "runner"] or kind == "bag" and _bag_ok(wf, bag)
+		"cut":
+			ok = kind in ["lid", "runner", "gate"] or kind == "bag" and _bag_ok(wf, bag) and _runner_out(wf) == null
+		"trim":
+			ok = kind in ["lid", "part"]
+		"sand":
+			ok = kind in ["lid", "part"] and _step.has("done")
+	if not ok and kind != "":
+		_refuse()
+	return ok
+
+
+## With a bag torn open, that is the one to use; otherwise any (a skipped step).
+static func _bag_ok(wf: Workbench, i: int) -> bool:
+	return i < 0 or wf.box.bag_state[i] == "torn" or not wf.box.bag_state.has("torn")
+
+
+## Called for every event before the game sees it. Releases, movement and turning the view always pass.
+func blocks(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _ate:
+		_ate = false
+		return true
+	if not _locks():
+		return false
+	var hub: StationHub = main.hub
+	var wf: Workbench = main.wf
+	if event is InputEventKey:
+		if not event.pressed or event.keycode == KEY_ESCAPE:
+			return false
+		var no := false
+		if hub.away():
+			no = _step.get("lock", "") == LOOK
+		elif not (wf.booklet != null and wf.booklet.is_open()):
+			no = KEYS.has(event.keycode) and not _reached(KEYS[event.keycode])
+		if no and not event.echo:
+			_refuse()
+		return no
+	if not (event is InputEventMouseButton) or event.button_index != MOUSE_BUTTON_LEFT or not event.pressed:
+		return false
+	var at: Vector2 = event.position
+	var stop := false
+	if hub.away():
+		if _step.get("lock", "") == LOOK:
+			if _guide == "pc" and _ring_rect.has_point(at):
+				_ate = true
+				_advance()                              # clicking what the card points at means "seen it"
+				return true
+			stop = true
+		elif _step.get("lock", "") == STAY:
+			stop = hub._bar.is_visible_in_tree() and hub._bar.get_global_rect().has_point(at)
+	elif not (wf.booklet != null and wf.booklet.is_open()):
+		for b in wf._row.get_children():
+			if b is Button and (b as Button).is_visible_in_tree() and (b as Button).get_global_rect().has_point(at):
+				stop = _waits(b)
+	if stop:
+		_ate = true
+		_refuse()
+	return stop
+
+
+## Say why nothing happened: the card shakes and points back at the step.
+func _refuse() -> void:
+	_warn_left = 2.5
+	_warn.text = "Press Next to go on" if not _step.has("done") else "Do this step first, or press Skip step"
+
+
 func _load() -> void:
 	if _loaded_for == Profile.path(FILE):
 		return
@@ -87,6 +219,13 @@ func _save() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_warn_left = maxf(0.0, _warn_left - dt)
+	_follow()
+	if main.get("wf") != null and main.wf.get("_row") != null and is_instance_valid(main.wf._row):
+		_dim_buttons(main.wf)
+
+
+func _follow() -> void:
 	var hub: StationHub = main.get("hub")
 	var wf: Workbench = main.get("wf")
 	if _held or not get_tree().root.has_meta("guides") or hub == null or wf == null or wf.kit == null or FrameBudget.loading \
@@ -109,6 +248,8 @@ func _process(dt: float) -> void:
 		var key := "%s.%s" % [_guide, s["id"]]
 		if _state["done"].has(key):
 			continue
+		if not s.has("lock"):
+			s["lock"] = STAY
 		if s.has("done") and _step.get("key", "") == key and (s["done"] as Callable).call():
 			_state["done"][key] = true
 			_save()
@@ -131,7 +272,11 @@ func _process(dt: float) -> void:
 		_step = current
 		_step["key"] = key
 		_base = _snapshot(hub)
+		visible = true
+		if hub.current == "":
+			wf.refresh_coach()
 	visible = true
+	_step["lock"] = current["lock"]
 	_show(current, index, steps.size(), hub, wf)
 
 
@@ -195,6 +340,12 @@ static func _info(id: String, title: String, text: String, point := Callable()) 
 	return s
 
 
+## Marks a step with what it holds back (LOOK, STAY).
+static func _lock(s: Dictionary, how: String) -> Dictionary:
+	s["lock"] = how
+	return s
+
+
 static func _task(id: String, title: String, text: String, done: Callable, point := Callable(), fresh := false) -> Dictionary:
 	var s := _info(id, title, text, point)
 	s["done"] = done
@@ -203,60 +354,87 @@ static func _task(id: String, title: String, text: String, done: Callable, point
 
 
 func _first_steps(wf: Workbench, hub: StationHub) -> Array:
-	var box := func(): return _obj_point(wf, "box")
 	var bag_open := func(): return wf.box.bag_state.any(func(s): return s == "torn" or s == "open" or s == "gone")
-	var runner := func(): return wf._objs.keys().any(func(k): return String(k).begins_with("r:")) or not wf.quality.is_empty() or wf.done
+	var runner := func(): return _runner_out(wf) != null or not wf.quality.is_empty() or wf.done
 	var joined := func(): return wf.done or _largest(wf) >= 2
 	var built := func(): return wf.done or wf._all_joined() \
 			or wf.studio != null and (wf.studio.stage != "build" or wf.studio_modules_built())     # unpainted: modules first
 	var steps := [
-		_task("look", "Look around", "Right-drag to turn the view and use the mouse wheel to zoom.", func(): return _moved_view(hub), Callable(), true),
 		_task("finish", "Choose your finish", "Pre-painted parts come in their final colours.\nUnpainted parts you paint yourself after building.",
 				func(): return wf._ask == null and wf.finish != ""),
-		_task("unwrap", "Unwrap the box", "The box is shrink-wrapped. Press Flip box, make the two cuts along the lines, then pull the film off. (Quick unwrap skips this.)",
-				func(): return wf.unwrap == null, box),
-		_task("cover", "Open the box", "Drag the art cover off by its top. Dragging a side moves the whole box.", func(): return not wf.lid_on, box),
-		_task("booklet", "The booklet", "Take the booklet out and click it to read it. Turn pages with the arrow keys, then close it with X. Press M any time.",
-				func(): return _booklet_was_open and not (wf.booklet != null and wf.booklet.is_open()) and wf._view_before.is_empty(), box),
-		_task("bag", "Open a bag", "Take a bag out of the box. Hold its sealed upper-left edge and drag to tear it open.", bag_open, box),
-		_task("runner", "Take a runner", "Drag a runner out through the open edge of the bag.", runner),
-		_task("cut", "Nip off a part", "Bring the nippers to a gate (it lights up) and click. Cut close to the part for a clean result. Esc leaves.",
-				func(): return not wf.quality.is_empty() or wf.done),
-		_task("trim", "Trim the nub", "A stub of gate is left. Hold the part and press V to trim it.",
-				func(): return not _has_nub(wf, 2)),
+		_task("look", "Look around", "Right-drag to turn the view and use the mouse wheel to zoom.", func(): return _moved_view(hub), Callable(), true),
+		_task("unwrap", "Unwrap the box", _unwrap_text(wf), func(): return wf.unwrap == null,
+				func(): return _button(wf._row, "Flip box") if wf.unwrap != null and wf.unwrap.seal != null and wf.unwrap.seal.phase == 0 else null),
+		_task("cover", "Open the box", "Hold the cover by its top and drag it off the box.", func(): return not wf.lid_on, func(): return _lid_point(wf)),
+		_task("booklet", "The booklet", _booklet_text(wf),
+				func(): return _booklet_was_open and not (wf.booklet != null and wf.booklet.is_open()) and wf._view_before.is_empty(),
+				func(): return _lid_point(wf) if wf.lid_on else (_button(wf._row, "Manual") if wf.manual_out else _at(wf.box._booklet))),
+		_task("bag", "Open a bag", _bag_text(wf), bag_open, func(): return _bag_point(wf)),
+		_task("runner", "Take a runner", "The parts hang on a frame, the runner. Drag it out of the bag through the torn edge.", runner,
+				func(): return _bag_point(wf)),
+		_task("cut", "Nip off a part", "Click the marked gate to bring the runner closer." if wf.mode != "cut" else "Bring the nippers to a gate (it lights up) and click. Cut close to the part for a clean result.",
+				func(): return not wf.quality.is_empty() or wf.done, func(): return _gate_point(wf)),
+		_task("trim", "Trim the nub", "A stub of gate is left on the part. Hold the part with the left button and press V to trim it.",
+				func(): return not _has_nub(wf, 2), func(): return _part_point(wf, func(o): return not wf._members_with_nub(o, 2).is_empty())),
 	]
 	if wf.owns_sander():
-		steps.append(_task("sand", "Sand the spot", "Hold a part, then hold F and rub the marked spot until it is smooth.", func(): return not _needs_sanding(wf)))
+		steps.append(_task("sand", "Sand the spot", "Hold the part, then hold F and rub the marked spot until it is smooth.", func(): return not _needs_sanding(wf),
+				func(): return _part_point(wf, func(o): return not wf.cleanup_list(o).is_empty())))
 	else:
 		steps.append(_info("sand", "Sanding", "Sanding tools are sold in HobbySupply on the computer. Until you own one, leftover marks only lower your build rating."))
 	steps.append_array([
-		_task("join", "Join two parts", "Cut another part, then drag it onto the part it fits. Green means let go to join.", joined),
-		_info("helpers", "Handy keys", "H shows where a piece goes.\nG gathers loose pieces.\nI inspects a piece.\nC changes the building style.\nEsc goes back."),
+		_task("join", "Join two parts", "These two fit. Drag the marked part onto the other one: green means let go to join." if not _fitting(wf).is_empty() else \
+				"Cut off more parts until two of them fit together. The booklet (M) shows which.", joined, func(): return _join_point(wf)),
+		_info("helpers", "Handy keys", "H shows where a piece goes.\nG gathers loose pieces.\nI inspects a piece.\nEsc goes back."),
 		_task("free", "Keep building", "Finish every part. %s\nThe booklet shows the order." % _progress(wf), built),
 	])
 	if wf.studio != null:
-		steps.append(_task("tobooth", "Time to paint", "Press Move to painting station, then click the spray booth.",
+		steps.append(_task("tobooth", "Time to paint", "Press Move to painting station." if wf.studio.stage == "build" else "Press Room, then click the painting station to carry on.",
 				func(): return wf.done or wf.studio == null or wf.studio.stage == "final" or wf.studio.all_finished(),
-				func(): return _button(main, "Move to painting station")))
+				func(): return _button(wf._row, "Move to painting station" if wf.studio.stage == "build" else "Room")))
 	steps.append(_task("display", "Stand it up", "Join what is left and press Display model.", func(): return wf.done,
-			func(): return _button(main, "Display model")))
+			func(): return _button(wf._row, "Display model")))
 	steps.append(_info("end", "Your first kit is built!", "The computer sells new kits and tools, and the photo booth takes pictures of your models. A short guide appears the first time you use each."))
 	return steps
 
 
+static func _unwrap_text(wf: Workbench) -> String:
+	if wf.unwrap == null or wf.unwrap.seal == null:
+		return ""
+	return ["The box is shrink-wrapped. Press Flip box at the bottom left.\n(Quick unwrap does it for you.)", "Turning the box over...",
+		"Hold the orange dot and drag it along the dashed line to cut the film.", "One more cut: drag the orange dot along the other line.",
+		"Hold the blue dot and drag it to the right to pull the film off.", "Turning the box back...", ""][wf.unwrap.seal.phase]
+
+
+static func _booklet_text(wf: Workbench) -> String:
+	if wf.lid_on:
+		return "Drag the cover off the box again: the booklet is inside."
+	if not wf.manual_out:
+		return "Drag the booklet out of the box."
+	return "Press Manual (M) or double-click the booklet to read it. Drag a page to turn it, then press Close."
+
+
+static func _bag_text(wf: Workbench) -> String:
+	if wf.lid_on:
+		return "Drag the cover off the box again: the bags are inside."
+	if _loose_bag(wf) < 0:
+		return "Drag a bag out of the box and let it go on the mat."
+	return "Hold the marked corner of the bag and drag along its sealed edge to tear it open."
+
+
 func _paint_steps(hub: StationHub, st: StationPaintStudio, wf: Workbench) -> Array:
 	return [
-		_info("intro", "Painting station", "Your modules wait in the tray. One at a time stands on the platform. Pick a colour on the right (or keys 1-6)."),
+		_lock(_info("intro", "Painting station", "Your modules wait in the tray. One at a time stands on the platform. Pick a colour on the right (or keys 1-6)."), LOOK),
 		_task("spray", "Spray", "Hold the left mouse button and sweep over the part.",
 				func(): return wf.studio != null and (wf.studio.finished_count() > 0 or wf.studio.module_progress(st.cur) > 0.04)),
-		_task("turn", "Turn the part", "Right-drag to turn and tilt it so you can reach every side.",
-				func(): return wf.studio != null and wf.studio.finished_count() > 0 or Vector2(st.yaw, st.tilt).distance_to(_base.get("turn", Vector2.ZERO)) > 0.35, Callable(), true),
-		_task("brush", "Brush size", "Roll the mouse wheel to make the spray wider or finer.",
-				func(): return wf.studio != null and wf.studio.finished_count() > 0 or st.radius != int(_base.get("radius", st.radius)), Callable(), true),
+		_lock(_task("turn", "Turn the part", "Right-drag to turn and tilt it so you can reach every side.",
+				func(): return wf.studio != null and wf.studio.finished_count() > 0 or Vector2(st.yaw, st.tilt).distance_to(_base.get("turn", Vector2.ZERO)) > 0.35, Callable(), true), LOOK),
+		_lock(_task("brush", "Brush size", "Roll the mouse wheel to make the spray wider or finer.",
+				func(): return wf.studio != null and wf.studio.finished_count() > 0 or st.radius != int(_base.get("radius", st.radius)), Callable(), true), LOOK),
 		_info("tools", "Helpers", "F turns the part to what is still unpainted.\nH shows a guide.\nZ undoes.\nShift touches up every colour at once."),
 		_task("finish", "Finish this part", "Keep spraying until the part says completed. The next one then comes up by itself.",
 				func(): return wf.studio != null and wf.studio.finished_count() > 0),
-		_info("after", "Nicely done", "When every part is painted you go back to the bench to finish assembly."),
+		_lock(_info("after", "Nicely done", "When every part is painted you go back to the bench to finish assembly."), ""),
 	]
 
 
@@ -270,7 +448,7 @@ func _booth_steps(hub: StationHub, pt: StationPaint) -> Array:
 
 func _photo_steps(hub: StationHub, ph: StationPhoto) -> Array:
 	return [
-		_task("camera", "Move the camera", "Right-drag orbits round the model and the wheel zooms.", func(): return _moved_view(hub), Callable(), true),
+		_lock(_task("camera", "Move the camera", "Right-drag orbits round the model and the wheel zooms.", func(): return _moved_view(hub), Callable(), true), LOOK),
 		_info("frame", "Compose", "The white line is the edge of your photograph. The panel on the right has camera angles, frame shapes and buttons that turn or move the model."),
 		_info("light", "Light and scenery", "The other sections of the panel change the lights, the backdrop or place, the platform and props."),
 		_task("take", "Take the picture", "Press TAKE PHOTOGRAPH.", func(): return hub.col.photos.size() > int(_base.get("photos", 0)),
@@ -279,15 +457,18 @@ func _photo_steps(hub: StationHub, ph: StationPhoto) -> Array:
 
 
 func _pc_steps() -> Array:
-	return [
-		_info("home", "Your computer", "The desktop holds your hobby apps. Click an icon to open it. Leaving the computer takes you back."),
-		_info("market", "KitMarket", "Buy new model kits here. A bought kit arrives as a sealed box."),
-		_info("supply", "HobbySupply", "Tools and paints: better nippers, sanding tools, topcoats and new colours."),
-		_info("live", "HobbyLive", "Stream your building to earn followers and money."),
-		_info("commissions", "CommissionDesk", "Customers order models from you. Deliver what they ask for to be paid."),
-		_info("collection", "MyCollection", "Every model you own, with its build rating and where it is."),
-		_info("more", "Awards and Settings", "Awards shows your rank and achievements. Settings changes the computer's look."),
+	var steps := [
+		_info("home", "Your computer", "The desktop holds your hobby apps. Press Next for a quick tour. Esc takes you back."),
+		_info("market", "KitMarket", "Buy new model kits here. A bought kit arrives as a sealed box.", func(): return _app("App_market")),
+		_info("supply", "HobbySupply", "Tools and paints: better nippers, sanding tools, topcoats and new colours.", func(): return _app("App_supply")),
+		_info("live", "HobbyLive", "Stream your building to earn followers and money.", func(): return _app("App_live")),
+		_info("commissions", "CommissionDesk", "Customers order models from you. Deliver what they ask for to be paid.", func(): return _app("App_commissions")),
+		_info("collection", "MyCollection", "Every model you own, with its build rating and where it is.", func(): return _app("App_collection")),
+		_info("more", "Awards and Settings", "Awards shows your rank and achievements. Settings changes the computer's look.", func(): return _app("App_awards")),
 	]
+	for s in steps:
+		_lock(s, LOOK)
+	return steps
 
 
 # ------------------------------------------------------------------ reading the bench
@@ -318,12 +499,106 @@ static func _progress(wf: Workbench) -> String:
 	return "%d of %d parts in the biggest piece." % [_largest(wf), wf.kit.total()]
 
 
-func _obj_point(wf: Workbench, uid: String) -> Variant:
-	var o = wf._objs.get(uid)
+static func _runner_out(wf: Workbench) -> PhysObj:
+	for k in wf._objs:
+		if String(k).begins_with("r:") and is_instance_valid(wf._objs[k]) and not (wf._objs[k] as PhysObj).has_meta("binned"):
+			return wf._objs[k]
+	return null
+
+
+## A sealed bag lying clear of the box, or -1.
+static func _loose_bag(wf: Workbench) -> int:
+	for i in wf.box.bag_state.size():
+		if wf.box.bag_state[i] == "table" and wf._objs.has("bag%d" % i) and not wf._bag_in_box(wf._objs["bag%d" % i]):
+			return i
+	return -1
+
+
+## Where a point of the bench is on the screen, or null.
+func _screen(p: Vector3) -> Variant:
 	var cam: Camera3D = main.rig.camera
-	if o == null or not is_instance_valid(o) or cam == null or cam.is_position_behind((o as Node3D).global_position):
+	return null if cam == null or cam.is_position_behind(p) else cam.unproject_position(p)
+
+
+func _at(n: Variant) -> Variant:
+	return _screen((n as Node3D).global_position) if is_instance_valid(n) else null
+
+
+func _lid_point(wf: Workbench) -> Variant:
+	var o = wf._objs.get("box")
+	return _screen((o as Node3D).global_position + Vector3.UP * wf.box.lid_size().y) if is_instance_valid(o) and wf.lid_on else null
+
+
+func _bag_point(wf: Workbench) -> Variant:
+	if wf.lid_on:
+		return _lid_point(wf)
+	var torn := wf.box.bag_state.find("torn")
+	if torn >= 0:
+		return _at(wf.box.bag_node(torn))
+	var i := _loose_bag(wf)
+	if i >= 0:
+		return _screen(wf.box.bag_node(i).to_global(Vector3(-wf.box.bag_width(i) / 2.0 + 0.4, wf.box.bag_top(i), wf.box.bag_half(i) - 0.4)))
+	for j in range(wf.box.bag_state.size() - 1, -1, -1):
+		if wf.box.bag_state[j] in ["box", "table"]:
+			return _at(wf.box.bag_node(j))
+	return null
+
+
+## A gate still to be cut, on the runner in hand or any runner that is out.
+func _gate_point(wf: Workbench) -> Variant:
+	var o: PhysObj = wf._station if wf.mode == "cut" and is_instance_valid(wf._station) else _runner_out(wf)
+	if o == null:
+		return _bag_point(wf)
+	for key in wf.kit.runner_parts[o.get_meta("rn")]:
+		if wf.kit.cut[key]:
+			continue
+		for rec in wf.kit._gates.get(key, []):
+			if not rec["cut"]:
+				var seg := wf._gate_segment(rec)
+				if not seg.is_empty():
+					return _screen((seg[0] as Vector3).lerp(seg[1], 0.7))
+	return null
+
+
+func _part_point(wf: Workbench, wanted: Callable) -> Variant:
+	for o in wf._clusters():
+		if wanted.call(o):
+			return _screen(wf.focus_build.center(o))
+	return null
+
+
+## Two loose pieces that go together: [piece, piece], or [].
+func _fitting(wf: Workbench) -> Array:
+	if _t - _pair_at < 0.4 and _pair.all(func(o): return is_instance_valid(o)):
+		return _pair
+	_pair_at = _t
+	_pair = []
+	var list := wf._clusters()
+	for i in list.size():
+		for j in range(i + 1, list.size()):
+			if not wf.asm.between(list[i].get_meta("members"), list[j].get_meta("members")).is_empty():
+				_pair = [list[i], list[j]]
+				return _pair
+	return _pair
+
+
+func _join_point(wf: Workbench) -> Variant:
+	var two := _fitting(wf)
+	if two.is_empty():
+		return _gate_point(wf) if _runner_out(wf) != null else _bag_point(wf)
+	var held: bool = wf._held == two[0]
+	return _screen(wf.focus_build.center(two[1] if held else two[0]))
+
+
+## An app's tile on the computer's desktop, in window coordinates.
+func _app(tile: String) -> Variant:
+	var pc: StationComputer = main.hub._stations["computer"]
+	var b := pc.os.find_child(tile, true, false) as Control
+	if b == null or not b.is_visible_in_tree() or not is_instance_valid(pc._overlay):
 		return null
-	return cam.unproject_position((o as Node3D).global_position)
+	var k: Vector2 = pc._overlay.size / Vector2(pc.screen.size_2d_override)
+	var r := b.get_global_rect()
+	return Rect2(pc._overlay.position + r.position * k, r.size * k)
 
 
 func _button(root: Node, text: String) -> Variant:
@@ -361,6 +636,10 @@ func _build() -> void:
 	_text.custom_minimum_size = Vector2(WIDTH - 30.0, 0)
 	_text.add_theme_font_size_override("font_size", 14)
 	v.add_child(_text)
+	_warn = Label.new()
+	_warn.add_theme_font_size_override("font_size", 14)
+	_warn.add_theme_color_override("font_color", Color(1.0, 0.72, 0.3))
+	v.add_child(_warn)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	v.add_child(row)
@@ -417,13 +696,18 @@ func _show(s: Dictionary, index: int, total: int, hub: StationHub, wf: Workbench
 	var size := _card.get_viewport_rect().size
 	var low := _guide == "pc"                      # the computer's screen fills the middle
 	_card.position = Vector2(16, size.y - _card.size.y - 16.0 if low else maxf(90.0, (size.y - _card.size.y) * 0.4))
+	_warn.visible = _warn_left > 0.0
+	if _warn_left > 2.1:
+		_card.position.x += 7.0 * sin(_t * 55.0) * (_warn_left - 2.1) / 0.4
 	_ring_rect = Rect2()
-	if s.has("point"):
+	if s.has("point") and not (wf.booklet != null and wf.booklet.is_open()):
 		var p = (s["point"] as Callable).call()
 		if p is Control:
 			_ring_rect = (p as Control).get_global_rect().grow(5)
+		elif p is Rect2:
+			_ring_rect = p
 		elif p is Vector2:
-			_ring_rect = Rect2(p - Vector2(46, 46), Vector2(92, 92))
+			_ring_rect = Rect2(p - Vector2(30, 30), Vector2(60, 60))
 	_ring.queue_redraw()
 
 
@@ -437,3 +721,11 @@ func _draw_ring() -> void:
 	sb.border_color = Color(1.0, 0.82, 0.3, 0.55 + 0.45 * pulse)
 	sb.set_corner_radius_all(int(minf(_ring_rect.size.x, _ring_rect.size.y) * 0.5) if absf(_ring_rect.size.x - _ring_rect.size.y) < 1.0 else 10)
 	_ring.draw_style_box(sb, _ring_rect.grow(4.0 * pulse))
+	# an arrow bobbing over it, so the marker reads as "here"
+	var tip := Vector2(_ring_rect.get_center().x, _ring_rect.position.y - 10.0 - 8.0 * pulse)
+	if tip.y < 40.0:
+		return
+	var arrow := PackedVector2Array([tip, tip + Vector2(-13, -20), tip + Vector2(13, -20)])
+	_ring.draw_colored_polygon(arrow, Color(1.0, 0.82, 0.3))
+	arrow.append(tip)
+	_ring.draw_polyline(arrow, Color(0.08, 0.13, 0.2), 2.0, true)

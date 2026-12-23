@@ -408,6 +408,13 @@ func _process(dt: float) -> void:
 func _input(event: InputEvent) -> void:
 	if FrameBudget.loading:
 		return
+	var guides := main.get_node_or_null("Guides") as Guides
+	if guides != null:
+		if event is InputEventMouse and guides.over_card(event.position):
+			return                                        # the tutorial card's own buttons (the computer would swallow the click)
+		if guides.blocks(event):
+			get_viewport().set_input_as_handled()
+			return
 	if current == "paint" and station is StationPaint and (station as StationPaint).handle(event):
 		get_viewport().set_input_as_handled()
 		return

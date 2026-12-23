@@ -1,7 +1,7 @@
 class_name BookletHost
 extends CanvasLayer
 ## The illustrated paper assembly booklet (res://booklet/<kit>/ : pages.zip, links.json, manifest.json) shown full screen over a
-## cutting mat with the supplied reader (res://booklet/reader.gd, unchanged). It only reads: nothing here completes a step or
+## cutting mat with its reader (res://booklet/reader.gd; pages turn by dragging them). It only reads: nothing here completes a step or
 ## changes the build. A kit whose booklet is missing, or does not match the kit as the game builds it (different part numbers or
 ## modules, a legacy save), keeps the classic booklet: `problem` says why.
 

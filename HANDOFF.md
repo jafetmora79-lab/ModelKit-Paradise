@@ -134,6 +134,17 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - Seen while filming, not fixed: the painting station's side panel runs 51 px past the right edge at 1920x1061 (the trailer shifts it);
   Reaper and Seraph stand with their backs to the photo booth's starting camera.
 
+## Tutorial leads one step at a time, booklet pages turn by dragging - 2026-12-23, on main (owner's request)
+- `scripts/guides.gd`: until a step is done or skipped only that step works. `blocks()` (asked first by `StationHub._input`) holds back keys and
+  toolbar buttons (`KEYS`, `BUTTONS`: the first step that has them), `lets(kind)` (asked by `Workbench._left_down`) what may be picked up or cut.
+  View, Esc / pause, the card and what an earlier skipped step left undone always work. A refused click shows why on the card; waiting buttons are
+  dimmed. The lock ends at "Keep building". Station guides: `lock` = LOOK (view only) or STAY (no other station until done or closed).
+- The marker follows what the step needs next (cover, booklet, bag, sealed corner, gate, piece, app tile). The old one marked the box's empty place.
+- New steps must be added to `ORDER`. The finish question now comes before "Look around" (its window blocked looking).
+- Fixed: the card's buttons could not be clicked at the computer.
+- `booklet/reader.gd`: drag a page to turn it (zoomed in, a drag still moves the page); buttons and arrow keys use the same turn. Button text stays dark.
+- Tests: `tests/guides_mouse_test.gd` (mouse only, follows the marker from sealed box to first cut; needs a window), `tests/guides_test.gd` (about 3 min).
+
 ## Tutorial and painting flow - 2026-12-22, on main (owner approved the plan)
 - `scripts/guides.gd`: a card plus a ring, watching game state, never blocking. Guides: first build (new game, 16 steps), painting
   station (first visit with modules to paint; `booth` variant for finished models), photo booth, computer (information cards).

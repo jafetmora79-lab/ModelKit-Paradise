@@ -813,7 +813,7 @@ func take_lid() -> PhysObj:
 	box.lid_open = true
 	_box_shapes(bx, false)
 	_unstow_all()
-	sounds.play("cardboard")
+	sounds.play("box_open")
 	_changed()
 	return lid
 
@@ -935,6 +935,7 @@ func _try_close(lid: PhysObj) -> bool:
 	bx.set_held(true)
 	var seat := bx.global_transform * Transform3D(Basis(Vector3.UP, yaw), Vector3(0, _lid_mid(), 0))
 	var above := seat.translated(Vector3(0, box.box_h + 0.4, 0))
+	sounds.play("box_close")
 	var tw := create_tween()
 	tw.tween_property(lid, "global_transform", above, 0.25).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(lid, "global_transform", seat, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -950,7 +951,6 @@ func _try_close(lid: PhysObj) -> bool:
 		bx.kind = "box"
 		_box_shapes(bx, true)
 		bx.set_held(false)
-		sounds.play("cardboard")
 		_changed())
 	return true
 
@@ -1332,7 +1332,6 @@ func _on_bag_emptied(i: int) -> void:
 		if o != _held:
 			# an emptied bag is rubbish: it goes by itself (the player never has to carry it to the bin)
 			box.discard(i, true)
-			sounds.play("paper")
 			var bag_ref: WeakRef = weakref(o)
 			get_tree().create_timer(0.4).timeout.connect(func():
 				var bag := bag_ref.get_ref() as PhysObj
@@ -1372,10 +1371,13 @@ func _cut(gate: Dictionary) -> void:
 	tw.tween_callback(sounds.play.bind("jaw", -8.0))
 	tw.tween_property(_nippers, "opening", 0.0, 0.08).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
-		_cut_sound(result)
+		var frees := kit.gates_left(key) == 1        # the last gate: the recording has the piece dropping in it
+		_cut_sound(result, "snip_fall" if frees else "snip")
 		kit.hover_gate({})
 		_gate = {}
 		kit.clip_gate(key, gate["idx"])
+		if frees and _objs.has("p:" + key):
+			(_objs["p:" + key] as PhysObj).hush(1.0)       # so its own landing is not heard on top
 		_record_cut(key, result, f, info)
 		_stream_cut(key, int(gate["idx"]), result, live)
 		if runner != _station:
@@ -1452,13 +1454,13 @@ func _nub_mat(key: String) -> Material:
 
 
 ## One sound per cut, by result: a crisp high snap (perfect), the normal snip, a heavier crack (rough), a dull crunch (damage).
-func _cut_sound(result: String) -> void:
+func _cut_sound(result: String, key := "snip") -> void:
 	match result:
-		"perfect": sounds.play("snip", -3.0, randf_range(1.15, 1.3))
-		"good": sounds.play("snip", -3.0)
-		"rough": sounds.play("snip", -2.0, 0.78)
-		"close": sounds.play("snip", -3.5, 0.85)
-		_: sounds.play("snip", -4.0, 0.62)
+		"perfect": sounds.play(key, -3.0, randf_range(1.15, 1.3))
+		"good": sounds.play(key, -3.0)
+		"rough": sounds.play(key, -2.0, 0.78)
+		"close": sounds.play(key, -3.5, 0.85)
+		_: sounds.play(key, -4.0, 0.62)
 	if result == "perfect" and _marker != null:
 		_marker_mat.albedo_color = Color(0.25, 1.0, 0.45, 1.0)
 		_marker.visible = true
@@ -2086,7 +2088,7 @@ func _add_member(o: PhysObj, key: String) -> void:
 	o.mass = clampf(w if members.is_empty() else o.mass + w, 0.06, 8.0)
 	members[key] = true
 	var heavy := o.mass > 0.7
-	o.sound = "thud" if heavy else "tick"
+	o.sound = "set_down"
 	o.physics_material_override.bounce = 0.04 if heavy else 0.18
 
 
@@ -2864,7 +2866,7 @@ func _pick_up(o: PhysObj) -> void:
 	if o.kind == "bag":
 		box.play_crinkle()
 	else:
-		sounds.play(o.sound, -14.0, 1.25)
+		sounds.play("tick" if o.kind == "part" else o.sound, -14.0, 1.25)
 
 
 ## Zooming the camera must never move the piece in your hand: after the view changes, the cursor-to-piece offset is re-measured
@@ -2935,7 +2937,7 @@ func _left_up(event: InputEventMouseButton) -> void:
 			_bin_it(o)
 			if waste_bin != null:
 				waste_bin.disposed()
-			sounds.play("paper")
+			box._play("rustle")
 			say("Thrown away")
 			_changed()
 			return

@@ -133,7 +133,7 @@ func build(k_title: String, bags: Array) -> void:
 	_sfx.volume_db = -3.0
 	_sfx.bus = "SFX"
 	add_child(_sfx)
-	_sounds = {"box": _noise(0.18, 140.0, 0.05, 0.6), "rustle": _noise(0.35, 0.0, 0.0, 0.5), "tear": _tear(),
+	_sounds = {"box": _noise(0.18, 140.0, 0.05, 0.6), "open": _noise(0.18, 140.0, 0.05, 0.6), "rustle": _noise(0.35, 0.0, 0.0, 0.5), "tear": _tear(),
 		"crinkle": _crackle(0.22, 90, 3), "crinkle2": _crackle(0.16, 60, 11), "rip": _crackle(0.10, 130, 21)}
 
 
@@ -380,7 +380,7 @@ func open_lid(animate: bool) -> void:
 	_set_clickable(_lid, false)
 	var rest := lid_final + Vector3(0, 0.2, 0)
 	if animate:
-		_play("box")
+		_play("open")
 		var tw := create_tween()
 		# the sleeve slides off along the inner box, then is set aside
 		tw.tween_property(_lid, "position:x", BOX_W + 0.8, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -784,7 +784,7 @@ func export_state() -> Dictionary:
 # ----------------------------------------------------------------------------- sound
 
 func _play(name: String) -> void:
-	var rec := AudioManager.sample({"box": "cardboard", "rustle": "rustle"}.get(name, name))
+	var rec := AudioManager.sample({"box": "cardboard", "open": "box_open", "crinkle2": "crinkle"}.get(name, name))
 	_sfx.stream = rec if rec != null else _sounds[name]
 	_sfx.play()
 

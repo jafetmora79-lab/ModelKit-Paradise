@@ -429,7 +429,7 @@ func _wav(data: PackedByteArray, rate: int) -> AudioStreamWAV:
 static func sample(key: String) -> AudioStream:
 	if not _samples.has(key):
 		var r := AudioStreamRandomizer.new()
-		for i in range(1, 9):
+		for i in range(1, 13):
 			var path := "res://assets/audio/sfx/%s_%d.ogg" % [key, i]
 			if ResourceLoader.exists(path):
 				r.add_stream(-1, load(path))

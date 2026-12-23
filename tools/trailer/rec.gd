@@ -95,20 +95,24 @@ func bench() -> void:
 	await wait(0.5)
 	var bx := wb._objs["box"] as Node3D
 	var c := bx.global_position
-	if want("box"):
-		await film("box", 3.6, func(_t, k): cam(c + Vector3(0, 1.0, 0), lerpf(40.0, 31.0, ease_io(k)), PI + lerpf(0.85, 0.3, k), lerpf(0.2, 0.5, k)))
 	var lid := wb.take_lid()
 	lid.set_held(true)
 	var top := wb.box._lid                       # only the picture of the cover flies; its body waits off screen
 	top.reparent(root)
-	var l0 := top.global_position
-	await film("lid", 2.6, func(_t, k):
-		var e := ease_io(clampf(k * 1.25, 0, 1))
-		top.global_position = l0 + Vector3(-22.0 * e * e, 13.0 * sin(e * PI * 0.62), 4.0 * e)
-		top.global_basis = Basis(Vector3(0, 0, 1), 0.5 * e) * Basis(Vector3.UP, wb.box.lid_yaw)
-		cam(c + Vector3(0, 2.0, 0), lerpf(38.0, 32.0, k), PI + lerpf(0.35, -0.1, k), lerpf(0.55, 0.95, k)))
-	top.visible = false
 	lid.global_position = Vector3(-60, 5, 30)
+	var l0 := top.global_transform
+	var tall: float = wb.box.box_h * wb.box.global_basis.y.length() + 0.6
+	if want("unbox"):                            # one take: the cover goes straight up until it is clear of the walls, then aside
+		await film("unbox", 2.7, func(t, k):
+			var up := ease_io((t - 0.55) / 0.75)
+			var off := ease_io((t - 1.2) / 0.95)
+			var x := l0
+			x.basis = Basis(Vector3(0, 0, 1), 0.45 * off) * l0.basis
+			x.origin += Vector3(-26.0 * off, tall * up + 7.0 * off, 0)
+			top.global_transform = x
+			var e := ease_io(k)
+			cam(c + Vector3(0, lerpf(1.5, 1.0, e), 0), lerpf(39.0, 28.0, e), PI + lerpf(0.75, 0.05, e), lerpf(0.26, 0.95, e)))
+	top.visible = false
 	var man: Node3D = wb.take_manual()
 	for i in wb.box.bag_state.size():
 		wb.take_bag(i)
@@ -620,13 +624,282 @@ func stage() -> void:
 			ModelView.set_pose(mv, p)
 			look.call(lerpf(-0.45, 0.4, k), lerpf(11.4, 10.0, k), 2.2, 2.5))
 		m.free()
-	if want("lineup"):
-		scene.call("industrial_hangar", 0.62)
-		var x := [["wolf", -8.2, 1.5, 3.6], ["seraph", -4.3, -1.5, 5.4], ["reaper", 0.0, 0.0, 5.8], ["ronin", 4.0, -1.5, 5.4], ["lion", 8.2, 1.5, 4.0]]
-		for r in x:
-			var m := stand(r[0], r[3], w)
-			m.position += Vector3(r[1], 0, r[2])
-		await film("lineup", 5.6, func(_t, k): look.call(lerpf(0.10, -0.06, k), lerpf(24.0, 21.5, k), 2.8, 3.7))
+	if want("title"):
+		await title_shot(w, scene, look, c)
+
+
+## The logo's own letters, drawn on a grid 7 high: [width, outline, hole]. Both run counterclockwise.
+const GLYPHS := {
+	"M": [8.0, [0,0, 2,0, 2,3.9, 4,1.7, 6,3.9, 6,0, 8,0, 8,6, 7,7, 6.2,7, 4,4.5, 1.8,7, 1,7, 0,6], []],
+	"O": [6.0, [1.2,0, 4.8,0, 6,1.2, 6,5.8, 4.8,7, 1.2,7, 0,5.8, 0,1.2], [2,2, 4,2, 4,5, 2,5]],
+	"D": [6.0, [0,0, 4.5,0, 6,1.5, 6,5.5, 4.5,7, 0,7], [2,2, 4,2, 4,5, 2,5]],
+	"E": [5.2, [1.2,0, 5.2,0, 5.2,1.8, 2,1.8, 2,2.7, 4.6,2.7, 4.6,4.3, 2,4.3, 2,5.2, 5.2,5.2, 5.2,7, 0,7, 0,1.2], []],
+	"L": [5.0, [1.2,0, 5,0, 5,1.9, 2,1.9, 2,7, 0,7, 0,1.2], []],
+	"K": [6.3, [0,0, 2,0, 2,2.3, 2.7,2.9, 4.0,0, 6.3,0, 4.3,4.1, 6.2,7, 3.9,7, 2,4.5, 2,7, 0,7], []],
+	"I": [2.0, [0,0, 2,0, 2,7, 0,7], []],
+	"T": [5.6, [1.8,0, 3.8,0, 3.8,5.1, 5.6,5.1, 5.6,7, 0,7, 0,5.1, 1.8,5.1], []],
+	"P": [5.8, [0,0, 2,0, 2,2, 4.6,2, 5.8,3.2, 5.8,5.8, 4.6,7, 0,7], [2,3.7, 3.8,3.7, 3.8,5.3, 2,5.3]],
+	"A": [6.4, [0,0, 2,0, 2,1.6, 4.4,1.6, 4.4,0, 6.4,0, 6.4,5.2, 4.6,7, 1.8,7, 0,5.2], [2,3.2, 4.4,3.2, 4.4,4.6, 3.8,5.2, 2.6,5.2, 2,4.6]],
+	"R": [6.1, [0,0, 2,0, 2,2.1, 2.9,2.1, 3.9,0, 6.1,0, 4.9,2.4, 5.9,3.4, 5.9,5.8, 4.7,7, 0,7], [2,3.8, 3.8,3.8, 3.8,5.3, 2,5.3]],
+	"S": [5.6, [0,0, 4.4,0, 5.6,1.2, 5.6,3.1, 4.4,4.3, 2,4.3, 2,5.2, 5.6,5.2, 5.6,7, 1.2,7, 0,5.8, 0,3.9, 1.2,2.7, 3.6,2.7, 3.6,1.8, 0,1.8], []],
+}
+
+
+static func glyph_width(ch: String) -> float:
+	return GLYPHS[ch][0]
+
+
+## Every corner moved outwards (d > 0) or inwards along its bisector; the number of corners stays the same.
+static func grow(pts: PackedVector2Array, d: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in pts.size():
+		var a := (pts[i] - pts[i - 1]).normalized()
+		var b := (pts[(i + 1) % pts.size()] - pts[i]).normalized()
+		var na := Vector2(a.y, -a.x)
+		var nb := Vector2(b.y, -b.x)
+		out.append(pts[i] + (na + nb) * d / maxf(1.0 + na.dot(nb), 0.35))
+	return out
+
+
+## A letter as a solid with bevelled front edges, centred. `fat` widens it (grid units, hole closed) for the plate behind.
+static func glyph_mesh(ch: String, sc: float, fat: float, depth: float, holes: bool) -> ArrayMesh:
+	var g: Array = GLYPHS[ch]
+	var read := func(l: Array) -> PackedVector2Array:
+		var r := PackedVector2Array()
+		for i in range(0, l.size(), 2):
+			r.append((Vector2(l[i], l[i + 1]) - Vector2(g[0] / 2.0, 3.5)) * sc)
+		return r
+	var outer: PackedVector2Array = read.call(g[1])
+	if fat > 0.0:
+		outer = grow(outer, fat * sc)
+	var hole: PackedVector2Array = read.call(g[2] if holes else [])
+	var bev := 0.075
+	var z := depth / 2.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, want: Vector3):
+		var n := (b - a).cross(c - a).normalized()
+		var l := [a, c, b]                                # front faces are clockwise
+		if n.dot(want) < 0.0:
+			n = -n
+			l = [a, b, c]
+		for v in l:
+			st.set_normal(n)
+			st.add_vertex(v)
+	var ring := func(p: PackedVector2Array, inner: PackedVector2Array, side: float):
+		for i in p.size():
+			var k := (i + 1) % p.size()
+			var e := (p[k] - p[i]).normalized()
+			var n := Vector3(e.y, -e.x, 0) * side
+			var f := [[Vector3(p[i].x, p[i].y, -z), Vector3(p[k].x, p[k].y, -z), Vector3(p[k].x, p[k].y, z - bev), Vector3(p[i].x, p[i].y, z - bev), n],
+				[Vector3(p[i].x, p[i].y, z - bev), Vector3(p[k].x, p[k].y, z - bev), Vector3(inner[k].x, inner[k].y, z), Vector3(inner[i].x, inner[i].y, z), n + Vector3(0, 0, 1)]]
+			for q in f:
+				tri.call(q[0], q[1], q[2], q[4])
+				tri.call(q[0], q[2], q[3], q[4])
+	var top := grow(outer, -bev)
+	ring.call(outer, top, 1.0)
+	var gap := PackedVector2Array()
+	if not hole.is_empty():
+		gap = grow(hole, bev)
+		ring.call(hole, gap, -1.0)
+	var pieces: Array = [top]
+	if not gap.is_empty():                              # cut through the hole into two halves without holes
+		pieces = []
+		var mx := (gap[0].x + gap[1].x) / 2.0
+		for half in [[-99.0, mx], [mx, 99.0]]:
+			var box := PackedVector2Array([Vector2(half[0], -99), Vector2(half[1], -99), Vector2(half[1], 99), Vector2(half[0], 99)])
+			for q in Geometry2D.intersect_polygons(top, box):
+				pieces.append_array(Geometry2D.clip_polygons(q, gap))
+	for q in pieces:
+		var idx := Geometry2D.triangulate_polygon(q)
+		if idx.is_empty():
+			print("letter ", ch, " has a face that cannot be filled")
+		for i in range(0, idx.size(), 3):
+			tri.call(Vector3(q[idx[i]].x, q[idx[i]].y, z), Vector3(q[idx[i + 1]].x, q[idx[i + 1]].y, z), Vector3(q[idx[i + 2]].x, q[idx[i + 2]].y, z), Vector3(0, 0, 1))
+	return st.commit()
+
+
+## How far a letter reaches along `axis` (0 = x, 1 = y) toward `side`, on the line where the other coordinate is `v`. INF when it is not there.
+static func reach(pts: PackedVector2Array, axis: int, side: float, v: float) -> float:
+	var best := -INF
+	for i in pts.size():
+		var a := pts[i]
+		var b := pts[(i + 1) % pts.size()]
+		var da := a[1 - axis] - v
+		var db := b[1 - axis] - v
+		if da * db < 0.0:
+			best = maxf(best, side * lerpf(a[axis], b[axis], da / (da - db)))
+	return side * best if best > -INF else INF
+
+
+## The title: the name in plastic letters still on their runner, held by gates from the sides, above and below, over the line-up.
+func title_shot(w: Node3D, scene: Callable, look: Callable, c: Camera3D) -> void:
+	scene.call("industrial_hangar", 0.56)
+	for r in [["wolf", -7.3, 1.2, 3.4], ["seraph", -4.3, -1.5, 5.4], ["reaper", 0.0, 0.0, 5.8], ["ronin", 4.0, -1.5, 5.4], ["lion", 7.7, 1.2, 3.8]]:
+		var m := stand(r[0], r[3], w)
+		m.position += Vector3(r[1], 0, r[2])
+	var plastic := func(col: Color, glow: float) -> StandardMaterial3D:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.roughness = 0.38
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = glow
+		return m
+	var cream: Material = plastic.call(Color(0.96, 0.94, 0.89), 0.10)
+	var amber: Material = plastic.call(Color(1.0, 0.36, 0.05), 0.24)
+	var red: Material = plastic.call(Color(0.80, 0.06, 0.05), 0.16)
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = Color(0.015, 0.02, 0.04)
+	var sign_ := Node3D.new()                    # built with capital letters 1 high, standing on y = 0
+	w.add_child(sign_)
+	var add_mesh := func(mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.position = at
+		sign_.add_child(mi)
+		return mi
+	# a round bar from a to b; r1 is the thickness at b, thinner where a gate meets a letter
+	var bar := func(a: Vector3, b: Vector3, r0: float, r1: float):
+		var cy := CylinderMesh.new()
+		cy.bottom_radius = r0
+		cy.top_radius = r1
+		cy.height = a.distance_to(b)
+		var mi: MeshInstance3D = add_mesh.call(cy, red, (a + b) / 2.0)
+		mi.basis = Basis(Quaternion(Vector3.UP, (b - a).normalized()))
+	var knob := func(at: Vector3, r: float):
+		var sp := SphereMesh.new()
+		sp.radius = r
+		sp.height = r * 2.0
+		add_mesh.call(sp, red, at)
+	const GAP := 0.42
+	const R := 0.072                             # the runner
+	const G := 0.052                             # a gate, G2 where it meets the letter
+	const G2 := 0.036
+	const HIGH := 0.42                           # from the letters to the frame
+	const ROW := 1.0 + 0.66                      # from one word to the next
+	const Z := -0.05
+	const SC := 1.0 / 7.0
+	var rows := []
+	var wide_ := 0.0
+	for word in ["MODELKIT", "PARADISE"]:
+		var n := -GAP
+		for ch in word:
+			n += glyph_width(ch) * SC + GAP
+		wide_ = maxf(wide_, n)
+		rows.append(n)
+	var x0 := -0.5
+	var x1 := wide_ + 0.5
+	var y0 := -HIGH
+	var y1 := ROW + 1.0 + HIGH
+	var mid_y := (1.0 + ROW) / 2.0
+	# the place on a letter's side where it reaches furthest, closest to the one wished for (from its lower left corner)
+	var spot := func(pts: PackedVector2Array, axis: int, side: float, from: float, to: float, wish: float) -> float:
+		var far := -INF
+		var best := wish
+		var err := INF
+		for pass_ in 2:
+			for k in 41:
+				var q := lerpf(from, to, (k + 0.5) / 41.0)
+				var v: float = side * reach(pts, axis, side, q)
+				if not is_finite(v):
+					continue
+				if pass_ == 0:
+					far = maxf(far, v)
+				elif v > far - 0.02 and absf(q - wish) < err:
+					err = absf(q - wish)
+					best = q
+		return best
+	for r in 2:
+		var word: String = ["MODELKIT", "PARADISE"][r]
+		var by := ROW if r == 0 else 0.0
+		var top_y := y1 if r == 0 else mid_y          # the runner above and below this word
+		var low_y := mid_y if r == 0 else y0
+		var x := 0.0
+		var ls := []
+		for ch in word:
+			var gw := glyph_width(ch) * SC
+			var at := Vector3(x + gw / 2.0, by + 0.5, 0)
+			add_mesh.call(glyph_mesh(ch, SC, 0.0, 0.26, true), cream if r == 0 else amber, at)
+			add_mesh.call(glyph_mesh(ch, SC, 0.42, 0.18, false), ink, at + Vector3(0, 0, -0.20))
+			var pts := PackedVector2Array()
+			for k in range(0, GLYPHS[ch][1].size(), 2):
+				pts.append(Vector2(x + GLYPHS[ch][1][k] * SC, by + GLYPHS[ch][1][k + 1] * SC))
+			ls.append({"x0": x, "x1": x + gw, "pts": pts})
+			x += gw + GAP + (wide_ - rows[r]) / 7.0
+		var side_gate := func(l: Dictionary, side: float, from_x: float, wish: float):
+			var y: float = spot.call(l["pts"], 0, side, by + 0.08, by + 0.92, by + wish)
+			bar.call(Vector3(from_x, y, Z), Vector3(reach(l["pts"], 0, side, y) - side * 0.04, y, Z), G, G2)
+		for i in 8:
+			var l: Dictionary = ls[i]
+			var side := 1.0 if (i + r) % 2 == 0 else -1.0     # above and below in turn
+			var gx: float = spot.call(l["pts"], 1, side, l["x0"] + 0.04, l["x1"] - 0.04, (l["x0"] + l["x1"]) / 2.0)
+			bar.call(Vector3(gx, top_y if side > 0 else low_y, Z), Vector3(gx, reach(l["pts"], 1, side, gx) - side * 0.04, Z), G, G2)
+			if i == 0:
+				side_gate.call(l, -1.0, x0, 0.3)
+			if i == 7:
+				side_gate.call(l, 1.0, x1, 0.7)
+				continue
+			var n: Dictionary = ls[i + 1]
+			if i % 2 == 1:                                    # a bar of the runner, with a gate to each side
+				var bx: float = (l["x1"] + n["x0"]) / 2.0
+				bar.call(Vector3(bx, low_y, Z), Vector3(bx, top_y, Z), R * 0.85, R * 0.85)
+				side_gate.call(l, 1.0, bx, 0.72)
+				side_gate.call(n, -1.0, bx, 0.28)
+			else:                                             # two letters held to each other
+				var best := by + 0.5
+				var gap := INF
+				for k in 41:
+					var y := by + 0.1 + k * 0.02
+					var d: float = reach(n["pts"], 0, -1.0, y) - reach(l["pts"], 0, 1.0, y)
+					if d < gap - 0.01:
+						gap = d
+						best = y
+				bar.call(Vector3(reach(l["pts"], 0, 1.0, best) - 0.04, best, Z), Vector3(reach(n["pts"], 0, -1.0, best) + 0.04, best, Z), G2, G2)
+	bar.call(Vector3(x0, mid_y, Z), Vector3(x1, mid_y, Z), R * 0.85, R * 0.85)
+	# the frame, with rounded corners
+	const CR := 0.22
+	var path := []
+	for q in [[x1 - CR, y1 - CR, 0.0], [x0 + CR, y1 - CR, 0.5], [x0 + CR, y0 + CR, 1.0], [x1 - CR, y0 + CR, 1.5]]:
+		for k in 7:
+			var an: float = (q[2] + k / 12.0) * PI
+			path.append(Vector3(q[0] + cos(an) * CR, q[1] + sin(an) * CR, Z))
+	for k in path.size():
+		bar.call(path[k], path[(k + 1) % path.size()], R, R)
+		knob.call(path[k], R)
+	# the runner's name tag
+	var tag := BoxMesh.new()
+	tag.size = Vector3(0.74, 0.34, 0.12)
+	add_mesh.call(tag, red, Vector3(x0 + 0.85, y1 + 0.20, Z))
+	var tm := TextMesh.new()
+	tm.text = "MKP"
+	tm.font = load("res://assets/ui/fonts/Rajdhani-Bold.ttf")
+	tm.font_size = 64
+	tm.pixel_size = 0.0056
+	tm.depth = 0.04
+	add_mesh.call(tm, cream, Vector3(x0 + 0.85, y1 + 0.20, Z + 0.07))
+	# hung so that it fills the wished part of the picture as the end camera sees it
+	const SPEED := 4.0
+	look.call(-0.03, 22.2, 2.8, 4.0)
+	var vp := c.get_viewport().get_visible_rect().size
+	const FAR := 17.0
+	var mid_at := c.project_position(Vector2(vp.x * 0.5, vp.y * 0.190), FAR)
+	var wide := c.project_position(Vector2(vp.x, vp.y * 0.5), FAR).distance_to(c.project_position(Vector2(0, vp.y * 0.5), FAR))
+	var sc := wide * 0.475 / (x1 - x0)
+	var rest := Transform3D(c.global_basis.scaled(Vector3.ONE * sc) * Basis(Vector3.RIGHT, Vector3(0.17, 1, 0), Vector3.BACK), mid_at) * Transform3D(Basis(), -Vector3((x0 + x1) / 2.0, mid_y, 0))
+	var pivot := Vector3((x0 + x1) / 2.0, y1, 0)
+	var glint := OmniLight3D.new()
+	glint.omni_range = 9.0
+	glint.light_energy = 1.3
+	w.add_child(glint)
+	await film("title", SPEED, func(t, k):
+		look.call(lerpf(0.05, -0.03, k), lerpf(23.4, 22.2, k), 2.8, 4.0)
+		var d: float = pow(1.0 - clampf(t / 0.45, 0.0, 1.0), 3.0)
+		var sway: float = sin(t * 11.0) * 0.16 * exp(-t * 3.2)
+		sign_.global_transform = rest * Transform3D(Basis(), pivot + Vector3(0, 4.5 * d, 0)) * Transform3D(Basis(Vector3.RIGHT, sway + d * 0.6)) * Transform3D(Basis(), -pivot)
+		glint.global_position = rest * Vector3(lerpf(x0 - 4.0, x1 + 4.0, clampf((t - 0.7) / 1.5, 0.0, 1.0)), 1.6, 2.6))
 
 
 ## A finished kit on the floor, its longest side or height fitted to `size`, facing the camera.

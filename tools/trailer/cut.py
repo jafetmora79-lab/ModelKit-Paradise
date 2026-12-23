@@ -1,7 +1,7 @@
 """Makes the 40 s trailer from the shots filmed by rec.gd:  python tools/trailer/cut.py <shots dir> <out.mp4> [stills dir]
 Music: composed here with the instruments of tools/audio/make_music.py (120 bpm: a beat is 15 frames, so every cut is on the beat)."""
 import sys, os, glob, subprocess, numpy as np, imageio_ffmpeg
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 SRC, OUT = sys.argv[1], sys.argv[2]; STILLS = sys.argv[3] if len(sys.argv) > 3 else None
 FF = imageio_ffmpeg.get_ffmpeg_exe(); W, H, FPS, N = 1920, 1080, 30, 1200; SR = 44100
@@ -64,10 +64,10 @@ def music(path):
         raw = subprocess.run([FF, "-v", "error", "-i", "assets/audio/sfx/%s.ogg" % name, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True).stdout
         x = np.frombuffer(raw, np.float32); i = int(at * SR); x = x[:len(mix) - i]
         mix[i:i + len(x)] += (x / max(np.abs(x).max(), 1e-3) * vol)[:, None]
-    sfx("cardboard_1", 6.6, .5); sfx("cardboard_3", 7.1, .4)
+    sfx("cardboard_1", 6.0, .5); sfx("cardboard_3", 6.6, .4)
     for i in range(6): sfx("snip_%d" % (i % 4 + 1), 8.42 + i * .5, .6)
     for i in range(0, 27, 2): sfx("peg_%d" % (i // 2 % 3 + 1), 11 + (.83 + i * 3 / 27) / 1.1, .32)
-    sfx("thud_1", 11 + 4.33 / 1.1, .6)
+    sfx("thud_1", 11 + 4.33 / 1.1, .6); sfx("runner_1", 36.25, .6)
     rg = np.random.default_rng(4)
     for k in range(4):                                      # one burst of the airbrush for each colour
         m = int(.72 * SR); at = int((15.5 + (k + .12) / 1.2) * SR); f = np.fft.rfft(rg.standard_normal(m)); q = np.fft.rfftfreq(m, 1 / SR); f[(q < 3000) | (q > 11000)] = 0
@@ -82,13 +82,13 @@ def music(path):
 # ---------------------------------------------------------------- the edit: shot, start, end (s), source from, speed, transition in, zoom
 KITS = [("rex", "REX HAVOC"), ("ronin", "RONIN"), ("azure_emperor", "AZURE EMPEROR"), ("phantom", "PHANTOM"), ("hellhorn", "HELLHORN"), ("cheetah", "SUNSTREAK CHEETAH"),
         ("chibi_phantom", "CHIBI PHANTOM"), ("lion", "SABERTOOTH LION")]
-CUT = [("assemble", 0, 4, 0, 1.2, "fade", 1.0), ("walk", 4, 5.5, .15, 1.7, "stripe", 1.0), ("box", 5.5, 6.5, 1.0, 2.0, "whip", 1.0), ("lid", 6.5, 8, 0.05, 1.4, "none", 1.0),
+CUT = [("assemble", 0, 4, 0, 1.2, "fade", 1.0), ("walk", 4, 5.5, .15, 1.7, "stripe", 1.0), ("unbox", 5.5, 8, 0.1, 1.0, "whip", 1.0),
        ("cut", 8, 11, 0, 1.0, "whip", 1.0), ("build", 11, 15.5, 0, 1.1, "whip", 1.0), ("paint", 15.5, 20, 0, 1.2, "stripe", 1.0)]
 CUT += [("kit_" + k, 20 + i * .5, 20.5 + i * .5, 0, 1.6, "stripe" if i == 0 else "punch", 1.0) for i, (k, _) in enumerate(KITS)]
 CUT += [("light", 24, 28, 0, 1.0, "flash", 1.0), ("cabinet", 28, 30.5, .1, 1.2, "stripe", 1.0), ("pc_store", 30.5, 31.25, 0, 1.0, "whip", 1.12), ("pc_orders", 31.25, 32, 0, 1.0, "punch", 1.12),
         ("cat", 32, 34, 0, 1.0, "whip", 1.0)]
 CUT += [("kit_" + k, 34 + i * .5, 34.5 + i * .5, 0, 1.6, "punch", 1.0) for i, k in enumerate(("wolf", "eclipse", "scorpion", "seraph"))]
-CUT += [("lineup", 36, 40, 0, 1.1, "flash", 1.0)]
+CUT += [("title", 36, 40, 0, 1.0, "flash", 1.0)]
 BANNERS = [(1.6, 3.85, "EVERY PIECE. ", "YOUR HANDS.", "l"), (4.25, 5.4, "YOUR ", "WORKSHOP", "l"), (5.65, 7.9, "OPEN ", "THE BOX", "l"), (8.2, 10.9, "CUT ", "EVERY GATE", "l"),
            (11.2, 15.3, "SNAP ", "IT TOGETHER", "l"), (15.8, 19.8, "PAINT ", "COLOR BY COLOR", "l"), (24.2, 27.8, "LIGHT IT. ", "SHOOT IT.", "l"), (28.3, 30.4, "FILL ", "YOUR CABINET", "l"),
            (30.6, 31.95, "BUY KITS. ", "TAKE ORDERS.", "l"), (32.2, 33.9, "MEET ", "THE CAT", "l")]
@@ -128,13 +128,7 @@ def kit_label(im, t):
     d.text((90, 110), "COLLECT  THEM", CREAM, F(64), anchor="lm"); d.rectangle((90, 150, 90 + 380 * min(1, (t - 20) / 4), 156), fill=AMBER)
 
 def end_card(im, t):
-    u = t - 36; im = Image.blend(im, Image.new("RGB", (W, H), (6, 9, 18)), .25 * min(1, u / .4)); d = ImageDraw.Draw(im)
-    k = eo((u - .1) / .5); f = F(int(190 + 24 * (1 - k)))
-    if u > .1:
-        a, b = "MODELKIT ", "PARADISE"; la, lb = d.textlength(a, f), d.textlength(b, f); x = (W - la - lb) / 2
-        for ox, oy, c1, c2 in ((6, 8, (4, 6, 12), (4, 6, 12)), (0, 0, CREAM, AMBER)):
-            d.text((x + ox, 205 + oy), a, c1, f, anchor="lm"); d.text((x + la + ox, 205 + oy), b, c2, f, anchor="lm")
-        r = 700 * eo((u - .3) / .5); d.rectangle((W / 2 - r, 308, W / 2 + r, 316), fill=RED)
+    u = t - 36; d = ImageDraw.Draw(im)                      # the name itself is filmed: letters on a runner (rec.gd, title_shot)
     if u > .7:
         o = eo((u - .7) / .5); hw = 470 * o; y = 930
         d.polygon([(W / 2 - hw + 30, y), (W / 2 + hw + 30, y), (W / 2 + hw - 30, y + 106), (W / 2 - hw - 30, y + 106)], fill=NAVY)
@@ -154,7 +148,7 @@ def frame(n):
     if bl: zoom *= 1 + abs(dx)
     im = zoomed(im, zoom, dx)
     if bl > 1: im = hblur(im, bl)
-    if name.startswith(("lid", "box", "cut", "build", "paint", "walk", "cat")):
+    if name.startswith(("unbox", "cut", "build", "paint", "walk", "cat")):
         im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.1)).enhance(1.14)
     im = Image.composite(im, Image.new("RGB", (W, H), (3, 5, 10)), VIG)
     if tr == "flash" and u < .2: im = Image.blend(im, Image.new("RGB", (W, H), (255, 250, 240)), .85 * (1 - u / .2) ** 1.5)
@@ -170,19 +164,24 @@ def frame(n):
                 d.polygon([(x0 + w0 + s, 0), (x0 + w1 + s, 0), (x0 + w1, H), (x0 + w0, H)], fill=col)
     return im
 
-if __name__ == "__main__":
-    wav = OUT + ".wav"; music(wav)
-    if os.environ.get("MUSIC_ONLY"): sys.exit()
+def setup():
+    global FILES, VIG
     FILES = {c[0]: sorted(glob.glob("%s/%s/*.jpg" % (SRC, c[0]))) for c in CUT}
     miss = [k for k, v in FILES.items() if not v]; assert not miss, miss
     yy, xx = np.mgrid[0:H, 0:W]; rr = ((xx / W - .5) ** 2 * 1.3 + (yy / H - .5) ** 2 * 1.3); VIG = Image.fromarray((255 * np.clip(1.12 - rr * .85, 0, 1)).astype(np.uint8))
+def raw(n): return frame(n).tobytes()
+
+if __name__ == "__main__":
+    wav = OUT + ".wav"; music(wav)
+    if os.environ.get("MUSIC_ONLY"): sys.exit()
+    setup()
     if STILLS:
         os.makedirs(STILLS, exist_ok=True)
         for s in sys.argv[4:]: frame(int(float(s) * FPS)).save("%s/%05.2f.jpg" % (STILLS, float(s)))
         sys.exit()
     p = subprocess.Popen([FF, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-preset", "medium",
                           "-crf", "20", "-maxrate", "5600k", "-bufsize", "9M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", OUT], stdin=subprocess.PIPE)
-    with ThreadPoolExecutor(6) as ex:
+    with ProcessPoolExecutor(max(2, min(8, os.cpu_count() - 2)), initializer=setup) as ex:
         for i in range(0, N, 24):
-            for im in ex.map(frame, range(i, min(N, i + 24))): p.stdin.write(im.tobytes())
+            for b in ex.map(raw, range(i, min(N, i + 24))): p.stdin.write(b)
     p.stdin.close(); print("encoder", p.wait()); os.remove(wav)

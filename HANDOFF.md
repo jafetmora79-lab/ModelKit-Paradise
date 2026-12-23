@@ -8,6 +8,8 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - Owner's note: models only on the game's own 3D scenes, never on a plain studio background.
 - v2 after the owner's review: nippers close on the real gates (bench mouse-following off while filming), painting goes on one colour at a
   time in the real booth, plus workshop walk-in, lit cabinet, light presets, computer and cat.
+- v3: the box opens in one take (`unbox`; the cover rises clear of the walls before it moves aside). The end title is filmed in 3D (`title`,
+  `title_shot`): the owner's chosen block letters (`GLYPHS`) on a red runner, with gates from the sides, above and below placed on each outline.
 - Seen while filming, not fixed: the painting station's side panel runs 51 px past the right edge at 1920x1061 (the trailer shifts it);
   Reaper and Seraph stand with their backs to the photo booth's starting camera.
 

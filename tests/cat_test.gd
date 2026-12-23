@@ -44,6 +44,9 @@ func empty_box(_cat: RoomCat) -> void:
 		bag.global_position = Vector3(-24 + i * 4.0, 0.2, -12)
 		wf.box.bag_state[i] = "gone"
 		bag.visible = false
+	for uid in ["tray", "nippers"]:
+		(wf._objs[uid] as PhysObj).freeze = true
+		(wf._objs[uid] as PhysObj).global_position = Vector3(-10 if uid == "tray" else 14, 0.2, -10)
 	for k in 10:
 		await process_frame
 
@@ -141,19 +144,19 @@ func _run() -> void:
 	var box: BoxScene = m.wf.box
 	var boxes := m.find_children("KitBox", "", true, false).size()
 	var was := box.global_transform
-	ok(not cat.box_ready(), "an empty box at the back centre is left alone")
+	ok(cat.box_ready() == cat._box_place_ok(), "an empty box is used wherever it stands clear of the mat")
 	box_y = m.hub.room.to_local(m.wf._objs["box"].global_position).y
 	var wrong := 0
 	var usable := []
-	for x in [-90, -40, 0, 40, 55, 60, 65, 70, 76, 82, 90, 100]:
-		for z in [-35, -10, 5, 16, 22, 28, 35, 45]:
+	for x in [-94, -86, -40, 0, 40, 65, 76, 90]:
+		for z in [-30, -10, 5, 22, 28, 37]:
 			await put_box(x, z)
 			if cat.box_ready():
 				usable.append(Vector2(x, z))
-				if not RoomCat.BOX_ZONE.has_point(Vector2(x, z)):
+				if absf(x) < 60 and z < 24:
 					wrong += 1
 	print("       usable box positions ", usable)
-	ok(wrong == 0 and usable.size() >= 4, "usable back-left only (%d positions)" % usable.size())
+	ok(wrong == 0 and usable.any(func(p): return p.x < -60) and usable.any(func(p): return p.x > 60), "usable all round the mat, never on it (%d positions)" % usable.size())
 	await put_box(76, 22)
 	ok(cat.box_ready(), "usable at the test spot")
 	was = box.global_transform
@@ -186,7 +189,7 @@ func _run() -> void:
 	cat._place("right", &"Idle")
 	cat.command("box")
 	ok(await _wait(func(): return cat.perch == "desk", 120.0), "up to the desk first")
-	ok(cat.goal == "boxjump" and cat._hop.x >= RoomCat.LEFT_X, "takeoff is on the left side")
+	ok(cat.goal == "boxjump" and RoomCat.off_mat(Vector2(cat._hop.x, cat._hop.z)), "takeoff is beside the mat")
 	ok(await _wait(func(): return cat.perch == "box", 120.0), "jumps into the emptied box")
 	ok(await _wait(func(): return a.player.current_animation == "Sleep", 30.0), "sits, then sleeps")
 	await create_timer(3.0).timeout
@@ -212,7 +215,7 @@ func _run() -> void:
 	ok(box.global_transform.is_equal_approx(was), "the box cannot be moved while it gets out")
 	ok(await _wait(func(): return a.jumping, 10.0), "jumps out")
 	ok(await _wait(func(): return not a.jumping, 20.0), "lands")
-	ok(not cat.holds_box() and cat.perch == "desk" and a.position.x >= RoomCat.LEFT_X and absf(a.position.y) < 1.0, "on clear desk, box released")
+	ok(not cat.holds_box() and cat.perch == "desk" and RoomCat.off_mat(Vector2(a.position.x, a.position.z)) and absf(a.position.y) < 1.0, "on clear desk, box released")
 	ok(await _wait(func(): return a.player.current_animation == "Sleep", 20.0), "lies down where it landed")
 	obj.global_position = m.hub.room.to_global(cat._body_at() + Vector3(0, 6, 0))
 	await create_timer(1.0).timeout
@@ -228,8 +231,8 @@ func _run() -> void:
 	block.position = Vector3(0, -300, 0)
 
 	cat._place("box", &"Sleep")
-	block.scale = Vector3(7, 1, 3.5)
-	block.position = Vector3(90, 8, -40)
+	block.scale = Vector3(14, 1, 10)
+	block.position = Vector3(50, 8, 0)
 	cat.ask_out()
 	ok(not cat.holds_box() and cat.spot == "bed", "nowhere clear to land: blinks to bed")
 	block.scale = Vector3.ONE

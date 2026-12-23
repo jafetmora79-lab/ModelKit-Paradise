@@ -6,11 +6,17 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - `scripts/cat_layer.gd` (a SkeletonModifier3D over the supplied clips; `cat/` unchanged): random single, double and slow blinks, half-closed
   eyes, head and neck following a point, ear twitches, tail-tip flicks, a paw that bats (`bat`) or is licked (`grooming`).
 - `scripts/room_cat.gd`: awake on the desk (`_desk_life`, `_desk_choose`) it watches, washes, changes seat, naps, or plays with an unused piece:
-  loose part, lying still, not in a tray, not held or released in the last 5 s, not under the pointer, near the mat's left part
-  (`PLAY_X`). The push is small, real physics, kept on the mat. It stops as soon as the player takes the piece, leaves the mat while the
-  player holds something, and never plays in the join, inspect or focus views. In the room: washing, patrols, varied pace and rests.
+  loose part, lying still, not in a tray, not held or released in the last 5 s, not under the pointer, within reach (about 13 cm) of the
+  mat's left, right or back edge. The push is small, real physics, kept on the desk. It stops as soon as the player takes the piece
+  and never plays in the join, inspect or focus views. In the room: washing, patrols, varied pace and rests.
+- **It never walks on the mat** (owner's rule): `_map_desk` makes a 6 cm grid of the desk without the mat and without anything in the way,
+  `_route_to_any` walks round it. The emptied kit box is used **anywhere on the desk off the mat** (`_box_place_ok`; a corner over the edge is
+  allowed), from a clear spot 48 to 98 cm away with a clear flight (`_takeoff`, `_leap`), and it jumps out the same way. This replaces
+  the older back-left-only rule. If things block the way or there is no spot, it simply does something else.
+- Paw: a shoulder swing, an elbow hinge that folds backwards and a wrist that flexes (`CatLayer._paw_to`), not free bending of every bone.
+- Known: the tail tip can poke through the box side for a moment while it sits down in it. Nothing at the mat's front edge (no room to stand).
 - This changes the older rule that the cat only sleeps at the bench (owner's request). It now shows up there more often (60%, was 35%).
-- Tests passed: cat_play_test (new), cat_test (windowed; headless it fails at the same place as before this change), smoke wolf/rhino.
+- Tests passed: cat_play_test and cat_box_test (new), cat_test (run it windowed; adjusted to the new box rule), smoke wolf/rhino.
   Not tested: web build, a long session by hand.
 
 ## Moving parts, stage 3: chibis re-cut, natural ranges, contact stop, picture mode; quieter effects - 2026-12-22
@@ -1531,8 +1537,7 @@ sizes at the top), `pet_data.gd` the per-mode save (`pet.json`, cleared by a new
 the introduction; rename / switch off at the computer, Settings > Pet. The cat acts only while the whole room is on
 screen. Boxes: only the player's own bench box, once lid, booklet and every bag are out and nothing lies in it
 (`box_ready()`); it jumps to the desk, then into the box, and leaves as soon as the bench is used. No generic carton.
-Safety rules (owner, 2026-12-21): the kit box is usable only standing back-left (`BOX_ZONE`; the streaming gear
-leaves roughly x 60-76, z 16-28 room cm). Routes are checked before and during walks. Grabbing or clicking an occupied
+Safety rules (owner, 2026-12-21; the back-left-only box rule was replaced on 2026-12-22, see "Livelier workshop cat"). Routes are checked before and during walks. Grabbing or clicking an occupied
 box makes the cat jump out first (`Workbench._cat_in_box`). At the bench it may stay asleep in the box or nap on an
 empty left-side patch, and blinks to bed if anything comes close. No jump-down clip: it leaves the desk off camera or
 in a short blink. Not checked: these moments played by hand, web build.

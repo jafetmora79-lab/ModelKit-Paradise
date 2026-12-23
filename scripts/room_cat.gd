@@ -21,15 +21,16 @@ const SPOTS := {
 const LINKS := [["bed", "left"], ["left", "front"], ["front", "right"], ["front", "mid"], ["right", "mid"], ["mid", "low"],
 	["low", "aisle"], ["aisle", "far"], ["far", "desk_take"], ["desk_take", "window"]]
 const CURL := AABB(Vector3(-21.8, 0, -16.8), Vector3(26.3, 12.9, 34.0))   # the Sleep pose at SCALE, measured
-const BOX_GAP := 68.0                                 # the supplied level jump covers this much (controller: 1.71 x scale)
 const DESK_LAND := Vector3(87, 0.0, -30)             # the empty right end of the desk, well clear of the mat
 const DESK_PAD := AABB(Vector3(58, 0.8, -45), Vector3(64, 30, 30))
 
-const BOX_ZONE := Rect2(58, 14, 62, 42)               # back-left of the desk from the chair: x, depth (room cm)
-const LEFT_X := 62.0                                  # the cat keeps to this side of the desk (screen-left is +x)
-const PLAY_X := 34.0                                  # when it plays with a loose piece it may come this far onto the mat's left edge
+const MAT_CM := Rect2(-60, -51.6, 120, 70)            # the cutting mat (room cm: x, depth): the cat walks round it, never on it
+const DESK_CM := Rect2(-114, -49, 228, 98)            # where its paws may go
+const CELL := 6.0                                     # grid of the way-finding on the desk
+const GAPS: Array[float] = [68.0, 58.0, 48.0, 78.0, 88.0, 98.0]         # how far from the middle of the box it can jump in or out
 const REACH := 17.0                                   # from the cat's middle to the piece it bats at
-const SEATS: Array[Vector2] = [Vector2(74, -24), Vector2(78, -8), Vector2(88, -30), Vector2(80, 8), Vector2(96, -14)]
+const SEATS: Array[Vector2] = [Vector2(74, -24), Vector2(78, -8), Vector2(88, -30), Vector2(80, 8), Vector2(96, -14),
+	Vector2(48, 36), Vector2(16, 38), Vector2(-20, 38), Vector2(-50, 36), Vector2(-76, 12), Vector2(-74, -16), Vector2(-82, -34)]
 const NAPS: Array[Vector3] = [Vector3(92, 0, -26), Vector3(96, 0, -6), Vector3(82, 0, -34)]
 
 var main: Node3D
@@ -51,7 +52,9 @@ var _was := ""
 var _off_t := 0.0
 var _jump_wait := -1.0
 var _want_box := false                  # on the way up to the desk for the empty kit box
-var _hop := Vector3.ZERO                # walk target on the desk
+var _hop := Vector3.ZERO                # where the walk on the desk ends
+var _hops: Array[Vector3] = []          # the corners on the way there
+var _grid: AStarGrid2D
 var _box_in := Vector3.ZERO             # where the jump into the box lands
 var _settle := -1.0                     # sitting in the box before curling up
 var _check_t := 0.0
@@ -192,7 +195,7 @@ func _build_props() -> Node3D:
 
 func _floor_at(id: String) -> Vector3:
 	if id == "hop":
-		return _hop
+		return _hops[0] if not _hops.is_empty() else _hop
 	var p: Vector2 = SPOTS[id]
 	return Vector3(p.x, FLOOR + (1.6 if id == "bed" else 0.0), p.y)
 
@@ -259,7 +262,7 @@ func _process(delta: float) -> void:
 		if _out_wait <= 0.0:
 			perch = ""
 			goal = "boxout"
-			if not actor.call("jump_to", room().to_global(_out_to), false):
+			if not _leap(_out_to):
 				_vacate()
 		return
 	if _settle >= 0.0:
@@ -406,8 +409,6 @@ func _watch(delta: float) -> void:
 			var at := actor.position
 			if not _clear(AABB(Vector3(at.x - 7.0, 0.8, at.z - 7.0), Vector3(14, 26, 14))):
 				_vacate()
-			elif held and at.x < LEFT_X and goal != "seat":
-				_seat()                         # the player is working: off the mat
 		elif not _clear(_nap_space(_body_at(), 4.0)):
 			_vacate()
 
@@ -447,13 +448,14 @@ func ask_out() -> void:
 
 func _find_landing() -> bool:
 	var mid := _box_floor()
-	for deg in [270, 290, 250, 310, 230, 330, 210, 0, 180, 30, 150, 60, 120, 90]:
-		var t := Vector2(mid.x, mid.z) + Vector2.from_angle(deg_to_rad(deg)) * BOX_GAP
-		if t.x < LEFT_X or t.x > 115.0 or absf(t.y) > 50.0:
-			continue
-		if _clear(AABB(Vector3(t.x - 11.0, 0.8, t.y - 11.0), Vector3(22, 30, 22))):
-			_out_to = Vector3(t.x, 0.0, t.y)
-			return true
+	_scan_desk()
+	_scan_on = false
+	for gap in GAPS:
+		for deg in range(0, 360, 20):
+			var t := Vector2(mid.x, mid.z) + Vector2.from_angle(deg_to_rad(deg)) * gap
+			if DESK_CM.has_point(t) and off_mat(t) and _flight_clear(t, Vector2(mid.x, mid.z)) and _clear(AABB(Vector3(t.x - 11.0, 0.8, t.y - 11.0), Vector3(22, 30, 22))):
+				_out_to = Vector3(t.x, 0.0, t.y)
+				return true
 	return false
 
 
@@ -613,6 +615,9 @@ func _walk(delta: float) -> void:
 	if flat.length() - step <= 0.5:
 		actor.position = target
 		spot = path.pop_front()
+		if spot == "hop":
+			_hops.pop_front()
+			spot = "desk_take"
 		if path.is_empty():
 			_arrive()
 
@@ -637,7 +642,7 @@ func _arrive() -> void:
 		"seat":
 			goal = ""
 			spot = "desk_take"
-			_face_to(Vector3(0, 0, actor.position.z - 10.0))
+			_face_to(Vector3(rng.randf_range(-20, 20), 0, rng.randf_range(-30, 0)))
 			_sit_up()
 			return
 		"patrol":                               # a look round, then on to somewhere else
@@ -682,7 +687,11 @@ func _face_to(at: Vector3) -> void:
 
 
 func _desk_life(delta: float) -> void:
-	if not path.is_empty():
+	if _jump_wait >= 0.0:
+		_jump_wait -= delta
+		if _jump_wait < 0.0:
+			_do_jump()
+	elif not path.is_empty():
 		_walk(delta)
 	elif is_instance_valid(_toy):
 		_play(delta)
@@ -697,6 +706,9 @@ func _desk_life(delta: float) -> void:
 func _desk_choose() -> void:
 	_calm()
 	var r := rng.randf()
+	if rng.randf() < 0.12 and box_ready() and main.wf.get("_held") == null and _takeoff():
+		goal = "boxjump"                        # a box is a box
+		return
 	if r < 0.55 and play():
 		return
 	if r < 0.7:
@@ -726,28 +738,16 @@ func _groom(delta: float) -> void:
 		rest_left = rng.randf_range(3.0, 10.0)
 
 
-func _desk_go(to: Vector2, then: String) -> bool:
-	if not _clear_line(Vector2(actor.position.x, actor.position.z), to):
-		return false
-	_calm()
-	_hop = Vector3(to.x, 0.0, to.y)
-	_pace = WALK * rng.randf_range(0.7, 1.1)
-	goal = then
-	pose = &"Idle"
-	path = ["hop"]
-	return true
-
-
-## Somewhere else beside the mat.
+## Somewhere else round the mat.
 func _seat() -> bool:
+	var here := Vector2(actor.position.x, actor.position.z)
+	_map_desk()
 	var seats := SEATS.duplicate()
-	_scan_desk()
 	for k in seats.size():
 		var at: Vector2 = seats.pop_at(rng.randi() % seats.size())
-		if at.distance_to(Vector2(actor.position.x, actor.position.z)) > 8.0 and _desk_go(at, "seat"):
-			_scan_on = false
+		if at.distance_to(here) > 12.0 and _route_to_any([at] as Array[Vector2]):
+			goal = "seat"
 			return true
-	_scan_on = false
 	return false
 
 
@@ -780,22 +780,21 @@ func play() -> bool:
 	for o in main.wf._objs.values():
 		if o is PhysObj and _idle_piece(o):
 			var p := room().to_local(o.global_position)
-			if p.x > PLAY_X - REACH and p.x < 108.0:
-				near.append([here.distance_to(Vector2(p.x, p.z)) * rng.randf_range(0.7, 1.4), o, Vector2(p.x, p.z)])
+			var at := Vector2(p.x, p.z)
+			if DESK_CM.grow(6.0).has_point(at) and not MAT_CM.grow(4.0 - REACH).has_point(at):      # in reach from beside the mat
+				near.append([here.distance_to(at) * rng.randf_range(0.5, 1.6), o, at])
 	near.sort_custom(func(a, b): return a[0] < b[0])
 	if near.is_empty():
 		return false
-	_scan_desk()
-	for e in near.slice(0, 5):
-		for deg: float in [0.0, 35.0, -35.0, 70.0, -70.0, 180.0]:
-			var stand: Vector2 = e[2] + Vector2.from_angle(deg_to_rad(deg)) * REACH      # rather from the left, looking into the mat
-			if stand.x < PLAY_X or stand.x > 112.0 or absf(stand.y) > 46.0:
-				continue
-			if _desk_go(stand, "play"):
-				_toy = e[1]
-				_scan_on = false
-				return true
-	_scan_on = false
+	_map_desk()
+	for e in near.slice(0, 6):
+		var stands: Array[Vector2] = []
+		for deg in range(0, 360, 30):
+			stands.append(e[2] + Vector2.from_angle(deg_to_rad(deg)) * REACH)
+		if _route_to_any(stands):
+			goal = "play"
+			_toy = e[1]
+			return true
 	return false
 
 
@@ -905,7 +904,7 @@ func _scan_desk() -> void:
 			continue
 		if n is VisualInstance3D and not (n is Light3D) and not (n is Label3D) and (n as Node3D).is_visible_in_tree():
 			var b: AABB = inv * (n as Node3D).global_transform * (n as VisualInstance3D).get_aabb()
-			if b.size.x < 150.0 and b.size.z < 150.0 and b.end.x > 20.0 and b.end.y > 0.0:
+			if b.size.x < 150.0 and b.size.z < 150.0 and b.end.y > 0.0:
 				_scan.append(b)
 		stack.append_array(n.get_children())
 	_scan_on = true
@@ -943,9 +942,8 @@ func box_ready() -> bool:
 			return false
 	if box.global_basis.y.normalized().y < 0.99 or absf(_box_floor().y) > 3.0:
 		return false                            # tipped over, or not standing on the desk
-	var stand := _box_floor()
-	if not BOX_ZONE.has_point(Vector2(stand.x, stand.z)):
-		return false                            # only back-left, where the cat can get to it without crossing the work
+	if not _box_place_ok():
+		return false                            # on the mat it is in use; half off the desk it is not safe
 	# size: the curled cat along the long side, and a rim low enough to jump over
 	var unit := box.global_basis.x.length() / room().global_basis.x.length()      # box units to room cm
 	var inner := Vector2(box.box_w - 2.0 * BoxScene.WALL, box.box_d - 2.0 * BoxScene.WALL) * unit
@@ -968,6 +966,14 @@ func box_ready() -> bool:
 				return false
 		stack.append_array(n.get_children())
 	return true
+
+
+## Anywhere on the desk will do, as long as the box is not on the mat (a corner over its edge is let pass).
+func _box_place_ok() -> bool:
+	var box: BoxScene = main.wf.box
+	var b: AABB = room().global_transform.affine_inverse() * box.global_transform * AABB(Vector3(-box.box_w / 2.0, 0, -box.box_d / 2.0), Vector3(box.box_w, box.box_h, box.box_d))
+	var foot := Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+	return foot.intersection(MAT_CM).get_area() < foot.get_area() * 0.15 and Rect2(-120, -55, 240, 110).encloses(foot)
 
 
 func _box_floor() -> Vector3:
@@ -998,39 +1004,134 @@ func _curl_up(slowly: bool) -> void:
 		actor.player.play(&"Sleep", 0)
 
 
-## A clear spot on the desk exactly one supplied jump from the box, and a clear walk to it from where the cat landed.
+## A clear spot one jump from the box that the cat can walk to round the mat. Sets the way there.
 func _takeoff() -> bool:
 	var inside := _box_floor()
-	var best := INF
-	for deg in range(0, 360, 10):
-		var dir := Vector2.from_angle(deg_to_rad(deg))
-		var t := Vector2(inside.x, inside.z) + dir * BOX_GAP
-		if t.x < LEFT_X or t.x > 115.0 or absf(t.y) > 50.0:
-			continue                            # off the desk, or not on the cat's side of it
-		var far := t.distance_to(Vector2(actor.position.x, actor.position.z))
-		if far >= best or not _clear_line(t, t + dir * 30.0) or not _clear_line(Vector2(actor.position.x, actor.position.z), t):
-			continue
-		best = far
-		_hop = Vector3(t.x, 0.0, t.y)
 	_box_in = inside
 	_box_at = room().to_local(main.wf.box.global_position)
-	return best < INF
+	_map_desk()
+	for gap in GAPS:
+		var spots: Array[Vector2] = []
+		for deg in range(0, 360, 10):
+			var t := Vector2(inside.x, inside.z) + Vector2.from_angle(deg_to_rad(deg)) * gap
+			if DESK_CM.has_point(t) and off_mat(t) and _flight_clear(t, Vector2(inside.x, inside.z)):
+				spots.append(t)
+		if _route_to_any(spots):
+			return true
+	return false
 
 
-func _clear_line(a: Vector2, b: Vector2) -> bool:
-	var steps := maxi(int(a.distance_to(b) / 8.0), 1)
-	for i in steps + 1:
-		var p := a.lerp(b, float(i) / steps)
-		if not _clear(AABB(Vector3(p.x - 7.0, 0.8, p.y - 7.0), Vector3(14, 22, 14))):
+## The supplied level jump, also over a slightly shorter gap than the pack's own check allows.
+func _leap(to: Vector3) -> bool:
+	if actor.get("jumping") or actor.player.current_animation != &"Idle":
+		return false
+	var at := room().to_global(to)
+	var unit: float = actor.global_basis.z.length()
+	actor.set("departure", actor.global_position)
+	actor.set("destination", at)
+	actor.look_at(Vector3(at.x, actor.global_position.y, at.z), Vector3.UP, true)
+	actor.set("lift", unit * 0.81)
+	actor.set("jump_clip", &"JumpBox")
+	actor.set("jumping", true)
+	actor.player.play(&"JumpBox", 0.10)
+	return true
+
+
+# ------------------------------------------------------------------ finding a way on the desk
+
+static func off_mat(p: Vector2) -> bool:
+	return not MAT_CM.grow(4.0).has_point(p)
+
+
+## What is free on the desk right now: a coarse grid without the mat and without anything a cat would bump into.
+func _map_desk() -> void:
+	_scan_desk()
+	_scan_on = false
+	_grid = AStarGrid2D.new()
+	_grid.region = Rect2i(-19, -8, 39, 17)
+	_grid.cell_size = Vector2(CELL, CELL)
+	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_grid.update()
+	for x in range(-19, 20):
+		for z in range(-8, 9):
+			if not off_mat(Vector2(x, z) * CELL):
+				_grid.set_point_solid(Vector2i(x, z))
+	for b in _scan:
+		if b.position.y > 22.0 or b.end.y < 0.8:
+			continue
+		var r := Rect2(b.position.x, b.position.z, b.size.x, b.size.z).grow(8.0)
+		for x in range(maxi(ceili(r.position.x / CELL), -19), mini(floori(r.end.x / CELL), 19) + 1):
+			for z in range(maxi(ceili(r.position.y / CELL), -8), mini(floori(r.end.y / CELL), 8) + 1):
+				_grid.set_point_solid(Vector2i(x, z))
+
+
+## Nothing in the air between the desk and the box (needs a fresh _scan). Works for jumps out as well.
+func _flight_clear(t: Vector2, box_at: Vector2) -> bool:
+	for i in range(2, 10):
+		var u := i / 10.0
+		var p := t.lerp(box_at, u)
+		if p.distance_to(box_at) < 32.0:
+			break
+		var body := AABB(Vector3(p.x - 6.0, 128.0 * u * (1.0 - u), p.y - 6.0), Vector3(12, 18, 12))
+		if _scan.any(func(b: AABB) -> bool: return b.intersects(body)):
 			return false
+	return true
+
+
+func _spot_free(t: Vector2) -> bool:
+	var body := AABB(Vector3(t.x - 7.5, 0.8, t.y - 7.5), Vector3(15, 21, 15))
+	return not _scan.any(func(b: AABB) -> bool: return b.intersects(body))
+
+
+func _free_cell(p: Vector2, spread := 0) -> Vector2i:
+	var c := Vector2i((p / CELL).round())
+	var best := Vector2i(999, 0)
+	for x in range(-spread, spread + 1):
+		for z in range(-spread, spread + 1):
+			var d := c + Vector2i(x, z)
+			if _grid.is_in_boundsv(d) and not _grid.is_point_solid(d) and (best.x == 999 or Vector2(d - c).length() < Vector2(best - c).length()):
+				best = d
+	return best
+
+
+## Walk to the nearest of these places that can be reached (nearest by the way there, not as the crow flies).
+func _route_to_any(spots: Array[Vector2]) -> bool:
+	var from := _free_cell(Vector2(actor.position.x, actor.position.z), 2)
+	if from.x == 999:
+		return false
+	var best: Array[Vector2i] = []
+	var goal_at := Vector2.ZERO
+	for t in spots:
+		if not DESK_CM.has_point(t) or not off_mat(t):
+			continue
+		var to := _free_cell(t)
+		if to.x == 999 or not _spot_free(t):
+			continue
+		var way := _grid.get_id_path(from, to)
+		if not way.is_empty() and (best.is_empty() or way.size() < best.size()):
+			best = way
+			goal_at = t
+	if best.is_empty():
+		return false
+	_hops.clear()
+	for i in range(1, best.size() - 1):         # only the corners
+		if best[i] - best[i - 1] != best[i + 1] - best[i]:
+			_hops.append(Vector3(best[i].x * CELL, 0.0, best[i].y * CELL))
+	_hop = Vector3(goal_at.x, 0.0, goal_at.y)
+	_hops.append(_hop)
+	path.clear()
+	for h in _hops:
+		path.append("hop")
+	pose = &"Idle"
+	_pace = WALK * rng.randf_range(0.7, 1.1)
 	return true
 
 
 func _do_jump() -> void:
 	var what := goal
 	var to := _box_in if what == "boxjump" else DESK_LAND
-	var safe: bool = _in_room() and (box_ready() and not _box_moved() and main.wf.get("_held") == null if what == "boxjump" else desk_clear())
-	if not safe or not actor.call("jump_to", room().to_global(to), what == "desk"):
+	var safe: bool = (_in_room() or (main.hub.current == "" and what == "boxjump")) and (box_ready() and not _box_moved() and main.wf.get("_held") == null if what == "boxjump" else desk_clear())
+	if not safe or not (_leap(to) if what == "boxjump" else actor.call("jump_to", room().to_global(to), true)):
 		goal = ""
 		_want_box = false
 		rest_left = rng.randf_range(6.0, 12.0)
@@ -1067,7 +1168,6 @@ func _landed() -> void:
 		if box_ready() and _takeoff():
 			goal = "boxjump"
 			spot = "desk_take"
-			path = ["hop"]
 
 
 # ------------------------------------------------------------------ the player

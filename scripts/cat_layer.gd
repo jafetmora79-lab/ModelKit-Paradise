@@ -5,7 +5,7 @@ extends SkeletonModifier3D
 signal hit                                  # the paw touches what it is batting at
 
 const LEG := ["clavicle.%s", "frontLwr.%s", "frontLeg.%s_03", "frontHorselink.%s", "frontToe.%s"]
-const BAT_T := 0.62
+const BAT_T := 0.85
 const FLOOR_Y := -0.36                      # paw on the ground, in skeleton space
 
 var awake := true                           # false: the clip's own eyes and head are left alone (Sleep, Pet, jumps)
@@ -183,22 +183,56 @@ func _toe(side: String) -> Vector3:
 	return _sk.get_bone_global_pose(_b["frontToe." + side]).origin
 
 
-## Bend one front leg so that the paw gets to a point (cyclic coordinate descent over the real leg bones).
-func _paw_to(side: String, at: Vector3, w: float) -> void:
-	var goal := _toe(side).lerp(at, w)
-	for round_ in 6:
-		for k in [3, 2, 1, 0]:
-			var i: int = _b[String(LEG[k]) % side]
-			var g := _sk.get_bone_global_pose(i)
-			var a := _toe(side) - g.origin
-			var b := goal - g.origin
-			if a.length() < 0.01 or b.length() < 0.01:
-				continue
-			var q := Quaternion(a.normalized(), b.normalized())
-			g.basis = Basis(Quaternion.IDENTITY.slerp(q, 0.25 if k == 0 else 0.6)) * g.basis
-			_sk.set_bone_global_pose(i, g)
-		if _toe(side).distance_to(goal) < 0.01:
-			break
+## Turn a bone that points along "from" so that it points along "to", with its hinge along "hinge": no roll creeps in.
+func _aim(i: int, from: Vector3, to: Vector3, hinge: Vector3) -> void:
+	var z0 := from.normalized()
+	var x0 := (Vector3.RIGHT - z0 * z0.x).normalized()
+	var z1 := to.normalized()
+	var x1 := (hinge - z1 * hinge.dot(z1)).normalized()
+	var g := _sk.get_bone_global_pose(i)
+	g.basis = Basis(x1, z1.cross(x1), z1) * Basis(x0, z0.cross(x0), z0).inverse() * g.basis
+	_sk.set_bone_global_pose(i, g)
+
+
+## One front leg as a cat's: the shoulder swings, the elbow is a hinge that folds backwards, the wrist only flexes.
+## flex: how far the wrist is bent (radians; about 1.2 puts the paw in line with the forearm, more lets it hang); below zero it stays as the clip has it (a planted paw).
+func _paw_to(side: String, at: Vector3, flex: float) -> void:
+	var s := 1.0 if side == "L" else -1.0
+	var ids := LEG.map(func(n: String) -> int: return _b[n % side])
+	var paw := _sk.get_bone_global_pose(ids[3]).basis
+	var blade := _sk.get_bone_global_pose(ids[0])
+	var ahead := clampf((at.z - _sk.get_bone_global_pose(ids[1]).origin.z) * 0.9, 0.0, 0.3) if flex >= 0.0 else 0.0
+	blade.basis = Basis(Vector3.RIGHT, -ahead) * blade.basis          # the shoulder blade helps to reach forward
+	_sk.set_bone_global_pose(ids[0], blade)
+	var up := _sk.get_bone_global_pose(ids[1]).origin
+	var elbow := _sk.get_bone_global_pose(ids[2]).origin
+	var wrist := _sk.get_bone_global_pose(ids[3]).origin
+	var toe := _toe(side)
+	var a := up.distance_to(elbow)
+	var b := elbow.distance_to(wrist)
+	var c := wrist.distance_to(toe)
+	var goal := at - (toe - wrist) if flex < 0.0 else at - (at - up).normalized() * c * 0.7
+	var way := goal - up
+	var d := clampf(way.length(), absf(a - b) + 0.03, (a + b) * 0.985)
+	way = way.normalized()
+	var pole := Vector3(s * 0.15, -0.45, -1.0)
+	pole = (pole - way * pole.dot(way)).normalized()
+	var along := (a * a + d * d - b * b) / (2.0 * d)
+	var new_elbow := up + way * along + pole * sqrt(maxf(a * a - along * along, 0.0))
+	var new_wrist := up + way * d
+	var hinge := pole.cross(way).normalized()
+	if hinge.x < 0.0:
+		hinge = -hinge
+	_aim(ids[1], elbow - up, new_elbow - up, hinge)
+	elbow = _sk.get_bone_global_pose(ids[2]).origin
+	wrist = _sk.get_bone_global_pose(ids[3]).origin
+	_aim(ids[2], wrist - elbow, new_wrist - elbow, hinge)
+	var g := _sk.get_bone_global_pose(ids[3])
+	if flex < 0.0:
+		g.basis = paw
+		_sk.set_bone_global_pose(ids[3], g)
+	else:
+		_aim(ids[3], _toe(side) - g.origin, (new_wrist - new_elbow).normalized().rotated(hinge, flex), hinge)
 
 
 func _paws(dt: float) -> void:
@@ -217,25 +251,24 @@ func _paws(dt: float) -> void:
 			_turn(n, Quaternion(Vector3.RIGHT, 0.12 * smoothstep(0.0, 1.0, _lean)))
 		for side in ["L", "R"]:
 			if _bat < 0.0 or side != _bat_side:
-				_paw_to(side, stand[side], 1.0)
+				_paw_to(side, stand[side], -1.0)
 	if _bat >= 0.0:
 		var s := 1.0 if _bat_side == "L" else -1.0
 		var toy := _sk.to_local(_bat_at)
-		toy.y = maxf(toy.y, FLOOR_Y + 0.02)
+		toy.y = maxf(toy.y, FLOOR_Y + 0.03)
 		var from: Vector3 = stand[_bat_side]
-		var up := toy + Vector3(s * 0.10, 0.20, -0.06)
-		var after := toy + Vector3(-s * 0.13, 0.02, 0.03)
-		var p := from
-		if _bat < 0.34:
-			p = from.lerp(up, smoothstep(0.0, 0.34, _bat))
-		elif _bat < 0.52:
-			p = up.lerp(toy, smoothstep(0.34, 0.52, _bat))
-		elif _bat < 0.66:
-			p = toy.lerp(after, smoothstep(0.52, 0.66, _bat))
-		else:
-			p = after.lerp(from, smoothstep(0.66, 1.0, _bat)) + Vector3.UP * 0.08 * sin((_bat - 0.66) / 0.34 * PI)
-		_paw_to(_bat_side, p, 1.0)
+		# picked up with a folded elbow, held over the piece, a quick tap down and across, then drawn back and set down
+		var lift := Vector3(from.x + s * 0.01, from.y + 0.11, lerpf(from.z, toy.z, 0.35))
+		var over := toy + Vector3(s * 0.05, 0.13, -0.02)
+		var after := toy + Vector3(-s * 0.07, 0.0, -0.02)
+		var keys := [[0.0, from, 0.0], [0.2, lift, 1.5], [0.4, over, 1.35], [0.52, toy + Vector3.UP * 0.03, 1.0], [0.64, after, 1.25], [0.82, lift, 1.5], [1.0, from, 0.0]]
+		for i in keys.size() - 1:
+			if _bat <= float(keys[i + 1][0]):
+				var u := smoothstep(float(keys[i][0]), float(keys[i + 1][0]), _bat)
+				_paw_to(_bat_side, (keys[i][1] as Vector3).lerp(keys[i + 1][1], u), lerpf(keys[i][2], keys[i + 1][2], u))
+				break
 	elif _groom_w > 0.0:
 		var h := _sk.get_bone_global_pose(_b["head"])
-		var mouth := h.origin + Vector3(0.03 if _bat_side == "L" else -0.03, -0.13, 0.17 + 0.012 * sin(_t * 15.0))
-		_paw_to(_bat_side, mouth, smoothstep(0.0, 1.0, _groom_w))
+		var mouth := h.origin + Vector3(0.03 if _bat_side == "L" else -0.03, -0.13, 0.15 + 0.012 * sin(_t * 15.0))
+		var u := smoothstep(0.0, 1.0, _groom_w)
+		_paw_to(_bat_side, (stand[_bat_side] as Vector3).lerp(mouth, u), 1.7 * u)

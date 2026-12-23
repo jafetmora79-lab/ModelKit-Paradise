@@ -3321,7 +3321,7 @@ func _begin_studio() -> void:
 func _studio_apply() -> void:
 	kit.set_paint_enabled(false)                 # no whole-model paint step on the mat in this workflow
 	asm.defer_cross = studio.stage != "final"
-	kit.studio_painted = studio.stage == "final"
+	kit.studio_painted = studio.stage == "final" and not studio.own_way
 	kit._paint_refresh()
 	if manual != null:
 		manual.rebuild_pages()

@@ -1207,7 +1207,7 @@ func _screen_box() -> Rect2:
 func score(r: Rect2) -> Dictionary:
 	var rec := hub.col.model(uid)
 	var rows: Array = []
-	var custom: bool = not (rec.get("colors", {}) as Dictionary).is_empty() or bool(rec.get("stickers", false))
+	var custom: bool = ModelView.PaintArt.has_paint(rec) or not (rec.get("colors", {}) as Dictionary).is_empty() or bool(rec.get("stickers", false))
 	var finish := (14 if custom else 9) + (3 if Supplies.owns(hub.col, "tweezers") else 0) + (3 if String(rec.get("topcoat", "")) != "" else 0)
 	rows.append(["Finish", mini(finish, 20), 20])
 	var sr := _screen_box()
@@ -1259,8 +1259,8 @@ func keep(post: bool) -> Dictionary:
 	var rec := hub.col.model(uid)
 	var p := hub.col.add_photo({"model": uid, "kit": rec["kit"], "thumb": Marshalls.raw_to_base64(th.save_jpg_to_buffer(0.82)),
 		"stars": _score["stars"], "score": _score["total"], "breakdown": _score["rows"], "backdrop": backdrop, "angle": angle,
-		"painted": not (rec.get("colors", {}) as Dictionary).is_empty(),
-		"sig": "%s|%s|%d|%d|%d|%d|%s" % [uid, JSON.stringify(rec.get("colors", {})) + String(rec.get("topcoat", "")), backdrop, angle, frame, roundi(wrapf(yaw, -PI, PI) / (PI / 12.0)), _scene_sig(rec)],
+		"painted": ModelView.PaintArt.has_paint(rec) or not (rec.get("colors", {}) as Dictionary).is_empty(),
+		"sig": "%s|%s|%d|%d|%d|%d|%s" % [uid, JSON.stringify(rec.get("colors", {})) + String(rec.get("topcoat", "")) + ModelView.PaintArt.signature(rec), backdrop, angle, frame, roundi(wrapf(yaw, -PI, PI) / (PI / 12.0)), _scene_sig(rec)],
 		"pose": Articulation.is_default(rec.get("pose", {})) == false, "env": String(BACKDROPS[backdrop].get("env", "")), "platform": platform})
 	if post:
 		hub.col.upload(p["id"], hub.eco)

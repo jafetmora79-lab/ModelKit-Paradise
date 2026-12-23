@@ -15,6 +15,12 @@ uniform float picked = 0.0;
 uniform float rough = 0.55;
 uniform float coat_rough = -1.0;
 uniform vec3 led : source_color = vec3(0.0);
+// free paint (PaintArt): the player's own colours over the texture, premultiplied by coverage
+uniform sampler2D art_tex : hint_default_transparent, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float art_on = 0.0;
+uniform float primer = 0.0;
+uniform float art_rough = 0.5;
+uniform float art_metal = 0.0;
 varying vec3 up_n;
 void vertex() {
 	up_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -25,17 +31,33 @@ void fragment() {
 	float l = dot(orig, vec3(0.299, 0.587, 0.114));
 	vec3 coat = tint * clamp(0.35 + l * 1.25, 0.0, 1.35);
 	vec3 col = mix(orig, coat, painted);
-	ALBEDO = col;
 	ROUGHNESS = mix(0.85, mix(rough, 0.30, metal), painted);
+	METALLIC = metal * painted * 0.7;
+	if (art_on > 0.5) {
+		// only the moulded detail shows through (panel lines, edges): the texture against its own surroundings, not its colour
+		float around = dot(textureLod(albedo_tex, UV, 5.0).rgb, vec3(0.299, 0.587, 0.114));
+		float relief = clamp((l + 0.06) / (around + 0.06), 0.4, 1.25);
+		if (primer > 0.5) {
+			col = vec3(0.285, 0.314, 0.348) * relief;
+		}
+		vec4 a = texture(art_tex, UV);
+		vec3 own = clamp(a.rgb / max(a.a, 0.004), 0.0, 1.0);
+		own = mix(pow((own + 0.055) / 1.055, vec3(2.4)), own / 12.92, lessThan(own, vec3(0.04045)));
+		col = mix(col, own * relief, a.a);
+		ROUGHNESS = mix(ROUGHNESS, art_rough, a.a);
+		METALLIC = mix(METALLIC, art_metal, a.a);
+	}
+	ALBEDO = col;
 	if (coat_rough >= 0.0) {
 		ROUGHNESS = coat_rough;         // a topcoat covers the whole model
 	}
-	METALLIC = metal * painted * 0.7;
 	// the compartment's LED strip is above: surfaces facing up catch more of it
 	vec3 glow = col * led * (0.14 + 0.34 * clamp(up_n.y, 0.0, 1.0));
 	EMISSION = glow + vec3(1.0, 0.55, 0.1) * picked * 0.35;
 }
 """
+
+const PaintArt := preload("res://scripts/paint_art.gd")
 
 static var _shader: Shader
 
@@ -73,7 +95,7 @@ static func albedo(id: String, small := false) -> Texture2D:
 
 
 ## Build the model for a collection record. Parts are named children of the node "Parts".
-static func build(rec: Dictionary, small := false) -> Node3D:
+static func build(rec: Dictionary, small := false, small_paint := false) -> Node3D:
 	var id := String(rec["kit"])
 	var root := Node3D.new()
 	root.name = "Model_" + id
@@ -100,6 +122,7 @@ static func build(rec: Dictionary, small := false) -> Node3D:
 	set_pose(root, rec.get("pose", {}))
 	root.set_meta("topcoat", String(rec.get("topcoat", "")))
 	paint(root, rec.get("colors", {}))
+	PaintArt.show(root, rec, small or small_paint)
 	return root
 
 

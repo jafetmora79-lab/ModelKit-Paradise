@@ -68,6 +68,8 @@ func _cols() -> int:
 
 
 func _painted(m: Dictionary) -> String:
+	if ModelView.PaintArt.is_custom(m):
+		return "Your own paint"
 	var n: int = (m.get("colors", {}) as Dictionary).size()
 	return "Custom paint: %d parts" % n if n > 0 else "Factory colours"
 

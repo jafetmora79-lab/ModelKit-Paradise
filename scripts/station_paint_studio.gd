@@ -870,6 +870,11 @@ func panel(box: VBoxContainer) -> void:
 	for n in st.module_names():
 		grid.add_child(_card(n))
 	box.add_child(HSeparator.new())
+	if ModelView.PaintArt.supports(st.kit_id) and not st.all_finished():
+		StationHub.button(box, "Skip this: paint it my own way", func():
+			st.own_way = true
+			_return())
+		StationHub.label(box, "Finish building it in grey, then use Free paint at this booth: any colour, airbrush, brush and eraser.", true)
 	var done := st.all_finished()
 	_return_btn = StationHub.button(box, "Return to workbench" if done else "Return to workbench (paint every module first)", _return, done)
 	_return_btn.theme_type_variation = "Primary"

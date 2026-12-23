@@ -13,6 +13,7 @@ var yaw := 0.0
 var _model: Node3D
 var _floor := 3.0
 var studio := StationPaintStudio.new()
+var free := preload("res://scripts/free_paint.gd").new()
 
 
 ## While the build is at the painting station its module tray replaces the collection booth.
@@ -22,6 +23,8 @@ func _studio_on() -> bool:
 
 
 func handle(event: InputEvent) -> bool:
+	if free.on:
+		return free.handle(event)
 	return _studio_on() and studio.handle(event)
 
 
@@ -45,7 +48,7 @@ func stage() -> void:
 			rec = m
 	# rebuilding the booth model stalls the game, and this runs on every station change: keep it while nothing changed
 	var sig := [rec.hash(), colors.hash(), yaw, _tray_top()].hash()
-	if not _studio_on() and is_instance_valid(_model) and sig == _staged:
+	if free.on or (not _studio_on() and is_instance_valid(_model) and sig == _staged):
 		return
 	if is_instance_valid(_model):
 		_model.free()
@@ -99,7 +102,9 @@ func panel_width() -> float:
 
 
 func process(dt: float) -> void:
-	if _studio_on():
+	if free.on:
+		free.process(dt)
+	elif _studio_on():
 		studio.process(dt)
 
 
@@ -123,6 +128,7 @@ func exit() -> void:
 	if studio.hub != null and studio.active_now():
 		studio.exit()
 		return
+	free.close()
 	# anything not saved is dropped
 	var rec := hub.col.model(uid)
 	if not rec.is_empty():
@@ -145,7 +151,7 @@ func select(name: String) -> void:
 
 
 func click(pos: Vector2) -> void:
-	if _studio_on():
+	if _studio_on() or free.on:
 		return
 	var cam := hub.rig.camera
 	var q := PhysicsRayQueryParameters3D.create(cam.project_ray_origin(pos), cam.project_ray_origin(pos) + cam.project_ray_normal(pos) * 500.0)
@@ -183,6 +189,28 @@ func save() -> void:
 	hub.say("Paint saved")
 
 
+## Free paint: the whole tool box on the model in the booth.
+func start_free() -> void:
+	var rec := hub.col.model(uid)
+	if free.on or not free.supports(rec) or not is_instance_valid(_model):
+		return
+	if rec.get("colors", {}) != colors:
+		save()                             # colours tried on a part are kept: they lie under the free paint
+	select("")
+	free.hub = hub
+	free.open(self, _model, rec)
+	hub.refresh_panel()
+
+
+func leave_free() -> void:
+	free.close()
+	var v := view()
+	hub._fly(v)
+	stage()
+	enter(null)
+	hub.refresh_panel()
+
+
 var _whole := false
 
 
@@ -200,6 +228,9 @@ func panel(box: VBoxContainer) -> void:
 	if _studio_on():
 		studio.panel(box)
 		return
+	if free.on:
+		free.panel(box)
+		return
 	var rec := hub.col.model(uid)
 	if rec.is_empty():
 		StationHub.label(box, "The booth is empty. Put a model in it:", true)
@@ -215,6 +246,10 @@ func panel(box: VBoxContainer) -> void:
 		StationHub.label(box, "No finished model yet.", true)
 	if rec.is_empty():
 		return
+	if free.supports(rec):
+		var fp := StationHub.button(box, "Free paint - any colour", start_free)
+		fp.theme_type_variation = "Primary"
+		fp.custom_minimum_size = Vector2(0, 40)
 	var r := StationHub.row(box)
 	StationHub.button(r, "Turn <", func():
 		yaw -= PI / 8.0

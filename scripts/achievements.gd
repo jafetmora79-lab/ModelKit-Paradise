@@ -52,7 +52,7 @@ static func count(col: Collection, eco: Economy, counter: String) -> int:
 	match counter:
 		"kits": return mini(every.size(), 1)
 		"models": return every.size()
-		"painted": return every.filter(func(m): return String(m.get("finish", "")) == "unpainted" or not (m.get("colors", {}) as Dictionary).is_empty()).size()
+		"painted": return every.filter(func(m): return String(m.get("finish", "")) == "unpainted" or ModelView.PaintArt.has_paint(m) or not (m.get("colors", {}) as Dictionary).is_empty()).size()
 		"streams": return (eco.stream_meta.get("history", []) as Array).filter(func(h): return bool(h.get("done", false)) or int(h.get("t", 0)) >= 120).size()
 		"photos": return col.photos.size()
 		"orders": return (col.jobs.get("done", []) as Array).size()

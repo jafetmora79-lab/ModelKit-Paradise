@@ -6,7 +6,7 @@ static var _cache := {}
 
 
 static func model(host: Node, rec: Dictionary, size := Vector2i(360, 240)) -> Texture2D:
-	var key := "%s|%s|%s" % [rec.get("uid", rec["kit"]), JSON.stringify(rec.get("colors", {})), rec.get("stickers", false)]
+	var key := "%s|%s|%s|%s" % [rec.get("uid", rec["kit"]), JSON.stringify(rec.get("colors", {})), rec.get("stickers", false), JSON.stringify(rec.get("art", {}))]
 	if _cache.has(key) and is_instance_valid(_cache[key]):
 		return (_cache[key] as SubViewport).get_texture()
 	var vp := SubViewport.new()
@@ -16,7 +16,7 @@ static func model(host: Node, rec: Dictionary, size := Vector2i(360, 240)) -> Te
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	host.get_tree().root.add_child(vp)
-	var m := ModelView.build(rec)
+	var m := ModelView.build(rec, false, true)
 	vp.add_child(m)
 	var bb: AABB = m.get_meta("box")
 	var c := bb.get_center()

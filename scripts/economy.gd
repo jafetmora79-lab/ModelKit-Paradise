@@ -142,6 +142,7 @@ func reset_all() -> void:
 	stream_meta = {"name": "Builder", "earned": 0.0, "followers": 0, "streams": 0, "history": []}
 	SafeSave.remove(Profile.path("save.json"))
 	SafeSave.remove(Profile.path("collection.json"))
+	preload("res://scripts/paint_art.gd").remove_all()
 	SafeSave.remove(Profile.path(PetData.FILE))
 	for id in KitDefs.IDS:
 		SafeSave.remove(Profile.build(id))

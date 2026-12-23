@@ -2,6 +2,21 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Free paint, stage 1: the Wolf - 2026-12-23, on main (owner approved the plan)
+- Painting station with a finished Wolf: **Free paint - any colour**. Click a piece to choose it: only that piece takes paint (a drag that
+  starts beside it still paints it; a click elsewhere changes piece). Airbrush, brush, eraser, fill, pick colour, undo / redo, straight line
+  (Shift + click), zoom to the pointer, any turn or tilt, "Only this piece", finish per piece (matte, satin, gloss, metal), factory colours or
+  grey primer underneath. It saves by itself (6 s after the last stroke, and on leaving).
+- An unpainted Wolf build offers "Skip this: paint it my own way" at the booth: it is built in grey and waits in primer.
+- `scripts/paint_art.gd` (files, textures, which kits), `paint_canvas.gd` (the paint layer on the graphics card, undo), `free_paint.gd` (tools and
+  panel; `StationPaint.free`). Paint is a separate 2048 RGBA layer (1024 on web) over the untouched kit texture; the ModelView shader shows it
+  with the moulded detail of the texture. Files: `user://art_<uid>_<time>_<rev>.paint`, last two revisions kept; record: `rec["art"]`.
+- Other kits: add them to `PaintArt.KITS`, with parts that share texture space on a page of their own (the Wolf's Pod_L / Pod_R are one
+  picture). Overlap was measured: lobster, seraph and ronin need pages too, reaper and azure_emperor should be looked at.
+- Tests passed: `tests/free_paint_test.gd` (windowed), paint_workflow wolf (also with MKP_OWN_WAY=1), smoke wolf / rhino, stations, achievements.
+- Not tested: web build, touch, hand play, a slow graphics card. Not done: orders and sponsors that ask for a colour still count only the
+  per-part shop paints; a finished model still on the workbench shows the bench's own look, not the free paint.
+
 ## Livelier workshop cat - 2026-12-22
 - `scripts/cat_layer.gd` (a SkeletonModifier3D over the supplied clips; `cat/` unchanged): random single, double and slow blinks, half-closed
   eyes, head and neck following a point, ear twitches, tail-tip flicks, a paw that bats (`bat`) or is licked (`grooming`).

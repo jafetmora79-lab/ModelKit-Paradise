@@ -2,7 +2,7 @@ extends SceneTree
 ## Paint It Myself, engine level (no rendering, isolated user dir):
 ##   godot --headless --path . -s tests/paint_workflow_test.gd -- lion
 ## Unpainted choice -> modules built on the mat (final connections refused) -> station -> reload while painting -> return ->
-## final connections -> display. Uses a throwaway build save of the kit; the project uses its own user directory.
+## final connections -> display. With MKP_OWN_WAY=1 set the booth is skipped and the finished model waits in primer. Uses a throwaway build save of the kit; the project uses its own user directory.
 
 var fails := 0
 var main: Node
@@ -150,12 +150,15 @@ func _run() -> void:
 	check(wb._clusters().all(func(o): return o.has_meta("studio_away")), "tray still at the station after reload")
 	check(wb.asm.defer_cross, "connections still held back while painting")
 	check(not wb.studio_return(), "still cannot return with unfinished modules")
-	for n in all_names:
+	var own := OS.has_environment("MKP_OWN_WAY")
+	if own:
+		wb.studio.own_way = true
+	for n in ([] if own else all_names):
 		wb.studio.coat(n).fill_all()
 	check(wb.studio.all_finished(), "all modules painted")
 	check(wb.studio_return(), "return to workbench unlocks final assembly")
 	await wait(0.8)
-	check(wb.studio.stage == "final" and not wb.asm.defer_cross and kit.studio_painted, "final stage: connections open, original finish shown")
+	check(wb.studio.stage == "final" and not wb.asm.defer_cross and kit.studio_painted == not own, "final stage: connections open, finish as chosen")
 	check(wb._clusters().size() == kit.modules.size() and wb._clusters().all(func(o): return o.visible), "modules back on the mat")
 	var overlap := 0
 	var boxes: Array = []
@@ -173,7 +176,7 @@ func _run() -> void:
 			print("outside mat: ", bx, " mat ", Workbench.MAT)
 	check(outside == 0, "returned modules lie on the cutting mat (%d outside)" % outside)
 	for k in kit.parts:
-		check((kit.parts[k] as MeshInstance3D).material_override == null, "part %s shows its original finish" % k) if k == kit.parts.keys()[0] else null
+		check(own != ((kit.parts[k] as MeshInstance3D).material_override == null), "part %s shows the right finish" % k) if k == kit.parts.keys()[0] else null
 	wb.save()
 	await boot(id)
 	wb = main.wf
@@ -185,6 +188,8 @@ func _run() -> void:
 	wb.display_model()
 	await wait(0.6)
 	check(wb.done, "display completes the build")
+	if own:
+		check(String((main.hub.bench_model().get("art", {}) as Dictionary).get("base", "")) == "primer", "the finished model waits in primer")
 	check(wb._celebrated, "completion sequence ran once")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("FAILS ", fails)

@@ -15,6 +15,7 @@ var kit_id := ""
 var data: PaintData
 var stage := "build"
 var selected := ""
+var own_way := false                     # factory painting skipped: the finished model waits in primer for free paint
 var stale := ""                          # why saved paint was dropped (revision / mask version mismatch)
 var _saved := {}                         # module name -> saved coat record
 var _live := {}                          # module name -> PaintCoat
@@ -110,6 +111,8 @@ func module_progress(name: String) -> float:
 
 
 func all_finished() -> bool:
+	if own_way:
+		return true
 	for n in module_names():
 		if not module_finished(n):
 			return false
@@ -126,7 +129,7 @@ func export_state() -> Dictionary:
 		var r := record(n)
 		if not r.is_empty():
 			coats[n] = r
-	return {"v": VERSION, "stage": stage, "selected": selected, "rev": String(data.info.get("revision", "")),
+	return {"v": VERSION, "stage": stage, "selected": selected, "own_way": own_way, "rev": String(data.info.get("revision", "")),
 		"mask": PaintData.MASK_VERSION, "coats": coats}
 
 
@@ -137,6 +140,7 @@ func import_state(d: Dictionary) -> void:
 	if not ["build", "paint", "final"].has(stage):
 		stage = "build"
 	selected = String(d.get("selected", ""))
+	own_way = bool(d.get("own_way", false))
 	_saved.clear()
 	_live.clear()
 	if String(d.get("rev", "")) != String(data.info.get("revision", "")) or int(d.get("mask", 0)) != PaintData.MASK_VERSION:

@@ -389,6 +389,10 @@ func _input(event: InputEvent) -> void:
 		if (station as StationPlay).handle(event):        # a piece in the hand follows the pointer over the panel too
 			get_viewport().set_input_as_handled()
 		return
+	if station is StationPhoto and (station as StationPhoto).dragging() and (event is InputEventMouseMotion or event is InputEventMouseButton):
+		if (station as StationPhoto).handle(event):
+			get_viewport().set_input_as_handled()
+		return
 	if current != "computer" or station == null:
 		return
 	if is_instance_valid(main.receipt_layer) and event is InputEventMouse:   # a click closes the receipt, never the shop under it
@@ -420,6 +424,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if station is StationPlay and (station as StationPlay).handle(event):
 		get_viewport().set_input_as_handled()
 		return
+	if station is StationPhoto:
+		(station as StationPhoto).handle(event)           # a press on a piece starts a drag; without movement it stays a click
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_press = event.position

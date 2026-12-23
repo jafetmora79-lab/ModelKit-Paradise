@@ -120,7 +120,13 @@ func _kit(kit: String) -> void:
 				a[i] = 999.0 * s
 				st.set_joint(id, a)
 				var got := float(st.pose[id][i])
-				check(is_equal_approx(got, float(j["axes"][i]["max" if s > 0.0 else "min"])), "%s: %s axis %d stops at %.0f" % [kit, id, i, got])
+				var end := float(j["axes"][i]["max" if s > 0.0 else "min"])
+				var touches := false                  # it ends at its limit, or before that because it touches another piece
+				for on: float in [2.0, 4.0, 7.0, 11.0, 14.0]:
+					a[i] = got + on * s
+					touches = touches or PoseGuard.contact(kit, {id: a}, id) > PoseGuard._allowed(kit, id)
+				check(is_equal_approx(got, end) or (absf(got) < absf(end) and touches), "%s: %s axis %d stops at %.0f of %.0f" % [kit, id, i, got, end])
+				check(PoseGuard.contact(kit, st.pose, id) <= PoseGuard._allowed(kit, id), "%s: %s axis %d stays out of the other pieces" % [kit, id, i])
 				check(moved(rest, state()) == want, "%s: %s moves exactly its own %d pieces" % [kit, id, want.size()])
 	st.reset_pose()
 	check(moved(rest, state()).is_empty() and (rec["pose"] as Dictionary).is_empty(), kit + ": reset restores the model exactly")
@@ -200,5 +206,32 @@ func _kit(kit: String) -> void:
 	await wait(0.6)
 	var ph: StationPhoto = hub.station
 	check(((ph._model.get_child(0) as Node3D).get_meta("pose") as Dictionary).size() == pose.size(), kit + ": the photo tent shows the pose")
+	# picture mode: the same joints, dragged on the model itself
+	await wait(1.2)
+	var body := ph._model.get_child(0) as Node3D
+	var tried := 0
+	var done := false
+	for y in range(80, 620, 14):
+		for x in range(120, 900, 14):
+			if done or tried >= 5:
+				continue
+			var p := Vector2(x, y)
+			var id := PoseEditor.pick(body, kit, hub.rig.camera, p)
+			if id == "" or hub.over_panel(p) or PoseEditor.pick(body, kit, hub.rig.camera, p + Vector2(6, 6)) != id:
+				continue
+			tried += 1
+			var from := Articulation.angles_of(rec["pose"], Articulation.joint(kit, id))
+			for way: float in [1.0, -1.0]:
+				button(p, true)
+				for k in 8:
+					mouse(p + Vector2(8.0, 6.0) * (k + 1) * way, Vector2(8, 6) * way)
+				button(p + Vector2(64, 48) * way, false)
+				var to := Articulation.angles_of(rec["pose"], Articulation.joint(kit, id))
+				for i in to.size():
+					done = done or absf(float(to[i]) - float(from[i])) > 2.0
+				if done:
+					break
+	check(done, kit + ": a piece can be dragged in picture mode")
+	check(PoseEditor.last_joint != "" and ph.section == "Pose", kit + ": the pose panel follows the dragged piece")
 	hub.to_bench()
 	await wait(0.4)

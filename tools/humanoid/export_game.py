@@ -115,6 +115,13 @@ for m in mods:
     for k, p in enumerate(build_sequence(m), 1):
         px, py = pos[p]; numbers[p] = f"{runner[m]}{k:02d}"; runners[m]["parts"].append(p)
         lo, hi = BB[p]; offs[p] = [float(ox + 0.4 + px - lo[0]), float(-(oy + 0.4 + py) - hi[1]), float(-(lo[2] + hi[2]) / 2)]
+bk = f"booklet/{kit}/manifest.json"                          # a kit with a printed booklet keeps the numbers on its pages
+if os.path.exists(bk):
+    ids = json.load(open(bk))["ids"]
+    if set(ids) == set(numbers) and sorted(ids.values()) == sorted(numbers.values()):
+        numbers = {p: ids[p] for p in numbers}
+        for m in mods: runners[m]["parts"].sort(key=lambda p: numbers[p])
+    else: print("BOOKLET numbers do not fit this cut")
 steps = []
 for m in mods:
     ps = sorted([p for p in parts if module_of(p) == m], key=lambda p: (rank.get(p, -1), numbers[p]))

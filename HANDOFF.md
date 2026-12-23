@@ -2,6 +2,25 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Moving parts, stage 3: chibis re-cut, natural ranges, contact stop, picture mode; quieter effects - 2026-12-22
+- **Chibi Phantom and Chibi Eclipse are re-cut** along their sculpted joints (neck under the chin, shoulder, elbow, wrist, waist, hip, knee,
+  ankle): still 19 parts, all closed, original surface and texture. They now have shoulders and a waist. Part numbers follow the printed booklets
+  (`export_game.py` reads `booklet/<kit>/manifest.json`), but **the booklet pictures still show the old cut**; their generator is not in the repo.
+- Humanoids and chibis have natural ranges for arms, wrists, waist, neck, hips and ankles (`articulation_tuned.gd`; `FIT` = size of each joint).
+  Knees are capped per kit (40-45 degrees; Eclipse 65, Velocity 90): bent further, the open thigh shows from the front.
+- `scripts/pose_guard.gd` (PoseGuard): a joint stops where its pieces would go into another piece; sample points under the surface, the joint's
+  own surroundings excluded, `SPARE` points of grazing allowed. Used by dragging, sliders, presets and mirroring. A pose saved earlier is not re-checked.
+- Dark joint balls (`Articulation._balls`) fill the opening of a bent joint; hidden inside at rest.
+- Picture mode has the same joints: drag a piece on the model (`StationPhoto.handle`) or use the Pose sliders.
+- Still tight because of contact: Ronin arms (shoulder guards, swords), Reaper left leg (scythe handle), chibi arms raise about 20 degrees (big head).
+- Sounds: effects and UI default to 50% (were 85/70). A save with the old default is lowered once, a level the player chose is kept (`mix` in
+  audio.json). A cut plays only the snip; the piece is heard when it reaches the mat (`PhysObj.falling`). `snip_fall` is no longer used by the bench.
+- A new `class_name` script needs one import **with a window** (`--rendering-method gl_compatibility --import`); headless import crashes here.
+- Tests passed: play_joints_test (all 26 kits, now also picture-mode dragging), articulation_test, cut_sound_test (new; wolf, rex, chibi_phantom),
+  booklet_test for both chibis, smoke wolf/rhino/chibis, stations_test (crashes after PASS, as before). Known old failures: audio_test
+  (4 sliders expected), cutting_test sanding checks. Not tested: web build, touch, sound by ear.
+- Seen, not changed: humanoids start with their back to the camera in the photo tent.
+
 ## Moving parts, stage 2: all 26 kits - 2026-12-22
 - Every kit is now in `scripts/articulation_tuned.gd` and has the "Move its parts" button. The owner approved the lion's feel first.
 - Limits were measured on the real pieces: a joint stops before a gap gets wider than the lion's widest or before a piece goes through
@@ -10,8 +29,8 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - What the cut does not allow (no re-cutting): **no head** on rhino (nose horn only), cheetah, hyena, panther, bull, lobster. **No jaw** on
   lion, wolf, cheetah, hyena, panther, bull. **Claws do not open** on scorpion and lobster; lobster has no tail joint. Legs differ left and
   right on cheetah, panther (left blade only), bull and scorpion (the last right leg is fixed). Rhino turret turns 12 degrees (the guns would hit the dishes). Seraph's left
-  arm and wing are fixed (hand only); Reaper's scythe arm is fixed (the scythe turns in the hand); Chibi Phantom has no shoulders.
-  Bastion and Chibi Eclipse feet turn instead of tilting, and Bastion only twists at the waist (flat cuts). Humanoid knees bend 10 to 60.
+  arm and wing are fixed (hand only); Reaper's scythe arm is fixed (the scythe turns in the hand).
+  Bastion feet turn instead of tilting, and Bastion only twists at the waist (flat cuts). Humanoids and chibis: see stage 3.
 - `station_play.gd`: a pose is only refused by the cabinet when it sticks out further than the model already did (the lobster always did).
 - Ronin, Seraph, Reaper, Azure Emperor and the chibis had no joints before: the photo tent's pose panel now works for them as well.
 - Tests passed: play_joints_test (26 kits; run it with 3-5 kit names at a time, it stops itself after 110 s), articulation_test, smoke
@@ -35,7 +54,7 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 ## Owner's own recorded sounds - 2026-12-22
 - `assets/audio/sfx/`: `runner`, `snip`, `snip_fall`, `paper`, `set_down`, `box_open`, `box_close`, `rip`, `tear`, `crinkle`, `rustle`, `connect` are the owner's
   recordings, cleaned (steady noise removed, takes split, levels matched). `AudioManager.sample(key)` picks a random take, up to 12 each.
-- `snip_fall` plays on the last gate of a piece; that piece's own landing is hushed for a second so it is not heard twice. The box closing
+- (Changed in stage 3: `snip_fall` is not used on the bench any more.) The box closing
   sound starts with the closing move. `cardboard`, `thud` (blocked/refused) and `tick` are still the Kenney ones. Two pieces
   seating plays `connect` (all 7 of the owner's snaps; it replaces the generated one).
 - Tests passed: smoke wolf/rhino, workbench wolf, unwrap wolf (windowed), and a check of which recording each bench action plays.

@@ -29,7 +29,8 @@ const WEB_PLAYER := """window.mkMusic = window.mkMusic || (function () {
 var _web := OS.has_feature("web")
 var _web_wait := 0.0
 
-var settings := {"master": 0.9, "music": 0.55, "ambience": 0.5, "sfx": 0.85, "ui": 0.7, "music_on": true, "shuffle": true}
+var settings := {"master": 0.9, "music": 0.55, "ambience": 0.5, "sfx": 0.5, "ui": 0.5, "music_on": true, "shuffle": true, "mix": 2.0}
+const OLD_MIX := {"sfx": 0.85, "ui": 0.7}          # the defaults before "mix" 2: effects were louder than the music
 var _playlist: Array[String] = []
 var _order: Array[int] = []
 var _pos := -1
@@ -148,6 +149,10 @@ func load_settings() -> void:
 		for k in settings:
 			if d.has(k) and typeof(d[k]) == typeof(settings[k]):
 				settings[k] = d[k]
+		if not d.has("mix"):                       # saved with the old defaults: lower the ones the player never changed
+			for k in OLD_MIX:
+				if is_equal_approx(float(d.get(k, OLD_MIX[k])), float(OLD_MIX[k])):
+					settings[k] = 0.5
 
 
 # ------------------------------------------------------------------ music

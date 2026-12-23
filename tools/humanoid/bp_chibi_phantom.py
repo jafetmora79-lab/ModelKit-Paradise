@@ -1,3 +1,10 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bp_chibi import make
-globals().update(make(dict(LX=0.66, ZF=-0.66, ZS=-0.37, ZL=-0.19, HX=0.33, HY=0.10, HZ=0.40, ZH=0.68, AX=0.40, ZA1=-0.05, ZA2=0.15, BY=0.10, ZB=-0.10, ZC=0.18, ZW=0.0)))
+from bp_chibi import make, B
+globals().update(make(dict(
+    FOREARM=[(.277, .0665), (.277, .055), (.315, -.034), (.366, -.13), (.395, -.248), (.395, -.375), (.64, -.375), (.64, .159)], FY=.082, WRIST=(-.316, -.209),
+    UPPER=[(.225, -.02), (.225, .385), (.30, .455), (.42, .56), (.45, .62), (.46, B), (B, B), (B, -.24), (.60, -.24), (.45, -.02)],
+    LX=.056, KNEE=[(-B, -.28), (-.27, -.28), (-.225, -.345), (-.05, -.33), (0, -.315), (B, -.315)], ZF=-.648,
+    THIGH=[(.056, -.40), (.056, -.087), (.195, -.087), (.265, -.20), (.30, -.265), (B, -.265), (B, -.40)],
+    FLAP=[(-.045, -.06), (.03, -.19), (.085, -.30), (B, -.30), (B, -.06)],
+    NECK=[(-B, .3157), (-.2647, .3157), (-.188, .345), (-.1676, .3745), (-.165, .3775), (B, .3775)], HY=.10, ZH=.68, BY=.10, ZB=-.10, ZC=.095, ZW=.012)))
+RESCUE = True      # the wings are separate shells in the master: each is joined to the shoulder it hangs behind

@@ -41,7 +41,9 @@ func _run() -> void:
 		var h0: float = (model.get_meta("box") as AABB).size.y
 		var size := (model.get_meta("box") as AABB).size
 		for pre in Articulation.PRESETS:
-			var pose := Articulation.preset(id, pre)
+			var pose := PoseGuard.fit(id, Articulation.preset(id, pre))
+			for j in Articulation.joints(id):
+				check(PoseGuard.contact(id, pose, j["id"]) <= PoseGuard._allowed(id, j["id"]) + 6, "%s %s: %s is inside another piece" % [id, pre, j["id"]])
 			check(pre != "Factory" or pose.is_empty(), "%s: Factory is the rest pose" % id)
 			for jid in pose:
 				var j := Articulation.joint(id, jid)

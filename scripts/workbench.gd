@@ -1371,13 +1371,10 @@ func _cut(gate: Dictionary) -> void:
 	tw.tween_callback(sounds.play.bind("jaw", -8.0))
 	tw.tween_property(_nippers, "opening", 0.0, 0.08).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
-		var frees := kit.gates_left(key) == 1        # the last gate: the recording has the piece dropping in it
-		_cut_sound(result, "snip_fall" if frees else "snip")
+		_cut_sound(result)                           # only the snip: the piece is heard when it lands on the mat (_on_landed)
 		kit.hover_gate({})
 		_gate = {}
 		kit.clip_gate(key, gate["idx"])
-		if frees and _objs.has("p:" + key):
-			(_objs["p:" + key] as PhysObj).hush(1.0)       # so its own landing is not heard on top
 		_record_cut(key, result, f, info)
 		_stream_cut(key, int(gate["idx"]), result, live)
 		if runner != _station:
@@ -1454,7 +1451,8 @@ func _nub_mat(key: String) -> Material:
 
 
 ## One sound per cut, by result: a crisp high snap (perfect), the normal snip, a heavier crack (rough), a dull crunch (damage).
-func _cut_sound(result: String, key := "snip") -> void:
+func _cut_sound(result: String) -> void:
+	var key := "snip"
 	match result:
 		"perfect": sounds.play(key, -3.0, randf_range(1.15, 1.3))
 		"good": sounds.play(key, -3.0)
@@ -2059,7 +2057,8 @@ func _on_part_cut(key: String) -> void:
 	o.linear_velocity = Vector3.ZERO      # no automatic motion after a cut; gravity does the rest
 	o.angular_velocity = Vector3(randf_range(-0.5, 0.5), randf_range(-0.3, 0.3), randf_range(-0.5, 0.5))
 	o.physics_material_override.bounce = 0.04
-	o.hush(0.1)
+	o.falling = true                      # heard when it touches the mat, not at the cut
+	o.free_at = Time.get_ticks_msec() / 1000.0
 
 
 # ------------------------------------------------------------------ loose parts and sub-assemblies

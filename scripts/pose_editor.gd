@@ -66,8 +66,22 @@ func set_axis(jid: String, axis: int, v: float, persist := false) -> void:
 	var p := pose().duplicate(true)
 	var ang := Articulation.angles_of(p, j)
 	ang[axis] = Articulation.clamp_angle(j, axis, v)
-	p[jid] = ang
+	p[jid] = PoseGuard.limit(kit, pose(), jid, ang)      # stops where it meets another piece
 	set_pose(p, persist)
+
+
+## All axes of one joint at once (dragging the piece itself).
+func set_joint(jid: String, angles: Array) -> void:
+	var kit := kit_id()
+	var j := Articulation.joint(kit, jid)
+	if j.is_empty():
+		return
+	var want := []
+	for i in (j["axes"] as Array).size():
+		want.append(Articulation.clamp_angle(j, i, float(angles[i]) if i < angles.size() else 0.0))
+	var p := pose().duplicate(true)
+	p[jid] = PoseGuard.limit(kit, pose(), jid, want)
+	set_pose(p, false)
 
 
 func reset_joint(jid: String) -> void:
@@ -135,14 +149,14 @@ func panel(box: VBoxContainer) -> void:
 	var pr := StationHub.row(box)
 	for name in Articulation.PRESETS:
 		StationHub.button(pr, name, func():
-			set_pose(Articulation.preset(kit, name))
+			set_pose(PoseGuard.fit(kit, Articulation.preset(kit, name)))
 			hub.refresh_panel())
 	var mr := StationHub.row(box)
 	StationHub.button(mr, "Left to right", func():
-		set_pose(Articulation.mirror_pose(kit, pose(), "L"))
+		set_pose(PoseGuard.fit(kit, Articulation.mirror_pose(kit, pose(), "L")))
 		hub.refresh_panel())
 	StationHub.button(mr, "Right to left", func():
-		set_pose(Articulation.mirror_pose(kit, pose(), "R"))
+		set_pose(PoseGuard.fit(kit, Articulation.mirror_pose(kit, pose(), "R")))
 		hub.refresh_panel())
 	StationHub.button(mr, "Reset all", func():
 		set_pose({})
@@ -166,7 +180,7 @@ func panel(box: VBoxContainer) -> void:
 	if gl.is_empty():
 		StationHub.label(box, "This model has no movable joints.", true)
 		return
-	StationHub.label(box, "Part group (or click a part on the model)", true)
+	StationHub.label(box, "Drag a piece on the model to move it, or pick it here:", true)
 	var gr := StationHub.row(box)
 	for g in gl:
 		var b := StationHub.button(gr, ("> " if g == last_group else "") + String(g), func():
@@ -190,7 +204,9 @@ func panel(box: VBoxContainer) -> void:
 		var s := StationHub.slider(box, "%s (%d to %d deg)" % [a["label"], int(a["min"]), int(a["max"])], float(cur[i]), float(a["min"]), float(a["max"]), func(v):
 			set_axis(jid, i, v, false))
 		s.step = 0.5
-		s.drag_ended.connect(func(_changed): hub.col.save())
+		s.drag_ended.connect(func(_changed):
+			hub.col.save()
+			hub.refresh_panel())             # the slider shows where the piece really stopped
 	var rr := StationHub.row(box)
 	StationHub.button(rr, "Reset joint", func():
 		reset_joint(last_joint)
@@ -205,7 +221,7 @@ func panel(box: VBoxContainer) -> void:
 			var mirrored := []
 			for i in (od["axes"] as Array).size():
 				mirrored.append(Articulation.clamp_angle(od, i, float(ang[i]) * float(od["axes"][i]["mirror"]) if i < ang.size() else 0.0))
-			p[other] = mirrored
+			p[other] = PoseGuard.limit(kit, pose(), other, mirrored)
 			set_pose(p)
 			hub.refresh_panel())
 	StationHub.button(rr, "Handles: " + ("ON" if handles else "OFF"), func():
@@ -256,6 +272,7 @@ static func pivot_world(model: Node3D, kit: String, pose: Dictionary, jid: Strin
 
 
 static var _tri := {}
+static var picked_at := Vector3.ZERO     # where the last pick() met the model
 
 
 ## The joint whose part is under the screen position `pos`, or "". Triangle-exact on the closest part.
@@ -289,5 +306,47 @@ static func pick(model: Node3D, kit: String, cam: Camera3D, pos: Vector2) -> Str
 		var d := from.distance_to(gt * (hit["position"] as Vector3))
 		if d < best:
 			best = d
+			picked_at = gt * (hit["position"] as Vector3)
 			found = String(owner_of[String(mi.name)])
 	return found
+
+
+# ------------------------------------------------------------------ dragging a piece with the pointer
+
+## How the grabbed point runs over the screen when each axis turns one degree. An axis that would only move it towards or away from the
+## camera is steered like a ball under the finger instead. Fixed for the whole drag: going back with the mouse goes back with the piece.
+static func screen_dirs(model: Node3D, kit: String, pose: Dictionary, cam: Camera3D, jid: String, point: Vector3) -> Array[Vector2]:
+	var j := Articulation.joint(kit, jid)
+	var piv := pivot_world(model, kit, pose, jid)
+	var parent := String(j["parent"])
+	var base: Basis = (model.get_node("Parts") as Node3D).global_transform.basis
+	if parent != "":
+		base = base * (Articulation.transforms(kit, pose)[parent] as Transform3D).basis
+	var cur := Articulation.angles_of(pose, j)
+	var at := cam.unproject_position(point)
+	var reach := maxf(at.distance_to(cam.unproject_position(piv)), 60.0)
+	var out: Array[Vector2] = []
+	for i in (j["axes"] as Array).size():
+		var a: Array = j["axes"][i]["axis"]
+		var w := (base * Vector3(a[0], a[1], a[2])).normalized()
+		var v := cam.unproject_position(piv + (point - piv).rotated(w, deg_to_rad(1.0))) - at
+		var floor_px := deg_to_rad(1.0) * reach * 0.45
+		if v.length() < floor_px:
+			var c := cam.global_transform.basis.inverse() * w
+			var ball := Vector2(c.y, c.x)
+			v = ball.normalized() * deg_to_rad(1.0) * reach if ball.length() > 0.2 else v.normalized() * floor_px
+		# no crawling and no jumping: between 2 and 5 pixels a degree
+		out.append(v.normalized() * clampf(v.length(), 2.0, 5.0))
+		base = base * Basis(Vector3(a[0], a[1], a[2]), deg_to_rad(float(cur[i])))
+	if out.size() == 2 and absf(out[0].normalized().dot(out[1].normalized())) > 0.75:      # both the same way on screen: give the second the other direction
+		var side := out[0].orthogonal().normalized()
+		out[1] = side * out[1].length() * (1.0 if side.dot(out[1]) >= 0.0 else -1.0)
+	return out
+
+
+## Mouse travel since the grab -> angles.
+static func solve_drag(dirs: Array[Vector2], d: Vector2) -> Array:
+	if dirs.size() == 1:
+		return [d.dot(dirs[0]) / dirs[0].length_squared()]
+	var det := dirs[0].cross(dirs[1])
+	return [d.cross(dirs[1]) / det, dirs[0].cross(d) / det]

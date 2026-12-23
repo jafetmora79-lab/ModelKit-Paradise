@@ -132,7 +132,44 @@ static func apply(scene: Node3D, kit: String, pose: Dictionary) -> int:
 			if mi != null:
 				mi.transform = t
 				moved += 1
+	_balls(scene, kit, xf, pose)
 	return moved
+
+
+## A posed limb shows a dark joint ball where the pieces open, like the ball joints of a real kit. At rest every ball is hidden inside.
+## A MultiMesh, not MeshInstance3D: painting, picking and measuring the model never see it.
+static func _balls(scene: Node3D, kit: String, xf: Dictionary, pose: Dictionary) -> void:
+	var node := scene.get_node_or_null("JointBalls") as MultiMeshInstance3D
+	if node == null:
+		if is_default(pose):
+			return
+		var data := ArticulationTuned.balls(kit)
+		if data.is_empty():
+			return
+		var ball := SphereMesh.new()
+		ball.radius = 1.0
+		ball.height = 2.0
+		ball.radial_segments = 24
+		ball.rings = 12
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.10, 0.11, 0.13)
+		m.roughness = 0.6
+		ball.material = m
+		node = MultiMeshInstance3D.new()
+		node.name = "JointBalls"
+		node.multimesh = MultiMesh.new()
+		node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		node.multimesh.mesh = ball
+		node.multimesh.instance_count = data.size()
+		node.set_meta("ids", data.keys())
+		scene.add_child(node)
+	node.visible = not is_default(pose)
+	var ids: Array = node.get_meta("ids")
+	for i in ids.size():
+		var j := joint(kit, ids[i])
+		var r := ArticulationTuned.ball(kit, ids[i])
+		var at := (xf[ids[i]] as Transform3D) * Vector3(j["pivot"][0], j["pivot"][1], j["pivot"][2])
+		node.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * r), at))
 
 
 # ------------------------------------------------------------------ presets

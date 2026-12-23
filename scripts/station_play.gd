@@ -174,11 +174,15 @@ func set_joint(jid: String, angles: Array) -> void:
 	if j.is_empty():
 		return
 	var old := Articulation.angles_of(pose, j)
+	var want := []
+	for i in (j["axes"] as Array).size():
+		want.append(Articulation.clamp_angle(j, i, float(angles[i]) if i < angles.size() else 0.0))
+	want = PoseGuard.limit(kit, pose, jid, want)      # stops where it meets another piece
 	var now := []
 	var notch := 0
 	var stop := false
 	for i in (j["axes"] as Array).size():
-		var v := Articulation.clamp_angle(j, i, float(angles[i]) if i < angles.size() else 0.0)
+		var v := float(want[i])
 		now.append(v)
 		notch += roundi(v / DETENT) * (100 if i == 1 else 1)
 		stop = stop or (not is_equal_approx(v, float(angles[i])) and not is_equal_approx(v, float(old[i])))
@@ -265,46 +269,6 @@ func hit(pos: Vector2) -> Dictionary:
 	return out
 
 
-## How the grabbed point runs over the screen when each axis turns one degree. An axis that would only move it towards or away from the
-## camera is steered like a ball under the finger instead. Fixed for the whole drag: going back with the mouse goes back with the piece.
-func _screen_dirs(jid: String, point: Vector3) -> Array[Vector2]:
-	var j := Articulation.joint(kit, jid)
-	var cam := hub.rig.camera
-	var piv := PoseEditor.pivot_world(model, kit, pose, jid)
-	var parent := String(j["parent"])
-	var base: Basis = (model.get_node("Parts") as Node3D).global_transform.basis
-	if parent != "":
-		base = base * (Articulation.transforms(kit, pose)[parent] as Transform3D).basis
-	var cur := Articulation.angles_of(pose, j)
-	var at := cam.unproject_position(point)
-	var reach := maxf(at.distance_to(cam.unproject_position(piv)), 60.0)
-	var out: Array[Vector2] = []
-	for i in (j["axes"] as Array).size():
-		var a: Array = j["axes"][i]["axis"]
-		var w := (base * Vector3(a[0], a[1], a[2])).normalized()
-		var v := cam.unproject_position(piv + (point - piv).rotated(w, deg_to_rad(1.0))) - at
-		var floor_px := deg_to_rad(1.0) * reach * 0.45
-		if v.length() < floor_px:
-			var c := cam.global_transform.basis.inverse() * w
-			var ball := Vector2(c.y, c.x)
-			v = ball.normalized() * deg_to_rad(1.0) * reach if ball.length() > 0.2 else v.normalized() * floor_px
-		# no crawling and no jumping: between 2 and 5 pixels a degree
-		out.append(v.normalized() * clampf(v.length(), 2.0, 5.0))
-		base = base * Basis(Vector3(a[0], a[1], a[2]), deg_to_rad(float(cur[i])))
-	if out.size() == 2 and absf(out[0].normalized().dot(out[1].normalized())) > 0.75:      # both the same way on screen: give the second the other direction
-		var side := out[0].orthogonal().normalized()
-		out[1] = side * out[1].length() * (1.0 if side.dot(out[1]) >= 0.0 else -1.0)
-	return out
-
-
-## Mouse travel since the grab -> angles.
-func _solve(d: Vector2) -> Array:
-	if _dirs.size() == 1:
-		return [d.dot(_dirs[0]) / _dirs[0].length_squared()]
-	var det := _dirs[0].cross(_dirs[1])
-	return [d.cross(_dirs[1]) / det, _dirs[0].cross(d) / det]
-
-
 func busy() -> bool:
 	return _grab != "" or _turning or _press != Vector2.INF
 
@@ -323,7 +287,7 @@ func handle(event: InputEvent) -> bool:
 			_turning = _grab == ""
 			if _grab != "":
 				_grab_from = Articulation.angles_of(pose, Articulation.joint(kit, _grab))
-				_dirs = _screen_dirs(_grab, h["point"])
+				_dirs = PoseEditor.screen_dirs(model, kit, pose, hub.rig.camera, _grab, h["point"])
 				last = _grab
 				_show("")                        # in the hand it shows its own colours
 		elif busy():
@@ -353,7 +317,7 @@ func handle(event: InputEvent) -> bool:
 			hub.rig.pitch = clampf(hub.rig.pitch + event.relative.y * 0.005, 0.0, 1.3)
 		elif _grab != "":
 			var n := _dirs.size()
-			var step := _solve(event.position - (_grab_from[n] as Vector2))
+			var step := PoseEditor.solve_drag(_dirs, event.position - (_grab_from[n] as Vector2))
 			var want := []
 			for i in n:
 				want.append(float(_grab_from[i]) + float(step[i]))

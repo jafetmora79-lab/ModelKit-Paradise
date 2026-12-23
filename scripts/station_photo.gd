@@ -680,6 +680,59 @@ func _place_handles() -> void:
 			h.position = pv + Vector2(26.0 + 30.0 * i, -26.0) - h.size * 0.5
 
 
+var _held := ""                      # the joint of the piece under the pressed button
+var _held_at := Vector2.ZERO
+var _held_from: Array = []
+var _held_dirs: Array[Vector2] = []
+var _held_moves := false
+
+
+func dragging() -> bool:
+	return _held != "" and _held_moves
+
+
+## Drag a piece on the model with the left button, as on the hands-on stand. True when the event was used.
+func handle(event: InputEvent) -> bool:
+	if not is_instance_valid(_model) or _model.get_child_count() == 0 or is_instance_valid(_review):
+		_held = ""
+		return false
+	var body := _model.get_child(0) as Node3D
+	var kit := String(hub.col.model(uid).get("kit", ""))
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_held_moves = false
+			_held = PoseEditor.pick(body, kit, hub.rig.camera, event.position)
+			_held_at = event.position
+			return false
+		var used := dragging()
+		_held = ""
+		if used:
+			hub.col.save()
+			hub.refresh_panel()
+		return used
+	if event is InputEventMouseMotion and _held != "":
+		var ed := _editor()
+		if not _held_moves:
+			if _held_at.distance_to(event.position) < 8.0:
+				return false
+			_held_moves = true
+			PoseEditor.last_group = String(Articulation.joint(kit, _held)["module"])
+			PoseEditor.last_joint = _held
+			section = "Pose"
+			_show_joint()
+			hub.refresh_panel()
+			_held_from = Articulation.angles_of(ed.pose(), Articulation.joint(kit, _held))
+			_held_dirs = PoseEditor.screen_dirs(body, kit, ed.pose(), hub.rig.camera, _held, PoseEditor.picked_at)
+			_held_at = event.position
+		var step := PoseEditor.solve_drag(_held_dirs, event.position - _held_at)
+		var want := []
+		for i in _held_from.size():
+			want.append(float(_held_from[i]) + float(step[i]))
+		ed.set_joint(_held, want)
+		return true
+	return false
+
+
 ## A click on the model selects the joint under the pointer (the Pose section opens at once).
 func click(pos: Vector2) -> void:
 	if not is_instance_valid(_model) or _model.get_child_count() == 0 or frame_rect().grow(400.0).has_point(pos) == false:

@@ -17,6 +17,8 @@ var held := false
 var anchored := false       # stays put wherever it is set down: nothing inside can push it about
 var flat_only := false      # bags, lid, manual: may only turn about the vertical
 var _speed := 0.0
+var falling := false                    # just cut free: its landing is always heard, however gently the engine says it touched down
+var free_at := 0.0
 var _quiet_until := 0.0
 
 
@@ -212,6 +214,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 func _on_contact(_other: Node) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
+	if falling:
+		if now - free_at < 0.12:
+			return                                 # brushing the runner's neighbours as it comes loose is not a landing
+		falling = false
+		if not held:
+			_quiet_until = now + 0.15
+			landed.emit(self, maxf(_speed, 5.0))
+		return
 	if not held and _speed > 1.2 and now > _quiet_until:
 		_quiet_until = now + 0.15
 		landed.emit(self, _speed)

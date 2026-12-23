@@ -52,6 +52,16 @@ func _run() -> void:
 	check(is_equal_approx(float(m2.settings["music"]), 0.25) and m2.settings["shuffle"] == false, "settings persist")
 	check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), linear_to_db(0.25)), "music bus volume follows setting")
 	m2.free()
+	for old in [[0.85, 0.5], [0.3, 0.3]]:          # a save from before the quieter effects: untouched default lowered, own choice kept
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"master": 0.9, "music": 0.4, "sfx": old[0], "ui": 0.7}))
+		f.close()
+		var m3 := AudioManager.new()
+		m3.settings_path = path
+		m3.load_settings()
+		check(is_equal_approx(float(m3.settings["sfx"]), old[1]) and is_equal_approx(float(m3.settings["ui"]), 0.5) and is_equal_approx(float(m3.settings["music"]), 0.4), "old save with effects at %.2f starts at %.2f" % old)
+		m3.free()
+	m.save_settings()
 	for i in 4:
 		m.add_stream_track("track %d" % i, _tone(220.0 + i * 55.0))
 	m.set_shuffle(false)

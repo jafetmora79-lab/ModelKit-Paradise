@@ -88,6 +88,11 @@ var ready_to_paint := false
 var info := {}                           # part -> {mesh, page, id, centre, span}
 var history: Array = []
 var ahead: Array = []
+signal plain_changed
+var plain := {}                          # part -> {point number: colour}: the plain surfaces that were painted
+var _plain_was := {}
+var _plain_pts: Array = []
+var _plain_of := {}                      # part -> per triangle: point number + 1, or 0
 var version := 0                         # counts changes, for the autosave
 
 var _pages: Array = []                   # SubViewport
@@ -103,6 +108,8 @@ var _touched := {}                       # page -> true since the last read back
 func setup(model: Node3D, start: Array) -> void:
 	kit = String(model.get_meta("kit"))
 	side = PaintArt.size()
+	_plain_pts = PaintArt.plain_points(kit)
+	_plain_was = plain.duplicate(true)
 	var id := 1
 	for mi in ModelView.parts(model):
 		var mesh := (mi as MeshInstance3D).mesh
@@ -260,7 +267,55 @@ func fill(names: Array, ink: Color) -> void:
 		return
 	for n in names:
 		_pass(n, ink).set_shader_parameter("all", true)
+		for k in _plain_pts.size():
+			if _faces(n).has(k + 1):
+				_set_plain(n, k, ink)
 	commit_soon()
+
+
+## Which plain surface a triangle belongs to (-1: it has a picture and takes the brush).
+func plain_at(part: String, face: int) -> int:
+	var f := _faces(part)
+	return f[face] - 1 if face >= 0 and face < f.size() else -1
+
+
+func touch_plain(part: String, point: int, ink: Color) -> void:
+	_set_plain(part, point, ink)
+
+
+func _set_plain(part: String, point: int, ink: Color) -> void:
+	var d: Dictionary = (plain.get(part, {}) as Dictionary).duplicate()
+	var now := ink.to_html(false) if ink.a > 0.5 else ""
+	if String(d.get(str(point), "")) == now:
+		return
+	if now == "":
+		d.erase(str(point))
+	else:
+		d[str(point)] = now
+	plain[part] = d
+	plain_changed.emit()
+
+
+func _faces(part: String) -> PackedByteArray:
+	if _plain_of.has(part):
+		return _plain_of[part]
+	var out := PackedByteArray()
+	var mesh := info[part]["mesh"] as Mesh
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size() - 2, 3):
+			var q := u[ix[i]]
+			var n := 0
+			if q.distance_squared_to(u[ix[i + 1]]) < 1e-10 and q.distance_squared_to(u[ix[i + 2]]) < 1e-10:
+				for k in _plain_pts.size():
+					if q.distance_squared_to(_plain_pts[k]) < 4e-8:
+						n = k + 1
+						break
+			out.append(n)
+	_plain_of[part] = out
+	return out
 
 
 func _pass(part: String, ink: Color) -> ShaderMaterial:
@@ -336,6 +391,9 @@ func commit() -> void:
 					step.append([p, Vector2i(x, y), a, b])
 		_mirror[p] = now
 	_touched.clear()
+	if plain != _plain_was:
+		step.append([-1, null, _plain_was, plain.duplicate(true)])
+		_plain_was = plain.duplicate(true)
 	if step.is_empty():
 		return
 	history.append(step)
@@ -371,6 +429,11 @@ func _step(from: Array, to: Array, which: int) -> bool:
 	to.append(step)
 	var pages := {}
 	for t in step:
+		if t[0] < 0:
+			plain = (t[which] as Dictionary).duplicate(true)
+			_plain_was = plain.duplicate(true)
+			plain_changed.emit()
+			continue
 		(_mirror[t[0]] as Image).blit_rect(t[which], Rect2i(0, 0, TILE, TILE), t[1])
 		pages[t[0]] = true
 	for p in pages:
@@ -380,7 +443,7 @@ func _step(from: Array, to: Array, which: int) -> bool:
 
 
 func images() -> Array:
-	if busy() or not _touched.is_empty():
+	if busy() or not _touched.is_empty() or plain != _plain_was:
 		commit()
 	return _mirror
 

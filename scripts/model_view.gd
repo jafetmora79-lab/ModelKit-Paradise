@@ -18,6 +18,8 @@ uniform vec3 led : source_color = vec3(0.0);
 // free paint (PaintArt): the player's own colours over the texture, premultiplied by coverage
 uniform sampler2D art_tex : hint_default_transparent, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float art_on = 0.0;
+uniform vec2 plain_uv[9];
+uniform vec4 plain_ink[9];
 uniform float primer = 0.0;
 uniform float art_rough = 0.5;
 uniform float art_metal = 0.0;
@@ -37,10 +39,20 @@ void fragment() {
 		// only the moulded detail shows through (panel lines, edges): the texture against its own surroundings, not its colour
 		float around = dot(textureLod(albedo_tex, UV, 5.0).rgb, vec3(0.299, 0.587, 0.114));
 		float relief = clamp((l + 0.06) / (around + 0.06), 0.4, 1.25);
+		vec4 a = texture(art_tex, UV);
+		if (length(fwidth(UV)) < 0.0000005) {
+			// a plain surface: one point of the texture, one colour for all of it
+			a = vec4(0.0);
+			relief = 1.0;
+			for (int i = 0; i < 9; i++) {
+				if (distance(UV, plain_uv[i]) < 0.0002) {
+					a = plain_ink[i];
+				}
+			}
+		}
 		if (primer > 0.5) {
 			col = vec3(0.285, 0.314, 0.348) * relief;
 		}
-		vec4 a = texture(art_tex, UV);
 		vec3 own = clamp(a.rgb / max(a.a, 0.004), 0.0, 1.0);
 		own = mix(pow((own + 0.055) / 1.055, vec3(2.4)), own / 12.92, lessThan(own, vec3(0.04045)));
 		col = mix(col, own * relief, a.a);

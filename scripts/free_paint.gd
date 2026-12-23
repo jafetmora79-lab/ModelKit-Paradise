@@ -74,6 +74,10 @@ func open(host: StationPaint, holder: Node3D, rec: Dictionary) -> void:
 	canvas = PaintCanvas.new()
 	canvas.name = "FreePaintCanvas"
 	hub.add_child(canvas)
+	canvas.plain = (rec["art"].get("plain", {}) as Dictionary).duplicate(true)
+	canvas.plain_changed.connect(func():
+		_rec["art"]["plain"] = canvas.plain.duplicate(true)
+		_look())
 	canvas.setup(_model, PaintArt.images(rec, PaintArt.size()))
 	_saved_at = 0
 	_look()
@@ -82,6 +86,7 @@ func open(host: StationPaint, holder: Node3D, rec: Dictionary) -> void:
 	_cursor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cursor.draw.connect(_draw_cursor)
 	hub.ui_root().add_child(_cursor)
+	turn(_front() - _yaw, 0.0)
 	hub._limits[0] = 5.0                                 # much closer than the booth's normal view
 	_whole_view()
 	hub.say("Click a piece to choose it, then paint")
@@ -194,6 +199,11 @@ func _stroke(from: Vector2, to: Vector2, dt: float) -> void:
 			_joined = false
 			continue
 		node = h["node"]
+		var flat := canvas.plain_at(part, int(h["face"]))
+		if flat >= 0:                                    # no picture there: that surface takes the colour as a whole
+			canvas.touch_plain(part, flat, Color(ink, 0.0 if tool_id == "erase" else 1.0))
+			_joined = false
+			continue
 		var at: Vector3 = h["at"]
 		var join := _joined
 		if join and not pts.is_empty() and Vector3(pts[-1].x, pts[-1].y, pts[-1].z).distance_to(at) > radius() * 6.0 + _long * 0.03:
@@ -304,6 +314,10 @@ func _pick() -> void:
 	if uv.x < 0.0:
 		return
 	var c := canvas.at(String(m.name), uv)
+	var flat := canvas.plain_at(String(m.name), int(_hit["face"]))
+	if flat >= 0:
+		var own := String((canvas.plain.get(String(m.name), {}) as Dictionary).get(str(flat), ""))
+		c = Color(own) if own != "" else Color(0, 0, 0, 0)
 	if c.a < 0.98:
 		if _base_img == null:
 			_base_img = ModelView.albedo(String(_rec["kit"])).get_image()
@@ -376,8 +390,13 @@ func focus() -> void:
 			hub.rig.focus((mi as Node3D).global_transform * a.get_center(), maxf(a.size.length() * 0.95, 4.0))
 
 
+## The humanoids are modelled facing the wall: they are turned round to be painted.
+func _front() -> float:
+	return PI + ModelView.cabinet_yaw(String(_rec["kit"]))
+
+
 func home_view() -> void:
-	turn(PI - _yaw, -_tilt)
+	turn(_front() - _yaw, -_tilt)
 	_whole_view()
 
 

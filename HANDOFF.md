@@ -2,8 +2,8 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
-## Free paint, stage 1: the Wolf - 2026-12-23, on main (owner approved the plan)
-- Painting station with a finished Wolf: **Free paint - any colour**. Click a piece to choose it: only that piece takes paint (a drag that
+## Free paint on all 26 kits - 2026-12-23, on main (owner approved the plan)
+- Painting station with a finished model: **Free paint - any colour**. Click a piece to choose it: only that piece takes paint (a drag that
   starts beside it still paints it; a click elsewhere changes piece). Airbrush, brush, eraser, fill, pick colour, undo / redo, straight line
   (Shift + click), zoom to the pointer, any turn or tilt, "Only this piece", finish per piece (matte, satin, gloss, metal), factory colours or
   grey primer underneath. It saves by itself (6 s after the last stroke, and on leaving).
@@ -11,9 +11,12 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - `scripts/paint_art.gd` (files, textures, which kits), `paint_canvas.gd` (the paint layer on the graphics card, undo), `free_paint.gd` (tools and
   panel; `StationPaint.free`). Paint is a separate 2048 RGBA layer (1024 on web) over the untouched kit texture; the ModelView shader shows it
   with the moulded detail of the texture. Files: `user://art_<uid>_<time>_<rev>.paint`, last two revisions kept; record: `rec["art"]`.
-- Other kits: add them to `PaintArt.KITS`, with parts that share texture space on a page of their own (the Wolf's Pod_L / Pod_R are one
-  picture). Overlap was measured: lobster, seraph and ronin need pages too, reaper and azure_emperor should be looked at.
-- Tests passed: `tests/free_paint_test.gd` (windowed), paint_workflow wolf (also with MKP_OWN_WAY=1), smoke wolf / rhino, stations, achievements.
+- `PaintArt.PAGES`: parts that share texture space get a page (layer) of their own: wolf 2 pages, lobster 2, ronin 2, seraph 4, all others 1.
+  `PaintArt.PLAIN`: plain surfaces (inner rods, Ronin's swords, the Wolf's flat belly patch) take their colour from one single texel, so each
+  takes one colour as a whole (`rec["art"]["plain"]`). A new or re-cut kit needs both lists measured again.
+- Measured with rays from all round each assembled model: the brush reaches 99.4 to 100% of what a player can see. The rest are thin slivers
+  along cuts. Saving on "Done" takes 0.2 to 1.3 s (Seraph is the slowest and uses the most memory: four pages).
+- Tests passed: `tests/free_paint_test.gd` and `tests/free_paint_kits_test.gd` with all 26 kits (both windowed), paint_workflow wolf (also with MKP_OWN_WAY=1), smoke wolf / rhino, stations, achievements.
 - Not tested: web build, touch, hand play, a slow graphics card. Not done: orders and sponsors that ask for a colour still count only the
   per-part shop paints; a finished model still on the workbench shows the bench's own look, not the free paint.
 

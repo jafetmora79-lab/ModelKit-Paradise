@@ -4,26 +4,48 @@ extends RefCounted
 ## lives in its own file next to the save, because it is far too big for the collection file. The model's record keeps:
 ##   rec["art"] = {file, rev, base: "factory" | "primer", finish: {part: "matte" | "gloss" | "metal"}, swatches: [hex]}
 
-## Kits that can be painted freely, with the parts that need a page of their own: parts that share texture space with another
-## part (the wolf's pods are one picture used twice) would otherwise be painted together.
-const KITS := {"wolf": {"Pod_R": 1}}
+## Parts that share texture space with another part of their kit (the wolf's pods are one picture used twice) would be painted
+## together: they get a page of their own. Every other kit was measured and needs one page only (see HANDOFF.md).
+const PAGES := {
+	"wolf": {"Pod_R": 1},
+	"lobster": {"Chassis_Block_17": 1, "Chassis_Block_21": 1, "Leg_1_R_Block_01": 1, "Leg_1_R_Block_02": 1},
+	"ronin": {"Arm_R_Elbow": 1, "Arm_R_Forearm": 1, "Arm_R_Guard": 1, "Arm_R_Hand": 1, "Arm_R_Upper": 1, "Skirt_Front_R": 1,
+		"Skirt_Rear_R": 1, "Skirt_Side_R": 1, "Sode_R_Low": 1},
+	"seraph": {"Abdomen": 1, "Arm_L_Elbow": 1, "Arm_L_Upper": 1, "Chest_Front": 1, "Face": 2, "Head_Crest": 1, "Leg_L_Calf": 1,
+		"Leg_L_Knee": 1, "Leg_L_Shin": 1, "Leg_L_Thigh": 1, "Leg_R_Foot": 1, "Leg_R_Thigh": 1, "Shoulder_L_Gold": 2, "Shoulder_L_Pad": 1,
+		"Skirt_Rear_L": 2, "Waist": 3, "Wing_L_F6": 2, "Wing_L_Root": 1, "Wing_R_F1": 1, "Wing_R_F3": 1, "Wing_R_F4": 1, "Wing_R_F5": 1,
+		"Wing_R_F6": 2, "Wing_R_F7": 2, "Wing_R_Root": 2},
+}
+## Plain surfaces (inner rods, sword blades, cut faces) have no picture of their own: every one of them takes its colour from one
+## single point of the texture, in 2048ths. A brush cannot draw there, so each plain area of a part takes one colour as a whole.
+const PLAIN := {
+	"wolf": [[322.5, 1925.5]], "ironjaw": [[1096, 8], [2040, 8]], "rex": [[360, 8]], "ironcrest": [[280, 712]], "riftspine": [[264, 1976]],
+	"shatterback": [[2040, 568]], "hellhorn": [[2040, 600]], "azure_emperor": [[2040, 8]], "seraph": [[1096, 1608]],
+	"ronin": [[1416, 1544], [344, 1416], [2040, 360], [8, 8], [1688, 1480], [1384, 1000], [1304, 856], [1320, 1960]],
+	"chibi_phantom": [[1464, 8]], "chibi_eclipse": [[2040, 584]], "reaper": [[1192, 552]],
+}
+const PLAIN_MAX := 9                     # the ninth is the texture's corner, used by every kit for parts without a picture
 const FINISHES := {"matte": [0.92, 0.0], "": [0.5, 0.0], "gloss": [0.16, 0.0], "metal": [0.28, 0.45]}      # roughness, metallic
 
 static var _cache := {}                  # file|rev|size -> WeakRef of an Array holder
 
 
 static func supports(kit: String) -> bool:
-	return KITS.has(kit)
+	return KitDefs.IDS.has(kit)
 
 
 static func page_of(kit: String, part: String) -> int:
-	return int((KITS.get(kit, {}) as Dictionary).get(part, 0))
+	return int((PAGES.get(kit, {}) as Dictionary).get(part, 0))
+
+
+static func plain_points(kit: String) -> Array:
+	return (PLAIN.get(kit, []) as Array).map(func(p): return Vector2(p[0], p[1]) / 2048.0) + [Vector2(0, 1)]
 
 
 static func pages(kit: String) -> int:
 	var n := 0
-	for p in KITS.get(kit, {}):
-		n = maxi(n, int(KITS[kit][p]))
+	for p in PAGES.get(kit, {}):
+		n = maxi(n, int(PAGES[kit][p]))
 	return n + 1
 
 
@@ -136,16 +158,33 @@ static func show(model: Node3D, rec: Dictionary, small := false) -> void:
 
 static func apply(model: Node3D, art: Dictionary, tex: Array) -> void:
 	var kit := String(model.get_meta("kit"))
+	var points := PackedVector2Array(plain_points(kit))
+	points.resize(PLAIN_MAX)
+	for i in range(plain_points(kit).size(), PLAIN_MAX):
+		points[i] = Vector2(-1, -1)
 	for mi in ModelView.parts(model):
 		var part := String((mi as Node).name)
 		var m := (mi as MeshInstance3D).material_override as ShaderMaterial
 		var page := page_of(kit, part)
 		m.set_shader_parameter("art_on", 1.0)
+		m.set_shader_parameter("plain_uv", points)
+		m.set_shader_parameter("plain_ink", plain_inks((art.get("plain", {}) as Dictionary).get(part, {})))
 		m.set_shader_parameter("art_tex", tex[page] if page < tex.size() else null)
 		m.set_shader_parameter("primer", 1.0 if String(art.get("base", "")) == "primer" else 0.0)
 		var f: Array = FINISHES.get(String((art.get("finish", {}) as Dictionary).get(part, "")), FINISHES[""])
 		m.set_shader_parameter("art_rough", f[0])
 		m.set_shader_parameter("art_metal", f[1])
+
+
+## {point number: colour} of one part -> what the shader wants (alpha 0 = bare).
+static func plain_inks(d: Dictionary) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	out.resize(PLAIN_MAX)
+	for k in d:
+		var c := Color(String(d[k]))
+		if int(k) < PLAIN_MAX:
+			out[int(k)] = Vector4(c.r, c.g, c.b, 1.0)
+	return out
 
 
 ## A new game: the paint of the old one goes with it.

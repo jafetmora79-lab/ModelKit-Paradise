@@ -87,6 +87,9 @@ func setup(m: Node3D) -> void:
 
 ## True while the pointer is over the station panel or the top bar (a click there is for the interface).
 func over_panel(pos: Vector2) -> bool:
+	var guides := main.get_node_or_null("Guides") as Guides
+	if guides != null and guides.over_card(pos):
+		return true
 	if _ui == null or not _ui.visible:
 		return false
 	return (_side != null and _side.visible and _side.get_global_rect().has_point(pos)) or (_bar != null and _bar.visible and _bar.get_global_rect().has_point(pos))
@@ -557,6 +560,9 @@ func ui_root() -> Control:
 
 
 func set_chrome(on: bool) -> void:            # off while a photograph is taken
+	var guides := main.get_node_or_null("Guides") as Guides
+	if guides != null:
+		guides.hold(not on)                          # the tutorial card is never part of a photograph
 	_ui.visible = on
 
 

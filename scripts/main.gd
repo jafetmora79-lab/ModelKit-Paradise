@@ -88,6 +88,7 @@ func _ready() -> void:
 				if ("kit=" + id) in q:
 					KitDefs.selected = id
 	_build_world()
+	add_child(Guides.make(self))
 	if KitDefs.selected == "":
 		if get_tree().root.has_meta("title_seen"):
 			_show_menu()
@@ -102,8 +103,11 @@ func _show_title() -> void:
 	add_child(t)
 	t.start_game.connect(func():
 		get_tree().root.set_meta("title_seen", true)
+		get_tree().root.set_meta("guides", true)
 		var new_game := t._fresh or not Profile.has_save(Profile.mode)     # the introduction belongs to a new game only
 		t.queue_free()
+		if new_game:
+			Guides.begin_new_game()
 		# the chosen game's money, kits and progress (the object loaded before the choice may be the other game's)
 		economy = Economy.new()
 		economy.load_save()
@@ -608,6 +612,9 @@ func _setup_workflow() -> void:
 		_pause.attach_room(ws.room, _env, ws.fill_light, ws.lamp_spot)
 	_pause.kit_shop.connect(_change_kit)
 	_pause.replay_intro.connect(play_intro)
+	_pause.replay_guides.connect(func():
+		get_tree().root.set_meta("guides", true)
+		(get_node("Guides") as Guides).replay())
 	await FrameBudget.breathe()
 	_pause.start_over.connect(func():
 		if col.builds.has(def["id"]):

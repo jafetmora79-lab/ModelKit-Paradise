@@ -2,6 +2,17 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Tutorial and painting flow - 2026-12-22, on main (owner approved the plan)
+- `scripts/guides.gd`: a card plus a ring, watching game state, never blocking. Guides: first build (new game, 16 steps), painting
+  station (first visit with modules to paint; `booth` variant for finished models), photo booth, computer (information cards).
+  Each shows once per save (`guides.json`, per profile); pause menu has **Replay tutorials**. On only when the game starts from the
+  title screen (tree meta `guides`), so other scene tests never see it. The card is hidden while a photograph is taken.
+- Painting: a finished part turns to rest, says "<name> completed!", and the next comes up; after the last one a popup says all parts
+  are painted and OK returns to the bench. Also fixed: the booth was not torn down after returning from painting.
+- Tests passed: `tests/guides_test.gd`, smoke wolf/rhino, paint_workflow lion, workbench wolf, station_cache, title_menu.
+  `journey_test` fails ("introduction plays for a new game", then times out) the same way at da999f0.
+- Not checked: a real hand-played first run (the test drives the game through code), web build.
+
 ## Reaper (NF-08, catalogue 026) - 2026-12-22, on main
 - Winged black/white/violet frame with a war scythe in its left hand, built the Seraph way: 64 parts, 63 joints (3 clip joints: both head
   blades and the right thigh). Parts list and file map for other tools: `docs/reaper/README.md`. Game scale 2.6, 4.83 x 4.94 x 3.01 (fits a compartment).

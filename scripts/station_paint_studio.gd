@@ -67,6 +67,11 @@ var _return_btn: Button
 var _guide_btn: Button
 var _awaiting := false
 var _req_frame := 0
+const DONE_SECONDS := 1.6                        # how long a finished part rests under its "completed" message
+var _done_t := -1.0                              # >= 0 while a finished part is being put down
+var _done_from := Vector2.ZERO
+var _banner: Control
+var _all_done: Control
 
 
 func title() -> String:
@@ -105,9 +110,12 @@ func enter(_arg: Variant) -> void:
 		cur = _first_open()
 	_load_module(cur)
 	_refresh_thumbs()
+	if _st().all_finished():
+		_show_all_done()
 
 
 func exit() -> void:
+	_clear_done()
 	if _st() != null:
 		_st().selected = cur
 	_save_now()
@@ -202,7 +210,7 @@ func _make_cursor() -> void:
 
 
 func _draw_cursor() -> void:
-	if not is_instance_valid(_cursor) or cur == "" or hub.over_panel(_mouse):
+	if not is_instance_valid(_cursor) or cur == "" or hub.over_panel(_mouse) or _done_t >= 0.0 or is_instance_valid(_all_done):
 		return
 	_cursor.draw_arc(_mouse, radius, 0, TAU, 72, Color.BLACK, 4.0, true)
 	_cursor.draw_arc(_mouse, radius, 0, TAU, 72, Color.WHITE, 2.0, true)
@@ -483,12 +491,104 @@ func _after_change(was_done: bool) -> void:
 			sm.on_paint(cur, cur, String(_st().data.names[active]).to_lower() + " paint", req.size())
 		_update_thumb(cur)
 		_rebuild_later()
+		_part_completed()
 	_update_ui()
 	_save_t = 1.5
 
 
 func _rebuild_later() -> void:
 	hub.refresh_panel()
+
+
+# ------------------------------------------------------------------ a finished part moves the work on by itself
+
+func _part_completed() -> void:
+	_drag = false
+	_pending.clear()
+	_done_t = 0.0
+	_done_from = Vector2(yaw, tilt)
+	if is_instance_valid(_banner):
+		_banner.free()
+	_banner = CenterContainer.new()
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_banner.offset_top = 90.0
+	_banner.offset_right = -panel_width()
+	var card := PanelContainer.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_child(card)
+	var l := Label.new()
+	l.text = "%s completed!" % cur
+	l.add_theme_font_size_override("font_size", 26)
+	l.add_theme_color_override("font_color", Color(0.55, 1.0, 0.88))
+	card.add_child(l)
+	hub.ui_root().add_child(_banner)
+	if is_instance_valid(_cursor):
+		_cursor.queue_redraw()
+
+
+func _tick_done(dt: float) -> void:
+	_done_t += dt
+	var k := smoothstep(0.0, 1.0, clampf(_done_t / 0.6, 0.0, 1.0))
+	yaw = lerp_angle(_done_from.x, HOME_YAW, k)
+	tilt = lerpf(_done_from.y, HOME_TILT, k)
+	_pose()
+	if _done_t < DONE_SECONDS:
+		return
+	_clear_done()
+	_save_now()
+	if _st().all_finished():
+		_show_all_done()
+	else:
+		select_module(_next_open())
+
+
+func _next_open() -> String:
+	var names := _st().module_names()
+	var from := names.find(cur)
+	for i in range(1, names.size() + 1):
+		var n: String = names[(from + i) % names.size()]
+		if not _st().module_finished(n):
+			return n
+	return cur
+
+
+func _show_all_done() -> void:
+	if is_instance_valid(_all_done):
+		return
+	_drag = false
+	_all_done = ColorRect.new()
+	(_all_done as ColorRect).color = Color(0, 0, 0, 0.45)
+	_all_done.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_all_done.add_child(centre)
+	var card := PanelContainer.new()
+	centre.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	card.add_child(v)
+	var l := Label.new()
+	l.text = "All parts painted!\nGoing back to the bench to finish assembly."
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	var ok := Button.new()
+	ok.name = "AllPaintedOk"
+	ok.text = "OK"
+	ok.custom_minimum_size = Vector2(160, 40)
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.pressed.connect(func(): _return.call_deferred())
+	v.add_child(ok)
+	hub.ui_root().add_child(_all_done)
+
+
+func _clear_done() -> void:
+	_done_t = -1.0
+	for n in [_banner, _all_done]:
+		if is_instance_valid(n):
+			n.queue_free()
+	_banner = null
+	_all_done = null
 
 
 func choose(j: int) -> void:
@@ -565,6 +665,8 @@ func find_area() -> void:
 func select_module(name: String) -> void:
 	if name == cur or not _st().module_names().has(name):
 		return
+	if _done_t >= 0.0:
+		_clear_done()                                 # the player picked for themselves
 	if cur != "":
 		_save_now()
 		_update_thumb(cur)
@@ -577,8 +679,10 @@ func select_module(name: String) -> void:
 
 ## Mouse and keys while the booth is open (called by the hub before the UI sees them). Returns true when used.
 func handle(event: InputEvent) -> bool:
-	if cur == "" or _unit == null:
+	if cur == "" or _unit == null or is_instance_valid(_all_done):
 		return false
+	if _done_t >= 0.0:                                # the part is being put down: nothing sprays or turns it
+		return event is InputEventMouseButton and not hub.over_panel((event as InputEventMouseButton).position)
 	if event is InputEventKey and event.pressed and not event.echo:
 		var f := hub.get_viewport().gui_get_focus_owner()
 		if f is LineEdit or f is TextEdit:
@@ -663,6 +767,9 @@ func process(dt: float) -> void:
 	if hub.rig.enabled:
 		hub.rig.enabled = false                         # the booth owns right-drag and the wheel
 	if _unit == null or _pick == null:
+		return
+	if _done_t >= 0.0:
+		_tick_done(dt)
 		return
 	if _awaiting:
 		if Engine.get_frames_drawn() >= _req_frame + 2:
@@ -801,6 +908,7 @@ func _return() -> void:
 		return
 	_save_now()
 	if hub.wf.studio_return():
+		exit()                                       # the stage has changed: the station no longer tears the booth down itself
 		hub.to_bench()
 
 

@@ -1,0 +1,73 @@
+name: Windows demo release
+
+# Builds the Windows demo and puts it on the release "demo-windows". The download link never changes:
+# https://github.com/jafetmora79-lab/ModelKit-Paradise/releases/download/demo-windows/ModelKitParadise-Demo-Windows.zip
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-demo.yml', 'scripts/**', 'project.godot', 'tools/demo_presets.py', 'tools/export_presets.windows.cfg']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-demo
+  cancel-in-progress: true
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.5 templates
+        shell: bash
+        run: |
+          set -eu
+          dest="$HOME/.local/share/godot/export_templates/4.5.stable"
+          src=$(find / -type d -name 4.5.stable -path '*export_templates*' -not -path "$dest" 2>/dev/null | head -1)
+          mkdir -p "$dest"
+          cp -r "$src"/. "$dest"/
+          command -v python3 || (apt-get update && apt-get install -y python3)
+      - name: Export the demo
+        shell: bash
+        run: |
+          set -eu
+          out=build/demo_windows
+          mkdir -p "$out"
+          python3 tools/demo_presets.py windows > export_presets.cfg
+          godot --headless --import
+          godot --headless --export-release Windows "$out/ModelKitParadiseDemo.exe"
+          test -s "$out/ModelKitParadiseDemo.exe"
+          test -s "$out/ModelKitParadiseDemo.pck"
+          cp CREDITS.md "$out/CREDITS.txt"
+          printf 'ModelKit Paradise - Demo\r\nUnzip everything into one folder and start ModelKitParadiseDemo.exe.\r\nThree kits: Wolf (with the tutorial), Chibi Phantom and Eclipse.\r\n' > "$out/README.txt"
+          cd "$out"
+          zip -r ../../ModelKitParadise-Demo-Windows.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-windows
+          path: ModelKitParadise-Demo-Windows.zip
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    needs: export
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-windows
+      - name: Put it on the release
+        run: |
+          gh release view demo-windows >/dev/null 2>&1 || gh release create demo-windows --target "$GITHUB_SHA" \
+            --title "ModelKit Paradise - Windows demo" \
+            --notes "Free demo for Windows: the tutorial and three kits (Wolf, Chibi Phantom, Eclipse). Unzip everything into one folder and start ModelKitParadiseDemo.exe."
+          gh release upload demo-windows ModelKitParadise-Demo-Windows.zip --clobber

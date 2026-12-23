@@ -5,6 +5,9 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 ## Demo version - 2026-12-23 (owner: tutorial, three kits, original colours only)
 - Page: https://jafetmora79-lab.github.io/ModelKit-Paradise/demo/ (same Pages run as the full game). Windows: `python tools/demo_presets.py windows > export_presets.cfg`,
   then export "Windows" (keep a copy of your own export_presets.cfg first).
+- Windows download: `.github/workflows/windows-demo.yml` rebuilds it when scripts change and replaces the zip on the release `demo-windows` (fixed link, used by Finnie's GameHub).
+- Never push to main with `[skip ci]`: GitHub's own branch publishing then replaces the game pages with the plain repo files (happened 2026-12-23).
+  `pages.yml` waits for that publishing and goes last. Lasting cure (owner): Settings -> Pages -> Source: GitHub Actions.
 - `scripts/demo.gd`: the kit list (Wolf, Chibi Phantom, Eclipse) and `Demo.on()` (export feature "demo", or MKP_DEMO=1 for tests).
   `KitDefs.IDS` is the list of this version, `KitDefs.ALL` every kit. Use IDS unless the full catalogue is really meant.
 - In the demo: all kits free, New Game starts Career at once (no Sandbox), KitMarket shows the other 23 as "in the full game", no free paint, swatches,

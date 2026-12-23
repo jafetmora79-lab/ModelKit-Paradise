@@ -63,6 +63,22 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+      actions: read
     steps:
+      # While Settings -> Pages -> Source is "Deploy from a branch", GitHub also publishes the plain repo files on every push.
+      # Wait for that run, so the game is always published last.
+      - name: Wait for GitHub's own page build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=dynamic&per_page=20" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed")] | length' || echo 0)
+            [ "$left" = 0 ] && break
+            sleep 10
+          done
       - id: deployment
         uses: actions/deploy-pages@v4

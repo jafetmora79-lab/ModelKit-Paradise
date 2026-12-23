@@ -4,6 +4,7 @@ const MONO=preload("res://assets/ui/fonts/IBMPlexMono-Medium.ttf")
 const INK=Color("151d33")
 const PAPER=Color("fff2d8")
 const HOT=Color("ff782e")
+const LOGO=preload("res://assets/ui/title.png")
 var art:Texture2D
 var title:=""
 var info:=""
@@ -18,6 +19,7 @@ func setup(_id:String,model:String,parts:int,level:String,picture:Texture2D,retu
 	info=("%d PCS   /   "%parts if parts>0 else "")+level.to_upper()
 	art=picture
 	resume=returning
+	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var g:=Gradient.new()
 	g.colors=PackedColorArray([Color("ffbe611e"),Color("ffb04400")])
 	glow.gradient=g
@@ -157,9 +159,7 @@ func _draw():
 	rect(64,65,456,605,Color("401e2e55"))
 	rect(48,49,456,606,PAPER)
 	rect(48,49,456,10,HOT)
-	rect(80,91,70,32,INK)
-	label(91,116,"MKP",28,PAPER)
-	label(166,115,"MODELKIT PARADISE",17,INK,MONO)
+	draw_texture_rect(LOGO,Rect2(76,64,80.*LOGO.get_width()/LOGO.get_height(),80),false)
 	line(80,152,471,152,INK)
 	label(80,199,"IN PROGRESS" if resume else "FROM YOUR SHELF",18,Color("a74423"),MONO)
 	label(78,272,"Welcome" if resume else "Preparing",77,INK)

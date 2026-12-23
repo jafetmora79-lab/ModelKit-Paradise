@@ -2,6 +2,13 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## New game title (runner logo) - 2026-12-22
+- `assets/ui/title.png` (1280 wide, transparent, mipmaps) is the owner's approved title. Used in the main menu (`workshop/menu.gd`), the intro
+  (`cinematic_intro.gd`) and both loading screens (`delivery/delivery.gd`, `delivery/bench.gd`). Use this file anywhere the title is shown.
+- Remake it: film `stage logo` with `tools/trailer/rec.gd`, then `python tools/trailer/logo.py <shots> assets/ui/title.png`.
+- Left as plain text: the small brand line printed on boxes and booklets, and the MKP marks (van, waybill, boxes).
+- Checked by screenshot of the four screens only (Compatibility, 1280x720); no smoke tests, as the owner asked. Web build not run.
+
 ## Trailer (40 s, 1080p30) - 2026-12-22
 - `tools/trailer/rec.gd` films the shots from the real game frame by frame (isolated APPDATA, needs about 1 GB free, run one group at a time);
   `tools/trailer/cut.py` composes the music (original, 120 bpm), adds banners and transitions and encodes. The video itself is not in git.

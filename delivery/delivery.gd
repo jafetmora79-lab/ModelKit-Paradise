@@ -4,6 +4,7 @@ const MONO = preload("res://assets/ui/fonts/IBMPlexMono-Medium.ttf")
 const INK = Color("171f38")
 const PAPER = Color("fff6df")
 const ORANGE = Color("fa641c")
+const LOGO = preload("res://assets/ui/title.png")
 var kit := ""
 var title := ""
 var count := 0
@@ -20,6 +21,7 @@ func setup(id:String, model:String, parts:int, level:String, picture:Texture2D, 
 	difficulty=level
 	art=picture
 	resume=returning
+	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var g := Gradient.new()
 	g.offsets=PackedFloat32Array([0,0.38,0.67,1])
 	g.colors=PackedColorArray([Color("ef97a0"),Color("ffb176"),Color("ffdc91"),Color("ff7d52")])
@@ -173,9 +175,7 @@ func _draw():
 	if origin.x>0:
 		box(-origin.x/k,0,origin.x/k,720,INK)
 		box(1280,0,origin.x/k,720,INK)
-	box(86,76,74,31,INK)
-	txt(96,100,"MKP",28,PAPER)
-	txt(175,98,"MODELKIT PARADISE",18,INK,MONO)
+	draw_texture_rect(LOGO,Rect2(80,14,108.*LOGO.get_width()/LOGO.get_height(),108),false)
 	var stage:=0 if progress<0.14 else (1 if progress<0.69 else (2 if progress<1 else 3))
 	var status:String=["Packing your kit","In transit","Out for delivery","Delivered"][stage]
 	if resume:status=["Finding your kit","Back to the workshop","Setting up the bench","Ready to resume"][stage]

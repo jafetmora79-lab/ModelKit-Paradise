@@ -624,7 +624,7 @@ func stage() -> void:
 			ModelView.set_pose(mv, p)
 			look.call(lerpf(-0.45, 0.4, k), lerpf(11.4, 10.0, k), 2.2, 2.5))
 		m.free()
-	if want("title"):
+	if want("title") or want("logo"):
 		await title_shot(w, scene, look, c)
 
 
@@ -871,6 +871,29 @@ func title_shot(w: Node3D, scene: Callable, _look: Callable, c: Camera3D) -> voi
 		var yaw := lerpf(0.13, -0.05, 1.0 - pow(1.0 - k, 2.0))
 		var dist := lerpf(26.5, 24.5, ease_io(k))
 		c.look_at_from_position(Vector3(sin(yaw) * dist, 4.2, cos(yaw) * dist), Vector3(0, 5.55, 0)))
+	if only.has("logo"):
+		await logo_image(w, sign_, c)
+
+
+## The title alone, twice: on black and on white. tools/trailer/logo.py turns the pair into assets/ui/title.png with clean transparency.
+func logo_image(w: Node3D, sign_: Node3D, c: Camera3D) -> void:
+	for v in sign_.find_children("*", "VisualInstance3D", true, false):
+		(v as VisualInstance3D).layers = 3
+	for l in w.find_children("*", "Light3D", true, false):    # a camera only sees the light of lamps on its own layers
+		(l as Light3D).layers = 3
+	c.cull_mask = 2
+	c.fov = 17.6
+	c.look_at(Vector3(0.05, 8.85, 2.0))
+	var env: Environment = (w.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+	env.glow_enabled = false
+	env.ssao_enabled = false
+	for q in [["black", Color.BLACK], ["white", Color.WHITE]]:
+		env.background_color = q[1]
+		for i in 6:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("%s/logo_%s.png" % [out, q[0]])
+	print("LOGO")
 
 
 ## A finished kit on the floor, its longest side or height fitted to `size`, facing the camera.

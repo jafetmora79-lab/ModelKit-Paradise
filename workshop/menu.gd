@@ -34,14 +34,15 @@ func _ready():
 	add_child(fade)
 	fade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(hud)
-	for i in 2:
-		var l=Label.new()
-		l.text=["MODELKIT","PARADISE"][i]
-		l.add_theme_font_override("font",bold)
-		l.add_theme_font_size_override("font_size",86)
-		l.add_theme_color_override("font_color",[white,orange][i])
-		l.position=Vector2(0,66*i)
-		hud.add_child(l)
+	var logo=TextureRect.new()
+	logo.texture=preload("res://assets/ui/title.png")
+	logo.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	logo.mouse_filter=MOUSE_FILTER_IGNORE
+	logo.accessibility_name="ModelKit Paradise"
+	logo.size=Vector2(1,logo.texture.get_size().y/logo.texture.get_size().x)*432
+	logo.position=Vector2(-14,192-logo.size.y)
+	hud.add_child(logo)
 	for i in (3 if OS.has_feature("web") else 4):
 		var b=Button.new()
 		buttons.append(b)

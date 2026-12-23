@@ -203,17 +203,19 @@ func _build_overlay() -> void:
 
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.anchor_bottom = 0.34
+	box.anchor_bottom = 0.38
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", -8)
+	box.add_theme_constant_override("separation", 4)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(box)
-	var brand := HBoxContainer.new()
-	brand.alignment = BoxContainer.ALIGNMENT_CENTER
-	brand.add_theme_constant_override("separation", 18)
+	var brand := TextureRect.new()
+	brand.texture = preload("res://assets/ui/title.png")
+	brand.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	brand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	brand.custom_minimum_size = Vector2(0, 204)
+	brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(brand)
-	_words(brand, "MODELKIT", UiStyle.F_HEAD, 66, WHITE)
-	_words(brand, "PARADISE", UiStyle.F_HEAD, 66, ORANGE)
 	var sub := _words(box, "Your workshop. Your rules." if Profile.sandbox() else "Every masterpiece starts with a single piece.", UiStyle.F_BODY, 23, WHITE)
 	sub.name = "Subtitle"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

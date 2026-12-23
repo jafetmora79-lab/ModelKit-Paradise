@@ -22,6 +22,12 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
   (`rec["art"]["tones"]`, `PaintShop.nearest`). A finished model on the workbench wears its paint, shop paints included (`StationHub._wear`,
   `Kit.wear`). All colours are free; the Metal finish needs any metallic shop paint (open in Sandbox) - my proposal, owner has not judged it.
 - Workbench: the old tool roll and yellow glue tin behind the mat are gone (owner asked); `toolroll.glb` stays in the repo, unused.
+- Web version checked 2026-12-23 on the live GitHub Pages build of f04d97c (built-in desktop browser, 1280x720, real clicks): title, new game, saves
+  and paint survive a reload, box opening, free paint on Wolf and Seraph (stroke, erase, undo, fill; about 60 fps, short stalls up to about 1 s when
+  the Seraph is brought in, 2.4 s entering the photo station), photo station. No errors in the console. Not checked on web: a full build, sound,
+  phones / touch, other browsers. No game code was changed.
+- Web weak points: `index.pck` is 399 MB (all 26 kits in one file: about 125 MB models, 135 MB textures, 27 MB paint data) and must be downloaded
+  before the title shows; and the printed booklets are not shipped on web, so it shows the classic manual.
 
 ## Livelier workshop cat - 2026-12-22
 - `scripts/cat_layer.gd` (a SkeletonModifier3D over the supplied clips; `cat/` unchanged): random single, double and slow blinks, half-closed

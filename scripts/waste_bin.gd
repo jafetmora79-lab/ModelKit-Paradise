@@ -122,17 +122,17 @@ func update(dt: float, wanted: bool, close_to: bool, ring_on: bool) -> void:
 	if _target != _was_target:
 		if _target > 0.5:
 			_motor.pitch_scale = 1.0
-			_motor.play()
+			AudioManager.play(_motor)
 		else:
 			_motor.pitch_scale = 0.85
-			_motor.play()
+			AudioManager.play(_motor)
 		_was_target = _target
 	var speed := 1.0 / (OPEN_TIME if _target > open_amount else CLOSE_TIME)
 	var prev := open_amount
 	open_amount = move_toward(open_amount, _target, dt * speed)
 	if prev > 0.0 and open_amount <= 0.0 and _target == 0.0:
-		_motor.stop()
-		_close.play()                                      # a soft close, once, when the lid seats
+		AudioManager.stop(_motor)
+		AudioManager.play(_close)                                      # a soft close, once, when the lid seats
 	if open_amount != prev:
 		_apply()
 

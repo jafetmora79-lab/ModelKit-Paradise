@@ -786,7 +786,7 @@ func export_state() -> Dictionary:
 func _play(name: String) -> void:
 	var rec := AudioManager.sample({"box": "cardboard", "open": "box_open", "crinkle2": "crinkle"}.get(name, name))
 	_sfx.stream = rec if rec != null else _sounds[name]
-	_sfx.play()
+	AudioManager.play(_sfx)
 
 
 func _noise(dur: float, tone: float, tone_dec: float, vol: float) -> AudioStreamWAV:

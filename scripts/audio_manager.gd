@@ -9,6 +9,7 @@ extends Node
 ##   threads), so music played by the engine stutters. The files are copied next to index.html by the Pages workflow and
 ##   left out of the pck, so WEB_TRACKS must name them.
 ## - Ambience: res://assets/audio/ambience/* if present, otherwise a soft procedural room tone.
+##   All other sounds go to the browser too (scripts/web_audio.gd): start them with AudioManager.play(player), never player.play().
 ## - Effects: WbSounds, the box, connectors and the shutter cue all play on the SFX bus.
 
 signal track_changed(title: String)
@@ -26,7 +27,8 @@ const WEB_PLAYER := """window.mkMusic = window.mkMusic || (function () {
   ['pointerdown', 'keydown', 'touchend'].forEach(function (e) { window.addEventListener(e, function () { if (a.paused) m.go(); }, true); });
   return m;
 })();"""
-var _web := OS.has_feature("web")
+const WebAudio = preload("res://scripts/web_audio.gd")
+static var _web := OS.has_feature("web")
 var _web_wait := 0.0
 
 var settings := {"master": 0.9, "music": 0.55, "ambience": 0.5, "sfx": 0.5, "ui": 0.5, "music_on": true, "shuffle": true, "mix": 2.0}
@@ -75,8 +77,43 @@ func _ready() -> void:
 		JavaScriptBridge.eval(WEB_PLAYER, true)
 	scan_music()
 	_start_ambience()
+	if _web:
+		_warm_up()
 	if bool(settings["music_on"]) and not _playlist.is_empty():
 		next_track()
+
+
+# ------------------------------------------------------------------ playing (every sound but the music)
+
+## Use these instead of player.play() / stop() / playing: on the web the browser plays the sound, not the engine.
+static func play(p: Node) -> void:
+	if _web:
+		WebAudio.play(p)
+	else:
+		p.play()
+
+
+static func stop(p: Node) -> void:
+	if _web:
+		WebAudio.stop(p)
+	else:
+		p.stop()
+
+
+static func playing(p: Node) -> bool:
+	return WebAudio.playing(p) if _web else p.playing
+
+
+## Web: hand the recorded effects to the browser one at a time, so the first use of a sound costs nothing.
+func _warm_up() -> void:
+	for f in ResourceLoader.list_directory("res://assets/audio/sfx"):
+		if f.get_extension() == "ogg":
+			var r := sample(f.get_basename().rsplit("_", true, 1)[0]) as AudioStreamRandomizer
+			if r != null:
+				for i in r.streams_count:
+					if not r.get_stream(i).has_meta("web_id"):
+						WebAudio.ready(r.get_stream(i))
+						await get_tree().create_timer(0.1).timeout
 
 
 # ------------------------------------------------------------------ buses and settings
@@ -133,6 +170,8 @@ func _bus_vol(bus: String, lin: float) -> void:
 	if i >= 0:
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(lin, 0.0001)))
 		AudioServer.set_bus_mute(i, lin <= 0.001)
+	if _web:
+		WebAudio.bus_volume(bus, lin if lin > 0.001 else 0.0)
 
 
 func save_settings() -> void:
@@ -341,7 +380,7 @@ func _start_ambience() -> void:
 		s = room_tone()
 	_amb.stream = s
 	_amb.volume_db = -24.0
-	_amb.play()
+	play(_amb)
 
 
 ## The recorded effects assets/audio/sfx/<key>_<n>.ogg as one stream that picks a take on every play,
@@ -451,11 +490,11 @@ func set_rain(on: bool) -> void:
 		_rain = _new_player("Ambience")
 		_rain.stream = rain_tone()
 		_rain.volume_db = -17.0
-	if _rain != null and on != _rain.playing:
+	if _rain != null and on != playing(_rain):
 		if on:
-			_rain.play()
+			play(_rain)
 		else:
-			_rain.stop()
+			stop(_rain)
 
 
 ## A 5 second seamless loop: a soft hiss with scattered drops tapping the pane; no files needed.
@@ -536,7 +575,7 @@ func cue(key: String, volume_db := -4.0, bus := "SFX") -> void:
 	p.pitch_scale = 1.0 if key == "test" else randf_range(0.96, 1.04)
 	add_child(p)
 	p.finished.connect(p.queue_free)
-	p.play()
+	play(p)
 
 
 func _make_cue(key: String) -> AudioStreamWAV:
@@ -599,4 +638,4 @@ func _make_chime() -> AudioStreamWAV:
 
 ## One line for the sound panel: what the engine reports, so "no sound" can be diagnosed.
 func status_text() -> String:
-	return "Output: %s, %d Hz. Music files: %d. Ambience: %s" % [AudioServer.get_driver_name(), int(AudioServer.get_mix_rate()), _playlist.size(), "playing" if (_amb != null and _amb.playing) else "off"]
+	return "Output: %s, %d Hz. Music files: %d. Ambience: %s" % [AudioServer.get_driver_name(), int(AudioServer.get_mix_rate()), _playlist.size(), "playing" if (_amb != null and playing(_amb)) else "off"]

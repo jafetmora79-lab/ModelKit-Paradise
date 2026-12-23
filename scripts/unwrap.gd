@@ -213,7 +213,7 @@ func _notification(what: int) -> void:
 
 func _play(kind: String) -> void:
 	var name: String = {"click": "tick", "rip": "rip"}.get(kind, "crinkle" if randf() < 0.5 else "crinkle2")
-	if wf.box._sfx.playing and (kind == "slice" or kind == "rustle"):
+	if AudioManager.playing(wf.box._sfx) and (kind == "slice" or kind == "rustle"):
 		return
 	wf.box._play(name)
 

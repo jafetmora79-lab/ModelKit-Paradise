@@ -2,6 +2,14 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Sound on the web: played by the browser - 2026-12-23
+- Owner: "audio on web lags and breaks", with a smooth picture. Cause: no threads on the web, so the engine mixes sound on the drawing thread; any
+  late frame left a hole. `scripts/web_audio.gd` now hands every effect, the room tone and rain to the browser as samples (Web Audio).
+- **Start sounds with `AudioManager.play(player)`** (also `stop`, `playing`), never `player.play()`: that would be engine-mixed again on the web.
+  Volume and pitch are read when the sound starts. Desktop is unchanged.
+- Measured in a small web export with the page stalled 150 ms at a time: old way 98 of 226 slices silent, new way 0 of 334.
+- Tests: smoke wolf / rhino, unwrap; audio_test has only its old failure (4 sliders). Not tested: phones, Safari, Firefox.
+
 ## Free paint on all 26 kits - 2026-12-23, on main (owner approved the plan)
 - Painting station with a finished model: **Free paint - any colour**. Click a piece to choose it: only that piece takes paint (a drag that
   starts beside it still paints it; a click elsewhere changes piece). Airbrush, brush, eraser, fill, pick colour, undo / redo, straight line
@@ -710,7 +718,7 @@ Owner reported: parts "fall from the sky" when returned, cut parts rearranged to
 - Four original lo-fi tracks (owner found the first mix too busy with keys and off-beat notes for long sessions; calmed) in assets/audio/music, made by `tools/audio/make_music.py` (Blender). Owner has not yet said whether they like them. This replaces the older "no music files" notes.
 
 ## Music on the web (fixes stutter)
-- The browser plays assets/audio/music/*.mp3 itself (AudioManager, `_web`): no threads in the web build, so engine-mixed music stuttered. Files are excluded from the pck and copied to build/web/music by the Pages workflow; add new tracks to `WEB_TRACKS` (audio_test checks). Sound effects are still engine-mixed.
+- The browser plays assets/audio/music/*.mp3 itself (AudioManager, `_web`): no threads in the web build, so engine-mixed music stuttered. Files are excluded from the pck and copied to build/web/music by the Pages workflow; add new tracks to `WEB_TRACKS` (audio_test checks). Sound effects: see "Sound on the web" at the top.
 
 ## Recorded handling sounds
 - assets/audio/sfx/<key>_<n>.ogg (Kenney, CC0) via `AudioManager.sample(key)`; the procedural sound is the fallback. Picked by file name, not yet judged by ear by the owner.

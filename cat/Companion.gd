@@ -100,7 +100,7 @@ func vocalize(purring: bool) -> void:
 	if not is_instance_valid(voice):
 		voice = AudioStreamPlayer3D.new()
 		add_child(voice)
-	if voice.playing: return
+	if AudioManager.playing(voice): return
 	voice.stream = preload("purr.wav") if purring else preload("meow.wav")
 	voice.volume_db = -9.0 if purring else -12.0
-	voice.play()
+	AudioManager.play(voice)

@@ -51,7 +51,7 @@ func fanfare() -> void:
 		p.volume_db = -8.0
 		add_child(p)
 		p.finished.connect(p.queue_free)
-		get_tree().create_timer(0.11 * i).timeout.connect(p.play)
+		get_tree().create_timer(0.11 * i).timeout.connect(func(): AudioManager.play(p))
 		i += 1
 
 
@@ -64,7 +64,7 @@ func play_synth(key: String, volume_db := -2.0, pitch := 1.0) -> void:
 	p.stream = _bank[key]
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * randf_range(0.97, 1.03)
-	p.play()
+	AudioManager.play(p)
 
 
 func play(key: String, volume_db := -4.0, pitch := 1.0) -> void:
@@ -76,7 +76,7 @@ func play(key: String, volume_db := -4.0, pitch := 1.0) -> void:
 	p.stream = rec if rec != null else _bank[key]
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * randf_range(0.9, 1.1)
-	p.play()
+	AudioManager.play(p)
 
 
 func _make(s: Array, seed_: int) -> AudioStreamWAV:

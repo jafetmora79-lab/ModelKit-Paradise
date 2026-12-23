@@ -1559,7 +1559,7 @@ func _play_sfx(kind: String) -> void:
 		add_child(_sfx_player)
 	var rec := AudioManager.sample("connect")
 	_sfx_player.stream = rec if rec != null else _sfx[kind]
-	_sfx_player.play()
+	AudioManager.play(_sfx_player)
 
 
 ## Procedural plastic sounds. peg: deep solid "thock"; axle: two-stage ratchet click that slides; tab: light high "tick".
@@ -1626,7 +1626,7 @@ func snip(n: Node3D) -> bool:
 		part_cut.emit(key)          # the workbench drops it from where it is
 		return true
 	if _snip_player:
-		_snip_player.play()
+		AudioManager.play(_snip_player)
 	# little pop so the clip feels physical
 	var mi := n as MeshInstance3D
 	var tw := create_tween()
@@ -1731,7 +1731,7 @@ func clip_gate(key: String, idx: int) -> bool:
 		return false
 	_cut_gate_visual(gl[idx])
 	if _snip_player and not physical:
-		_snip_player.play()
+		AudioManager.play(_snip_player)
 	if gates_left(key) == 0:
 		snip(parts[key] as Node3D)
 	else:
@@ -2026,7 +2026,7 @@ func spray(key: String, dt: float) -> void:
 		(_paint_mats[key] as ShaderMaterial).set_shader_parameter("hl", 0.0)
 		(parts[key] as MeshInstance3D).material_override = null      # sprayed: swap back to the original surface
 		if _snip_player:
-			_snip_player.play()
+			AudioManager.play(_snip_player)
 		var pg := paint_progress()
 		if pg.x >= pg.y:
 			paint_step += 1
@@ -2135,7 +2135,7 @@ func try_place_sticker(cam: Camera3D, screen_pos: Vector2) -> bool:
 	create_tween().tween_property(n, "transparency", 0.0, 0.25)
 	sticker_done += 1
 	if _snip_player:
-		_snip_player.play()
+		AudioManager.play(_snip_player)
 	paint_changed.emit()
 	return true
 

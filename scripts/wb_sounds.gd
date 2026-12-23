@@ -28,6 +28,7 @@ func _ready() -> void:
 		"set_down": [0.16, 0.4, 0.012, 190.0, 0.7, 0.04, 0.0],
 		"thud": [0.16, 0.4, 0.012, 190.0, 0.7, 0.04, 0.0],
 		"peg": [0.14, 0.5, 0.004, 320.0, 0.7, 0.03, 0.0],
+		"connect": [0.14, 0.5, 0.004, 320.0, 0.7, 0.03, 0.0],
 		"axle": [0.22, 0.4, 0.004, 720.0, 0.4, 0.028, 0.09],
 		"sand": [0.2, 0.3, 0.07, 0.0, 0.0, 0.01, 0.0],
 		"cash": [0.22, 0.0, 0.01, 1760.0, 0.32, 0.07, 0.07],
@@ -54,7 +55,7 @@ func fanfare() -> void:
 		i += 1
 
 
-## The built-in synthesized sound, never a recording: the crisp snap used when two pieces seat (the one the owner preferred).
+## The built-in synthesized sound, never a recording (the stream's cash sound).
 func play_synth(key: String, volume_db := -2.0, pitch := 1.0) -> void:
 	if not _bank.has(key):
 		return

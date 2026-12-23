@@ -2238,8 +2238,7 @@ func merge(a: PhysObj, b: PhysObj, joint: Dictionary) -> void:
 	tw.tween_property(mover, "global_transform", _body_from_frame(mover, pre), 0.18).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(mover, "global_transform", _body_from_frame(mover, f), 0.2).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
-		var kind: String = joint["kind"]
-		sounds.play_synth(kind, -2.0)          # the original crisp snap, once, when the piece is seated
+		sounds.play("connect", -2.0)          # the owner's recorded snap, once, when the piece is seated
 		for key in (mover.get_meta("members") as Dictionary).keys():
 			_add_member(base, key)
 		_drop_obj(mover)

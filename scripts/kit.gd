@@ -1545,7 +1545,7 @@ func _play_sfx(kind: String) -> void:
 		_sfx_player.volume_db = -2.0
 		_sfx_player.bus = "SFX"
 		add_child(_sfx_player)
-	var rec := AudioManager.sample(kind)
+	var rec := AudioManager.sample("connect")
 	_sfx_player.stream = rec if rec != null else _sfx[kind]
 	_sfx_player.play()
 

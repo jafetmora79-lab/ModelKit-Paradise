@@ -39,7 +39,7 @@ func _run() -> void:
 	var named := m.tracks().map(func(p): return p.get_file().get_basename())
 	check(named == AudioManager.WEB_TRACKS, "the music folder matches the web track list")
 	for k in ["cardboard", "paper", "rustle", "runner", "thud", "snip", "peg", "axle", "tab", "tick",
-			"box_open", "box_close", "snip_fall", "set_down", "crinkle", "rip", "tear"]:
+			"connect", "box_open", "box_close", "snip_fall", "set_down", "crinkle", "rip", "tear"]:
 		check(AudioManager.sample(k) != null, "recorded sound for " + k)
 	m._playlist.clear()   # the rest uses generated tones
 	m._reshuffle()

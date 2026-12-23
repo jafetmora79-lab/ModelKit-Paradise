@@ -3,11 +3,11 @@
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
 ## Owner's own recorded sounds - 2026-12-22
-- `assets/audio/sfx/`: `runner`, `snip`, `snip_fall`, `paper`, `set_down`, `box_open`, `box_close`, `rip`, `tear`, `crinkle`, `rustle` are the owner's
+- `assets/audio/sfx/`: `runner`, `snip`, `snip_fall`, `paper`, `set_down`, `box_open`, `box_close`, `rip`, `tear`, `crinkle`, `rustle`, `connect` are the owner's
   recordings, cleaned (steady noise removed, takes split, levels matched). `AudioManager.sample(key)` picks a random take, up to 12 each.
 - `snip_fall` plays on the last gate of a piece; that piece's own landing is hushed for a second so it is not heard twice. The box closing
-  sound starts with the closing move. `cardboard`, `thud` (blocked/refused) and `tick` are still the Kenney ones; the snap of two pieces
-  seating is still the generated one the owner prefers.
+  sound starts with the closing move. `cardboard`, `thud` (blocked/refused) and `tick` are still the Kenney ones. Two pieces
+  seating plays `connect` (all 7 of the owner's snaps; it replaces the generated one).
 - Tests passed: smoke wolf/rhino, workbench wolf, unwrap wolf (windowed), and a check of which recording each bench action plays.
   `audio_test` fails one old check (expects 4 volume sliders, the panel has 5). Levels were matched by measurement, not by ear. Web not run.
 - The clean full-quality takes are only on the owner's PC: `build/clean_sounds/` (not in git).

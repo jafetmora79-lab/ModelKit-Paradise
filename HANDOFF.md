@@ -2,6 +2,17 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Livelier workshop cat - 2026-12-22
+- `scripts/cat_layer.gd` (a SkeletonModifier3D over the supplied clips; `cat/` unchanged): random single, double and slow blinks, half-closed
+  eyes, head and neck following a point, ear twitches, tail-tip flicks, a paw that bats (`bat`) or is licked (`grooming`).
+- `scripts/room_cat.gd`: awake on the desk (`_desk_life`, `_desk_choose`) it watches, washes, changes seat, naps, or plays with an unused piece:
+  loose part, lying still, not in a tray, not held or released in the last 5 s, not under the pointer, near the mat's left part
+  (`PLAY_X`). The push is small, real physics, kept on the mat. It stops as soon as the player takes the piece, leaves the mat while the
+  player holds something, and never plays in the join, inspect or focus views. In the room: washing, patrols, varied pace and rests.
+- This changes the older rule that the cat only sleeps at the bench (owner's request). It now shows up there more often (60%, was 35%).
+- Tests passed: cat_play_test (new), cat_test (windowed; headless it fails at the same place as before this change), smoke wolf/rhino.
+  Not tested: web build, a long session by hand.
+
 ## Moving parts, stage 3: chibis re-cut, natural ranges, contact stop, picture mode; quieter effects - 2026-12-22
 - **Chibi Phantom and Chibi Eclipse are re-cut** along their sculpted joints (neck under the chin, shoulder, elbow, wrist, waist, hip, knee,
   ankle): still 19 parts, all closed, original surface and texture. They now have shoulders and a waist. Part numbers follow the printed booklets

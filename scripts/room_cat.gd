@@ -7,6 +7,7 @@ extends Node
 ## All positions are room centimetres. Child of main, named "RoomCat".
 
 const Companion := preload("res://cat/Companion.gd")
+const CatLayer := preload("res://scripts/cat_layer.gd")   # eyes, looking, ears, tail tip and paws over the clips
 const SCALE := 40.0                     # 34 cm to the ear tips; also makes the supplied table jump fit the 76 cm desk
 const FLOOR := HobbyRoom.FLOOR
 const WALK := 30.0                      # cm per second
@@ -26,6 +27,9 @@ const DESK_PAD := AABB(Vector3(58, 0.8, -45), Vector3(64, 30, 30))
 
 const BOX_ZONE := Rect2(58, 14, 62, 42)               # back-left of the desk from the chair: x, depth (room cm)
 const LEFT_X := 62.0                                  # the cat keeps to this side of the desk (screen-left is +x)
+const PLAY_X := 34.0                                  # when it plays with a loose piece it may come this far onto the mat's left edge
+const REACH := 17.0                                   # from the cat's middle to the piece it bats at
+const SEATS: Array[Vector2] = [Vector2(74, -24), Vector2(78, -8), Vector2(88, -30), Vector2(80, 8), Vector2(96, -14)]
 const NAPS: Array[Vector3] = [Vector3(92, 0, -26), Vector3(96, 0, -6), Vector3(82, 0, -34)]
 
 var main: Node3D
@@ -60,6 +64,17 @@ var _out_wanted := false                # asked out while still in the air
 var _out_to := Vector3.ZERO
 var _out_wait := 0.0
 var _walk_t := 0.0
+var layer: SkeletonModifier3D
+var _pace := WALK
+var _scan: Array[AABB] = []
+var _scan_on := false
+var _toy: PhysObj                       # the loose piece it is playing with
+var _bats := 0
+var _bat_wait := 0.0
+var _groom_left := 0.0
+var _glance := 0.0                      # until it looks at something else
+var _glance_at := ""                    # "", "cursor", "player", "about"
+var _glance_to := Vector3.ZERO
 var auto := true                        # tests turn the behaviour off and drive the cat themselves
 
 
@@ -130,6 +145,10 @@ func _spawn() -> void:
 	actor.add_child(voice)
 	actor.set("voice", voice)
 	actor.connect("landed", _landed)
+	layer = CatLayer.new()
+	(actor.find_child("Skeleton3D", true, false) as Skeleton3D).add_child(layer)
+	layer.call("setup", actor)
+	layer.connect("hit", _paw_hit)
 	_place("bed", &"Sleep" if rng.randf() < 0.5 else &"Idle")
 	rest_left = rng.randf_range(4.0, 9.0)
 
@@ -180,6 +199,7 @@ func _floor_at(id: String) -> Vector3:
 
 ## Put the cat somewhere without a walk (only ever used off camera, or before it was on screen).
 func _place(id: String, how: StringName) -> void:
+	_calm()
 	perch = ""
 	path.clear()
 	goal = ""
@@ -231,6 +251,7 @@ func _process(delta: float) -> void:
 	_meow_wait -= delta
 	_stream_wait -= delta
 	_hover()
+	_look(delta)
 	if actor.get("jumping"):
 		return
 	if _leaving:
@@ -249,6 +270,9 @@ func _process(delta: float) -> void:
 			else:
 				_nap_here()
 		return
+	if now == "" and perch == "desk" and pose != &"Sleep":
+		_desk_life(delta)                       # awake beside the player's work
+		return
 	if not _in_room():
 		_off_t -= delta
 		if _off_t <= 0.0 and auto:
@@ -265,6 +289,12 @@ func _process(delta: float) -> void:
 		return
 	if actor.player.current_animation == "Pet":
 		return
+	if is_instance_valid(_toy):
+		_play(delta)
+		return
+	if _groom_left > 0.0:
+		_groom(delta)
+		return
 	if not auto or pose == &"Sleep":
 		return                                  # no getting-up animation: it wakes only where nobody can see
 	rest_left -= delta
@@ -276,6 +306,7 @@ func _left_room(from: String, to: String) -> void:
 	if to == "":
 		_at_bench()
 		return
+	_calm()
 	if from != "room":
 		return
 	path.clear()
@@ -294,6 +325,7 @@ func _left_room(from: String, to: String) -> void:
 
 ## The player sits down to build. The cat may stay asleep in its box or on an empty patch back-left; never in the way.
 func _at_bench() -> void:
+	_calm()
 	path.clear()
 	_want_box = false
 	_jump_wait = -1.0
@@ -307,12 +339,19 @@ func _at_bench() -> void:
 		if actor.get("jumping") or not _clear(_nap_space(_body_at(), 4.0)):
 			if not nap():
 				_vacate()
+		elif auto and rng.randf() < 0.75:
+			actor.call("travel", 0.0)
+			_sit_up()                           # stays awake to watch, wash and play
 		else:
 			_nap_here()
 		return
 	actor.call("travel", 0.0)
-	if auto and rng.randf() < 0.35:
-		nap()
+	if auto and rng.randf() < 0.6 and nap() and rng.randf() < 0.7:
+		perch = "desk"
+		actor.position = Vector3(actor.position.x, 0, actor.position.z)
+		actor.rotation = Vector3(0, -PI / 2.0 + rng.randf_range(-0.4, 0.4), 0)
+		actor.player.play(&"Sit", 0)
+		_sit_up()
 
 
 ## Found asleep on the left of the desk, but only where there is nothing at all.
@@ -363,7 +402,13 @@ func _watch(delta: float) -> void:
 		elif not box_ready():
 			ask_out()                           # something is on its way in
 	elif perch == "desk" and not _leaving and not actor.get("jumping") and main.hub.current == "":
-		if not _clear(_nap_space(_body_at(), 4.0)):
+		if pose != &"Sleep":
+			var at := actor.position
+			if not _clear(AABB(Vector3(at.x - 7.0, 0.8, at.z - 7.0), Vector3(14, 26, 14))):
+				_vacate()
+			elif held and at.x < LEFT_X and goal != "seat":
+				_seat()                         # the player is working: off the mat
+		elif not _clear(_nap_space(_body_at(), 4.0)):
 			_vacate()
 
 
@@ -429,6 +474,9 @@ func _move_unseen() -> void:
 		for at in NAPS:
 			if not _seen(actor.position) and not _seen(at) and nap():
 				_fade.color.a = 0.0
+				if rng.randf() < 0.6:
+					actor.rotation = Vector3(0, -PI / 2.0 + rng.randf_range(-0.4, 0.4), 0)
+					_sit_up()                   # come to see what the player is doing
 				return
 	var there := _box_floor() if to == "box" else _floor_at(to)
 	if _seen(actor.position) or _seen(there):
@@ -438,13 +486,16 @@ func _move_unseen() -> void:
 
 
 func _choose() -> void:
+	if perch == "desk":
+		_desk_choose()
+		return
 	if perch != "":                             # up in the carton or on the desk: it settles there
 		pose = &"Sit" if pose == &"Idle" else &"Idle"
 		actor.call("rest", pose)
 		rest_left = rng.randf_range(15.0, 35.0)
 		return
 	_last_perch -= 1.0
-	var options := {"sit": 4.0, "stay": 2.0, "wander": 2.5, "approach": 1.0, "window": 1.2, "desk": 0.6}
+	var options := {"sit": 4.0, "stay": 2.0, "wander": 2.5, "approach": 1.0, "window": 1.2, "desk": 1.0, "wash": 1.6, "patrol": 0.8}
 	if box_ready():
 		options["box"] = 1.4
 	var total := 0.0
@@ -462,8 +513,13 @@ func _choose() -> void:
 func command(what: String) -> void:
 	if not is_instance_valid(actor) or actor.get("jumping") or perch != "":
 		return
-	rest_left = rng.randf_range(14.0, 40.0)
+	_calm()
+	rest_left = rng.randf_range(6.0, 16.0) if rng.randf() < 0.35 else rng.randf_range(14.0, 34.0)
 	match what:
+		"wash":
+			_wash()
+		"patrol":
+			_go((["left", "right", "aisle"] as Array)[rng.randi() % 3] as String, "patrol")
 		"sit":
 			_face_player()
 			pose = &"Sit"
@@ -488,6 +544,7 @@ func command(what: String) -> void:
 
 func _go(to: String, then: String) -> void:
 	goal = then
+	_pace = WALK * rng.randf_range(0.75, 1.45)
 	path.clear()
 	# breadth first over a dozen spots, once per walk
 	var from := {spot: ""}
@@ -548,11 +605,11 @@ func _walk(delta: float) -> void:
 	var want := atan2(flat.x, flat.y)
 	actor.rotation.y = rotate_toward(actor.rotation.y, want, delta * 2.6)
 	if absf(angle_difference(actor.rotation.y, want)) > 0.5:
-		actor.call("travel", WALK * 0.5 / Workbench.KIT_SCALE)        # turning on the spot, paws still stepping
+		actor.call("travel", _pace * 0.5 / Workbench.KIT_SCALE)        # turning on the spot, paws still stepping
 		return
-	var step := minf(WALK * delta, flat.length())
+	var step := minf(_pace * delta, flat.length())
 	actor.position += d.normalized() * step if flat.length() > 0.01 else Vector3.ZERO
-	actor.call("travel", WALK / Workbench.KIT_SCALE)
+	actor.call("travel", _pace / Workbench.KIT_SCALE)
 	if flat.length() - step <= 0.5:
 		actor.position = target
 		spot = path.pop_front()
@@ -572,6 +629,20 @@ func _arrive() -> void:
 					actor.rotation.y = a, actor.rotation.y, actor.rotation.y + angle_difference(actor.rotation.y, face), 0.6)
 			actor.call("rest", &"Idle")
 			return
+		"play":
+			goal = ""
+			spot = "desk_take"
+			_start_play()
+			return
+		"seat":
+			goal = ""
+			spot = "desk_take"
+			_face_to(Vector3(0, 0, actor.position.z - 10.0))
+			_sit_up()
+			return
+		"patrol":                               # a look round, then on to somewhere else
+			pose = &"Idle"
+			rest_left = rng.randf_range(1.5, 4.0)
 		"sit":
 			_face_player()
 			pose = &"Sit"
@@ -589,6 +660,225 @@ func _arrive() -> void:
 	actor.call("rest", pose)
 
 
+# ------------------------------------------------------------------ awake on the desk: watching, washing, playing
+
+func _calm() -> void:
+	_toy = null
+	_groom_left = 0.0
+	if layer != null and is_instance_valid(layer):
+		layer.set("reach", false)
+		layer.set("grooming", false)
+
+
+func _sit_up() -> void:
+	pose = &"Sit"
+	actor.call("rest", &"Sit")
+	rest_left = rng.randf_range(3.0, 9.0)
+
+
+func _face_to(at: Vector3) -> void:
+	var want := atan2(at.x - actor.position.x, at.z - actor.position.z)
+	create_tween().tween_property(actor, "rotation:y", actor.rotation.y + angle_difference(actor.rotation.y, want), 0.45)
+
+
+func _desk_life(delta: float) -> void:
+	if not path.is_empty():
+		_walk(delta)
+	elif is_instance_valid(_toy):
+		_play(delta)
+	elif _groom_left > 0.0:
+		_groom(delta)
+	elif auto:
+		rest_left -= delta
+		if rest_left <= 0.0:
+			_desk_choose()
+
+
+func _desk_choose() -> void:
+	_calm()
+	var r := rng.randf()
+	if r < 0.55 and play():
+		return
+	if r < 0.7:
+		_wash()
+	elif r < 0.82 and _seat():
+		return
+	elif r < 0.9 and main.hub.current == "" and _clear(_nap_space(actor.position, 4.0)):
+		_nap_here()
+	elif r < 0.95:
+		pose = &"Idle"
+		actor.call("rest", &"Idle")
+		rest_left = rng.randf_range(3.0, 8.0)
+	else:
+		_sit_up()
+
+
+func _wash() -> void:
+	_sit_up()
+	_groom_left = rng.randf_range(3.5, 8.0)
+	layer.set("_bat_side", "L" if rng.randf() < 0.5 else "R")
+
+
+func _groom(delta: float) -> void:
+	_groom_left -= delta
+	layer.set("grooming", _groom_left > 0.5)
+	if _groom_left <= 0.0:
+		rest_left = rng.randf_range(3.0, 10.0)
+
+
+func _desk_go(to: Vector2, then: String) -> bool:
+	if not _clear_line(Vector2(actor.position.x, actor.position.z), to):
+		return false
+	_calm()
+	_hop = Vector3(to.x, 0.0, to.y)
+	_pace = WALK * rng.randf_range(0.7, 1.1)
+	goal = then
+	pose = &"Idle"
+	path = ["hop"]
+	return true
+
+
+## Somewhere else beside the mat.
+func _seat() -> bool:
+	var seats := SEATS.duplicate()
+	_scan_desk()
+	for k in seats.size():
+		var at: Vector2 = seats.pop_at(rng.randi() % seats.size())
+		if at.distance_to(Vector2(actor.position.x, actor.position.z)) > 8.0 and _desk_go(at, "seat"):
+			_scan_on = false
+			return true
+	_scan_on = false
+	return false
+
+
+## A loose piece nobody is using: lying still on the desk, not in a tray or box, not held, not just put down, not under the pointer.
+func _idle_piece(o: PhysObj) -> bool:
+	var wf: Workbench = main.wf
+	if not is_instance_valid(o) or o.kind != "part" or not o.is_visible_in_tree() or o.held or o.anchored or o == wf._held or o.has_meta("stowed") or o.has_meta("binned"):
+		return false
+	if Time.get_ticks_msec() / 1000.0 - maxf(o._released_t, o.free_at) < 5.0 or wf._container_under(o.global_position, o) != null:
+		return false
+	var size := wf._bounds_of(o).size * Workbench.KIT_SCALE
+	if maxf(size.x, maxf(size.y, size.z)) > 15.0 or absf(room().to_local(o.global_position).y) > 9.0:
+		return false
+	var cam: Camera3D = main.get_viewport().get_camera_3d()
+	return cam == null or cam.unproject_position(o.global_position).distance_to(main.get_viewport().get_mouse_position()) > 70.0
+
+
+## Only while the player is at the open bench or cutting (or looking at the room): never in the close-up views of joining and inspecting.
+func _may_play() -> bool:
+	var wf: Workbench = main.wf
+	return wf != null and (_in_room() or (main.hub.current == "" and (wf.mode == "bench" or wf.mode == "cut") and wf.focus_build.active() == null))
+
+
+## Walk up to an unused piece and bat at it. False if there is none it can get to.
+func play() -> bool:
+	if perch != "desk" or not _may_play():
+		return false
+	var here := Vector2(actor.position.x, actor.position.z)
+	var near := []
+	for o in main.wf._objs.values():
+		if o is PhysObj and _idle_piece(o):
+			var p := room().to_local(o.global_position)
+			if p.x > PLAY_X - REACH and p.x < 108.0:
+				near.append([here.distance_to(Vector2(p.x, p.z)) * rng.randf_range(0.7, 1.4), o, Vector2(p.x, p.z)])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	if near.is_empty():
+		return false
+	_scan_desk()
+	for e in near.slice(0, 5):
+		for deg: float in [0.0, 35.0, -35.0, 70.0, -70.0, 180.0]:
+			var stand: Vector2 = e[2] + Vector2.from_angle(deg_to_rad(deg)) * REACH      # rather from the left, looking into the mat
+			if stand.x < PLAY_X or stand.x > 112.0 or absf(stand.y) > 46.0:
+				continue
+			if _desk_go(stand, "play"):
+				_toy = e[1]
+				_scan_on = false
+				return true
+	_scan_on = false
+	return false
+
+
+func _start_play() -> void:
+	if not is_instance_valid(_toy):
+		_sit_up()
+		return
+	pose = &"Sit"
+	actor.call("rest", &"Sit")
+	_face_to(room().to_local(_toy.global_position))
+	_bats = rng.randi_range(2, 6)
+	_bat_wait = rng.randf_range(0.9, 1.8)
+
+
+func _play(delta: float) -> void:
+	var at := room().to_local(_toy.global_position) if is_instance_valid(_toy) else Vector3.INF
+	var far := Vector2(at.x - actor.position.x, at.z - actor.position.z).length()
+	if not _may_play() or _toy.held or _toy == main.wf._held or not _toy.is_visible_in_tree() or far > REACH + 7.0 or (_bats <= 0 and not layer.call("batting")):
+		_calm()
+		rest_left = rng.randf_range(0.5, 2.0) if rng.randf() < 0.4 else rng.randf_range(3.0, 10.0)      # often straight after it
+		return
+	layer.set("reach", true)
+	_bat_wait -= delta
+	if _bat_wait > 0.0 or layer.call("batting"):
+		return
+	_bats -= 1
+	_bat_wait = 0.75 if rng.randf() < 0.35 else rng.randf_range(1.1, 2.8)      # a quick second swipe, or a good stare first
+	var side := actor.to_local(_toy.global_position).x
+	layer.call("bat", "L" if side + rng.randf_range(-0.04, 0.04) > 0.0 else "R", _toy.global_position)
+	_face_to(at)
+
+
+## The paw has reached the piece: a small real push, never off the mat and never while the player has it.
+func _paw_hit() -> void:
+	if not is_instance_valid(_toy) or _toy.held or _toy == main.wf._held or _toy.freeze:
+		return
+	var s := -1.0 if layer.get("_bat_side") == "L" else 1.0
+	var push: Vector3 = actor.global_basis.x.normalized() * s * rng.randf_range(0.5, 1.0) + actor.global_basis.z.normalized() * rng.randf_range(-0.35, 0.45)
+	var p := _toy.global_position
+	var mat := Workbench.MAT.grow(-2.5)
+	if (p.x > mat.end.x and push.x > 0.0) or (p.x < mat.position.x and push.x < 0.0):
+		push.x = -push.x
+	if (p.z > mat.end.y and push.z > 0.0) or (p.z < mat.position.y and push.z < 0.0):
+		push.z = -push.z
+	_toy.sleeping = false
+	_toy.linear_velocity = Vector3(push.x, 0.12, push.z) * rng.randf_range(6.0, 10.0)
+	_toy.angular_velocity = Vector3(0, rng.randf_range(-6.0, 6.0), 0)
+	main.wf.sounds.play("tick", -12.0, rng.randf_range(0.95, 1.2))
+
+
+## What the eyes are on: its toy, the piece in the player's hand, the pointer, the player, or something only a cat sees.
+func _look(delta: float) -> void:
+	if layer == null:
+		return
+	var clip: StringName = actor.player.current_animation
+	layer.set("awake", not actor.get("jumping") and clip != &"Sleep" and clip != &"Pet")
+	var cam: Camera3D = main.get_viewport().get_camera_3d()
+	var to := Vector3.INF
+	_glance -= delta
+	if _glance <= 0.0:
+		_glance = rng.randf_range(0.7, 4.5)
+		var r := rng.randf()
+		_glance_at = "cursor" if r < 0.35 else ("player" if r < 0.5 else ("about" if r < 0.85 else ""))
+		_glance_to = Vector3(rng.randf_range(-1.6, 1.6), rng.randf_range(-0.2, 1.1), 1.5)
+		if _glance_at == "player" and rng.randf() < 0.5:
+			layer.call("blink", true)           # the slow blink of a cat that likes you
+	var held: Variant = main.wf.get("_held") if main.wf != null else null
+	if is_instance_valid(_toy):
+		to = _toy.global_position
+	elif not path.is_empty():
+		to = Vector3.INF if _glance_at != "about" else actor.to_global(_glance_to)
+	elif held != null and is_instance_valid(held) and _glance_at != "":
+		to = (held as Node3D).global_position
+	elif cam != null and _glance_at == "cursor":
+		var depth := maxf(1.0, -cam.to_local(actor.global_position).z - 4.0)
+		to = cam.project_position(main.get_viewport().get_mouse_position(), depth)
+	elif cam != null and _glance_at == "player":
+		to = cam.global_position
+	elif _glance_at == "about":
+		to = actor.to_global(_glance_to)
+	layer.set("look_at", to)
+
+
 func _face_player() -> void:
 	var cam: Camera3D = main.get_viewport().get_camera_3d()
 	if cam == null:
@@ -604,8 +894,27 @@ func desk_clear() -> bool:
 	return _clear(DESK_PAD)
 
 
+## Look round the desk once and use that for the many checks of one decision (cheaper than going through the scene each time).
+func _scan_desk() -> void:
+	_scan.clear()
+	var inv := room().global_transform.affine_inverse()
+	var stack: Array[Node] = [main]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n == actor or n == _props or n == room().get_node_or_null("workbench_body"):
+			continue
+		if n is VisualInstance3D and not (n is Light3D) and not (n is Label3D) and (n as Node3D).is_visible_in_tree():
+			var b: AABB = inv * (n as Node3D).global_transform * (n as VisualInstance3D).get_aabb()
+			if b.size.x < 150.0 and b.size.z < 150.0 and b.end.x > 20.0 and b.end.y > 0.0:
+				_scan.append(b)
+		stack.append_array(n.get_children())
+	_scan_on = true
+
+
 ## Is this room-space volume free of everything that could be knocked over or walked through?
 func _clear(space: AABB) -> bool:
+	if _scan_on:
+		return not _scan.any(func(b: AABB) -> bool: return b.intersects(space))
 	var inv := room().global_transform.affine_inverse()
 	var stack: Array[Node] = [main]
 	while not stack.is_empty():
@@ -800,6 +1109,7 @@ func pet() -> void:
 		return
 	if _leaving:
 		return
+	_calm()
 	path.clear()
 	goal = ""
 	_jump_wait = -1.0
@@ -808,6 +1118,9 @@ func pet() -> void:
 		actor.call("rest", &"Idle")
 		pose = &"Idle"
 		actor.call("pet")
+	_glance = 5.0
+	_glance_at = "player"
+	layer.call("blink", true)
 	actor.call("vocalize", true)            # asleep it only purrs
 	rest_left = rng.randf_range(12.0, 25.0)
 	_react(true)

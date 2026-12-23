@@ -49,7 +49,7 @@ def music(path):
         add(X, (lo * (1 - q) + hi * q) * q ** 2.2, t0, 0.22)
         for k in range(int(dur * 8)):
             if k / (dur * 8) > .5: add(D, S0, t0 + k / 8, 0.05 + 0.18 * k / (dur * 8))
-    for s, v in ((0, .5), (4, .9), (20, .8), (26, .7), (36, 1.0)):   # impacts
+    for s, v in ((0, .5), (4, .9), (20, .8), (24, .8), (28, .5), (36, 1.0)):   # impacts
         m = int(1.8 * sr); t = np.arange(m) / sr; boom = np.sin(2 * np.pi * (38 * t + 26 * (1 - np.exp(-t * 14)) / 14 * 3)) * np.exp(-t * 3.2)
         add(X, boom, s, 0.5 * v); add(X, filt(rng.standard_normal(m), 1500, 11000) * np.exp(-t * 3.5), s, 0.16 * v)
     for m, p in ((45, -.2), (57, -.5), (60, -.1), (64, .2), (69, .5), (76, 0)):   # last chord rings
@@ -64,14 +64,15 @@ def music(path):
         raw = subprocess.run([FF, "-v", "error", "-i", "assets/audio/sfx/%s.ogg" % name, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True).stdout
         x = np.frombuffer(raw, np.float32); i = int(at * SR); x = x[:len(mix) - i]
         mix[i:i + len(x)] += (x / max(np.abs(x).max(), 1e-3) * vol)[:, None]
-    sfx("cardboard_1", 6.1, .5); sfx("cardboard_3", 6.7, .4)
-    for i, s in enumerate((8.45, 8.87, 9.29, 9.71)): sfx("snip_%d" % (i % 4 + 1), s, .6)
-    for i in range(8): sfx("peg_%d" % (i % 3 + 1), 10.35 + i * .36, .4)
+    sfx("cardboard_1", 6.6, .5); sfx("cardboard_3", 7.1, .4)
+    for i in range(6): sfx("snip_%d" % (i % 4 + 1), 8.42 + i * .5, .6)
+    for i in range(0, 27, 2): sfx("peg_%d" % (i // 2 % 3 + 1), 11 + (.83 + i * 3 / 27) / 1.1, .32)
+    sfx("thud_1", 11 + 4.33 / 1.1, .6)
     rg = np.random.default_rng(4)
-    for s, d in ((13.6, 2.4), (17.6, 2.0)):                 # airbrush hiss
-        m = int(d * SR); f = np.fft.rfft(rg.standard_normal(m)); q = np.fft.rfftfreq(m, 1 / SR); f[(q < 3000) | (q > 11000)] = 0
-        z = np.fft.irfft(f, m); z /= np.abs(z).max(); mix[int(s * SR):int(s * SR) + m] += (z * np.hanning(m) ** .3 * .10)[:, None]
-    for s in (26, 27.5, 29, 30.5): sfx("snip_2", s + .02, .35)   # shutter click
+    for k in range(4):                                      # one burst of the airbrush for each colour
+        m = int(.72 * SR); at = int((15.5 + (k + .12) / 1.2) * SR); f = np.fft.rfft(rg.standard_normal(m)); q = np.fft.rfftfreq(m, 1 / SR); f[(q < 3000) | (q > 11000)] = 0
+        z = np.fft.irfft(f, m); z /= np.abs(z).max(); mix[at:at + m] += (z * np.hanning(m) ** .3 * .11)[:, None]
+    for s in (24, 25, 26, 27): sfx("snip_2", s + .02, .35)   # shutter click
     mix[-int(1.2 * SR):] *= np.linspace(1, 0, int(1.2 * SR))[:, None]
     mix = np.tanh(mix * 1.1); mix *= 0.89 / np.abs(mix).max()
     import wave
@@ -79,15 +80,18 @@ def music(path):
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype("<i2").tobytes())
 
 # ---------------------------------------------------------------- the edit: shot, start, end (s), source from, speed, transition in, zoom
-KITS = [("wolf", "WOLF MECH"), ("rex", "REX HAVOC"), ("ronin", "RONIN"), ("lion", "SABERTOOTH LION"), ("phantom", "PHANTOM"), ("azure_emperor", "AZURE EMPEROR"),
-        ("seraph", "SERAPH"), ("hellhorn", "HELLHORN"), ("cheetah", "SUNSTREAK CHEETAH"), ("chibi_phantom", "CHIBI PHANTOM"), ("scorpion", "VENOMSTRIKE SCORPION"), ("eclipse", "ECLIPSE")]
-CUT = [("assemble", 0, 4, 0, 1.2, "fade", 1.0), ("box", 4, 6, 0, 1.6, "stripe", 1.0), ("lid", 6, 8, 0.05, 1.0, "none", 1.0), ("cut", 8, 10, 0, 1.0, "whip", 1.0),
-       ("build", 10, 13.5, 0, 1.0, "whip", 1.4), ("paint_head", 13.5, 17.5, 0, 1.0, "stripe", 1.0), ("paint_body", 17.5, 20, 0, 1.25, "whip", 1.0)]
+KITS = [("rex", "REX HAVOC"), ("ronin", "RONIN"), ("azure_emperor", "AZURE EMPEROR"), ("phantom", "PHANTOM"), ("hellhorn", "HELLHORN"), ("cheetah", "SUNSTREAK CHEETAH"),
+        ("chibi_phantom", "CHIBI PHANTOM"), ("lion", "SABERTOOTH LION")]
+CUT = [("assemble", 0, 4, 0, 1.2, "fade", 1.0), ("walk", 4, 5.5, .15, 1.7, "stripe", 1.0), ("box", 5.5, 6.5, 1.0, 2.0, "whip", 1.0), ("lid", 6.5, 8, 0.05, 1.4, "none", 1.0),
+       ("cut", 8, 11, 0, 1.0, "whip", 1.0), ("build", 11, 15.5, 0, 1.1, "whip", 1.0), ("paint", 15.5, 20, 0, 1.2, "stripe", 1.0)]
 CUT += [("kit_" + k, 20 + i * .5, 20.5 + i * .5, 0, 1.6, "stripe" if i == 0 else "punch", 1.0) for i, (k, _) in enumerate(KITS)]
-CUT += [("photo_" + k, 26 + i * 1.5, 27.5 + i * 1.5, 0, 1.4, "flash", 1.0) for i, k in enumerate(("rex", "seraph", "scorpion", "reaper"))]
-CUT += [("cabinet", 32, 36, 0, 1.0, "stripe", 1.0), ("lineup", 36, 40, 0, 1.1, "flash", 1.0)]
-BANNERS = [(1.9, 3.85, "EVERY PIECE. ", "YOUR HANDS.", "l"), (4.3, 7.9, "OPEN ", "THE BOX", "l"), (8.2, 9.9, "CUT ", "THE PARTS", "l"), (10.2, 13.4, "SNAP ", "IT TOGETHER", "l"),
-           (13.8, 19.9, "PAINT ", "IT YOUR WAY", "l"), (26.15, 31.9, "STAGE ", "THE SHOT", "l"), (32.3, 35.85, "FILL ", "YOUR CABINET", "l")]
+CUT += [("light", 24, 28, 0, 1.0, "flash", 1.0), ("cabinet", 28, 30.5, .1, 1.2, "stripe", 1.0), ("pc_store", 30.5, 31.25, 0, 1.0, "whip", 1.12), ("pc_orders", 31.25, 32, 0, 1.0, "punch", 1.12),
+        ("cat", 32, 34, 0, 1.0, "whip", 1.0)]
+CUT += [("kit_" + k, 34 + i * .5, 34.5 + i * .5, 0, 1.6, "punch", 1.0) for i, k in enumerate(("wolf", "eclipse", "scorpion", "seraph"))]
+CUT += [("lineup", 36, 40, 0, 1.1, "flash", 1.0)]
+BANNERS = [(1.6, 3.85, "EVERY PIECE. ", "YOUR HANDS.", "l"), (4.25, 5.4, "YOUR ", "WORKSHOP", "l"), (5.65, 7.9, "OPEN ", "THE BOX", "l"), (8.2, 10.9, "CUT ", "EVERY GATE", "l"),
+           (11.2, 15.3, "SNAP ", "IT TOGETHER", "l"), (15.8, 19.8, "PAINT ", "COLOR BY COLOR", "l"), (24.2, 27.8, "LIGHT IT. ", "SHOOT IT.", "l"), (28.3, 30.4, "FILL ", "YOUR CABINET", "l"),
+           (30.6, 31.95, "BUY KITS. ", "TAKE ORDERS.", "l"), (32.2, 33.9, "MEET ", "THE CAT", "l")]
 
 def src(name, t):
     fs = FILES[name]; im = Image.open(fs[min(int(t * FPS), len(fs) - 1)]).convert("RGB")
@@ -121,7 +125,7 @@ def kit_label(im, t):
     f = F(104); ln = d.textlength(name, f); y, h, sl = 850, 138, 36; x0 = W + 60 - (ln + 190) * k
     d.polygon([(x0 + sl, y), (W, y), (W, y + h), (x0, y + h)], fill=NAVY); d.polygon([(x0 + sl - 40, y), (x0 + sl - 14, y), (x0 - 14, y + h), (x0 - 40, y + h)], fill=RED)
     d.text((x0 + sl + 34, y + h / 2 + 2), name, CREAM, f, anchor="lm")
-    d.text((90, 110), "COLLECT  THEM", CREAM, F(64), anchor="lm"); d.rectangle((90, 150, 90 + 380 * min(1, (t - 20) / 6), 156), fill=AMBER)
+    d.text((90, 110), "COLLECT  THEM", CREAM, F(64), anchor="lm"); d.rectangle((90, 150, 90 + 380 * min(1, (t - 20) / 4), 156), fill=AMBER)
 
 def end_card(im, t):
     u = t - 36; im = Image.blend(im, Image.new("RGB", (W, H), (6, 9, 18)), .25 * min(1, u / .4)); d = ImageDraw.Draw(im)
@@ -140,7 +144,7 @@ def end_card(im, t):
 
 def frame(n):
     t = n / FPS; i = next(j for j, c in enumerate(CUT) if c[1] <= t + 1e-6 < c[2]); name, a, z, s0, sp, tr, zm = CUT[i]; u = t - a; q = u / (z - a)
-    im = src(name, s0 + u * sp); zoom = zm * (1.0 + .035 * q); left = z - t
+    im = src(name, s0 + u * sp); zoom = zm * (1.0 + (0 if name == "paint" else .035) * q); left = z - t
     if tr == "punch": zoom *= 1 + .22 * (1 - eo(u / .3))
     if tr == "flash": zoom *= 1 + .10 * (1 - eo(u / .35))
     nxt = CUT[i + 1][5] if i + 1 < len(CUT) else ""
@@ -148,16 +152,16 @@ def frame(n):
     if tr == "whip" and u < .2: v = 1 - u / .2; dx = .25 * v * v; bl = int(90 * v)
     if nxt == "whip" and left <= .134: v = 1 - left / .134; dx = -.25 * v * v; bl = int(90 * v)
     if bl: zoom *= 1 + abs(dx)
-    if name == "build": dx -= .14
     im = zoomed(im, zoom, dx)
     if bl > 1: im = hblur(im, bl)
-    if name.startswith(("cabinet", "lid", "box", "cut", "build", "photo", "paint")):
-        im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.28 if name == "cabinet" else 1.1)).enhance(1.35 if name == "cabinet" else 1.14)
+    if name.startswith(("lid", "box", "cut", "build", "paint", "walk", "cat")):
+        im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.1)).enhance(1.14)
     im = Image.composite(im, Image.new("RGB", (W, H), (3, 5, 10)), VIG)
     if tr == "flash" and u < .2: im = Image.blend(im, Image.new("RGB", (W, H), (255, 250, 240)), .85 * (1 - u / .2) ** 1.5)
+    if name == "light" and u % 1 < .15: im = Image.blend(im, Image.new("RGB", (W, H), (255, 250, 240)), .6 * (1 - u % 1 / .15))
     if tr == "fade" and u < .5: im = Image.blend(Image.new("RGB", (W, H)), im, u / .5)
     if t < 36: banner(im, t)
-    if 20 <= t < 26: kit_label(im, t)
+    if 20 <= t < 24: kit_label(im, t)
     if t >= 36: im = end_card(im, t)
     for c in CUT:                                           # brand stripes sweep over the cut and hide it
         if c[5] == "stripe" and -.27 <= t - c[1] < .3:
@@ -177,7 +181,7 @@ if __name__ == "__main__":
         for s in sys.argv[4:]: frame(int(float(s) * FPS)).save("%s/%05.2f.jpg" % (STILLS, float(s)))
         sys.exit()
     p = subprocess.Popen([FF, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-i", wav, "-c:v", "libx264", "-preset", "medium",
-                          "-crf", "19", "-maxrate", "9M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", OUT], stdin=subprocess.PIPE)
+                          "-crf", "20", "-maxrate", "5600k", "-bufsize", "9M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", OUT], stdin=subprocess.PIPE)
     with ThreadPoolExecutor(6) as ex:
         for i in range(0, N, 24):
             for im in ex.map(frame, range(i, min(N, i + 24))): p.stdin.write(im.tobytes())

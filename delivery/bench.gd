@@ -10,6 +10,7 @@ var title:=""
 var info:=""
 var resume:=false
 var progress:=0.0
+var note:=""                 # shown instead of the stage, while a kit is downloaded
 var age:=0.0
 var origin:=Vector2.ZERO
 var k:=1.0
@@ -169,7 +170,7 @@ func _draw():
 	draw_dashed_line(Vector2(48,480),Vector2(504,480),Color("b7a48d"),2,7)
 	var step:=0 if progress<.15 else (1 if progress<.7 else (2 if progress<1 else 3))
 	var msg:Array=["Finding your project","Organising your parts","Opening the manual","Ready to resume"] if resume else ["Retrieving your kit","Clearing the bench","Setting out tools","Ready to unbox"]
-	label(80,546,msg[step],28,INK,HEAD,300)
+	label(80,546,msg[step] if note=="" else note,28,INK,HEAD,300)
 	label(404,546,"%3d%%"%roundi(progress*100),21,INK,MONO)
 	rect(81,577,388,10,Color("dfd2ba"))
 	rect(81,577,388*progress,10,HOT)

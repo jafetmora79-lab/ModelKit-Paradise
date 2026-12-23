@@ -243,6 +243,7 @@ var receipt_layer: CanvasLayer         # the purchase receipt, while it is up
 
 # Purchases already arrived in inventory. Show a dismissible receipt without delaying the transaction.
 func express_receipt(id: String) -> void:
+	KitPacks.ahead([id, KitPacks.booklet(id)])          # on the web: here by the time the player opens the box
 	var receipt := _loading_screen(id, KitDefs.get_def(id), true)
 	var layer := receipt["layer"] as CanvasLayer
 	receipt_layer = layer
@@ -278,6 +279,24 @@ func _load_step(ls: Dictionary, v: float, _what: String) -> void:
 	ls["screen"].update_progress(v)
 
 
+const KitPacks := preload("res://scripts/kit_packs.gd")
+
+
+## On the web the kits are files of their own: get this one, its booklet and every kit the player's finished models are made from.
+func _get_kits(id: String, ls: Dictionary) -> void:
+	var want := [id, KitDefs.effective_id(id), KitPacks.booklet(id)]
+	for m in col.models:
+		want.append(String(m["kit"]))
+	if want.all(KitPacks.has):
+		return
+	var screen: Control = ls["screen"]
+	await KitPacks.fetch(want, func(got: int, total: int, trouble: bool):
+		screen.set("note", "Trying again, or reload the page" if trouble else "Downloading  %d of %d MB" % [got / 1000000, ceili(total / 1000000.0)])
+		screen.call("update_progress", float(got) / total))
+	screen.set("note", "")
+	screen.call("update_progress", 0.0)
+
+
 func _start(id: String) -> void:
 	col = Collection.open(economy)
 	if col.active_kit != id:
@@ -288,6 +307,7 @@ func _start(id: String) -> void:
 	def = KitDefs.get_def(id)
 	var ls := _loading_screen(id, def)
 	FrameBudget.begin(get_tree(), func(v: float): _load_step(ls, v, ""))
+	await _get_kits(id, ls)
 	var ahead: Array = [def.get("assembled", ""), def.get("flat", ""), "res://assets/kits/%s/%s_albedo.png" % [id, id]] + HobbyRoom.asset_paths()
 	for m in col.models:                       # the finished models standing in the display cabinet
 		if String(m["loc"]) == "cabinet":
@@ -340,6 +360,7 @@ func _start(id: String) -> void:
 	await get_tree().process_frame
 	FrameBudget.finish()
 	(ls["layer"] as CanvasLayer).queue_free()
+	KitPacks.ahead(["photo"])                    # web: the photo station's scenery, in the background
 
 
 var _sound_panel: AudioPanel

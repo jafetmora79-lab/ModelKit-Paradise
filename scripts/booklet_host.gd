@@ -31,6 +31,7 @@ func _ready() -> void:
 
 ## Does this kit have a booklet folder at all?
 static func shipped(id: String) -> bool:
+	ModelView.KitPacks.need(ModelView.KitPacks.booklet(id))
 	return FileAccess.file_exists(ROOT + id + "/pages.zip") and FileAccess.file_exists(ROOT + id + "/manifest.json") \
 		and FileAccess.file_exists(ROOT + id + "/links.json")
 

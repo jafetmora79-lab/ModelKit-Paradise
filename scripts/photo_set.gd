@@ -393,6 +393,7 @@ static func build_env(parent: Node3D, centre: Vector3, kind: String) -> void:
 ## A finished 3D diorama from assets/photo_env (GLB in metres, Y up, origin at the middle of the posing surface). Geometry, UVs, textures
 ## and materials are untouched; only the scale (metres to the studio's centimetres), the shadow flags and a far backdrop are set here.
 static func _build_glb_env(parent: Node3D, centre: Vector3, file: String) -> void:
+	ModelView.KitPacks.need("photo")
 	var path := "res://assets/photo_env/%s.glb" % file
 	if not ResourceLoader.exists(path):
 		return

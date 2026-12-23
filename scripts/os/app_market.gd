@@ -165,8 +165,25 @@ func _fill_grid() -> void:
 		OsUi.button(row, "Build" if Profile.sandbox() else ("Locked" if locked(id) else "Buy"), buy.bind(id), "Primary", not locked(id) and eco().afford(price(id))).name = "Buy_" + id
 
 
+## Finished sizes (bench units) for a kit whose files are not here yet: on the web nothing is downloaded just to print them.
+## tests/kit_packs_test.gd checks these.
+const SIZES := {
+	"wolf": Vector3(11.633, 5.000, 2.783), "rhino": Vector3(10.000, 6.844, 5.252), "lion": Vector3(10.000, 5.017, 3.845),
+	"scorpion": Vector3(9.995, 5.298, 7.964), "cheetah": Vector3(10.000, 4.538, 4.704), "hyena": Vector3(10.000, 5.007, 4.402),
+	"panther": Vector3(10.000, 4.411, 3.561), "bull": Vector3(10.000, 4.568, 4.460), "lobster": Vector3(5.200, 4.272, 9.995),
+	"ironjaw": Vector3(11.952, 3.034, 7.564), "rex": Vector3(11.956, 6.381, 5.888), "ironcrest": Vector3(11.935, 6.778, 5.455),
+	"riftspine": Vector3(11.971, 5.558, 4.616), "shatterback": Vector3(11.955, 5.592, 3.652), "hellhorn": Vector3(11.963, 7.115, 5.478),
+	"phantom": Vector3(3.607, 4.938, 1.484), "ravager": Vector3(3.514, 4.937, 1.394), "bastion": Vector3(3.565, 4.935, 1.626),
+	"velocity": Vector3(3.335, 4.937, 1.369), "eclipse": Vector3(3.028, 4.936, 1.104), "azure_emperor": Vector3(11.989, 5.532, 3.261),
+	"seraph": Vector3(4.556, 4.946, 1.648), "ronin": Vector3(3.150, 4.945, 2.345), "chibi_phantom": Vector3(2.958, 3.228, 1.430),
+	"chibi_eclipse": Vector3(2.083, 3.227, 1.232), "reaper": Vector3(4.596, 4.939, 2.556),
+}
+
+
 func _size_of(id: String) -> Vector3:
 	if not _dims.has(id):
+		if not ModelView.KitPacks.has(id):
+			return (SIZES[id] as Vector3) * Workbench.KIT_SCALE
 		var m := ModelView.build({"kit": id, "colors": {}})
 		_dims[id] = (m.get_meta("box") as AABB).size * Workbench.KIT_SCALE
 		m.free()

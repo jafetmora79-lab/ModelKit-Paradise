@@ -26,8 +26,14 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
   and paint survive a reload, box opening, free paint on Wolf and Seraph (stroke, erase, undo, fill; about 60 fps, short stalls up to about 1 s when
   the Seraph is brought in, 2.4 s entering the photo station), photo station. No errors in the console. Not checked on web: a full build, sound,
   phones / touch, other browsers. No game code was changed.
-- Web weak points: `index.pck` is 399 MB (all 26 kits in one file: about 125 MB models, 135 MB textures, 27 MB paint data) and must be downloaded
-  before the title shows; and the printed booklets are not shipped on web, so it shows the classic manual.
+- Web download split (same day): after the export, `tools/split_web.py` cuts the pack into a 93 MB base (Wolf included: the title screen preloads
+  it) and `kits/<name>-<hash>.pck` files: one per kit (5-21 MB), one per booklet (`book_<id>`), one for the photo scenery (`photo`). Files are
+  moved byte for byte. `scripts/kit_packs.gd` reads the list `res://kitpacks.json`: `fetch` behind the loading screen (active kit, its booklet, the
+  kits of all finished models), `ahead` in the background (a kit just bought, the scenery), `need` before a load() as a blocking safety net. Without
+  that list (editor, tests, Windows) it does nothing. Base and kits stay in the browser's Cache Storage, so a second visit downloads nothing.
+  New code that loads from assets/kits, assets/bags, assets/paint, assets/photo_env or booklet/<kit> must call `KitPacks.need` first and must not
+  `preload` those files (Wolf excepted). `AppMarket.SIZES` holds the finished sizes; `tests/kit_packs_test.gd` checks it.
+- Printed booklets are now on the web too. `tools/build_web.py` (the old claude.ai artifact copy) does not split and grows by about 80 MB.
 
 ## Livelier workshop cat - 2026-12-22
 - `scripts/cat_layer.gd` (a SkeletonModifier3D over the supplied clips; `cat/` unchanged): random single, double and slow blinks, half-closed
@@ -178,7 +184,7 @@ The untracked `delivery/.gdignore` in the owner's main checkout was removed at m
 * `feat/booklets-19` (illustrated booklets for the first 20 kits, never merged before) is merged here, plus five supplied booklets: azure_emperor, seraph, ronin, chibi_phantom, chibi_eclipse. 25 kits total. Sheets: `docs/booklets/*.jpg`.
 * `booklet/Rajdhani-Bold.ttf` was removed: a second copy of that font crashed `godot --import` (signal 11). The reader and host use `assets/ui/fonts/`.
 * Classic manual (`scripts/manual.gd`): the owner's game crashed on opening it (log: "Method expected 2 argument(s), but called with 0", then signal 11). Not reproduced. The only deferred two-capture lambda (`_spread_pages`) is now a bound method; treat the fix as unconfirmed.
-* Web export still excludes `booklet/*/*`: the web build shows the classic manual.
+* (Superseded 2026-12-23: the web build ships the printed booklets, one download each.)
 
 ## START HERE (for the next agent, updated 2026-12-17)
 Newest section: "Stability and release pass (2026-12-21)" at the end of this file. Rules are in `CLAUDE.md`. The owner does the hands-on

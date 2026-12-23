@@ -82,6 +82,9 @@ static func cabinet_scale(kit: String) -> float:
 
 
 ## The humanoids are modelled facing away from the cabinet front: turn them half a circle for display (their footprint is symmetric, so fit checks are unaffected).
+const KitPacks := preload("res://scripts/kit_packs.gd")
+
+
 static func cabinet_yaw(kit: String) -> float:
 	return PI if CABINET_SCALE.has(kit) else 0.0
 
@@ -100,6 +103,7 @@ static func _make_shader() -> Shader:
 
 ## The kit's texture; `small` picks the half-size copy (tools/display_textures.py) for models only looked at in the room.
 static func albedo(id: String, small := false) -> Texture2D:
+	KitPacks.need(id)
 	var half := "res://assets/kits/%s/%s_display.png" % [id, id]
 	if small and ResourceLoader.exists(half):
 		return load(half) as Texture2D
@@ -109,6 +113,7 @@ static func albedo(id: String, small := false) -> Texture2D:
 ## Build the model for a collection record. Parts are named children of the node "Parts".
 static func build(rec: Dictionary, small := false, small_paint := false) -> Node3D:
 	var id := String(rec["kit"])
+	KitPacks.need(id)
 	var root := Node3D.new()
 	root.name = "Model_" + id
 	var scene := (load("res://assets/kits/%s/%s_blockout.glb" % [id, id]) as PackedScene).instantiate() as Node3D

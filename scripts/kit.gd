@@ -250,6 +250,7 @@ func _apply_albedo(mi: MeshInstance3D) -> void:
 	if path == "":
 		return
 	if _albedo_tex == null:
+		ModelView.KitPacks.need(path.get_base_dir().get_file())
 		_albedo_tex = load(path)
 		if bool(def.get("solid_inside", false)) or SOLID_INSIDE.has(String(def.get("id", ""))):
 			_albedo_mat = SolidInside.make_material(_albedo_tex)

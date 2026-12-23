@@ -17,6 +17,7 @@ const MAX_RUNNER_L := 16.0     # ... and 36 cm long (bench units are 2.25 cm). L
 static func make(def: Dictionary) -> void:
 	if def.has("layout"):
 		return
+	ModelView.KitPacks.need(String(def["flat"]).get_base_dir().get_file())
 	var flat := (load(def["flat"]) as PackedScene).instantiate() as Node3D
 	var meshes: Array[MeshInstance3D] = []
 	_collect(flat, meshes)

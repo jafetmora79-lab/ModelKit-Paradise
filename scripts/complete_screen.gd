@@ -241,6 +241,7 @@ func _preview(id: String) -> Control:
 	vp.add_child(rim)
 	_pivot = Node3D.new()
 	vp.add_child(_pivot)
+	ModelView.KitPacks.need(id)
 	if ResourceLoader.exists("res://assets/kits/%s/%s_blockout.glb" % [id, id]):
 		var model := ModelView.build({"kit": id})
 		_pivot.add_child(model)

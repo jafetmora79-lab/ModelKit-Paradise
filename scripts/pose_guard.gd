@@ -30,6 +30,7 @@ static func _solid(p: Dictionary, at: Vector3) -> bool:
 static func _load(kit: String) -> Dictionary:
 	if _kits.has(kit):
 		return _kits[kit]
+	ModelView.KitPacks.need(kit)
 	var scene := (load("res://assets/kits/%s/%s_blockout.glb" % [kit, kit]) as PackedScene).instantiate()
 	var out := {}
 	var whole := AABB()

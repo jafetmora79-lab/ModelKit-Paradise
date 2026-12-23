@@ -32,6 +32,7 @@ var _turning := false             # dragging the model round on its stand
 var _anim := {}                   # {joint, axis, from, stops, i, at}
 var _axis_next := {}              # joint -> which axis the next click shows
 var _notch := {}                  # joint -> detent it is in
+var _over_before := 0.0           # how far it already stuck out of its compartment (cm)
 var _tight := false               # the pose does not fit the compartment the model came from
 
 
@@ -66,6 +67,7 @@ func enter(arg: Variant) -> void:
 	hub.main.add_child(_holder)
 	_spin = Node3D.new()
 	_spin.position.y = LIFT
+	_spin.rotation.y = -PI * 0.5 if kit == "lobster" else 0.0        # it is built nose to the wall: show its side
 	_holder.add_child(_spin)
 	var bare := rec.duplicate()
 	bare["pose"] = {}                        # stands on its rest height, whatever the pose: only the moved piece moves
@@ -78,7 +80,8 @@ func enter(arg: Variant) -> void:
 			_tri[mesh.get_rid()] = mesh.generate_triangle_mesh()
 	_stand()
 	_apply()
-	_check_fit()
+	_over_before = _over()
+	_tight = false
 
 
 func exit() -> void:
@@ -207,12 +210,16 @@ func _keep() -> void:
 	hub.refresh_panel()
 
 
-## A model that stands in the cabinet must still fit behind the glass.
+## A model that stands in the cabinet must still fit behind the glass, or at least stick out no further than it did.
 func _check_fit() -> void:
-	_tight = false
+	_tight = _over() > maxf(_over_before, 0.0) + 0.05
+
+
+## How far (cm) the model as posed goes past its place in the cabinet; 0 or less when it fits or stands elsewhere.
+func _over() -> float:
 	var rec := hub.col.model(uid)
 	if rec.is_empty() or String(rec["loc"]) != "cabinet":
-		return
+		return 0.0
 	var k := Workbench.KIT_SCALE * ModelView.cabinet_scale(kit)
 	var turn := Basis(Vector3.UP, float(rec["yaw"]) + ModelView.cabinet_yaw(kit))
 	var scene := model.get_node("Parts") as Node3D
@@ -224,8 +231,9 @@ func _check_fit() -> void:
 		first = false
 	var x := float(rec["dx"])
 	var z := float(rec["dz"])
-	_tight = bb.size.y * k > StationCabinet.ROOM_Y or maxf(-(bb.position.x * k + x), bb.end.x * k + x) > StationCabinet.ROOM_X * 0.5 \
-		or maxf(-(bb.position.z * k + z), bb.end.z * k + z) > StationCabinet.ROOM_Z * 0.5
+	return maxf(bb.size.y * k - StationCabinet.ROOM_Y, maxf(
+		maxf(-(bb.position.x * k + x), bb.end.x * k + x) - StationCabinet.ROOM_X * 0.5,
+		maxf(-(bb.position.z * k + z), bb.end.z * k + z) - StationCabinet.ROOM_Z * 0.5))
 
 
 ## The part under the pointer: {joint, point} (joint "" on the fixed body), or {}. Every part counts, so nothing is picked through another.
@@ -426,13 +434,22 @@ func _show(jid: String) -> void:
 
 # ------------------------------------------------------------------ panel
 
-static func piece_name(j: Dictionary) -> String:
+static func piece_name(j: Dictionary, of := "") -> String:
 	var m := String(j["module"])
 	var side := ""
 	if m.right(2) in [" L", " R"]:
 		side = " left" if m.ends_with("L") else " right"
 		m = m.left(-2)
-	var what := {"turret": "Cannon", "neck": "Head", "jaw": "Jaw", "hip": m, "knee": "Lower " + m.to_lower(), "ankle": m.replace(" Leg", "") + " paw",
+	if of in ["rhino", "lobster"]:              # these face the other way: their L and R pieces are not the model's own left and right
+		side = ""
+	if of == "rhino" and m.ends_with(" Leg"):
+		m = "Hind Leg" if m == "Front Leg" else "Front Leg"
+	var limb := m if m.ends_with(" Leg") else "Leg"
+	var foot := " paw" if of in ["wolf", "lion", "cheetah", "hyena", "panther", "azure_emperor"] else " foot"
+	var what := {"turret": "Cannon", "guns": "Gun barrels", "pod": "Rocket pod", "neck": "Neck" if m == "Neck" else "Head", "h_neck": "Head", "jaw": "Jaw", "horn": "Nose horn",
+		"waist": "Upper body", "shoulder": "Arm", "h_shoulder": "Arm", "elbow": "Lower arm", "h_elbow": "Lower arm", "wrist": "Hand",
+		"hip": limb, "h_hip": "Leg", "spider_hip": "Leg", "knee": "Lower " + limb.to_lower(), "h_knee": "Lower leg", "spider_knee": "Lower leg",
+		"ankle": (limb.replace(" Leg", "") + foot).replace("Leg ", "").capitalize().replace(" Paw", " paw").replace(" Foot", " foot"), "h_ankle": "Foot", "pincer_arm": "Pincer", "claw": "Claw", "wing": m, "scythe": "Scythe",
 		"tail": "Tail" if String(j["parent"]) == "" else "Tail end"}
 	return String(what.get(String(j["kind"]), PoseEditor.joint_label(j))) + (("," + side) if side != "" else "")
 
@@ -449,7 +466,7 @@ func panel(box: VBoxContainer) -> void:
 		hub.refresh_panel(), not Articulation.is_default(pose)).custom_minimum_size = Vector2(0, 38)
 	if last != "":
 		var jid := last
-		StationHub.button(box, "Reset: " + piece_name(Articulation.joint(kit, jid)), func():
+		StationHub.button(box, "Reset: " + piece_name(Articulation.joint(kit, jid), kit), func():
 			_stop_anim()
 			pose.erase(jid)
 			_apply()

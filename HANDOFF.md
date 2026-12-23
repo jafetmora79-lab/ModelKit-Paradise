@@ -2,19 +2,33 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
-## Moving parts, stage 1: Sabertooth Lion - 2026-12-22, WAITING FOR THE OWNER'S OK
+## Moving parts, stage 2: all 26 kits - 2026-12-22
+- Every kit is now in `scripts/articulation_tuned.gd` and has the "Move its parts" button. The owner approved the lion's feel first.
+- Limits were measured on the real pieces: a joint stops before a gap gets wider than the lion's widest or before a piece goes through
+  another one (humanoid arms and legs a little more), then every kit was looked at with all joints at both ends and the risky joints
+  zoomed in. Numbers are meant to be edited by hand from here on. A joint without a twin on the other side is `solo` automatically.
+- What the cut does not allow (no re-cutting): **no head** on rhino (nose horn only), cheetah, hyena, panther, bull, lobster. **No jaw** on
+  lion, wolf, cheetah, hyena, panther, bull. **Claws do not open** on scorpion and lobster; lobster has no tail joint. Legs differ left and
+  right on cheetah, panther (left blade only), bull and scorpion (the last right leg is fixed). Rhino turret turns 12 degrees (the guns would hit the dishes). Seraph's left
+  arm and wing are fixed (hand only); Reaper's scythe arm is fixed (the scythe turns in the hand); Chibi Phantom has no shoulders.
+  Bastion and Chibi Eclipse feet turn instead of tilting, and Bastion only twists at the waist (flat cuts). Humanoid knees bend 10 to 60.
+- `station_play.gd`: a pose is only refused by the cabinet when it sticks out further than the model already did (the lobster always did).
+- Ronin, Seraph, Reaper, Azure Emperor and the chibis had no joints before: the photo tent's pose panel now works for them as well.
+- Tests passed: play_joints_test (26 kits; run it with 3-5 kit names at a time, it stops itself after 110 s), articulation_test, smoke
+  wolf/rhino, stations_test (crashes while Godot shuts down, after PASS, as before). Not tested: web build, touch, combinations of extreme poses.
+
+## Moving parts, stage 1: Sabertooth Lion - 2026-12-22, approved
 - `scripts/station_play.gd` (hub id `play`, no furniture of its own): the finished model on a clear stand on the bench. Drag a piece to
   move it, click it to see it run through its movement once, drag the body or empty space to turn the model, "Reset pose". Opened with
   "Move its parts" on the completion card, in the cabinet panel and in MyCollection. Esc goes back to where the model came from.
 - Joints: `scripts/articulation_tuned.gd`, a small hand-checked table per kit that replaces the generated joints of
-  `articulation_data.gd` for that kit (so the photo tent's pose panel uses it too). Only kits in this table get the button. Next kits:
-  add a table, look at both ends of every joint in the game, run `tests/play_joints_test.gd`. **Do not roll out before the owner's OK.**
+  `articulation_data.gd` for that kit (so the photo tent's pose panel uses it too). Only kits in this table get the button. For a new kit:
+  add a table, look at both ends of every joint in the game, run `tests/play_joints_test.gd`.
 - The pose is the existing `pose` on the model record, so photographs, painting and the cabinet show it. A pose too big for the model's
   compartment is not kept: it goes back in its earlier pose (the panel says so). The bench itself always shows the build unposed.
 - Lion limits that come from the cut (no re-cutting): the jaw is one piece with the face and mane, so it cannot open; the tail chain is one
   piece plus the blade; the left hind leg is one piece from thigh to shin, so only the right one has a knee. The cannon's foot is part
   of the cannon, so it tilts 14 degrees up and 2 down. Single joints were checked, not every combination: pieces can touch when combined.
-- Kits without any generated joints: ronin, seraph, reaper, azure_emperor and the two chibis need a table from scratch.
 - Tests passed: play_joints_test, articulation_test, smoke wolf/rhino, stations_test (it crashes while Godot shuts down, after PASS; the
   code before this change does the same). Not tested: web build, touch, hand play by the owner.
 

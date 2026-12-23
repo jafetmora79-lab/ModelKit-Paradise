@@ -15,9 +15,11 @@ static func _load() -> void:
 		return
 	var d = JSON.parse_string(ArticulationData.JSON_TEXT)
 	_all = d if d is Dictionary else {}
+	for kit in ArticulationTuned.KITS:
+		if not _all.has(kit):
+			_all[kit] = {}
+		_all[kit]["joints"] = ArticulationTuned.joints(kit)
 	for kit in _all:
-		if ArticulationTuned.has(kit):
-			_all[kit]["joints"] = ArticulationTuned.joints(kit)
 		var idx := {}
 		for j in _all[kit]["joints"]:
 			idx[j["id"]] = j

@@ -54,16 +54,22 @@ func button(pos: Vector2, down: bool) -> void:
 	root.push_input(b, true)
 
 
-## A screen position where the joint can be taken, or INF.
-func spot(jid: String) -> Vector2:
-	for y in range(60, 600, 5):
-		for x in range(40, 960, 5):
-			var inside := true
-			for d in [Vector2.ZERO, Vector2(4, 0), Vector2(-4, 0), Vector2(0, 4), Vector2(0, -4)]:
-				inside = inside and String(st.hit(Vector2(x, y) + d).get("joint", "")) == jid
-			if inside:
-				return Vector2(x, y)
-	return Vector2.INF
+## One screen position per joint that can be taken from where the camera stands (the first found well inside the piece).
+func spots() -> Dictionary:
+	var was := Vector3.INF                        # the camera glides in: wait until it has arrived
+	while root.get_camera_3d().unproject_position(st.model.global_position).distance_to(Vector2(was.x, was.y)) > 0.2:
+		var p := root.get_camera_3d().unproject_position(st.model.global_position)
+		was = Vector3(p.x, p.y, 0.0)
+		await wait(0.2)
+	var out := {}
+	for y in range(60, 600, 8):
+		for x in range(40, 960, 8):
+			var jid := String(st.hit(Vector2(x, y)).get("joint", ""))
+			if jid == "" or out.has(jid):
+				continue
+			if [Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5)].all(func(d): return String(st.hit(Vector2(x, y) + d).get("joint", "")) == jid):
+				out[jid] = Vector2(x, y)
+	return out
 
 
 func _run() -> void:
@@ -119,29 +125,41 @@ func _kit(kit: String) -> void:
 	st.reset_pose()
 	check(moved(rest, state()).is_empty() and (rec["pose"] as Dictionary).is_empty(), kit + ": reset restores the model exactly")
 	# by mouse: drag, release, click, turn the model
-	var jid := "Top Mount:turn"
-	var at := spot(jid)
-	check(at != Vector2.INF, kit + ": the cannon can be taken")
+	var can: Dictionary = await spots()
+	print("%s: %d of %d joints can be taken without turning the model" % [kit, can.size(), Articulation.joints(kit).size()])
+	check(can.size() >= 2, kit + ": pieces can be taken")
+	var jid: String = can.keys()[0]              # one piece to drag (a cannon, blade, head or tail when there is one) ...
+	for want in ["Top Mount:turn", "Pod L:pod", "Pod R:pod", "Blade L:fold", "Wing R:fold", "Head:neck", "Tail:1"]:
+		if can.has(want):
+			jid = want
+			break
+	var other := ""                              # ... and another to click
+	for c in ["Tail:1"] + can.keys():
+		if can.has(c) and c != jid and other == "":
+			other = c
+	var at: Vector2 = can[jid]
 	mouse(at)
 	await process_frame
 	await process_frame
-	check(st._hover == jid, kit + ": hovering lights the cannon")
+	check(st._hover == jid, kit + ": hovering lights " + jid)
 	button(at, true)
 	for k in 10:
-		mouse(at + Vector2(12.0 * (k + 1), 0), Vector2(12, 0))
-	var turned := absf(float(st.pose.get(jid, [0.0])[0]))
-	check(turned > 10.0, kit + ": dragging turns the cannon (%.0f deg)" % turned)
+		mouse(at + Vector2(9.0, 7.0) * (k + 1), Vector2(9, 7))
+	var turned := 0.0
+	for v in st.pose.get(jid, []):
+		turned = maxf(turned, absf(float(v)))
+	check(turned > 3.0, "%s: dragging moves %s (%.0f deg)" % [kit, jid, turned])
 	check(moved(rest, state()) == Articulation.carried(kit, jid), kit + ": and nothing else")
-	button(at + Vector2(120, 0), false)
+	button(at + Vector2(90, 70), false)
 	check(not (rec["pose"] as Dictionary).is_empty(), kit + ": the pose is kept on the model")
 	var before := state()
-	at = spot("Tail:1")
-	check(at != Vector2.INF, kit + ": the tail can be taken")
+	at = (await spots()).get(other, Vector2.INF)
+	check(at != Vector2.INF, kit + ": %s can be taken" % other)
 	button(at, true)
 	button(at, false)
 	await process_frame
 	await wait(0.25)
-	check(moved(before, state()) == Articulation.carried(kit, "Tail:1"), kit + ": a click runs the tail through its movement")
+	check(moved(before, state()) == Articulation.carried(kit, other), kit + ": a click runs " + other + " through its movement")
 	for k in 300:
 		if st._anim.is_empty():
 			break
@@ -155,6 +173,10 @@ func _kit(kit: String) -> void:
 	button(Vector2(130, 200), false)
 	check(absf(st._spin.rotation.y) > 0.2, kit + ": dragging empty space turns the model")
 	# saved, shown in the cabinet and in the tent, bench put back
+	if st._tight:                                 # too big for its place in the cabinet: made smaller, to test the keeping of a pose
+		st.set_joint(jid, [float(Articulation.joint(kit, jid)["axes"][0]["max"]) * 0.1, 0.0])
+		st._keep()
+		check(not st._tight, kit + ": a small movement fits the cabinet")
 	var pose: Dictionary = (rec["pose"] as Dictionary).duplicate(true)
 	var hid := st._hidden.duplicate()
 	hub.back()
@@ -169,7 +191,7 @@ func _kit(kit: String) -> void:
 	hub.go("play", rec["uid"])
 	await wait(0.4)
 	st._tight = true
-	st.pose = {"Tail:1": [30.0, 0.0]}
+	st.pose = {other: [float(Articulation.joint(kit, other)["axes"][0]["max"]), 0.0]}
 	rec["pose"] = st.pose.duplicate(true)
 	hub.back()
 	await wait(0.4)

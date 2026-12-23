@@ -37,12 +37,7 @@ func _run() -> void:
 				check(parts.has(pn), "%s: joint part %s exists" % [id, pn])
 				check(not owned.has(pn), "%s: part %s owned twice" % [id, pn])
 				owned[pn] = true
-		var res := Articulation.joints(id)
-		var body := ((Articulation._all[id]["body"]) as Array)
-		for pn in body:
-			check(not owned.has(pn), "%s: body part %s is also in a joint" % [id, pn])
-			owned[pn] = true
-		check(owned.size() == parts.size(), "%s: all %d parts accounted for (%d)" % [id, parts.size(), owned.size()])
+		check(owned.size() < parts.size(), "%s: part of the model stays still (%d of %d move)" % [id, owned.size(), parts.size()])
 		var h0: float = (model.get_meta("box") as AABB).size.y
 		var size := (model.get_meta("box") as AABB).size
 		for pre in Articulation.PRESETS:

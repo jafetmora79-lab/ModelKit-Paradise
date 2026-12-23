@@ -7,7 +7,7 @@ Every file is moved byte for byte; nothing is re-encoded. The base keeps what th
 (box pictures). scripts/kit_packs.gd fetches the rest from kits/, using the list written into the base as kitpacks.json.
 index.html also learns to keep the engine and the base in the browser's own store, so a second visit downloads nothing.
 """
-import hashlib, json, os, re, struct, sys
+import hashlib, json, os, re, shutil, struct, sys
 
 HEAD = 112
 ALIGN = 16
@@ -143,6 +143,11 @@ def main(web):
     tag = '<script src="index.js"></script>'
     if n != 1 or html.count(tag) != 1:
         sys.exit("split_web: index.html looks different than expected")
+    here = os.path.dirname(os.path.abspath(__file__))     # what tools/web/shell.html, the loading screen, shows
+    shutil.copy(os.path.join(here, "web/title.webp"), web)
+    shutil.copy(os.path.join(here, "../assets/ui/fonts/Rajdhani-Bold.ttf"), os.path.join(web, "rajdhani.ttf"))
+    icon = os.path.join(web, "index.icon.png")            # browsers keep a tab icon for long unless its address changes
+    html = html.replace('"index.icon.png"', '"index.icon.png?v=%s"' % digest(icon))
     versions = {f: digest(os.path.join(web, f)) for f in ("index.pck", "index.wasm")}
     open(page, "w", encoding="utf-8").write(html.replace(tag, SHIM % json.dumps(versions) + tag))
     print("base %.1f MB, %d files of %.1f MB in all, largest %.1f MB" % (os.path.getsize(pack) / 1e6, len(listing),

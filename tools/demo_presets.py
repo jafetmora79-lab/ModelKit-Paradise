@@ -19,6 +19,8 @@ for k in sorted(os.listdir(os.path.join(root, "assets/kits"))):
 text, a = re.subn(r'custom_features=""', 'custom_features="demo"', text)
 text, b = re.subn(r'(exclude_filter="[^"]*)"', lambda m: m[1] + ", " + ", ".join(skip) + '"', text)
 text, c = re.subn(r'export_path="[^"]*"', lambda m: m[0].replace("build/", "build/demo_"), text)
+if sys.argv[1] == "web":
+    text = text.replace('html/head_include=""', 'html/head_include="<script>document.title += \' - Demo\'</script>"')
 if (a, b, c) != (1, 1, 1):
     sys.exit("demo_presets: the preset looks different than expected")
 if len(sys.argv) > 2:

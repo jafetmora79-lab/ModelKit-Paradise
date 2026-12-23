@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="theme-color" content="#131a30">
+		<title>ModelKit Paradise</title>
+		<link rel="preload" as="image" href="title.webp">
+		<style>
+@font-face {
+	font-family: Rajdhani;
+	font-weight: 700;
+	font-display: swap;
+	src: url(rajdhani.ttf);
+}
+
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: #fff5e6;
+	background-color: #131a30;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+/* Same colours, title size and place as assets/icon/splash.png, which the engine shows next. */
+#status {
+	--w: min(100vw, 177.78vh);
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(calc(var(--w) * .335) calc(var(--w) * .1884), #2c3a64, #131a30);
+	font: 700 clamp(15px, calc(var(--w) * .0165), 30px)/1.3 Rajdhani, 'Segoe UI', system-ui, sans-serif;
+	visibility: hidden;
+}
+
+/* The title is the progress bar: bare grey plastic that gets sprayed in its colours from left to right. */
+#title {
+	--paint: 0%;
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: calc(var(--w) * .62);
+	aspect-ratio: 1280 / 611;
+	transform: translate(-50%, -50%);
+}
+
+#title img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+#title .bare {
+	filter: grayscale(1) brightness(.62) contrast(.8);
+}
+
+#title .painted {
+	-webkit-mask-image: linear-gradient(98deg, #000 calc(var(--paint) * 1.12 - 12%), transparent calc(var(--paint) * 1.12));
+	mask-image: linear-gradient(98deg, #000 calc(var(--paint) * 1.12 - 12%), transparent calc(var(--paint) * 1.12));
+}
+
+#status-line {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: calc(50% + var(--w) * .165);
+	display: flex;
+	justify-content: center;
+	gap: 1.1em;
+}
+
+#status-amount {
+	color: #ff8a2b;
+	font-variant-numeric: tabular-nums;
+}
+
+#status.opening #status-text {
+	animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+	to { opacity: .45; }
+}
+
+#status-notice {
+	display: none;
+	position: absolute;
+	left: 50%;
+	top: calc(50% + var(--w) * .165);
+	transform: translateX(-50%);
+	box-sizing: border-box;
+	width: min(34em, 92vw);
+	padding: .8em 1em;
+	border: 2px solid #da1616;
+	border-radius: .5em;
+	background: #101627;
+	text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#status.opening #status-text { animation: none; }
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			ModelKit Paradise needs JavaScript. Please switch it on and reload the page.
+		</noscript>
+
+		<div id="status">
+			<div id="title" role="progressbar" aria-label="Loading ModelKit Paradise" aria-valuemin="0" aria-valuemax="100">
+				<img class="bare" src="title.webp" alt="">
+				<img class="painted" src="title.webp" alt="">
+			</div>
+			<div id="status-line"><span id="status-text">Getting your kits ready</span><span id="status-amount"></span></div>
+			<div id="status-notice" role="alert"></div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+
+(function () {
+	const $ = (id) => document.getElementById(id);
+	const status = $('status');
+	const title = $('title');
+
+	// The engine writes the project's working title into the tab; keep the page's own.
+	const name = document.title;
+	Object.defineProperty(document, 'title', { get: () => name, set: () => {} });
+
+	function fail(err) {
+		console.error(err);
+		$('status-notice').textContent = 'The game could not start. Check your connection and reload the page. ('
+			+ (err && err.message ? err.message : err || 'unknown error') + ')';
+		$('status-notice').style.display = 'block';
+		$('status-line').style.display = 'none';
+		status.style.visibility = 'visible';
+	}
+
+	status.style.visibility = 'visible';
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.length) {
+		fail('this browser is missing: ' + missing.join(', '));
+		return;
+	}
+	const pack = GODOT_CONFIG.mainPack || GODOT_CONFIG.executable + '.pck';
+	const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
+		args: ['--main-pack', pack].concat(GODOT_CONFIG.args),
+		onProgress: function (current, total) {
+			if (ready || !(current > 0 && total > 0)) return;
+			const done = Math.floor(Math.min(1, current / total) * 1000) / 10;
+			title.style.setProperty('--paint', done + '%');
+			title.setAttribute('aria-valuenow', Math.floor(done));
+			$('status-amount').textContent = Math.floor(done) + '%';
+		},
+	}));
+	let ready = false;
+	// Like Engine.startGame, but with a moment to draw the last message: starting the game holds the page for some seconds.
+	Promise.all([engine.init(GODOT_CONFIG.executable), engine.preloadFile(pack, pack)]).then(function () {
+		ready = true;
+		title.style.setProperty('--paint', '100%');
+		title.setAttribute('aria-valuenow', 100);
+		$('status-text').textContent = 'Opening the hobby room';
+		$('status-amount').textContent = '';
+		status.classList.add('opening');
+		return new Promise((resolve) => setTimeout(resolve, 80));
+	}).then(() => engine.start()).then(() => status.remove(), fail);
+}());
+		</script>
+	</body>
+</html>

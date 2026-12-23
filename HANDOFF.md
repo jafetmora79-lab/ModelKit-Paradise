@@ -16,6 +16,13 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - New shop pictures for the six kits that had blank cards (`tools/kit_stage/render_kit_stage.gd`; both versions).
 - Tests: `tests/demo_test.gd` (MKP_DEMO=1), guides_test in demo mode, smoke wolf / rhino / eclipse / chibi_phantom, achievements, sponsors, progression.
 
+## Loading screen, tab and app icon - 2026-12-23 (owner: no Godot logo)
+- Web page: `tools/web/shell.html` (set in `tools/export_presets.web.cfg`, so the full game and the demo both use it). The title is the progress bar:
+  grey plastic that gets painted as the download runs, then "Opening the hobby room" while the engine starts. `split_web.py` copies its picture and font next to it.
+- Desktop start picture: `assets/icon/splash.png`, same size, place and colours as the page. Tab and app icon: the M of the title on a red runner frame.
+- `python tools/web/make_art.py` remakes the icon, start picture and title.webp from `assets/ui/title.png`. The project name stays "Kit Builder" (save folder).
+- Checked in a local web demo (slowed download, phone-sized window, failed load) and a desktop window. No smoke tests: no game code changed. Not checked: real phones, Safari, Firefox.
+
 ## Sound on the web: played by the browser - 2026-12-23
 - Owner: "audio on web lags and breaks", with a smooth picture. Cause: no threads on the web, so the engine mixes sound on the drawing thread; any
   late frame left a hole. `scripts/web_audio.gd` now hands every effect, the room tone and rain to the browser as samples (Web Audio).

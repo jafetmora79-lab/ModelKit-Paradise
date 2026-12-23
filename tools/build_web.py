@@ -32,6 +32,9 @@ for name in ("index.wasm", "index.pck"):
 for name in ("index.js", "index.audio.worklet.js", "index.audio.position.worklet.js", "index.png", "index.icon.png", "index.apple-touch-icon.png"):
     shutil.copy(os.path.join(tmp, name), out)
 
+shutil.copy(os.path.join(project, "tools/web/title.webp"), out)
+shutil.copy(os.path.join(project, "assets/ui/fonts/Rajdhani-Bold.ttf"), os.path.join(out, "rajdhani.ttf"))
+
 html = open(os.path.join(tmp, "index.html")).read()
 shim = """<script>
 // The host only serves a few file types: the engine (gzip) and the game data (.pck) are stored as base64 text

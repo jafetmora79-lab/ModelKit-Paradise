@@ -72,7 +72,7 @@ func setup(m: Node3D) -> void:
 	room = (main.bench_node as Workshop).room
 	await FrameBudget.breathe()
 	_stations = {"cabinet": StationCabinet.new(), "photo": StationPhoto.new(), "paint": StationPaint.new(),
-		"computer": StationComputer.new(), "shelves": StationShelves.new(), "organizer": StationTools.new()}
+		"computer": StationComputer.new(), "shelves": StationShelves.new(), "organizer": StationTools.new(), "play": StationPlay.new()}
 	for id in _stations:
 		(_stations[id] as Station).hub = self
 	_build_ui()
@@ -139,6 +139,8 @@ func go(id: String, arg: Variant = null) -> void:
 	_hide_shell(false)
 	if id == "computer" and from != "computer":
 		back_to = "bench" if from == "" else "room"
+	if id == "play" and from != "play":
+		(_stations[id] as StationPlay).from = from
 	current = id
 	rig.room_scale = 0.0
 	station = _stations[id]
@@ -383,6 +385,10 @@ func _input(event: InputEvent) -> void:
 	if current == "paint" and station is StationPaint and (station as StationPaint).handle(event):
 		get_viewport().set_input_as_handled()
 		return
+	if station is StationPlay and (station as StationPlay).busy() and (event is InputEventMouseMotion or event is InputEventMouseButton):
+		if (station as StationPlay).handle(event):        # a piece in the hand follows the pointer over the panel too
+			get_viewport().set_input_as_handled()
+		return
 	if current != "computer" or station == null:
 		return
 	if is_instance_valid(main.receipt_layer) and event is InputEventMouse:   # a click closes the receipt, never the shop under it
@@ -411,6 +417,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		back()
 		get_viewport().set_input_as_handled()
 		return
+	if station is StationPlay and (station as StationPlay).handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_press = event.position
@@ -430,6 +439,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func back() -> void:
 	if current == "room":
 		to_bench()
+	elif current == "play" and (station as StationPlay).from in ["", "cabinet", "computer"]:       # back to where the model was taken from
+		go("bench" if (station as StationPlay).from == "" else (station as StationPlay).from)
 	else:
 		show_room()
 

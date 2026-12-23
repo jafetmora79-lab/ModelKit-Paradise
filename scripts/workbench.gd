@@ -2334,6 +2334,8 @@ func _show_panel() -> void:
 		["Start another project", func(): _close_panel(); display_model(); main.on_next_project()],
 		["Customize and paint", func(): _close_panel(); display_model()],
 		["Return to workshop", func(): _close_panel(); display_model(); _home(); main.on_leave_bench()]]
+	if ArticulationTuned.has(String(def["id"])):
+		actions.insert(1, ["Move its parts", func(): _close_panel(); display_model(); main.on_play_model()])
 	var card := CompleteScreen.make(def, kit.total(), int(_build_time), q, actions, stream_summary(), _completion_info())
 	_hud.add_child(card)
 	_panel = card

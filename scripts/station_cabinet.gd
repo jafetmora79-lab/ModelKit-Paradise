@@ -293,6 +293,8 @@ func panel(box: VBoxContainer) -> void:
 			hub.col.move(there["uid"], "storage")
 			hub.refresh_world()
 			hub.refresh_panel())
+		if ArticulationTuned.has(String(there["kit"])):
+			StationHub.button(r, "Move its parts", hub.go.bind("play", there["uid"]))
 		StationHub.button(r, "Photograph", hub.go.bind("photo", there["uid"]))
 		StationHub.button(r, "Paint", hub.go.bind("paint", there["uid"]))
 	else:

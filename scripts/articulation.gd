@@ -16,6 +16,8 @@ static func _load() -> void:
 	var d = JSON.parse_string(ArticulationData.JSON_TEXT)
 	_all = d if d is Dictionary else {}
 	for kit in _all:
+		if ArticulationTuned.has(kit):
+			_all[kit]["joints"] = ArticulationTuned.joints(kit)
 		var idx := {}
 		for j in _all[kit]["joints"]:
 			idx[j["id"]] = j
@@ -101,6 +103,19 @@ static func transforms(kit: String, pose: Dictionary) -> Dictionary:
 	return out
 
 
+## The parts that move with joint `id`: its own and those of every joint further out (part name -> true).
+static func carried(kit: String, id: String) -> Dictionary:
+	var ids := {id: true}
+	var out := {}
+	for j in joints(kit):                      # parents are listed first
+		if ids.has(j["parent"]):
+			ids[j["id"]] = true
+		if ids.has(j["id"]):
+			for pn in j["parts"]:
+				out[String(pn)] = true
+	return out
+
+
 ## Move the part nodes of `scene` (children named like the parts) into the pose. Returns how many parts moved.
 static func apply(scene: Node3D, kit: String, pose: Dictionary) -> int:
 	var xf := transforms(kit, pose)
@@ -126,6 +141,8 @@ static func preset(kit: String, name: String) -> Dictionary:
 	if name == "Factory":
 		return out
 	for j in joints(kit):
+		if bool(j.get("solo", false)):         # one side only: a preset would leave the model lopsided
+			continue
 		var v := _preset_angles(name, j)
 		if v.is_empty():
 			continue

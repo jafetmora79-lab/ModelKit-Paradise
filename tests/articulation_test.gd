@@ -77,7 +77,7 @@ func _run() -> void:
 		var pre := Articulation.preset(id, "Combat")
 		var mir := Articulation.mirror_pose(id, pre, "L")
 		for j in Articulation.joints(id):
-			if String(j["side"]) == "R" and pre.has(j["id"]):
+			if String(j["side"]) == "R" and pre.has(j["id"]) and not bool(j.get("solo", false)):
 				var o := Articulation.mirror_of(id, j["id"])
 				check(o != "" and Articulation.mirror_of(id, o) == j["id"], "%s: mirror pairs %s" % [id, j["id"]])
 		check(mir is Dictionary, "%s: mirror returns a pose" % id)

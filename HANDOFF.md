@@ -2,6 +2,22 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Moving parts, stage 1: Sabertooth Lion - 2026-12-22, WAITING FOR THE OWNER'S OK
+- `scripts/station_play.gd` (hub id `play`, no furniture of its own): the finished model on a clear stand on the bench. Drag a piece to
+  move it, click it to see it run through its movement once, drag the body or empty space to turn the model, "Reset pose". Opened with
+  "Move its parts" on the completion card, in the cabinet panel and in MyCollection. Esc goes back to where the model came from.
+- Joints: `scripts/articulation_tuned.gd`, a small hand-checked table per kit that replaces the generated joints of
+  `articulation_data.gd` for that kit (so the photo tent's pose panel uses it too). Only kits in this table get the button. Next kits:
+  add a table, look at both ends of every joint in the game, run `tests/play_joints_test.gd`. **Do not roll out before the owner's OK.**
+- The pose is the existing `pose` on the model record, so photographs, painting and the cabinet show it. A pose too big for the model's
+  compartment is not kept: it goes back in its earlier pose (the panel says so). The bench itself always shows the build unposed.
+- Lion limits that come from the cut (no re-cutting): the jaw is one piece with the face and mane, so it cannot open; the tail chain is one
+  piece plus the blade; the left hind leg is one piece from thigh to shin, so only the right one has a knee. The cannon's foot is part
+  of the cannon, so it tilts 14 degrees up and 2 down. Single joints were checked, not every combination: pieces can touch when combined.
+- Kits without any generated joints: ronin, seraph, reaper, azure_emperor and the two chibis need a table from scratch.
+- Tests passed: play_joints_test, articulation_test, smoke wolf/rhino, stations_test (it crashes while Godot shuts down, after PASS; the
+  code before this change does the same). Not tested: web build, touch, hand play by the owner.
+
 ## Owner's own recorded sounds - 2026-12-22
 - `assets/audio/sfx/`: `runner`, `snip`, `snip_fall`, `paper`, `set_down`, `box_open`, `box_close`, `rip`, `tear`, `crinkle`, `rustle`, `connect` are the owner's
   recordings, cleaned (steady noise removed, takes split, levels matched). `AudioManager.sample(key)` picks a random take, up to 12 each.

@@ -115,6 +115,8 @@ func _inspect(body: VBoxContainer, m: Dictionary) -> void:
 	OsUi.button(a, "Locate", os.pc.locate.bind(m["uid"]), "Primary")
 	OsUi.button(a, "Paint it", func(): hub().go("paint", m["uid"]), "", true, "brush")
 	OsUi.button(a, "Photograph it", func(): hub().go("photo", m["uid"]), "", true, "camera")
+	if ArticulationTuned.has(String(m["kit"])):
+		OsUi.button(a, "Move its parts", func(): hub().go("play", m["uid"]))
 	OsUi.button(a, "Choose compartment", func():
 		moving = m["uid"]
 		picked = ""

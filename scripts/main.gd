@@ -1373,6 +1373,16 @@ func on_display_model() -> void:
 	hub.go("cabinet", {"place": made["uid"]})
 
 
+func on_play_model() -> void:
+	if hub == null:
+		return
+	var made := hub.bench_model()
+	if made.is_empty():
+		wf.say("Finish the paint first, then try its moving parts")
+		return
+	hub.go("play", made["uid"])
+
+
 func on_store_model() -> void:
 	if hub == null:
 		return

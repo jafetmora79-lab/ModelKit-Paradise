@@ -2,7 +2,10 @@ class_name KitDefs
 extends RefCounted
 ## Everything that differs between kits: files, how parts group into modules, build order, paint regions.
 
-const IDS := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity", "eclipse", "azure_emperor", "seraph", "ronin", "chibi_phantom", "chibi_eclipse", "reaper"]
+const Demo := preload("res://scripts/demo.gd")
+const ALL := ["wolf", "rhino", "lion", "scorpion", "cheetah", "hyena", "panther", "bull", "lobster", "ironjaw", "rex", "ironcrest", "riftspine", "shatterback", "hellhorn", "phantom", "ravager", "bastion", "velocity", "eclipse", "azure_emperor", "seraph", "ronin", "chibi_phantom", "chibi_eclipse", "reaper"]
+## The kits of this version of the game: all of them, or the demo's.
+static var IDS: Array = Demo.KITS if Demo.on() else ALL
 ## Mythic Frame Series (premium): [title, designation, price, followers needed, blurb]
 const MYTHIC := {
 	"azure_emperor": ["Azure Emperor", "MF-01", 1800, 450, "sapphire eastern dragon with horns, dorsal blades and a flame-crest tail"],
@@ -202,6 +205,14 @@ static func chibi_eclipse_module(n: String) -> String:
 
 
 static func get_def(id: String) -> Dictionary:
+	var def := _get_def(id)
+	if Demo.on():                          # every kit is there to be tried, without saving up for it
+		def["price"] = 0
+		def["need_followers"] = 0
+	return def
+
+
+static func _get_def(id: String) -> Dictionary:
 	if id != "wolf":
 		var eid := effective_id(id)
 		var kd := pipeline_data(id)

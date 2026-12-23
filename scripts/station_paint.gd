@@ -151,7 +151,7 @@ func select(name: String) -> void:
 
 
 func click(pos: Vector2) -> void:
-	if _studio_on() or free.on:
+	if _studio_on() or free.on or KitDefs.Demo.on():
 		return
 	var cam := hub.rig.camera
 	var q := PhysicsRayQueryParameters3D.create(cam.project_ray_origin(pos), cam.project_ray_origin(pos) + cam.project_ray_normal(pos) * 500.0)
@@ -192,7 +192,7 @@ func save() -> void:
 ## Free paint: the whole tool box on the model in the booth.
 func start_free() -> void:
 	var rec := hub.col.model(uid)
-	if free.on or not free.supports(rec) or not is_instance_valid(_model):
+	if free.on or KitDefs.Demo.on() or not free.supports(rec) or not is_instance_valid(_model):
 		return
 	if rec.get("colors", {}) != colors:
 		save()                             # colours tried on a part are kept: they lie under the free paint
@@ -246,7 +246,7 @@ func panel(box: VBoxContainer) -> void:
 		StationHub.label(box, "No finished model yet.", true)
 	if rec.is_empty():
 		return
-	if free.supports(rec):
+	if free.supports(rec) and not KitDefs.Demo.on():
 		var fp := StationHub.button(box, "Free paint - any colour", start_free)
 		fp.theme_type_variation = "Primary"
 		fp.custom_minimum_size = Vector2(0, 40)
@@ -257,6 +257,15 @@ func panel(box: VBoxContainer) -> void:
 	StationHub.button(r, "Turn >", func():
 		yaw += PI / 8.0
 		(_model.get_child(0) as Node3D).rotation.y = yaw + PI)
+	if KitDefs.Demo.on():
+		StationHub.label(box, "The demo keeps every model in its original colours. Painting in your own colours is part of the full game.", true)
+	else:
+		_swatches(box, rec)
+	_finishing(box, rec)
+
+
+## Paint by part or for the whole model.
+func _swatches(box: VBoxContainer, rec: Dictionary) -> void:
 	var pick := OptionButton.new()
 	pick.focus_mode = Control.FOCUS_NONE
 	pick.add_item("Click a part, or choose it here")
@@ -303,6 +312,10 @@ func panel(box: VBoxContainer) -> void:
 		_repaint()
 		hub.say("Changes discarded"))
 	dc.theme_type_variation = "Danger"
+
+
+## Sanding, topcoats and where the model goes next.
+func _finishing(box: VBoxContainer, rec: Dictionary) -> void:
 	box.add_child(HSeparator.new())
 	var coat := String(rec.get("topcoat", ""))
 	if rec.has("q"):

@@ -83,6 +83,14 @@ func _build(def: Dictionary, parts: int, secs: int, q: Dictionary, actions: Arra
 		if bool(_info.get("first", false)):
 			about.add_theme_color_override("font_color", UiStyle.AMBER)
 		v.add_child(about)
+	if String(_info.get("demo", "")) != "":
+		var demo := Label.new()
+		demo.name = "Demo"
+		demo.text = _info["demo"]
+		demo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		demo.add_theme_font_size_override("font_size", 14)
+		demo.add_theme_color_override("font_color", UiStyle.AMBER)
+		v.add_child(demo)
 	# the grade: big badge plus its name
 	var gr := HBoxContainer.new()
 	gr.add_theme_constant_override("separation", 14)

@@ -209,7 +209,7 @@ func _run() -> void:
 	check(not g().visible, "a guide that was closed stays closed")
 	hub.go("paint", uid)
 	await wait(1.5)
-	await expect("booth.pick", "16_booth")
+	await expect("booth.demo" if KitDefs.Demo.on() else "booth.pick", "16_booth")
 	g().replay()
 	hub.go("computer")
 	await wait(1.5)

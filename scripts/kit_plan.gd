@@ -325,7 +325,7 @@ static func bag_of_runner(def: Dictionary, letter: String) -> int:
 
 ## Product metadata for packaging and booklet (every field can be overridden in the kit def).
 static func meta(def: Dictionary, part_count: int) -> Dictionary:
-	var idx := KitDefs.IDS.find(String(def.get("id", "")))
+	var idx := KitDefs.ALL.find(String(def.get("id", "")))
 	var diff := "LEVEL 1 - BEGINNER" if part_count < 36 else ("LEVEL 2 - INTERMEDIATE" if part_count < 60 else "LEVEL 3 - ADVANCED")
 	return {
 		"title": String(def.get("title", "Kit")),

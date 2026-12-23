@@ -43,6 +43,16 @@ jobs:
           mkdir -p build/web/music
           cp assets/audio/music/*.mp3 build/web/music/
           touch build/web/.nojekyll
+      - name: Export the demo to /demo/ (three kits, its own saves)
+        run: |
+          python3 tools/demo_presets.py web > export_presets.cfg
+          mkdir -v -p build/web/demo
+          godot --headless --export-release "Web" build/web/demo/index.html
+          rm -f export_presets.cfg
+          python3 tools/split_web.py build/web/demo
+          mkdir -p build/web/demo/music
+          cp assets/audio/music/*.mp3 build/web/demo/music/
+          du -sh build/web build/web/demo
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

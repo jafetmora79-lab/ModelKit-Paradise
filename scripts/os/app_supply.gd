@@ -29,9 +29,11 @@ func build(root: VBoxContainer) -> void:
 	var head := OsUi.hbox(root)
 	head.add_child(OsIcon.make("brush", 31, Color(HobbyOs.APPS["supply"][3], 0.15), HobbyOs.APPS["supply"][3]))
 	OsUi.label(head, "HobbySupply", "Heading")
-	OsUi.label(head, "Paints, tools and supplies", "Muted")
+	OsUi.label(head, "Tools and supplies" if KitDefs.Demo.on() else "Paints, tools and supplies", "Muted")
 	var chips := OsUi.flow(root)
 	for c in CATEGORIES:
+		if KitDefs.Demo.on() and String(c).ends_with("aints"):
+			continue
 		OsUi.chip(chips, c, c == category, func():
 			category = c
 			os.refresh()).name = "Cat" + c.replace(" ", "")
@@ -43,7 +45,7 @@ func build(root: VBoxContainer) -> void:
 		for id in items:
 			_item(t, id)
 	var paints := PaintShop.PAINTS.keys().filter(_paint_in)
-	if paints.is_empty():
+	if paints.is_empty() or KitDefs.Demo.on():          # original colours only in the demo
 		return
 	OsUi.label(body, "Paints", "Heading")
 	var g := OsUi.grid(body, cols)

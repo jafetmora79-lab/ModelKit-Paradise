@@ -2339,6 +2339,8 @@ func _show_panel() -> void:
 		["Start another project", func(): _close_panel(); display_model(); main.on_next_project()],
 		["Customize and paint", func(): _close_panel(); display_model()],
 		["Return to workshop", func(): _close_panel(); display_model(); _home(); main.on_leave_bench()]]
+	if KitDefs.Demo.on():                                   # no custom colours there
+		actions.remove_at(4)
 	if ArticulationTuned.has(String(def["id"])):
 		actions.insert(1, ["Move its parts", func(): _close_panel(); display_model(); main.on_play_model()])
 	var card := CompleteScreen.make(def, kit.total(), int(_build_time), q, actions, stream_summary(), _completion_info())
@@ -2354,7 +2356,8 @@ func _completion_info() -> Dictionary:
 		before = main.col.models.filter(func(m): return String(m["kit"]) == String(def["id"]) and String(m["uid"]) != mine).size()
 	var date := Time.get_date_dict_from_system()
 	return {"style": "Painted by hand" if finish == "unpainted" else "Factory colours", "first": before == 0,
-		"date": "%04d-%02d-%02d" % [date["year"], date["month"], date["day"]], "number": before + 1, "secs": int(_build_time)}
+		"date": "%04d-%02d-%02d" % [date["year"], date["month"], date["day"]], "number": before + 1, "secs": int(_build_time),
+		"demo": KitDefs.Demo.progress_text(main.col) if KitDefs.Demo.on() and main != null and main.col != null else ""}
 
 
 func _close_panel() -> void:

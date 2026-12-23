@@ -35,6 +35,8 @@ static func make(col: Collection, eco: Economy, n: int) -> Dictionary:
 	var kits := _open_kits(eco)
 	var kit: String = kits[rng.randi() % kits.size()]
 	var type: String = TYPES[n % TYPES.size()]
+	if type == "colour" and KitDefs.Demo.on():          # original colours only
+		type = "photo"
 	var o := {"id": n, "sponsor": NAMES[rng.randi() % NAMES.size()], "type": type, "kit": kit, "colour": "", "kits": [],
 		"money": 0, "followers": 0, "rep": 0, "level": 1}
 	match type:

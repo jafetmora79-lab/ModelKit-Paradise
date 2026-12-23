@@ -117,6 +117,8 @@ func build(root: VBoxContainer) -> void:
 	var body := OsUi.scroll(root)
 	var chips := OsUi.flow(body)
 	for c in CATEGORIES:
+		if c != "All" and not (CATEGORIES[c] as Array).any(func(k): return KitDefs.IDS.has(k)):
+			continue
 		OsUi.chip(chips, c, c == category, func():
 			category = c
 			os.refresh())
@@ -138,6 +140,19 @@ func _fill_grid() -> void:
 		OsUi.label(_grid_box, "No kits match.", "Muted")
 		return
 	var g := OsUi.grid(_grid_box, clampi(int((os.size.x - (240 if os.size.x >= 1100 else 98)) / 254.0), 2, 4))
+	_fill_cards(g, ids)
+	if KitDefs.Demo.on() and category == "All" and level == 0 and query == "":
+		var rest := KitDefs.ALL.filter(func(id): return not KitDefs.IDS.has(id))
+		OsUi.label(_grid_box, "%d more kits in the full game" % rest.size(), "Heading")
+		var more := OsUi.grid(_grid_box, clampi(int((os.size.x - (240 if os.size.x >= 1100 else 98)) / 190.0), 3, 6))
+		for id in rest:
+			var c := OsUi.card(more, OsUi.SURFACE, 6)
+			var pic := OsUi.picture(c, art(id), Vector2(0, 92))
+			pic.modulate = Color(0.8, 0.8, 0.85)
+			OsUi.label(c, KitDefs.get_def(id)["title"], "Muted", true)
+
+
+func _fill_cards(g: Container, ids: Array) -> void:
 	for id in ids:
 		var def := KitDefs.get_def(id)
 		var c := OsUi.card(g, OsUi.SURFACE, 8)

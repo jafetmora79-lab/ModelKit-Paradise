@@ -63,6 +63,17 @@ func _ready():
 	resized.connect(_layout)
 	_layout()
 	restore()
+## A badge under the buttons with a line beside it (the demo version).
+func add_note(badge:String,text:String):
+	var row=Control.new()
+	row.mouse_filter=MOUSE_FILTER_IGNORE
+	row.position=Vector2(0,219+buttons.size()*64+16)
+	hud.add_child(row)
+	row.draw.connect(func():
+		var w=bold.get_string_size(badge,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x+26
+		row.draw_rect(Rect2(0,0,w,34),orange)
+		row.draw_string(bold,Vector2(13,25),badge,HORIZONTAL_ALIGNMENT_LEFT,-1,24,dark)
+		row.draw_string(bold,Vector2(w+12,25),text,HORIZONTAL_ALIGNMENT_LEFT,-1,21,white))
 func restore():
 	buttons[maxi(current,0 if can_resume else 1)].grab_focus()
 func _select(i):

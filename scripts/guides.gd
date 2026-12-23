@@ -394,7 +394,7 @@ func _first_steps(wf: Workbench, hub: StationHub) -> Array:
 				func(): return _button(wf._row, "Move to painting station" if wf.studio.stage == "build" else "Room")))
 	steps.append(_task("display", "Stand it up", "Join what is left and press Display model.", func(): return wf.done,
 			func(): return _button(wf._row, "Display model")))
-	steps.append(_info("end", "Your first kit is built!", "The computer sells new kits and tools, and the photo booth takes pictures of your models. A short guide appears the first time you use each."))
+	steps.append(_info("end", "Your first kit is built!", ("Two more kits are free at KitMarket on the computer, and the" if KitDefs.Demo.on() else "The computer sells new kits and tools, and the") + " photo booth takes pictures of your models. A short guide appears the first time you use each."))
 	return steps
 
 
@@ -439,6 +439,8 @@ func _paint_steps(hub: StationHub, st: StationPaintStudio, wf: Workbench) -> Arr
 
 
 func _booth_steps(hub: StationHub, pt: StationPaint) -> Array:
+	if KitDefs.Demo.on():
+		return [_info("demo", "Spray booth", "Sand gate marks and spray a matte or gloss topcoat here. In the demo every model keeps its original colours.")]
 	return [
 		_task("pick", "Pick a part", "Click a part of the model, or choose it from the list on the right.", func(): return pt.part != "", Callable(), true),
 		_info("colour", "Choose a paint", "Click a paint swatch to try it on the part. Whole model paints everything. New colours are sold on the computer."),
@@ -460,7 +462,7 @@ func _pc_steps() -> Array:
 	var steps := [
 		_info("home", "Your computer", "The desktop holds your hobby apps. Press Next for a quick tour. Esc takes you back."),
 		_info("market", "KitMarket", "Buy new model kits here. A bought kit arrives as a sealed box.", func(): return _app("App_market")),
-		_info("supply", "HobbySupply", "Tools and paints: better nippers, sanding tools, topcoats and new colours.", func(): return _app("App_supply")),
+		_info("supply", "HobbySupply", "Better nippers, sanding tools and topcoats." if KitDefs.Demo.on() else "Tools and paints: better nippers, sanding tools, topcoats and new colours.", func(): return _app("App_supply")),
 		_info("live", "HobbyLive", "Stream your building to earn followers and money.", func(): return _app("App_live")),
 		_info("commissions", "CommissionDesk", "Customers order models from you. Deliver what they ask for to be paid.", func(): return _app("App_commissions")),
 		_info("collection", "MyCollection", "Every model you own, with its build rating and where it is.", func(): return _app("App_collection")),

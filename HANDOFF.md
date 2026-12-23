@@ -2,6 +2,17 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Demo version - 2026-12-23 (owner: tutorial, three kits, original colours only)
+- Page: https://jafetmora79-lab.github.io/ModelKit-Paradise/demo/ (same Pages run as the full game). Windows: `python tools/demo_presets.py windows > export_presets.cfg`,
+  then export "Windows" (keep a copy of your own export_presets.cfg first).
+- `scripts/demo.gd`: the kit list (Wolf, Chibi Phantom, Eclipse) and `Demo.on()` (export feature "demo", or MKP_DEMO=1 for tests).
+  `KitDefs.IDS` is the list of this version, `KitDefs.ALL` every kit. Use IDS unless the full catalogue is really meant.
+- In the demo: all kits free, New Game starts Career at once (no Sandbox), KitMarket shows the other 23 as "in the full game", no free paint, swatches,
+  shop paints or colour orders. Unpainted builds are still painted in the original colours. Finish card counts "1 of 3 kits built".
+- `tools/demo_presets.py` leaves the other kits' models, textures, bags and booklets out of the export. Saves: own folder ("ModelKit Paradise Demo").
+- New shop pictures for the six kits that had blank cards (`tools/kit_stage/render_kit_stage.gd`; both versions).
+- Tests: `tests/demo_test.gd` (MKP_DEMO=1), guides_test in demo mode, smoke wolf / rhino / eclipse / chibi_phantom, achievements, sponsors, progression.
+
 ## Sound on the web: played by the browser - 2026-12-23
 - Owner: "audio on web lags and breaks", with a smooth picture. Cause: no threads on the web, so the engine mixes sound on the drawing thread; any
   late frame left a hole. `scripts/web_audio.gd` now hands every effect, the room tone and rain to the browser as samples (Web Audio).

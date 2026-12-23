@@ -32,7 +32,7 @@ static func max_offers(eco: Economy) -> int:
 
 ## Kits a customer may ask for: ones the player owns or could buy now.
 static func open_kits(eco: Economy) -> Array:
-	return KITS.filter(func(k): return eco.has_kit(k) or eco.followers >= int(KitDefs.get_def(k)["need_followers"]))
+	return KITS.filter(func(k): return KitDefs.IDS.has(k) and (eco.has_kit(k) or eco.followers >= int(KitDefs.get_def(k)["need_followers"])))
 
 
 ## Order `n`, the same every time for the same number and the same progress.
@@ -51,6 +51,8 @@ static func make(col: Collection, eco: Economy, n: int) -> Dictionary:
 			o["colour"] = COLOURS[rng.randi() % COLOURS.size()]
 		o["base"] = rng.randf() < 0.3
 		o["photo"] = rng.randf() < 0.3
+	if KitDefs.Demo.on():                  # original colours only
+		o["colour"] = ""
 	if t >= 3:
 		o["grade"] = 3 if rng.randf() < 0.35 else maxi(int(o["grade"]), 2)
 		if rng.randf() < 0.3:

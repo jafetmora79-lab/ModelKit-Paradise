@@ -870,7 +870,7 @@ func panel(box: VBoxContainer) -> void:
 	for n in st.module_names():
 		grid.add_child(_card(n))
 	box.add_child(HSeparator.new())
-	if ModelView.PaintArt.supports(st.kit_id) and not st.all_finished():
+	if ModelView.PaintArt.supports(st.kit_id) and not st.all_finished() and not KitDefs.Demo.on():
 		StationHub.button(box, "Skip this: paint it my own way", func():
 			st.own_way = true
 			_return())

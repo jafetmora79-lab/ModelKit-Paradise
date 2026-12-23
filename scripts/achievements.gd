@@ -35,8 +35,8 @@ static func animals() -> Array:
 static func family(counter: String) -> Array:
 	match counter:
 		"animals": return animals()
-		"dinosaurs": return DINOSAURS
-		"humanoids": return HUMANOIDS
+		"dinosaurs": return DINOSAURS.filter(func(k): return KitDefs.IDS.has(k))
+		"humanoids": return HUMANOIDS.filter(func(k): return KitDefs.IDS.has(k))
 	return []
 
 

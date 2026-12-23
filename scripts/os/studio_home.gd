@@ -118,15 +118,16 @@ func populate(data: Dictionary, go: Callable) -> void:
 	hero.add_child(art)
 	art.draw.connect(_art.bind(art))
 	var image:=TextureRect.new()
-	image.texture=LION
+	var demo:=String(data.get("feature","lion"))=="eclipse"          # the demo has no lion
+	image.texture=load("res://assets/ui/studio_eclipse.webp") if demo else LION
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.position=Vector2(187,-22)
 	image.size=Vector2(582,397)
 	image.mouse_filter=MOUSE_FILTER_IGNORE
 	hero.add_child(image)
 	_text(hero,"KIT SPOTLIGHT",27,24,15,MONO,AQUA)
-	_text(hero,"SABERTOOTH",25,71,46,HEAD,FG)
-	_text(hero,"LION",23,111,69,HEAD,FG)
+	_text(hero,"NEURAL FRAME" if demo else "SABERTOOTH",25,71,46,HEAD,FG)
+	_text(hero,"ECLIPSE" if demo else "LION",23,111,69,HEAD,FG)
 	_text(hero,"%s pieces" % data.parts,29,195,19,BODY,SUB)
 	var cta:=_panel(hero,Rect2(27,258,164,48),AQUA,8)
 	_text(cta,"View kit",19,10,21,HEAD,Color("09262b"))

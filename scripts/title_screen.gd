@@ -34,6 +34,8 @@ func _build() -> void:
 	_menu = menu
 	menu.can_resume = Profile.has_save(Profile.CAREER) or Profile.has_save(Profile.SANDBOX)
 	_root.add_child(menu)
+	if KitDefs.Demo.on():
+		menu.add_note("DEMO", "%d kits to build, tutorial included" % KitDefs.IDS.size())
 	menu.chosen.connect(_on_chosen)
 	_sound = AudioPanel.make(AudioManager.get_or_create(get_tree()))
 	_sound.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
@@ -58,7 +60,11 @@ func _on_chosen(i: int) -> void:
 			elif career or box:
 				_play(Profile.CAREER if career else Profile.SANDBOX)
 		1:
-			_pick(true)
+			if KitDefs.Demo.on():             # one game, no choice of modes
+				_fresh = true
+				_choose(Profile.CAREER)
+			else:
+				_pick(true)
 		2:
 			_sound.toggle()
 		3:
@@ -135,7 +141,7 @@ func _choose(mode: String) -> void:
 	if Profile.has_save(mode):
 		Profile.mode = mode
 		_picker.hide()
-		_confirm_text.text = "This erases your %s game only: its models, unfinished builds and progress." % ("Sandbox" if mode == Profile.SANDBOX else "Career")
+		_confirm_text.text = "This erases your %s game only: its models, unfinished builds and progress." % ("demo" if KitDefs.Demo.on() else "Sandbox" if mode == Profile.SANDBOX else "Career")
 		_confirm.show()
 	else:
 		Profile.mode = mode

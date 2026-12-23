@@ -4,6 +4,8 @@ config_version=5
 [application]
 
 config/name="Kit Builder"
+config/use_custom_user_dir.demo=true
+config/custom_user_dir_name.demo="ModelKit Paradise Demo"
 run/main_scene="res://scenes/main.tscn"
 config/icon="res://assets/icon/icon.png"
 config/windows_native_icon="res://assets/icon/icon.ico"

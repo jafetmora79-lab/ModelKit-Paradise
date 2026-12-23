@@ -9,14 +9,14 @@ extends RefCounted
 const LIST := "res://kitpacks.json"
 const JS := """
 window.mkpPacks = {
-	jobs: {},
+	store: 'mkp-kits', jobs: {},
 	async start(name, url, size) {
 		const old = this.jobs[name];
 		if (old && !old.err) return;
 		const j = this.jobs[name] = { got: 0, err: '', data: null };
 		try {
 			let store = null, r = null;
-			try { store = await caches.open('mkp-kits'); r = await store.match(url); } catch (e) {}
+			try { store = await caches.open(this.store); r = await store.match(url); } catch (e) {}
 			const kept = !!r;
 			if (!r) r = await fetch(url);
 			if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -57,7 +57,7 @@ window.mkpPacks = {
 	},
 	async tidy(files) {
 		try {
-			const store = await caches.open('mkp-kits');
+			const store = await caches.open(this.store);
 			for (const q of await store.keys()) if (!files.some(f => q.url.endsWith('/' + f))) await store.delete(q);
 		} catch (e) {}
 	}
@@ -77,6 +77,8 @@ static func _open() -> void:
 		return
 	_list = JSON.parse_string(FileAccess.get_file_as_string(LIST))
 	JavaScriptBridge.eval(JS, true)
+	if OS.has_feature("demo"):                   # the full game lives on the same site: neither tidies away the other's kits
+		JavaScriptBridge.eval("window.mkpPacks.store = 'mkp-demo'", true)
 	JavaScriptBridge.eval("window.mkpPacks.tidy(%s)" % JSON.stringify(_list.values().map(func(e): return e[0])), true)
 
 

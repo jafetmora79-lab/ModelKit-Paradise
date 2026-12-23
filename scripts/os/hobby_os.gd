@@ -10,7 +10,7 @@ const TILES := {"market": "kitmarket", "supply": "tools", "modelgram": "photo", 
 ## id -> [name, subtitle, icon, tile colour]
 const APPS := {
 	"market": ["KitMarket", "Model kits", "box", Color("58e4d4")],
-	"supply": ["HobbySupply", "Tools & paints", "brush", Color("e5abfa")],
+	"supply": ["HobbySupply", "Tools & supplies", "brush", Color("e5abfa")],
 	"live": ["HobbyLive", "Livestreaming", "camera", Color("ff8081")],
 	"modelgram": ["Modelgram", "Legacy feed", "camera", Color("#8b5fbf")],
 	"collection": ["MyCollection", "Your models", "grid", Color("7bbfff")],
@@ -297,6 +297,10 @@ func _fill_dock() -> void:
 		b.add_theme_color_override("font_color", tint if id == current else Color("b8c8d9"))
 
 
+## The kit on the big card of the desktop.
+static var FEATURE := "eclipse" if KitDefs.Demo.on() else "lion"
+
+
 func _desktop() -> void:
 	_home = StudioHome.new()
 	add_child(_home)
@@ -305,7 +309,7 @@ func _desktop() -> void:
 		"time": clock_text(), "money": pc.hub.eco.money, "fans": pc.hub.eco.followers,
 		"unread": pc.hub.col.unread(), "player": pc.hub.col.social["name"],
 		"goal": Progress.goal(pc.hub.col, pc.hub.eco), "apps": APPS,
-		"parts": StationComputer.pieces("lion")
+		"parts": StationComputer.pieces(FEATURE), "feature": FEATURE
 	}, _launch)
 	_clock = _home.clock
 
@@ -313,7 +317,7 @@ func _desktop() -> void:
 func _launch(id: String) -> void:
 	match id:
 		"Feature":
-			(apps["market"] as AppMarket).detail = "lion"
+			(apps["market"] as AppMarket).detail = FEATURE
 			open("market")
 		"Notes":
 			_toggle_notes()

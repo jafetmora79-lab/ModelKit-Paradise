@@ -263,18 +263,10 @@ func build(mat_rect: Rect2, spare_nippers := true, desk := Rect2()) -> void:
 	if desk != Rect2():                # behind the mat: the sides hold the box and the tray
 		px = -52.0 / Workbench.KIT_SCALE
 		pz = 42.0 / Workbench.KIT_SCALE - 7.0
-	Props.spawn(self, "toolroll", Vector3(px + 0.5, 0.0, pz + 7.0), 6.0)
-	await FrameBudget.breathe()
 	if spare_nippers:                  # the physical bench has its own working pair
 		Props.spawn(self, "nippers", Vector3(px, 0.02, pz + 2.0), 12.0)
-	blob_shadow(self, Vector3(px + 0.5, 0.01, pz + 7.0), Vector2(12, 5))
-	await FrameBudget.breathe()
 	if spare_nippers:
 		blob_shadow(self, Vector3(px - 1.0, 0.01, pz + 2.0), Vector2(7, 2.6))
-	blob_shadow(self, Vector3(px + 6.0, 0.02, pz + 1.0), Vector2(4.4, 4.4))
-	await FrameBudget.breathe()
-	_cyl(1.6, 0.6, Vector3(px + 6.0, 0.3, pz + 1.0), std(Color(0.75, 0.72, 0.2), 0.5))                            # glue tin
-	await FrameBudget.breathe()
 	# desk lamp
 	var lamp_at := Vector3(40.0, 0.0, 46.0) / Workbench.KIT_SCALE if desk != Rect2() else Vector3(around.end.x + 4.0, 0.0, c.y + 14.0)   # back corner
 	await FrameBudget.breathe()

@@ -21,6 +21,7 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - Orders and sponsors count free paint (`PaintArt.part_colours`): when paint is saved each part gets the shop colour that covers most of it
   (`rec["art"]["tones"]`, `PaintShop.nearest`). A finished model on the workbench wears its paint, shop paints included (`StationHub._wear`,
   `Kit.wear`). All colours are free; the Metal finish needs any metallic shop paint (open in Sandbox) - my proposal, owner has not judged it.
+- Workbench: the old tool roll and yellow glue tin behind the mat are gone (owner asked); `toolroll.glb` stays in the repo, unused.
 
 ## Livelier workshop cat - 2026-12-22
 - `scripts/cat_layer.gd` (a SkeletonModifier3D over the supplied clips; `cat/` unchanged): random single, double and slow blinks, half-closed

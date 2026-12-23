@@ -2,6 +2,11 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Trailer (40 s, 1080p30) - 2026-12-22
+- `tools/trailer/rec.gd` films the shots from the real game frame by frame (isolated APPDATA, needs about 1 GB free, run one group at a time);
+  `tools/trailer/cut.py` composes the music (original, 120 bpm), adds banners and transitions and encodes. The video itself is not in git.
+- Owner's note: models only on the game's own 3D scenes, never on a plain studio background.
+
 ## Tutorial and painting flow - 2026-12-22, on main (owner approved the plan)
 - `scripts/guides.gd`: a card plus a ring, watching game state, never blocking. Guides: first build (new game, 16 steps), painting
   station (first visit with modules to paint; `booth` variant for finished models), photo booth, computer (information cards).

@@ -138,6 +138,7 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - Checked by screenshot of the four screens only (Compatibility, 1280x720); no smoke tests, as the owner asked. Web build not run.
 
 ## Trailer (40 s, 1080p30) - 2026-12-22
+- On show at https://jafetmora79-lab.github.io/Finnie-s-GameHub/ (repo Finnie-s-GameHub, `games.json`; trailer v5 in its `videos/`, demo button opens this repo's `/demo/`).
 - `tools/trailer/rec.gd` films the shots from the real game frame by frame (isolated APPDATA, needs about 1 GB free, run one group at a time);
   `tools/trailer/cut.py` composes the music (original, 120 bpm), adds banners and transitions and encodes. The video itself is not in git.
 - Owner's note: models only on the game's own 3D scenes, never on a plain studio background.

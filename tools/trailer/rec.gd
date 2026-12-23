@@ -732,27 +732,27 @@ static func reach(pts: PackedVector2Array, axis: int, side: float, v: float) -> 
 	return side * best if best > -INF else INF
 
 
-## The title: the name in plastic letters still on their runner, held by gates from the sides, above and below, over the line-up.
-func title_shot(w: Node3D, scene: Callable, look: Callable, c: Camera3D) -> void:
-	scene.call("industrial_hangar", 0.56)
-	for r in [["wolf", -7.3, 1.2, 3.4], ["seraph", -4.3, -1.5, 5.4], ["reaper", 0.0, 0.0, 5.8], ["ronin", 4.0, -1.5, 5.4], ["lion", 7.7, 1.2, 3.8]]:
+## The title: the name in thick plastic letters still on their runner, over the line-up. The lettering is the owner's pick: do not change it.
+func title_shot(w: Node3D, scene: Callable, _look: Callable, c: Camera3D) -> void:
+	scene.call("industrial_hangar", 0.74)
+	for r in [["wolf", -7.9, 1.8, 3.5], ["seraph", -4.4, -0.6, 5.0], ["reaper", 0.0, 0.6, 5.2], ["ronin", 4.2, -0.6, 5.0], ["lion", 8.5, 1.8, 3.7]]:
 		var m := stand(r[0], r[3], w)
 		m.position += Vector3(r[1], 0, r[2])
-	var plastic := func(col: Color, glow: float) -> StandardMaterial3D:
+	var plastic := func(col: Color, rough: float, glow: float) -> StandardMaterial3D:
 		var m := StandardMaterial3D.new()
 		m.albedo_color = col
-		m.roughness = 0.38
-		m.emission_enabled = true
+		m.roughness = rough
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.6
+		m.emission_enabled = glow > 0.0
 		m.emission = col
 		m.emission_energy_multiplier = glow
 		return m
-	var cream: Material = plastic.call(Color(0.96, 0.94, 0.89), 0.10)
-	var amber: Material = plastic.call(Color(1.0, 0.36, 0.05), 0.24)
-	var red: Material = plastic.call(Color(0.80, 0.06, 0.05), 0.16)
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.albedo_color = Color(0.015, 0.02, 0.04)
-	var sign_ := Node3D.new()                    # built with capital letters 1 high, standing on y = 0
+	var cream: Material = plastic.call(Color(0.97, 0.95, 0.90), 0.35, 0.10)
+	var orange: Material = plastic.call(Color(1.0, 0.36, 0.05), 0.32, 0.22)
+	var navy: Material = plastic.call(Color(0.02, 0.035, 0.08), 0.5, 0.0)
+	var red: Material = plastic.call(Color(0.80, 0.07, 0.05), 0.35, 0.10)
+	var sign_ := Node3D.new()
 	w.add_child(sign_)
 	var add_mesh := func(mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
@@ -761,7 +761,7 @@ func title_shot(w: Node3D, scene: Callable, look: Callable, c: Camera3D) -> void
 		mi.position = at
 		sign_.add_child(mi)
 		return mi
-	# a round bar from a to b; r1 is the thickness at b, thinner where a gate meets a letter
+	# a round bar from a to b, r0 thick at a and r1 at b
 	var bar := func(a: Vector3, b: Vector3, r0: float, r1: float):
 		var cy := CylinderMesh.new()
 		cy.bottom_radius = r0
@@ -774,28 +774,13 @@ func title_shot(w: Node3D, scene: Callable, look: Callable, c: Camera3D) -> void
 		sp.radius = r
 		sp.height = r * 2.0
 		add_mesh.call(sp, red, at)
-	const GAP := 0.42
-	const R := 0.072                             # the runner
-	const G := 0.052                             # a gate, G2 where it meets the letter
-	const G2 := 0.036
-	const HIGH := 0.42                           # from the letters to the frame
-	const ROW := 1.0 + 0.66                      # from one word to the next
-	const Z := -0.05
-	const SC := 1.0 / 7.0
-	var rows := []
-	var wide_ := 0.0
-	for word in ["MODELKIT", "PARADISE"]:
-		var n := -GAP
-		for ch in word:
-			n += glyph_width(ch) * SC + GAP
-		wide_ = maxf(wide_, n)
-		rows.append(n)
-	var x0 := -0.5
-	var x1 := wide_ + 0.5
-	var y0 := -HIGH
-	var y1 := ROW + 1.0 + HIGH
-	var mid_y := (1.0 + ROW) / 2.0
-	# the place on a letter's side where it reaches furthest, closest to the one wished for (from its lower left corner)
+	# a gate as on a real runner: a full bar that narrows to a small neck just before the letter
+	var gate := func(a: Vector3, b: Vector3, foot := 0.20):
+		var neck := b.move_toward(a, 0.30)
+		bar.call(a, neck, 0.115, 0.115)
+		bar.call(neck, b, 0.115, 0.06)
+		knob.call(a, foot)
+	# the place on a letter's side where it reaches furthest, closest to the one wished for
 	var spot := func(pts: PackedVector2Array, axis: int, side: float, from: float, to: float, wish: float) -> float:
 		var far := -INF
 		var best := wish
@@ -808,98 +793,84 @@ func title_shot(w: Node3D, scene: Callable, look: Callable, c: Camera3D) -> void
 					continue
 				if pass_ == 0:
 					far = maxf(far, v)
-				elif v > far - 0.02 and absf(q - wish) < err:
+				elif v > far - 0.03 and absf(q - wish) < err:
 					err = absf(q - wish)
 					best = q
 		return best
-	for r in 2:
-		var word: String = ["MODELKIT", "PARADISE"][r]
-		var by := ROW if r == 0 else 0.0
-		var top_y := y1 if r == 0 else mid_y          # the runner above and below this word
-		var low_y := mid_y if r == 0 else y0
-		var x := 0.0
-		var ls := []
+	const WIDE := 13.6
+	const FX := WIDE / 2.0 + 1.05                # the frame
+	const FY := 3.62
+	var mids := []                               # where the upper word meets the middle bar
+	const R := 0.20
+	const Z := -0.38                             # level with the dark back plate, so a gate goes into it and never crosses a letter's face
+	for line in [["MODELKIT", 1.64, cream], ["PARADISE", -1.64, orange]]:
+		var word: String = line[0]
+		var by: float = line[1]
+		var total := -0.7
 		for ch in word:
-			var gw := glyph_width(ch) * SC
-			var at := Vector3(x + gw / 2.0, by + 0.5, 0)
-			add_mesh.call(glyph_mesh(ch, SC, 0.0, 0.26, true), cream if r == 0 else amber, at)
-			add_mesh.call(glyph_mesh(ch, SC, 0.42, 0.18, false), ink, at + Vector3(0, 0, -0.20))
+			total += glyph_width(ch) + 0.7
+		var sc := WIDE / total
+		var x := -WIDE / 2.0
+		for i in word.length():
+			var ch := word[i]
+			var gw := glyph_width(ch) * sc
+			var at := Vector3(x + gw / 2.0, by, 0)
+			add_mesh.call(glyph_mesh(ch, sc, 0.0, 0.75, true), line[2], at)
+			add_mesh.call(glyph_mesh(ch, sc, 0.6, 0.5, false), navy, at + Vector3(0, 0, -0.35))
 			var pts := PackedVector2Array()
 			for k in range(0, GLYPHS[ch][1].size(), 2):
-				pts.append(Vector2(x + GLYPHS[ch][1][k] * SC, by + GLYPHS[ch][1][k + 1] * SC))
-			ls.append({"x0": x, "x1": x + gw, "pts": pts})
-			x += gw + GAP + (wide_ - rows[r]) / 7.0
-		var side_gate := func(l: Dictionary, side: float, from_x: float, wish: float):
-			var y: float = spot.call(l["pts"], 0, side, by + 0.08, by + 0.92, by + wish)
-			bar.call(Vector3(from_x, y, Z), Vector3(reach(l["pts"], 0, side, y) - side * 0.04, y, Z), G, G2)
-		for i in 8:
-			var l: Dictionary = ls[i]
-			var side := 1.0 if (i + r) % 2 == 0 else -1.0     # above and below in turn
-			var gx: float = spot.call(l["pts"], 1, side, l["x0"] + 0.04, l["x1"] - 0.04, (l["x0"] + l["x1"]) / 2.0)
-			bar.call(Vector3(gx, top_y if side > 0 else low_y, Z), Vector3(gx, reach(l["pts"], 1, side, gx) - side * 0.04, Z), G, G2)
-			if i == 0:
-				side_gate.call(l, -1.0, x0, 0.3)
-			if i == 7:
-				side_gate.call(l, 1.0, x1, 0.7)
-				continue
-			var n: Dictionary = ls[i + 1]
-			if i % 2 == 1:                                    # a bar of the runner, with a gate to each side
-				var bx: float = (l["x1"] + n["x0"]) / 2.0
-				bar.call(Vector3(bx, low_y, Z), Vector3(bx, top_y, Z), R * 0.85, R * 0.85)
-				side_gate.call(l, 1.0, bx, 0.72)
-				side_gate.call(n, -1.0, bx, 0.28)
-			else:                                             # two letters held to each other
-				var best := by + 0.5
-				var gap := INF
-				for k in 41:
-					var y := by + 0.1 + k * 0.02
-					var d: float = reach(n["pts"], 0, -1.0, y) - reach(l["pts"], 0, 1.0, y)
-					if d < gap - 0.01:
-						gap = d
-						best = y
-				bar.call(Vector3(reach(l["pts"], 0, 1.0, best) - 0.04, best, Z), Vector3(reach(n["pts"], 0, -1.0, best) + 0.04, best, Z), G2, G2)
-	bar.call(Vector3(x0, mid_y, Z), Vector3(x1, mid_y, Z), R * 0.85, R * 0.85)
+				pts.append(Vector2(x + GLYPHS[ch][1][k] * sc, by + (GLYPHS[ch][1][k + 1] - 3.5) * sc))
+			var h := 3.5 * sc
+			# two gates a letter, always to the runner and never to another letter (owner's rule: that is how real kits are)
+			var end := i == 0 or i == word.length() - 1
+			var outer := signf(by)
+			var gx: float = spot.call(pts, 1, outer, x + 0.1, x + gw - 0.1, x + gw / 2.0)
+			gate.call(Vector3(gx, outer * FY, Z), Vector3(gx, reach(pts, 1, outer, gx) + outer * 0.10, Z))
+			if end:                                          # the ends of the word are held from the side of the frame
+				var side := -1.0 if i == 0 else 1.0
+				var y: float = spot.call(pts, 0, side, by - h + 0.1, by + h - 0.1, by - outer * 0.2 * h)
+				gate.call(Vector3(side * FX, y, Z), Vector3(reach(pts, 0, side, y) + side * 0.10, y, Z))
+			else:                                            # the others from the middle bar, in line with the first gate
+				var ix: float = spot.call(pts, 1, -outer, x + 0.1, x + gw - 0.1, gx)
+				for m in mids:                               # the lower word uses the same places, so the bar stays tidy
+					if m > x + 0.1 and m < x + gw - 0.1 and is_finite(reach(pts, 1, -outer, m)) and absf(reach(pts, 1, -outer, m) - reach(pts, 1, -outer, ix)) < 0.03:
+						ix = m
+				if outer > 0.0:
+					mids.append(ix)
+				gate.call(Vector3(ix, 0.0, Z), Vector3(ix, reach(pts, 1, -outer, ix) - outer * 0.10, Z), 0.15)
+			x += gw + 0.7 * sc
+	bar.call(Vector3(-FX, 0, Z), Vector3(FX, 0, Z), 0.125, 0.125)
 	# the frame, with rounded corners
-	const CR := 0.22
+	const CR := 0.6
 	var path := []
-	for q in [[x1 - CR, y1 - CR, 0.0], [x0 + CR, y1 - CR, 0.5], [x0 + CR, y0 + CR, 1.0], [x1 - CR, y0 + CR, 1.5]]:
-		for k in 7:
-			var an: float = (q[2] + k / 12.0) * PI
+	for q in [[FX - CR, FY - CR, 0.0], [-FX + CR, FY - CR, 0.5], [-FX + CR, -FY + CR, 1.0], [FX - CR, -FY + CR, 1.5]]:
+		for k in 9:
+			var an: float = (q[2] + k / 16.0) * PI
 			path.append(Vector3(q[0] + cos(an) * CR, q[1] + sin(an) * CR, Z))
 	for k in path.size():
 		bar.call(path[k], path[(k + 1) % path.size()], R, R)
 		knob.call(path[k], R)
 	# the runner's name tag
 	var tag := BoxMesh.new()
-	tag.size = Vector3(0.74, 0.34, 0.12)
-	add_mesh.call(tag, red, Vector3(x0 + 0.85, y1 + 0.20, Z))
+	tag.size = Vector3(1.5, 0.66, 0.26)
+	add_mesh.call(tag, red, Vector3(-FX + 1.75, FY + 0.42, Z))
 	var tm := TextMesh.new()
 	tm.text = "MKP"
 	tm.font = load("res://assets/ui/fonts/Rajdhani-Bold.ttf")
 	tm.font_size = 64
-	tm.pixel_size = 0.0056
-	tm.depth = 0.04
-	add_mesh.call(tm, cream, Vector3(x0 + 0.85, y1 + 0.20, Z + 0.07))
-	# hung so that it fills the wished part of the picture as the end camera sees it
-	const SPEED := 4.0
-	look.call(-0.03, 22.2, 2.8, 4.0)
-	var vp := c.get_viewport().get_visible_rect().size
-	const FAR := 17.0
-	var mid_at := c.project_position(Vector2(vp.x * 0.5, vp.y * 0.190), FAR)
-	var wide := c.project_position(Vector2(vp.x, vp.y * 0.5), FAR).distance_to(c.project_position(Vector2(0, vp.y * 0.5), FAR))
-	var sc := wide * 0.475 / (x1 - x0)
-	var rest := Transform3D(c.global_basis.scaled(Vector3.ONE * sc) * Basis(Vector3.RIGHT, Vector3(0.17, 1, 0), Vector3.BACK), mid_at) * Transform3D(Basis(), -Vector3((x0 + x1) / 2.0, mid_y, 0))
-	var pivot := Vector3((x0 + x1) / 2.0, y1, 0)
-	var glint := OmniLight3D.new()
-	glint.omni_range = 9.0
-	glint.light_energy = 1.3
-	w.add_child(glint)
-	await film("title", SPEED, func(t, k):
-		look.call(lerpf(0.05, -0.03, k), lerpf(23.4, 22.2, k), 2.8, 4.0)
-		var d: float = pow(1.0 - clampf(t / 0.45, 0.0, 1.0), 3.0)
-		var sway: float = sin(t * 11.0) * 0.16 * exp(-t * 3.2)
-		sign_.global_transform = rest * Transform3D(Basis(), pivot + Vector3(0, 4.5 * d, 0)) * Transform3D(Basis(Vector3.RIGHT, sway + d * 0.6)) * Transform3D(Basis(), -pivot)
-		glint.global_position = rest * Vector3(lerpf(x0 - 4.0, x1 + 4.0, clampf((t - 0.7) / 1.5, 0.0, 1.0)), 1.6, 2.6))
+	tm.pixel_size = 0.0115
+	tm.depth = 0.06
+	add_mesh.call(tm, cream, Vector3(-FX + 1.75, FY + 0.42, Z + 0.15))
+	var shape := Basis(Vector3(1, 0, 0), Vector3(0.17, 1, 0), Vector3(0, 0, 1)).scaled(Vector3.ONE * 0.69)
+	var home := Vector3(0, 8.70, 2.0)
+	var hook := Vector3(0, FY * 0.69, 0)         # it swings from its upper edge
+	await film("title", 4.0, func(t, k):
+		var drop: float = pow(1.0 - clampf(t / 0.45, 0.0, 1.0), 3.0)
+		var sway: float = sin(t * 11.0) * 0.14 * exp(-t * 3.2) + drop * 0.5
+		sign_.transform = Transform3D(Basis(Vector3.RIGHT, sway), home + hook + Vector3(0, 9.0 * drop, 0)) * Transform3D(shape, -hook)
+		var yaw := lerpf(0.13, -0.05, 1.0 - pow(1.0 - k, 2.0))
+		var dist := lerpf(26.5, 24.5, ease_io(k))
+		c.look_at_from_position(Vector3(sin(yaw) * dist, 4.2, cos(yaw) * dist), Vector3(0, 5.55, 0)))
 
 
 ## A finished kit on the floor, its longest side or height fitted to `size`, facing the camera.

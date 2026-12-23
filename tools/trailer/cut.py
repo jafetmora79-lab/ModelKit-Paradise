@@ -130,9 +130,9 @@ def kit_label(im, t):
 def end_card(im, t):
     u = t - 36; d = ImageDraw.Draw(im)                      # the name itself is filmed: letters on a runner (rec.gd, title_shot)
     if u > .7:
-        o = eo((u - .7) / .5); hw = 470 * o; y = 930
-        d.polygon([(W / 2 - hw + 30, y), (W / 2 + hw + 30, y), (W / 2 + hw - 30, y + 106), (W / 2 - hw - 30, y + 106)], fill=NAVY)
-        if o > .9: d.text((W / 2, y + 54), "BUILD.   PAINT.   DISPLAY.", CREAM, F(76), anchor="mm")
+        o = eo((u - .7) / .5); hw = 360 * o; y = 984
+        d.polygon([(W / 2 - hw + 30, y), (W / 2 + hw + 30, y), (W / 2 + hw - 30, y + 76), (W / 2 - hw - 30, y + 76)], fill=NAVY)
+        if o > .9: d.text((W / 2, y + 39), "BUILD.   PAINT.   DISPLAY.", CREAM, F(56), anchor="mm")
     if u > 3.3: im = Image.blend(im, Image.new("RGB", (W, H)), min(1, (u - 3.3) / .65))
     return im
 

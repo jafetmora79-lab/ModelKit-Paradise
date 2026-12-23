@@ -64,17 +64,25 @@ def music(path):
         raw = subprocess.run([FF, "-v", "error", "-i", "assets/audio/sfx/%s.ogg" % name, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True).stdout
         x = np.frombuffer(raw, np.float32); i = int(at * SR); x = x[:len(mix) - i]
         mix[i:i + len(x)] += (x / max(np.abs(x).max(), 1e-3) * vol)[:, None]
-    sfx("cardboard_1", 6.0, .5); sfx("cardboard_3", 6.6, .4)
-    for i in range(6): sfx("snip_%d" % (i % 4 + 1), 8.42 + i * .5, .6)
-    for i in range(0, 27, 2): sfx("peg_%d" % (i // 2 % 3 + 1), 11 + (.83 + i * 3 / 27) / 1.1, .32)
-    sfx("thud_1", 11 + 4.33 / 1.1, .6); sfx("runner_1", 36.25, .6)
+    mix *= np.interp(np.arange(len(mix)) / SR, [5.6, 5.9, 7.6, 8.2, 15.1, 15.5], [1, .38, .38, .52, .52, 1])[:, None]     # the music steps back while hands work
+    bed = mix.copy()
+    for k, at in enumerate((.72, .86, .98, 1.08, 1.18, 1.32)): sfx("connect_%d" % (k + 1), at, .34)     # the opening: parts flying home
+    sfx("box_open_2", 5.93, 1.15); sfx("box_open_4", 6.45, .9)                             # the owner's recordings, on the frame where each thing happens
+    for i in range(6): sfx(("snip_%d" % (i + 1)) if i not in (1, 3) else ("snip_fall_4" if i == 1 else "snip_fall_2"), 8.45 + i * .5, 1.15)   # cuts 2 and 4 free a piece
+    for i in range(0, 27, 2): sfx("connect_%d" % (i // 2 % 7 + 1), 11 + (.85 + i * 3 / 27) / 1.1 - (.06 if i // 2 % 7 in (4, 5) else 0), 1.15 if i // 2 % 7 in (3, 4, 5) else .85)
+    sfx("set_down_2", 11 + 4.33 / 1.1, .85); sfx("runner_2", 36.25, 1.1)
+    if os.environ.get("SFX_LEVELS"):
+        w = int(.05 * SR); lv = lambda x, t: max(20 * np.log10(np.sqrt((x[int((t + o) * SR):int((t + o) * SR) + w] ** 2).mean()) + 1e-9) for o in np.arange(-.05, .12, .01))
+        for n, t in [("box", 6.0), ("box", 6.2), ("box", 6.4), ("box", 6.7), ("box", 7.0), ("box", 7.4)] + [("cut%d" % (i + 1), 8.45 + i * .5) for i in range(6)] + [("snap%d" % i, 11 + (.85 + i * 3 / 27) / 1.1) for i in range(0, 27, 2)] + [("land", 11 + 4.33 / 1.1), ("runner", 36.25)]:
+            print("%-7s %5.2f s  effect over music %5.1f dB" % (n, t, lv(mix - bed, t) - lv(bed, t)))
     rg = np.random.default_rng(4)
     for k in range(4):                                      # one burst of the airbrush for each colour
         m = int(.72 * SR); at = int((15.5 + (k + .12) / 1.2) * SR); f = np.fft.rfft(rg.standard_normal(m)); q = np.fft.rfftfreq(m, 1 / SR); f[(q < 3000) | (q > 11000)] = 0
         z = np.fft.irfft(f, m); z /= np.abs(z).max(); mix[at:at + m] += (z * np.hanning(m) ** .3 * .11)[:, None]
-    for s in (24, 25, 26, 27): sfx("snip_2", s + .02, .35)   # shutter click
+    m = int(.09 * SR); q = np.arange(m) / SR; shut = rg.standard_normal(m) * (np.exp(-q / .004) + .7 * np.exp(-np.maximum(q - .045, 0) / .006) * (q > .045)); shut *= .3 / np.abs(shut).max()
+    for s in (24, 25, 26, 27): i = int((s + .02) * SR); mix[i:i + m] += shut[:, None]      # shutter click
     mix[-int(1.2 * SR):] *= np.linspace(1, 0, int(1.2 * SR))[:, None]
-    mix = np.tanh(mix * 1.1); mix *= 0.89 / np.abs(mix).max()
+    mix = np.tanh(mix * 1.1); mix *= 0.8 / np.abs(mix).max()
     import wave
     with wave.open(path, "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype("<i2").tobytes())
@@ -174,6 +182,9 @@ def raw(n): return frame(n).tobytes()
 if __name__ == "__main__":
     wav = OUT + ".wav"; music(wav)
     if os.environ.get("MUSIC_ONLY"): sys.exit()
+    if os.environ.get("PICTURE_FROM"):                      # a new soundtrack on a finished film: the picture is copied, not encoded again
+        print("encoder", subprocess.run([FF, "-y", "-v", "error", "-i", os.environ["PICTURE_FROM"], "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", OUT]).returncode)
+        os.remove(wav); sys.exit()
     setup()
     if STILLS:
         os.makedirs(STILLS, exist_ok=True)

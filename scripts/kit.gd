@@ -1349,8 +1349,19 @@ func set_finish(pre: bool) -> void:
 	set_paint_enabled(not pre)
 
 
+## The finished model's own paint (part -> material), as the cabinet shows it. {} = the kit's normal look.
+var worn := {}
+
+
+func wear(look: Dictionary) -> void:
+	worn = look
+	_paint_refresh()
+
+
 ## What a part should be wearing now. null = its original textured surface material.
 func _part_material(k: String) -> Material:
+	if worn.has(k):
+		return worn[k]
 	if prepainted or studio_painted:
 		return null
 	if paint_enabled:

@@ -26,6 +26,35 @@ static func finish_of(id: String) -> String:
 	return "Matte" if id in ["black", "grey", "green"] else "Gloss"
 
 
+## The shop paint a free colour counts as ("" when it is not close to any). Metallic paints only match a metal finish.
+static func nearest(c: Color, metal := false) -> String:
+	var best := ""
+	var near := 0.189
+	var a := _lab(c)
+	for id in PAINTS:
+		if (float(PAINTS[id][2]) > 0.0) != metal:
+			continue
+		var d := a.distance_to(_lab(PAINTS[id][1]))
+		if d < near:
+			near = d
+			best = id
+	return best
+
+
+## Perceptual colour space (OKLab), hue weighed over lightness: a light and a dark grey are both grey, never a pale blue.
+static func _lab(c: Color) -> Vector3:
+	var l := c.srgb_to_linear()
+	var x := pow(0.4122214708 * l.r + 0.5363325363 * l.g + 0.0514459929 * l.b, 1.0 / 3.0)
+	var y := pow(0.2119034982 * l.r + 0.6806995451 * l.g + 0.1073969566 * l.b, 1.0 / 3.0)
+	var z := pow(0.0883024619 * l.r + 0.2817188376 * l.g + 0.6299787005 * l.b, 1.0 / 3.0)
+	return Vector3(0.55 * (0.2104542553 * x + 0.7936177850 * y - 0.0040720468 * z),
+		1.6 * (1.9779984951 * x - 2.4285922050 * y + 0.4505937099 * z), 1.6 * (0.0259040371 * x + 0.7827717662 * y - 0.8086757660 * z))
+
+
+static func has_metallic(col: Collection) -> bool:
+	return col.paints.any(func(id): return PAINTS.has(id) and float(PAINTS[id][2]) > 0.0)
+
+
 static func colour(id: String) -> Color:
 	return PAINTS[id][1]
 

@@ -194,6 +194,15 @@ func _initialize() -> void:
 	check(int(rec["art"]["rev"]) >= 1 and not fp.on, "saved on leaving")
 	var size := FileAccess.get_file_as_bytes(ModelView.PaintArt._path(rec["art"]["file"], int(rec["art"]["rev"]))).size()
 	check(size > 1000, "paint file %d KB" % (size / 1024))
+	# all red but one piece in bare factory colours: orders and sponsors see it, as they see the shop's own paint
+	var tones: Dictionary = ModelView.PaintArt.part_colours(rec)
+	check(tones.values().count("red") >= 26, "%d of %d parts count as red" % [tones.values().count("red"), 27])
+	var order := {"kit": "wolf", "grade": 0, "colour": "red", "topcoat": "", "photo": false, "base": false}
+	check(Commissions.meets(hub.col, order, rec), "a red order is met by free paint")
+	order["colour"] = "blue"
+	check(not Commissions.meets(hub.col, order, rec), "a blue order is not")
+	for pair in [["f2f2ee", "white"], ["15161a", "black"], ["9aa0a8", "grey"], ["1c4fc0", "blue"], ["f6c01c", "yellow"], ["e05a94", ""]]:
+		check(PaintShop.nearest(Color(pair[0])) == pair[1], "colour %s counts as '%s'" % pair)
 	await wait(0.5)
 	await shot("7_saved")
 	for c in hub._box.get_children():

@@ -95,6 +95,9 @@ func open(host: StationPaint, holder: Node3D, rec: Dictionary) -> void:
 func close() -> void:
 	if not on:
 		return
+	if PaintArt.has_paint(_rec) and not _rec["art"].has("tones"):
+		_tones()                                         # painted before orders counted free paint
+		_dirty_look = true
 	save()
 	on = false
 	_drag = false
@@ -119,10 +122,22 @@ func save() -> void:
 				hub.say("The paint could not be saved. Is the disk full?")
 				return
 			_saved_at = canvas.version
+			_tones()
 			_dirty_look = true
 	if _dirty_look:
 		_dirty_look = false
 		hub.col.save()
+
+
+## What the paint counts as when a customer or a sponsor asks for a colour.
+func _tones() -> void:
+	var fin: Dictionary = _rec["art"].get("finish", {})
+	var tones := {}
+	var by := canvas.main_colours()
+	for part in by:
+		if (by[part] as Color).a > 0.5:
+			tones[part] = PaintShop.nearest(by[part], String(fin.get(part, "")) == "metal")
+	_rec["art"]["tones"] = tones
 
 
 func _look() -> void:
@@ -579,10 +594,13 @@ func panel(box: VBoxContainer) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 8
 	box.add_child(grid)
-	for h in (art.get("swatches", []) as Array) + SWATCHES:
+	var metallic := hub.col.paints.filter(func(id): return PaintShop.PAINTS.has(id) and float(PaintShop.PAINTS[id][2]) > 0.0)
+	for h in (art.get("swatches", []) as Array) + SWATCHES + metallic.map(func(id): return PaintShop.colour(id).to_html(false)):
 		var c := Color(String(h))
 		var sw := Button.new()
 		sw.focus_mode = Control.FOCUS_NONE
+		var like := PaintShop.nearest(c)
+		sw.tooltip_text = "Counts as %s in orders" % PaintShop.PAINTS[like][0] if like != "" else ""
 		sw.custom_minimum_size = Vector2(28, 28)
 		for st in ["normal", "hover", "pressed", "hover_pressed"]:
 			sw.add_theme_stylebox_override(st, UiStyle.box(c, 4, 0, Color(0.78, 0.84, 0.92) if st != "normal" else Color(0.3, 0.34, 0.4), 2))
@@ -600,6 +618,7 @@ func panel(box: VBoxContainer) -> void:
 	box.add_child(HSeparator.new())
 	StationHub.label(box, "Finish of this piece" if part != "" else "Finish of the whole model", true)
 	var fin: Dictionary = art.get("finish", {})
+	var metals := PaintShop.has_metallic(hub.col) or Profile.sandbox()
 	var now := String(fin.get(part if part != "" else all[0], ""))
 	_choices(box, [["matte", "Matte"], ["", "Satin"], ["gloss", "Gloss"], ["metal", "Metal"]], now, func(id):
 		for n in ([part] if part != "" else all):
@@ -607,7 +626,9 @@ func panel(box: VBoxContainer) -> void:
 				fin.erase(n)
 			else:
 				fin[n] = id
-		art["finish"] = fin)
+		art["finish"] = fin, "" if metals else "metal")
+	if not metals:
+		StationHub.label(box, "Metal finish: buy any metallic paint at HobbySupply on the computer.", true)
 	StationHub.label(box, "Under the paint", true)
 	_choices(box, [["factory", "Factory colours"], ["primer", "Grey primer"]], String(art.get("base", "factory")), func(id): art["base"] = id)
 	StationHub.label(box, HINT, true)
@@ -618,13 +639,16 @@ func panel(box: VBoxContainer) -> void:
 	StationHub.label(box, "Your paint is saved by itself.", true)
 
 
-func _choices(box: Control, list: Array, now: String, cb: Callable) -> void:
+func _choices(box: Control, list: Array, now: String, cb: Callable, locked := "") -> void:
 	var r := StationHub.row(box)
 	for c in list:
 		var b := StationHub.button(r, c[1], func():
 			cb.call(c[0])
+			if _rec["art"].has("tones"):
+				_tones()                                 # metal or not decides which shop paint it counts as
 			_dirty_look = true
 			_look()
 			hub.refresh_panel())
+		b.disabled = c[0] == locked and locked != ""
 		if c[0] == now:
 			b.modulate = Color(0.55, 1.0, 0.88)

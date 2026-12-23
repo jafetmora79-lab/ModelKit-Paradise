@@ -138,7 +138,7 @@ static func checklist(col: Collection, o: Dictionary, m: Dictionary) -> Array:
 	var rows := [["Finished %s" % KitDefs.get_def(kit)["title"], not m.is_empty() and m["kit"] == kit]]
 	rows.append(["%s build or better" % Supplies.GRADES[int(o["grade"])], not m.is_empty() and Supplies.grade(m) >= int(o["grade"])])
 	if o["colour"] != "":
-		var n := 0 if m.is_empty() else (m.get("colors", {}) as Dictionary).values().count(o["colour"])
+		var n := 0 if m.is_empty() else ModelView.PaintArt.part_colours(m).values().count(o["colour"])
 		rows.append(["Mostly %s" % PaintShop.PAINTS[o["colour"]][0], n * 2 >= StationComputer.pieces(kit)])
 	if o["topcoat"] != "":
 		rows.append(["%s topcoat" % String(o["topcoat"]).capitalize(), not m.is_empty() and String(m.get("topcoat", "")) == o["topcoat"]])

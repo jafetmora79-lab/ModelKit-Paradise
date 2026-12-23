@@ -17,8 +17,10 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - Measured with rays from all round each assembled model: the brush reaches 99.4 to 100% of what a player can see. The rest are thin slivers
   along cuts. Saving on "Done" takes 0.2 to 1.3 s (Seraph is the slowest and uses the most memory: four pages).
 - Tests passed: `tests/free_paint_test.gd` and `tests/free_paint_kits_test.gd` with all 26 kits (both windowed), paint_workflow wolf (also with MKP_OWN_WAY=1), smoke wolf / rhino, stations, achievements.
-- Not tested: web build, touch, hand play, a slow graphics card. Not done: orders and sponsors that ask for a colour still count only the
-  per-part shop paints; a finished model still on the workbench shows the bench's own look, not the free paint.
+- Not tested: web build, touch, hand play, a slow graphics card.
+- Orders and sponsors count free paint (`PaintArt.part_colours`): when paint is saved each part gets the shop colour that covers most of it
+  (`rec["art"]["tones"]`, `PaintShop.nearest`). A finished model on the workbench wears its paint, shop paints included (`StationHub._wear`,
+  `Kit.wear`). All colours are free; the Metal finish needs any metallic shop paint (open in Sandbox) - my proposal, owner has not judged it.
 
 ## Livelier workshop cat - 2026-12-22
 - `scripts/cat_layer.gd` (a SkeletonModifier3D over the supplied clips; `cat/` unchanged): random single, double and slow blinks, half-closed

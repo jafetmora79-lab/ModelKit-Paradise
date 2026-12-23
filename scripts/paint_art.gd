@@ -67,6 +67,22 @@ static func signature(rec: Dictionary) -> String:
 	return JSON.stringify(rec["art"]) if rec.has("art") else ""
 
 
+## Which paint each part wears, for orders and sponsors: part -> shop paint id. Free paint counts as the shop colour it is close to
+## (rec["art"]["tones"], worked out when it is saved; "" = covered in something else); bare parts keep their shop paint.
+static func part_colours(rec: Dictionary) -> Dictionary:
+	var out: Dictionary = (rec.get("colors", {}) as Dictionary).duplicate()
+	var art: Dictionary = rec.get("art", {})
+	if String(art.get("base", "")) == "primer":
+		out.clear()
+	var tones: Dictionary = art.get("tones", {})
+	for part in tones:
+		if String(tones[part]) == "":
+			out.erase(part)
+		else:
+			out[part] = tones[part]
+	return out
+
+
 static func _path(file: String, rev: int) -> String:
 	return Profile.path("%s_%d.paint" % [file, rev])
 

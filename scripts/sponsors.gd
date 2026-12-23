@@ -82,7 +82,7 @@ static func _count(col: Collection, eco: Economy, o: Dictionary) -> int:
 	match String(o["type"]):
 		"build": return (col.models + col.shipped).filter(func(m): return m["kit"] == kit).size()
 		"photo": return col.photos.filter(func(p): return p["kit"] == kit).size()
-		"colour": return (col.models + col.shipped).filter(func(m): return (m.get("colors", {}) as Dictionary).values().count(o["colour"]) >= PAINTED_PARTS).size()
+		"colour": return (col.models + col.shipped).filter(func(m): return ModelView.PaintArt.part_colours(m).values().count(o["colour"]) >= PAINTED_PARTS).size()
 		"stream":
 			var since := float(o.get("since", 0.0))
 			return (eco.stream_meta.get("history", []) as Array).filter(func(h): return h.get("kit", "") == kit and (bool(h.get("done", false)) or int(h.get("t", 0)) >= 120) and float(h.get("at", 0.0)) >= since).size()

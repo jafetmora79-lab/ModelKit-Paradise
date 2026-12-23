@@ -288,7 +288,30 @@ func bench_model() -> Dictionary:
 				made["art"] = {"rev": 0, "base": "primer"}
 				col.save()
 	wf.sync_quality()
-	return col.model(String(col.builds.get(id, "")))
+	var m := col.model(String(col.builds.get(id, "")))
+	_wear(m)
+	return m
+
+
+var _worn_sig := 0
+
+
+## The finished model on the bench wears the paint the player gave it at the booth.
+func _wear(m: Dictionary) -> void:
+	var painted: bool = not m.is_empty() and m["loc"] == "bench" and (wf.done or wf._celebrated) \
+		and (ModelView.PaintArt.is_custom(m) or m.has("art") or not (m.get("colors", {}) as Dictionary).is_empty())
+	var sig := [kit.get_instance_id(), m["uid"], m.get("colors", {}), m.get("art", {}), m.get("topcoat", "")].hash() if painted else 0
+	if sig == _worn_sig:
+		return
+	_worn_sig = sig
+	var look := {}
+	if painted:
+		var probe := ModelView.build(m)
+		for mi in ModelView.parts(probe):
+			look[String((mi as Node).name)] = (mi as MeshInstance3D).material_override
+		probe.free()
+	if painted or not kit.worn.is_empty():
+		kit.wear(look)
 
 
 ## What stands on the workbench: hide the finished model while it is elsewhere, and the box once it went back to the shelf.

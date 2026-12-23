@@ -448,6 +448,67 @@ func images() -> Array:
 	return _mirror
 
 
+## The colour that covers most of each part: {part: Color}, alpha 0 where most of it is bare or no colour leads.
+func main_colours() -> Dictionary:
+	var out := {}
+	for part in info:
+		if not _spots.has(part):
+			_spots[part] = _spread(part)
+		var sum := {}                                    # rough colour -> [area, colour]
+		var total := 0.0
+		for s in _spots[part]:
+			total += s[1]
+			var c := at(part, s[0])
+			if c.a > 0.5:
+				_tally(sum, Color(c, 1.0), s[1])
+		if total <= 0.0:                                 # nothing but plain surfaces (a sword)
+			var d: Dictionary = plain.get(part, {})
+			for k in _plain_pts.size():
+				if _faces(part).has(k + 1):
+					total += 1.0
+					if d.has(str(k)):
+						_tally(sum, Color(String(d[str(k)])), 1.0)
+		out[part] = Color(0, 0, 0, 0)
+		for e in sum.values():
+			if e[0] * 2.0 >= total:
+				out[part] = e[1]
+	return out
+
+
+static func _tally(sum: Dictionary, c: Color, area: float) -> void:
+	var id := PaintShop.nearest(c)
+	var key := id if id != "" else c.to_html(false).left(1) + c.to_html(false).substr(2, 1) + c.to_html(false).substr(4, 1)
+	if sum.has(key):
+		sum[key][0] += area
+	else:
+		sum[key] = [area, c]
+
+
+var _spots := {}                         # part -> [[texture position, area]]
+
+
+## A few hundred spots over a part's surface, plain surfaces left out.
+func _spread(part: String) -> Array:
+	var out := []
+	var flat := _faces(part)
+	var mesh := info[part]["mesh"] as Mesh
+	var face := 0
+	var step := maxi(flat.size() / 300, 1)
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size() / 3, step):
+			if flat[face + i] == 0:
+				var p := ix[i * 3]
+				var q := ix[i * 3 + 1]
+				var r := ix[i * 3 + 2]
+				out.append([(u[p] + u[q] + u[r]) / 3.0, (v[q] - v[p]).cross(v[r] - v[p]).length()])
+		face += ix.size() / 3
+	return out
+
+
 ## The paint at a texture position of a part (alpha = coverage).
 func at(part: String, uv: Vector2) -> Color:
 	var im := _mirror[int(info[part]["page"])] as Image

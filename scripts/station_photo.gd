@@ -161,6 +161,9 @@ func _pose() -> void:
 	(_model.get_child(0) as Node3D).rotation.y = ModelView.booth_yaw(_model.get_child(0)) + yaw
 
 
+var warming := false                # only preparing the light programs (StationHub.warm_up_booth): plain set, nothing downloaded
+
+
 func enter(arg: Variant) -> void:
 	if arg is String and not hub.col.model(arg).is_empty():
 		at = Vector2.ZERO
@@ -169,6 +172,8 @@ func enter(arg: Variant) -> void:
 		_auto_frame()
 	hub.hide_furniture("tripod_camera")          # the player looks through it
 	_load_cfg()
+	if warming and BACKDROPS[backdrop].has("env"):
+		backdrop = 0
 	_dim_room()
 	_set = Node3D.new()
 	_set.name = "PhotoSet"

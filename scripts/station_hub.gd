@@ -251,6 +251,49 @@ func refresh_world() -> void:
 	await FrameBudget.breathe()
 
 
+## Web: the browser builds a graphics program for every kind of surface the first time the studio lamps shine on it, about 150 ms
+## each and all in one frame: a 5 s freeze on the first visit to the photo booth. So it is done here, behind the loading screen:
+## the booth is set up as in a visit and the room is drawn under its lamps, a few objects per frame.
+static var warm := OS.has_feature("web")              # still to be done
+
+
+func warm_up_booth() -> void:
+	if not warm:
+		return
+	warm = false                                          # once: the programs stay when another kit is started
+	var booth: StationPhoto = _stations["photo"]
+	var seen := []                                        # [object, its layers]
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if (n as GeometryInstance3D).is_visible_in_tree():
+			seen.append([n, (n as GeometryInstance3D).layers])
+			(n as GeometryInstance3D).layers = 0
+	booth.warming = true
+	booth.enter(null)
+	booth.warming = false
+	var cam := Camera3D.new()                              # sees the whole room at once
+	room.add_child(cam)
+	cam.far = 2000.0
+	cam.fov = 60.0
+	cam.global_position = room.to_global(Vector3.ZERO) + Vector3(0, 55, -75)
+	cam.look_at(room.to_global(Vector3.ZERO), Vector3.FORWARD)
+	cam.make_current()
+	var step := maxi(ceili(seen.size() / 24.0), 1)
+	for i in range(0, seen.size(), step):
+		for e in seen.slice(i, i + step):
+			if is_instance_valid(e[0]):
+				(e[0] as GeometryInstance3D).layers = e[1]
+		FrameBudget.progress(lerpf(0.9, 0.99, float(i) / seen.size()))
+		await FrameBudget.wait_frame()
+	await FrameBudget.wait_frame()
+	rig.camera.make_current()
+	cam.queue_free()
+	booth.exit()
+	for n in _hidden:
+		if is_instance_valid(n):
+			n.visible = true
+	_hidden.clear()
+
+
 ## Send a model back to its compartment if it has one and it is free, else to storage.
 func send_home(uid: String) -> void:
 	var m := col.model(uid)

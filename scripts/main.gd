@@ -345,7 +345,7 @@ func _start(id: String) -> void:
 	feed.closed.connect(func(): _hud.visible = true)
 	_load_step(ls, 0.85, "Laying out the bench")
 	FrameBudget.span_from = 0.85
-	FrameBudget.span_to = 0.97
+	FrameBudget.span_to = 0.97 if not StationHub.warm else 0.9
 	await FrameBudget.wait_frame()
 	if def.get("workflow", false):
 		await _setup_workflow()
@@ -356,6 +356,7 @@ func _start(id: String) -> void:
 		await hub.setup(self)
 		RoomCat.setup(self)
 		wf.add_tool_button("Room", hub.show_room)
+		await hub.warm_up_booth()
 	_load_step(ls, 1.0, "Ready")
 	await get_tree().process_frame
 	FrameBudget.finish()

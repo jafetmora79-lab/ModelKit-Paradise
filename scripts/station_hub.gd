@@ -277,7 +277,11 @@ func warm_up_booth() -> void:
 	cam.global_position = room.to_global(Vector3.ZERO) + Vector3(0, 55, -75)
 	cam.look_at(room.to_global(Vector3.ZERO), Vector3.FORWARD)
 	cam.make_current()
-	var step := maxi(ceili(seen.size() / 24.0), 1)
+	await FrameBudget.wait_frame()
+	var t := Time.get_ticks_msec()
+	await FrameBudget.wait_frame()
+	var frames := clampi(1000 / maxi(Time.get_ticks_msec() - t, 1), 4, 24)       # a slow computer gets fewer, bigger steps
+	var step := maxi(ceili(float(seen.size()) / frames), 1)
 	for i in range(0, seen.size(), step):
 		for e in seen.slice(i, i + step):
 			if is_instance_valid(e[0]):

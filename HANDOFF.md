@@ -31,9 +31,10 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - **Web checked 2026-12-23 on the live page (build of d8edafe, built-in desktop browser, 1280x720):** Reaper box on the loading screen, bench and shelf, lid off, booklet out,
   Index / Next; new boxes on the shelves; Reaper in the photo booth and Seraph in the paint booth and free paint face the camera, side panels fully on screen. No console errors.
   Not checked: sound, phones / touch, other browsers, a whole build, the demo page.
-- **Known issue, web only: the first visit to the photo booth freezes the game for about 5 s** (5.3 and 5.5 s measured; later visits are fine). Cause measured: 36 shader
-  programs for the studio lighting are linked in one frame, about 150 ms each (WebGL getProgramParameter 5.2 s in all). Not a download, not script work. Not fixed: options are
-  preparing them behind the loading screen, or a short "Setting up the studio" notice.
+- **Web: the 5 s freeze on the first visit to the photo booth is fixed (2026-12-23).** Cause: 36 shader programs for the studio lighting were linked in one frame, about
+  150 ms each. `StationHub.warm_up_booth()` now does it behind the loading screen, once per session and on the web only: it sets the booth up, shows the room in 4 to 24 steps
+  under its lamps and puts everything back. Live page (95d9d1b): 6 programs left on the first visit instead of 36, no freeze. Desktop: worst frame 761 to about 130 ms, first load
+  about 2 s longer. The extra web loading time is not measured on an idle PC. Tests: smoke wolf / rhino, stations_test, bench_loading_test.
 - After every push the public game page shows the plain repo text for about 2 minutes, until the game is published over it (Settings -> Pages -> Source "GitHub Actions" ends that).
 
 ## Loading screen, tab and app icon - 2026-12-23 (owner: no Godot logo)

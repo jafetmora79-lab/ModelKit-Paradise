@@ -6,6 +6,7 @@ extends Node
 
 const VIEW_YAW := PI + 0.55
 const VIEW_PITCH := 1.0
+const KEYS_LINE := "Left-drag moves the piece, right-drag or arrows turn it, T turns it to fit, R resets it. S swaps the two, Esc goes back"
 const OUTLINE_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_opaque, shadows_disabled;
@@ -57,7 +58,6 @@ var _noted: Dictionary = {}          # module names already announced
 var _flash := 0.0
 var _no_assist := false             # after R the alignment help stays off until the player touches the piece again
 var _start_xf: Dictionary = {}       # PhysObj -> pose it had when focused assembly arranged it (R returns there)
-var _hint: Label
 var _mats: Dictionary = {}
 var _outlines: Dictionary = {}       # part mesh -> [outline node, style]
 
@@ -217,7 +217,7 @@ func enter_pair(a: PhysObj, b: PhysObj) -> void:
 	if wb.asm.between(a.get_meta("members"), b.get_meta("members")).is_empty():
 		wb.say("These two do not connect - click another piece to swap it in, Esc to cancel")
 	else:
-		wb.say("Left-drag moves the active piece, right-drag turns it, middle-drag orbits, wheel zooms, S swaps, Esc exits")
+		wb.say(KEYS_LINE)
 
 
 ## The pair is brought to the middle of the real cutting mat and lifted a little; every other piece stays where it lies.
@@ -233,6 +233,13 @@ func _layout(first := true) -> void:
 	var mid := Workbench.MAT.get_center()
 	var at := Vector3(mid.x, maxf(2.6, maxf(ra, rb) + 1.2), mid.y)
 	var half := 0.5 if _usable(mover) else 0.0
+	if _usable(mover) and not wb.asm.between(mover.get_meta("members"), base.get_meta("members")).is_empty():
+		# from the side it plugs in on: a piece that starts on the far side runs into the other one on its way
+		var goal := wb._body_from_frame(mover, wb._frame(base)) * wb._bounds_of(mover).get_center()
+		var out := goal - center(base)
+		out.y = 0.0
+		if out.length() > 0.15 * ra:
+			right = out.normalized()
 	_move_to(base, at - right * gap * half)
 	if _usable(mover):
 		_move_to(mover, at + right * gap * 0.5)
@@ -282,7 +289,7 @@ func _offer(o: PhysObj) -> void:
 	if wb.asm.between(o.get_meta("members"), base.get_meta("members")).is_empty():
 		wb.say("That piece does not connect to this one. Pick another, or Esc to finish")
 	else:
-		wb.say("Drag it to the assembly. Right-drag turns it, middle-drag orbits, wheel zooms")
+		wb.say(KEYS_LINE)
 
 
 ## While two pieces are being joined each is solid to the other, until they are lined up to plug together.
@@ -570,6 +577,7 @@ func handle(event: InputEvent) -> void:
 			KEY_N: next_piece()
 			KEY_H: wb._toggle_ghosts()
 			KEY_R: reset_active()
+			KEY_T: turn_to_fit()
 
 
 ## The mouse on the camera-facing plane through the dragged piece.
@@ -597,6 +605,27 @@ func reset_active() -> void:
 		if is_instance_valid(o):
 			o.global_transform = from.interpolate_with(to, t), 0.0, 1.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	wb.say("Piece reset to where it started")
+
+
+## T: turn the active piece the way it goes on the other one, about its own middle. The player still brings it over.
+func turn_to_fit() -> void:
+	if wb.mode != "pair" or _busy or not _usable(mover) or not _usable(base) or wb.kit.preset == "expert":
+		return
+	if wb.asm.between(mover.get_meta("members"), base.get_meta("members")).is_empty():
+		wb.say("These two do not connect - click another piece to swap it in, Esc to cancel")
+		return
+	_drag = false
+	_no_assist = false
+	var o := mover
+	var c := center(o)
+	var from := o.global_basis.orthonormalized().get_rotation_quaternion()
+	var to := wb._body_from_frame(o, wb._frame(base)).basis.orthonormalized().get_rotation_quaternion()
+	var mid := wb._bounds_of(o).get_center()
+	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_method(func(t: float):
+		if is_instance_valid(o) and _usable(o):
+			var b := Basis(from.slerp(to, t))
+			o.global_transform = Transform3D(b, c - b * mid), 0.0, 1.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 ## Held keys act on the active piece only, relative to the camera: arrows turn it, Shift+arrows nudge it, Q/E roll it.
@@ -646,24 +675,6 @@ func _process(dt: float) -> void:
 	_judge(dt)
 	_flash = maxf(0.0, _flash - dt)
 	_sync_outlines()
-	_show_hint()
-
-
-func _show_hint() -> void:
-	if _hint == null and wb._hud != null:
-		_hint = Label.new()
-		_hint.text = "Arrows: Rotate | Q/E: Roll | Shift + Arrows: Move | R: Reset | S: Swap | Esc: Exit"
-		_hint.add_theme_font_size_override("font_size", 13)
-		_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-		_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-		_hint.add_theme_constant_override("outline_size", 4)
-		_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
-		_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		_hint.position.y = 46                        # below the kit name and progress
-		wb._hud.add_child(_hint)
-	if _hint != null:
-		_hint.visible = wb.mode == "pair"
 
 
 # ------------------------------------------------------------------ silhouette outlines

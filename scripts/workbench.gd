@@ -64,6 +64,8 @@ var studio: PaintStudio                  # Paint It Myself workflow of this buil
 var _studio_btn: Button
 var _frame_btn: Button
 var _ghost_btn: Button
+var _fit_btn: Button
+var _gather_btn: Button
 var _nest_btn: Button
 var _park_btn: Button
 var _nippers: Nippers
@@ -574,12 +576,19 @@ func slide_move(o: PhysObj, delta: Vector3) -> void:
 			return
 
 
-## Apply a turn (and the shift that goes with it) if it does not push the piece into scenery; otherwise turn as far as is clear.
+## Apply a turn (and the shift that goes with it) if it does not push the piece into scenery; otherwise lift it a little, or
+## turn as far as is clear.
 func place_checked(o: PhysObj, to: Transform3D) -> void:
 	var from := o.global_transform
 	if _clear(o, to) or not _clear(o, from):
 		o.global_transform = to
 		return
+	for up in [0.1, 0.25, 0.5, 1.0]:          # low over the mat: rise just enough to finish the turn instead of getting stuck
+		var raised := to
+		raised.origin.y += up
+		if _clear(o, raised):
+			o.global_transform = raised
+			return
 	for t in [0.5, 0.25, 0.1]:
 		var xf := from.interpolate_with(to, t)
 		if _clear(o, xf):
@@ -3207,9 +3216,11 @@ func _process(dt: float) -> void:
 	_leave_btn.text = "Finish Cutting (Esc)" if mode == "cut" else ("Put it back (Esc)" if mode == "inspect" else ("Cancel / set down (Esc)" if mode == "pair" else "Leave assembly (Esc)"))
 	_swap_btn.visible = mode == "pair" and is_instance_valid(focus_build.mover)
 	_next_btn.visible = mode == "pair"
+	_fit_btn.visible = _swap_btn.visible and kit.preset != "expert"
+	_gather_btn.visible = mode != "pair"
 	_build_btn.visible = false
-	_move_btn.visible = not _clusters().is_empty() and not done and mode != "inspect"
-	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Tidy loose pieces"
+	_move_btn.visible = not _clusters().is_empty() and not done and mode != "inspect" and mode != "pair"
+	_move_btn.text = "Bring fitting pieces" if mode == "build" else "Tidy loose"
 	_studio_btn.visible = studio != null and studio.stage == "build" and mode == "bench" and studio_modules_built()
 	if not _ghosts:
 		for g in _ghost_nodes:
@@ -3224,9 +3235,12 @@ func _process(dt: float) -> void:
 			if used >= _ghost_nodes.size():
 				var g := MeshInstance3D.new()
 				var m := StandardMaterial3D.new()
-				m.albedo_color = Color(0.45, 0.8, 1.0, 0.22)
+				m.albedo_color = Color(0.3, 0.8, 1.0, 0.45)
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.emission_enabled = true
+				m.emission = Color(0.3, 0.8, 1.0)
+				m.emission_energy_multiplier = 0.25
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				g.material_override = m
 				main.add_child(g)
 				_ghost_nodes.append(g)
@@ -3266,7 +3280,7 @@ func _build_hud(parent: Control) -> void:
 	v.add_child(_row)
 	add_tool_button("Manual (M)", toggle_manual)
 	add_tool_button("Bench view (Space)", func(): _home())
-	add_tool_button("Gather loose (G)", gather)
+	_gather_btn = add_tool_button("Gather loose (G)", gather)
 	_frame_btn = add_tool_button("Frame my pieces (T)", frame_work)
 	_frame_btn.tooltip_text = "Relaxed Mode: move the camera to show what you are working on. It only moves when you ask"
 	_frame_btn.visible = false
@@ -3279,10 +3293,12 @@ func _build_hud(parent: Control) -> void:
 	_leave_btn = add_tool_button("Leave", func(): leave_mode())
 	_swap_btn = add_tool_button("Swap pieces (S)", func(): focus_build.swap())
 	_swap_btn.visible = false
+	_fit_btn = add_tool_button("Turn to fit (T)", func(): focus_build.turn_to_fit())
+	_fit_btn.visible = false
 	_next_btn = add_tool_button("Next piece (N)", func(): focus_build.next_piece())
 	_next_btn.visible = false
 	_build_btn = add_tool_button("Build on selected", func(): enter_build(_selected))
-	_move_btn = add_tool_button("Tidy loose pieces", move_pieces)
+	_move_btn = add_tool_button("Tidy loose", move_pieces)
 	for b in [_leave_btn, _build_btn, _move_btn]:
 		b.visible = false
 	_nest_btn = add_tool_button("Lid under box", toggle_nest)
@@ -3307,7 +3323,8 @@ func add_tool_button(text: String, cb: Callable) -> Button:
 
 func say(text: String) -> void:
 	if coach:
-		coach.text = text
+		var guides := main.get_node_or_null("Guides") as Guides if main != null else null
+		coach.text = "" if guides != null and guides.explains() else text
 
 
 func refresh_coach() -> void:

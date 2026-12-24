@@ -74,6 +74,10 @@ var _banner: Control
 var _all_done: Control
 
 
+var _find_for := ""                  # the module and colour "find" is looking for, and the views it has shown
+var _find_tried := {}
+
+
 func title() -> String:
 	return "Painting station"
 
@@ -649,11 +653,20 @@ func find_area() -> void:
 			if not coat.complete[j]:
 				active = j
 				break
-	var idx := coat.best_angle(active)
+	# every press shows another view: a view can keep a few spots the spray does not reach from there
+	var what := "%s %d" % [cur, active]
+	if what != _find_for:
+		_find_for = what
+		_find_tried = {}
+	var idx := coat.best_angle(active, _find_tried)
+	if idx < 0 and not _find_tried.is_empty():
+		_find_tried = {}
+		idx = coat.best_angle(active)
 	if idx < 0:
 		status = "Nothing left to find for this colour"
 		_update_ui()
 		return
+	_find_tried[idx] = true
 	var pose := PaintData.angle_pose(idx)
 	yaw = pose.x
 	tilt = pose.y

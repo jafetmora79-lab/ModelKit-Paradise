@@ -37,6 +37,25 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
   about 2 s longer. The extra web loading time is not measured on an idle PC. Tests: smoke wolf / rhino, stations_test, bench_loading_test.
 - After every push the public game page shows the plain repo text for about 2 minutes, until the game is published over it (Settings -> Pages -> Source "GitHub Actions" ends that).
 
+## Whole Wolf played with the mouse from sealed box to display - 2026-12-24
+
+`tests/full_play_test.gd` (window needed, about 8 min: `-- <screenshot dir> quiet`) unpacks, tears, cuts, joins, paints and displays an
+unpainted Wolf by mouse, following only the tutorial card. It passes: 26 joins, 9 painted modules, 0 HARD spots. With `quiet` the cuts are
+made by code and carried things are steered to the test's pointer (the game carries things with the REAL pointer).
+
+Fixed because of it:
+- **Painting, all kits: Find (F) never left one view.** The baked angle lists are cumulative; `PaintData.angle_texels` now lists each
+  texel only for the first view that shows it, and Find shows another view on every press (`_find_tried`). No kit data changed.
+- Close-up: part 2 starts on the side it plugs in from; "Turn to fit (T)" (not in Expert); a clear blue copy shows where it goes (the
+  tutorial switches Hints on). A turn low over the mat lifts the part instead of stopping (`Workbench.place_checked`).
+- Markers point at a visible spot of the part or bag; parts 1 and 2 are marked in the final assembly too; if the booklet covers a needed
+  part the card says so and marks the booklet.
+- One hint at a time: the bottom line is empty while the card explains joining, the top line in the close-up is gone. The card sits at the
+  bottom left at the painting station and hides behind the Model complete window.
+
+Not from this work, also fail on `258000d`: `paint_complete_test` (assembles only part of the kit), `paint_modes_test` ("after a cancelled
+build the kit starts at the finish choice").
+
 ## Tutorial rewritten from cutting to joining, matching booklet covers - 2026-12-24 (owner played it)
 - **Cut:** the step lasts until a whole runner is empty and counts the parts left. It used to end at the first snip and then blocked the nippers.
 - **Trim / sand:** click the marked part, then V (or hold F and rub). One part at a time: a second click no longer opens the joining view (`Guides.one_at_a_time`).

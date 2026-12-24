@@ -260,13 +260,16 @@ func angle_texels(i: int) -> Array:
 		var out: Array = []
 		var f := FileAccess.open(dir_of(kit_id) + "a%d.bin" % i, FileAccess.READ)
 		var cur := PackedInt32Array()
+		var listed := PackedByteArray()
+		listed.resize(N)
 		if f != null:
 			while f.get_position() + 4 <= f.get_length() and out.size() < ANGLES:
 				var k := int(f.get_32())
 				if k >= N:
 					out.append(cur)
 					cur = PackedInt32Array()
-				else:
+				elif listed[k] == 0:           # the baked lists also hold everything from the views before them: each texel
+					listed[k] = 1              # counts for the first view that shows it, or "find" would always pick the last one
 					cur.append(k)
 		while out.size() < ANGLES:
 			out.append(PackedInt32Array())

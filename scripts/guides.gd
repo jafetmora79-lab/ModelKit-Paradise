@@ -31,8 +31,8 @@ var _ring: Control
 var _ring_rect := Rect2()
 var _ring_tag := ""              # a number on the marker, when two pieces are marked
 var _ring_more := []             # the other marked pieces: [rect, number]
-var _goal: Node3D                # the see-through copy of part 2 (_show_goal)
-var _goal_of: PhysObj
+var _grab: Variant = null        # where to take the next bag, looked up a few times a second (_grab_point)
+var _grab_t := -1.0
 var _seen_state := []            # what the bench looked like, and since when (_free_point)
 var _seen_at := 0.0
 var _t := 0.0
@@ -110,6 +110,11 @@ func leads() -> bool:
 ## Cleaning parts one by one: clicking a second part must not open the joining view.
 func one_at_a_time() -> bool:
 	return visible and _guide == "first" and _step.get("id", "") in ["trim", "sand"]
+
+
+## The card explains the joining view step by step: the line at the bottom would say it twice.
+func explains() -> bool:
+	return visible and _guide == "first" and _step.get("id", "") == "join"
 
 
 ## Buttons that have to wait look like it.
@@ -232,7 +237,6 @@ func _process(dt: float) -> void:
 	_t += dt
 	_warn_left = maxf(0.0, _warn_left - dt)
 	_follow()
-	_show_goal(main.get("wf"))
 	if main.get("wf") != null and main.wf.get("_row") != null and is_instance_valid(main.wf._row):
 		_dim_buttons(main.wf)
 
@@ -242,7 +246,7 @@ func _follow() -> void:
 	var wf: Workbench = main.get("wf")
 	if _held or not get_tree().root.has_meta("guides") or hub == null or wf == null or wf.kit == null or FrameBudget.loading \
 			or main.get_node_or_null("CinematicIntro") != null or main.get_node_or_null("AdoptCat") != null \
-			or is_instance_valid(main.receipt_layer):
+			or is_instance_valid(main.receipt_layer) or hub.current == "" and is_instance_valid(wf._panel):     # the Model complete window
 		visible = false
 		return
 	_load()
@@ -288,6 +292,8 @@ func _follow() -> void:
 		if hub.current == "":
 			if _guide == "first":
 				wf.focus_build.clear_selection()
+				if _step["id"] in ["join", "display"] and not wf._ghosts:
+					wf._toggle_ghosts()                # Hints: the blue copy that shows where part 2 goes; H turns it off again
 			wf.refresh_coach()
 	visible = true
 	_step["lock"] = current["lock"]
@@ -404,8 +410,8 @@ func _first_steps(wf: Workbench, hub: StationHub) -> Array:
 		steps.append(_task("tobooth", "Time to paint", "Press Move to painting station." if wf.studio.stage == "build" else "Press Room, then click the painting station to carry on.",
 				func(): return wf.done or wf.studio == null or wf.studio.stage == "final" or wf.studio.all_finished(),
 				func(): return _button(wf._row, "Move to painting station" if wf.studio.stage == "build" else "Room")))
-	steps.append(_task("display", "Stand it up", "Join what is left and press Display model.", func(): return wf.done,
-			func(): return _button(wf._row, "Display model")))
+	steps.append(_task("display", "Stand it up", _display_text(wf), func(): return wf.done,
+			func(): return _button(wf._row, "Display model") if _largest(wf) >= wf.kit.total() else _join_point(wf)))
 	steps.append(_info("end", "Your first kit is built!", ("Two more kits are free at KitMarket on the computer, and the" if KitDefs.Demo.on() else "The computer sells new kits and tools, and the") + " photo booth takes pictures of your models. A short guide appears the first time you use each."))
 	return steps
 
@@ -460,7 +466,9 @@ static func _bag_text(wf: Workbench) -> String:
 	if wf.lid_on:
 		return "Drag the cover off the box again: the bags are inside."
 	if _loose_bag(wf) < 0:
-		return "Drag a bag out of the box and let it go on the mat."
+		if wf.box.bag_state.has("table"):
+			return "The bag still touches the box. Drag it further away, onto the mat."
+		return "Drag the marked bag out of the box and let it go on the mat."
 	return "Hold the marked corner of the bag and drag along its sealed edge to tear it open."
 
 
@@ -540,7 +548,7 @@ static func _needs_sanding(wf: Workbench) -> bool:
 
 
 static func _progress(wf: Workbench) -> String:
-	return "%d of %d parts are in your biggest piece." % [_largest(wf), wf.kit.total()]
+	return "%d of %d parts joined." % [wf.kit.placed_count(), wf.kit.total()]
 
 
 static func _runner_out(wf: Workbench) -> PhysObj:
@@ -591,10 +599,37 @@ func _bag_point(wf: Workbench) -> Variant:
 	var i := _loose_bag(wf)
 	if i >= 0:
 		return _screen(wf.box.bag_node(i).to_global(Vector3(-wf.box.bag_width(i) / 2.0 + 0.4, wf.box.bag_top(i), wf.box.bag_half(i) - 0.4)))
-	for j in range(wf.box.bag_state.size() - 1, -1, -1):
-		if wf.box.bag_state[j] in ["box", "table"]:
-			return _at(wf.box.bag_node(j))
-	return null
+	return _grab_point(wf)
+
+
+## A spot where the mouse really takes hold of a sealed bag: its middle is often behind the wall of the box, and a drag from
+## there carries the box away. A bag already lifted out but still against the box comes first.
+func _grab_point(wf: Workbench) -> Variant:
+	if _t - _grab_t < 0.3:
+		return _grab
+	_grab_t = _t
+	_grab = null
+	var bags: Array = range(wf.box.bag_state.size() - 1, -1, -1).filter(func(j): return wf.box.bag_state[j] == "table")
+	bags.append_array(range(wf.box.bag_state.size() - 1, -1, -1).filter(func(j): return wf.box.bag_state[j] == "box"))
+	var area := _card.get_viewport_rect().grow_individual(-20, -40, -20, -90)
+	for j in bags:
+		var node := wf.box.bag_node(j)
+		var spots := []
+		for u in [0.0, -0.25, 0.25, -0.42, 0.42]:
+			for v in [0.0, -0.4, 0.4, -0.8, 0.8]:
+				spots.append(Vector2(u * wf.box.bag_width(j), v * wf.box.bag_half(j)))
+		spots.sort_custom(func(a, b): return a.length_squared() < b.length_squared())
+		for s in spots:
+			var p = _screen(node.to_global(Vector3(s.x, wf.box.bag_top(j), s.y)))
+			if p == null or not area.has_point(p) or _card.visible and _card.get_global_rect().has_point(p):
+				continue
+			var hit := wf._ray(p)
+			if not hit.is_empty() and wf._press_bag_idx(hit["collider"]) == j:
+				_grab = p
+				return _grab
+	if not bags.is_empty():
+		_grab = _at(wf.box.bag_node(bags[0]))
+	return _grab
 
 
 ## A gate still to be cut, on the runner in hand or any runner that is out.
@@ -613,10 +648,36 @@ func _gate_point(wf: Workbench) -> Variant:
 	return null
 
 
+## Where to click a piece: its middle, or the nearest spot of it that nothing else covers.
+func _spot(wf: Workbench, o: PhysObj) -> Variant:
+	var c = _screen(wf.focus_build.center(o))
+	if c == null:
+		return null
+	for r in [0.0, 8.0, 16.0, 28.0]:
+		for k in (1 if r == 0.0 else 8):
+			var p: Vector2 = c + Vector2.from_angle(TAU * k / 8.0) * r
+			var hit := wf._ray(p)
+			if not hit.is_empty() and hit["collider"] == o:
+				return p
+	return c
+
+
+## The booklet, when it hides one of these parts: a click there would only reach the paper.
+func _cover_on(wf: Workbench, parts: Array) -> PhysObj:
+	for o in parts:
+		var c = _spot(wf, o)
+		if c == null:
+			continue
+		var hit := wf._ray(c)
+		if not hit.is_empty() and hit["collider"] is PhysObj and (hit["collider"] as PhysObj).kind == "manual":
+			return hit["collider"]
+	return null
+
+
 func _part_point(wf: Workbench, wanted: Callable) -> Variant:
 	for o in wf._clusters():
 		if wanted.call(o):
-			return _screen(wf.focus_build.center(o))
+			return _spot(wf, o)
 	return null
 
 
@@ -642,10 +703,13 @@ func _join_pair(wf: Workbench) -> Array:
 	if sel.is_empty():
 		return _fitting(wf)
 	var a: PhysObj = sel[0]
+	var hidden: PhysObj = null
 	for o in wf._clusters():
 		if o != a and wf.focus_build._usable(o) and not wf.asm.between(a.get_meta("members"), o.get_meta("members")).is_empty():
-			return [a, o]
-	return [a]
+			if _cover_on(wf, [o]) == null:
+				return [a, o]
+			hidden = o
+	return [a] if hidden == null else [a, hidden]
 
 
 func _join_point(wf: Workbench) -> Variant:
@@ -661,11 +725,14 @@ func _join_point(wf: Workbench) -> Variant:
 	var two := _join_pair(wf)
 	if two.is_empty():
 		return _more_point(wf)
+	var sheet := _cover_on(wf, two)
+	if sheet != null:
+		return _spot(wf, sheet)
 	if two.size() == 1:
-		return _screen(fb.center(two[0]))
+		return _spot(wf, two[0])
 	if not fb.sel.is_empty():
-		return {2: _screen(fb.center(two[1]))}
-	return {1: _screen(fb.center(two[0])), 2: _screen(fb.center(two[1]))}
+		return {2: _spot(wf, two[1])}
+	return {1: _spot(wf, two[0]), 2: _spot(wf, two[1])}
 
 
 func _join_text(wf: Workbench) -> String:
@@ -684,13 +751,15 @@ func _join_text(wf: Workbench) -> String:
 		if fb.state == "green":
 			return "Green: let go of the mouse button now and they snap together!" if fb._drag else "They line up. Click part 2 to snap it on."
 		if fb._frame_error() > 28.0:
-			return "Part 2 has to be turned first. Hold the RIGHT button and move the mouse until it sits like the blue copy on part 1."
+			return "Part 2 has to be turned first. Press T to turn it like the blue copy, or hold the RIGHT button and move the mouse to do it yourself."
 		return "Hold the LEFT button on part 2 and drag it onto the blue copy. Let go when both turn green."
 	if wf._held != null and wf._held.kind == "part":
 		return "Dragging only moves a part around. Let it go, then click it once without moving the mouse."
 	var two := _join_pair(wf)
 	if two.is_empty():
 		return "None of these parts fit each other yet, so you need more.\n" + _more_text(wf)
+	if _cover_on(wf, two) != null:
+		return "The booklet lies on top of a part you need. Drag the booklet aside."
 	if two.size() == 1:
 		return "Nothing on the mat fits this part yet. Click it again to let it go."
 	if not fb.sel.is_empty():
@@ -708,7 +777,9 @@ func _more_text(wf: Workbench) -> String:
 		return "Drag the next runner out of the open bag."
 	if _loose_bag(wf) >= 0:
 		return "Tear the next bag open: hold its marked corner and drag along the sealed edge."
-	return "Drag the next bag out of the box." if wf.box.bag_state.has("box") or wf.box.bag_state.has("table") else "Press G to gather the loose parts."
+	if wf.box.bag_state.has("table"):
+		return "The bag still touches the box. Drag it further away, onto the mat."
+	return "Drag the next bag out of the box and let it go on the mat." if wf.box.bag_state.has("box") else "Press G to gather the loose parts."
 
 
 func _more_point(wf: Workbench) -> Variant:
@@ -720,12 +791,20 @@ func _free_text(wf: Workbench) -> String:
 	if wf.mode == "cut":
 		return head + _cut_text(wf)
 	if wf.mode == "pair":
-		return head + "Click the next part that fits, or press N to bring it. Esc goes back to the mat."
+		return head + "N brings the next part that fits, T turns it like the blue copy, then drag it on. Esc goes back to the mat."
 	if wf.mode == "inspect":
 		return head + "Esc puts this part back on the mat."
+	if wf.mode == "bench" and _cover_on(wf, _fitting(wf)) != null:
+		return head + "The booklet lies on top of a part you need. Drag the booklet aside."
 	if not _fitting(wf).is_empty():
 		return head + "Click two parts that fit to join them. The booklet (M) shows the order; wait a moment and two that fit are marked."
 	return head + _more_text(wf)
+
+
+func _display_text(wf: Workbench) -> String:
+	if _largest(wf) >= wf.kit.total():
+		return "Everything is joined. Press Display model."
+	return "The last pieces go together the same way.\n" + (_free_text(wf) if wf.mode != "bench" else _join_text(wf))
 
 
 ## Marks the next thing to do only when nothing has happened for a while: this step is the player's own.
@@ -735,39 +814,6 @@ func _free_point(wf: Workbench) -> Variant:
 		_seen_state = now
 		_seen_at = _t
 	return _join_point(wf) if _t - _seen_at > 8.0 and wf.mode == "bench" else null
-
-
-## A see-through copy of part 2 where it belongs on part 1, during the first join.
-func _show_goal(wf: Workbench) -> void:
-	var fb: FocusBuild = wf.focus_build if wf != null else null
-	var on: bool = visible and _guide == "first" and _step.get("id", "") == "join" and fb != null and wf.mode == "pair" and not fb._busy \
-			and fb._usable(fb.mover) and fb._usable(fb.base) and not wf.asm.between(fb.mover.get_meta("members"), fb.base.get_meta("members")).is_empty()
-	if not on or _goal_of != fb.mover:
-		if is_instance_valid(_goal):
-			_goal.queue_free()
-		_goal = null
-		_goal_of = null
-	if not on:
-		return
-	if _goal == null:
-		_goal = Node3D.new()
-		_goal_of = fb.mover
-		main.add_child(_goal)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.3, 0.8, 1.0, 0.45)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.emission_enabled = true
-		m.emission = Color(0.3, 0.8, 1.0)
-		m.emission_energy_multiplier = 0.25
-		for key in (fb.mover.get_meta("members") as Dictionary):
-			var part := wf.kit.parts[key] as MeshInstance3D
-			var c := MeshInstance3D.new()
-			c.mesh = part.mesh
-			c.material_override = m
-			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_goal.add_child(c)
-			c.transform = fb.mover.global_transform.affine_inverse() * part.global_transform
-	_goal.global_transform = wf._body_from_frame(fb.mover, wf._frame(fb.base))
 
 
 ## An app's tile on the computer's desktop, in window coordinates.
@@ -873,7 +919,7 @@ func _show(s: Dictionary, index: int, total: int, hub: StationHub, wf: Workbench
 	_card.reset_size()
 	var size := _card.get_viewport_rect().size
 	var low := _guide == "pc"                      # the computer's screen fills the middle
-	_card.position = Vector2(16, size.y - _card.size.y - 16.0 if low else maxf(90.0, (size.y - _card.size.y) * 0.4))
+	_card.position = Vector2(16, size.y - _card.size.y - 16.0 if low else size.y - _card.size.y - 66.0 if _guide == "paint" else maxf(90.0, (size.y - _card.size.y) * 0.4))
 	_warn.visible = _warn_left > 0.0
 	if _warn_left > 2.1:
 		_card.position.x += 7.0 * sin(_t * 55.0) * (_warn_left - 2.1) / 0.4

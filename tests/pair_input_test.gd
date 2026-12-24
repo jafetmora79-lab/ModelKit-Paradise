@@ -115,9 +115,16 @@ func _run() -> void:
 	var b0 := mv.global_basis
 	var c0 := fb.center(mv)
 	s = cam.unproject_position(c0)
+	for k in 40:                          # an L-shaped piece has nothing at its middle: press on the piece itself
+		var q := s + Vector2.from_angle(k * 2.4) * k
+		var h := wb._ray(q)
+		if not h.is_empty() and h["collider"] == mv:
+			s = q
+			break
 	btn(MOUSE_BUTTON_RIGHT, true, s)
 	await move(s + Vector2(120, 80), MOUSE_BUTTON_MASK_RIGHT)
-	check(fb.center(mv).distance_to(c0) < 0.05, "rotation about its centre (%.3f)" % fb.center(mv).distance_to(c0))
+	var shift := fb.center(mv) - c0          # it may rise off the mat to make room for the turn, never slide away
+	check(Vector2(shift.x, shift.z).length() < 0.05 and shift.y > -0.05 and shift.y < 2.5, "rotation about its centre (%s)" % shift)
 	btn(MOUSE_BUTTON_RIGHT, false, pos)
 	await wait(0.2)
 	check((b0.inverse() * mv.global_basis).get_euler().length() > 0.5, "right-drag rotates the component")

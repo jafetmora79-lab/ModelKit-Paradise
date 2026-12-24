@@ -257,11 +257,13 @@ func _link(a: int, b: int, j: int, strength: int) -> void:
 
 
 ## Which candidate viewpoint (0..11) shows the most unpainted area of colour `colour`; -1 if there is none.
-func best_angle(colour: int) -> int:
+func best_angle(colour: int, skip := {}) -> int:
 	var best := -1
 	var best_score := 0
 	var views := data.angle_texels(index)
 	for j in views.size():
+		if skip.has(j):
+			continue
 		var score := 0
 		for k in (views[j] as PackedInt32Array):
 			if data.labels[k] == colour:

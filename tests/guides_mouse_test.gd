@@ -50,6 +50,22 @@ func ev(p: Vector2, down: Variant = null, mask := 1) -> void:
 	root.push_input(e, true)
 
 
+## What is carried follows the real pointer, which "quiet" leaves alone: carry it to where the test points instead.
+var _carried: Object
+var _carry_from := Vector3.ZERO
+
+func _physics_process(_dt: float) -> bool:
+	if not quiet or main == null or main.get("wf") == null:
+		return false
+	var wb: Workbench = main.wf
+	if wb._held != _carried:
+		_carried = wb._held
+		_carry_from = wb._hold_offset
+	if _carried != null:
+		wb._hold_offset = wb._on_plane(at, wb._hold_h) + _carry_from - wb._on_plane(root.get_mouse_position(), wb._hold_h)
+	return false
+
+
 func drag(a: Vector2, b: Vector2, mask := 1) -> void:
 	ev(a, null, 0)
 	await wait(0.1)
@@ -60,6 +76,14 @@ func drag(a: Vector2, b: Vector2, mask := 1) -> void:
 	await wait(0.25)
 	ev(b, false, mask)
 	await wait(1.0)
+
+
+## The booklet can land on top of a part: the card then asks to drag it aside.
+func uncover() -> void:
+	if "booklet lies on top" in g()._text.text:
+		await shot("t4_covered")
+		await drag(mark(), Vector2(880, 560))
+		check(not "booklet lies on top" in g()._text.text, "dragging the booklet aside uncovers the part")
 
 
 func click(p: Vector2) -> void:
@@ -236,15 +260,17 @@ func _initialize() -> void:
 	wb.leave_mode()
 	await wait(1.0)
 	var fb: FocusBuild = wb.focus_build
+	await uncover()
 	check(g()._ring_tag == "1" and g()._ring_more.size() == 1, "both parts are marked, 1 and 2")
 	await shot("t4_join_1_and_2")
 	await click(mark())
 	check(fb.sel.size() == 1 and g()._ring_tag == "2", "part 1 selected, now part 2 is marked")
+	await uncover()
 	await shot("t5_join_click_2")
 	await click(mark())
 	await wait(1.5)
 	check(wb.mode == "pair", "clicking the second marked part opens the close-up (%s)" % wb.mode)
-	check(is_instance_valid(g()._goal), "a see-through copy shows where part 2 goes")
+	check(wb._ghosts and wb._ghost_nodes.any(func(n): return n.visible), "a see-through copy shows where part 2 goes")
 	print("TURN needed ", fb._frame_error())
 	await shot("t6_closeup")
 	var turns := 0
@@ -283,7 +309,7 @@ func _initialize() -> void:
 		ev(to2, false)
 	await wait(1.5)
 	check(Guides._largest(wb) >= 2 and step() == "helpers", "the two parts are joined with the mouse (%s)" % step())
-	check(not is_instance_valid(g()._goal), "the see-through copy is gone")
+	check(not wb._ghost_nodes.any(func(n): return n.visible), "the see-through copy is gone")
 	await shot("t9_joined")
 	await click(g()._next.get_global_rect().get_center())
 	await wait(0.5)

@@ -22,7 +22,7 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
   and `tests/booklet_test.gd -- <kit>`. Same look as the owner's supplied pages; it draws every joint of the kit data. See `tools/booklets/README.md`.
 - **Boxes:** the owner's guide is `docs/BOX_GUIDE.md`; tools in `tools/boxes/` (hero render, scenery, painted night, `panels.py`). Measure the real box first
   (`BoxScene.box_h`), put it in `BoxArt.SIZES`, then print the sides at `BoxArt.outer(id)`. Azure Emperor's art came from `feat/azure-emperor-box` (was never merged).
-- Stored sizes corrected: Reaper 6.95, Azure Emperor 8.44. Seraph's is still 9.00 while its real box is 7.63, so its side art is squeezed; Ronin and the chibis were not measured.
+- Stored sizes corrected: Reaper 6.95, Azure Emperor 8.44. Seraph 7.63, Ronin 6.53 and both chibis 5.00 corrected the same day, with new side/end art and shop pictures (covers unchanged; stations_test passes, smoke tests skipped: only sizes and art).
 - Photo and paint booths: all ten humanoids stood with their backs to the camera, now they face it (`ModelView.booth_yaw`).
 - Side panel of the stations grows into the room, never off the right edge (`_side.grow_horizontal`); the long "Return to workbench" label was the cause.
 - `godot --import` can crash on Rajdhani-Bold.ttf; run it again. `tests/retail_check.gd` reports every kit as MISMATCH (cannot read the counts any more): old, not fixed.

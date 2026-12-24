@@ -68,6 +68,7 @@ for side in [True,False]:
  head=64 if side else 73
  foot=131 if side else 148
  mid=h-head-foot-6
+ if mid<110:foot-=16;mid+=16                     # low box: tighter title bar, more picture
  if mid<90:p.error('Box too shallow for standard template')
  im=Image.new('RGB',(w,h),cream)
  orig=Image.open(ref/(face+'.jpg'))

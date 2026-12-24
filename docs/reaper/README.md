@@ -9,7 +9,7 @@
 | untouched original model | `source/reaper/master.glb.part00..02` (join with `cat`) |
 | pictures | `docs/reaper/in_game.jpg`, `docs/reaper/cuts_and_joints.jpg` |
 
-Box art goes in `assets/kits/reaper/retail/{cover,end,side}.jpg`, the booklet in `booklet/reaper/` (neither exists yet).
+Box art: `assets/kits/reaper/retail/{cover,end,side}.jpg`. Booklet: `booklet/reaper/` (made with `tools/booklets/make_booklet.py`).
 
 ## Parts (64)
 

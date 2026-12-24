@@ -120,3 +120,7 @@ Check Meshy's plan terms (commercial use) before release.
 ## Assembly booklets (`booklet/`)
 Supplied by the owner (2026-12-20): 19 generated kit booklets (`booklet/<kit>/pages.zip`, `links.json`, `manifest.json`), the paper reader (`booklet/reader.gd`, `page.gdshader`) and the approved Wolf booklet (`booklet/wolf/`, rendered from `Wolf-Booklet.pdf`). The pages are drawn from the game's own kit geometry; no third-party artwork. Fonts in the pages and reader: Rajdhani Bold and IBM Plex Mono (SIL OFL 1.1, `booklet/OFL-Rajdhani.txt`), DejaVu Sans (Bitstream Vera licence, notice in `tools/booklets/`).
 - 2026-12-22: five more booklets supplied by the owner (azure_emperor, seraph, ronin, chibi_phantom, chibi_eclipse), pages used as supplied. The reader and host use the game's own copy of Rajdhani Bold in `assets/ui/fonts/`.
+
+## Reaper booklet and box, Azure Emperor box (2026-12-23)
+
+Drawn from the kits' own models with `tools/booklets/make_booklet.py` and `tools/boxes/`, which follow the owner's manual kit and box kit. Backdrops are the game's photo dioramas, painted over. Nothing downloaded or bought. DejaVu Sans (`tools/booklets/fonts/`, licence in `tools/booklets/DejaVu-notice.txt`) is used for the printed pages only, not shipped as a font.

@@ -158,7 +158,7 @@ func _pose() -> void:
 	if not is_instance_valid(_model):
 		return
 	_model.position = CENTRE + Vector3(at.x, float(_plat.get("height", 0.0)), at.y)
-	(_model.get_child(0) as Node3D).rotation.y = yaw + PI
+	(_model.get_child(0) as Node3D).rotation.y = ModelView.booth_yaw(_model.get_child(0)) + yaw
 
 
 func enter(arg: Variant) -> void:

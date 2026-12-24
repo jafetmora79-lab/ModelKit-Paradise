@@ -876,7 +876,7 @@ func panel(box: VBoxContainer) -> void:
 			_return())
 		StationHub.label(box, "Finish building it in grey, then use Free paint at this booth: any colour, airbrush, brush and eraser.", true)
 	var done := st.all_finished()
-	_return_btn = StationHub.button(box, "Return to workbench" if done else "Return to workbench (paint every module first)", _return, done)
+	_return_btn = StationHub.button(box, "Return to workbench" if done else "Paint every module first", _return, done)
 	_return_btn.theme_type_variation = "Primary"
 	_return_btn.custom_minimum_size = Vector2(0, 40)
 	StationHub.label(box, "Colours with very little area on a module fill in by themselves; every other colour finishes at 60% coverage. The factory palette is free.", true)

@@ -71,7 +71,7 @@ func stage() -> void:
 	_model.position = CENTRE + Vector3(0, _floor, 0)
 	_model.add_child(ModelView.build(rec))
 	ModelView.paint(_model.get_child(0), colors)
-	(_model.get_child(0) as Node3D).rotation.y = yaw + PI
+	(_model.get_child(0) as Node3D).rotation.y = ModelView.booth_yaw(_model.get_child(0)) + yaw
 	_staged = [rec.hash(), colors.hash(), yaw, _floor].hash()       # the click shapes are only needed in the booth: enter() makes them
 
 
@@ -253,10 +253,10 @@ func panel(box: VBoxContainer) -> void:
 	var r := StationHub.row(box)
 	StationHub.button(r, "Turn <", func():
 		yaw -= PI / 8.0
-		(_model.get_child(0) as Node3D).rotation.y = yaw + PI)
+		(_model.get_child(0) as Node3D).rotation.y = ModelView.booth_yaw(_model.get_child(0)) + yaw)
 	StationHub.button(r, "Turn >", func():
 		yaw += PI / 8.0
-		(_model.get_child(0) as Node3D).rotation.y = yaw + PI)
+		(_model.get_child(0) as Node3D).rotation.y = ModelView.booth_yaw(_model.get_child(0)) + yaw)
 	if KitDefs.Demo.on():
 		StationHub.label(box, "The demo keeps every model in its original colours. Painting in your own colours is part of the full game.", true)
 	else:

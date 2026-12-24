@@ -89,6 +89,11 @@ static func cabinet_yaw(kit: String) -> float:
 	return PI if CABINET_SCALE.has(kit) else 0.0
 
 
+## Turn of a model in the paint and photo booths, whose cameras stand on the other side: every humanoid shows its face first.
+static func booth_yaw(model: Node3D) -> float:
+	return PI + cabinet_yaw(String(model.get_meta("kit")))
+
+
 ## size_at() as the cabinet shows it (bench units, including the display scale).
 static func cabinet_size(model: Node3D, yaw: float) -> Vector3:
 	return size_at(model, yaw) * cabinet_scale(String(model.get_meta("kit")))

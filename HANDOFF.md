@@ -16,6 +16,19 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - New shop pictures for the six kits that had blank cards (`tools/kit_stage/render_kit_stage.gd`; both versions).
 - Tests: `tests/demo_test.gd` (MKP_DEMO=1), guides_test in demo mode, smoke wolf / rhino / eclipse / chibi_phantom, achievements, sponsors, progression.
 
+## Reaper booklet, Reaper and Azure Emperor boxes, booth fixes - 2026-12-23
+- All 26 kits now have a printed booklet and printed box art.
+- **Booklets are made here now:** `python -I tools/booklets/make_booklet.py <kit>` (about a minute), then `python -I tools/booklets/to_webp.py booklet/<kit>/pages.zip`
+  and `tests/booklet_test.gd -- <kit>`. Same look as the owner's supplied pages; it draws every joint of the kit data. See `tools/booklets/README.md`.
+- **Boxes:** the owner's guide is `docs/BOX_GUIDE.md`; tools in `tools/boxes/` (hero render, scenery, painted night, `panels.py`). Measure the real box first
+  (`BoxScene.box_h`), put it in `BoxArt.SIZES`, then print the sides at `BoxArt.outer(id)`. Azure Emperor's art came from `feat/azure-emperor-box` (was never merged).
+- Stored sizes corrected: Reaper 6.95, Azure Emperor 8.44. Seraph's is still 9.00 while its real box is 7.63, so its side art is squeezed; Ronin and the chibis were not measured.
+- Photo and paint booths: all ten humanoids stood with their backs to the camera, now they face it (`ModelView.booth_yaw`).
+- Side panel of the stations grows into the room, never off the right edge (`_side.grow_horizontal`); the long "Return to workbench" label was the cause.
+- `godot --import` can crash on Rajdhani-Bold.ttf; run it again. `tests/retail_check.gd` reports every kit as MISMATCH (cannot read the counts any more): old, not fixed.
+- Tests: smoke wolf / rhino / reaper, stations_test (crash on exit after PASS, as before), booklet_test reaper / azure_emperor, pictures of both boxes, the booklet and all
+  ten humanoids. Not tested: web build, hand play, the panel during a real "Paint it myself" build.
+
 ## Loading screen, tab and app icon - 2026-12-23 (owner: no Godot logo)
 - Web page: `tools/web/shell.html` (set in `tools/export_presets.web.cfg`, so the full game and the demo both use it). The title is the progress bar:
   grey plastic that gets painted as the download runs, then "Opening the hobby room" while the engine starts. `split_web.py` copies its picture and font next to it.
@@ -161,8 +174,7 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
   `SFX_LEVELS=1` prints each effect against the music. No page or bag sounds: the trailer has no such shot.
 - v4: that lettering is the owner's exact pick (tight, thick, glossy): do not respace or flatten it. Runner rule from the owner: one or
   two gates a letter, always to the runner, never from one letter to another, and going in behind the letter's face.
-- Seen while filming, not fixed: the painting station's side panel runs 51 px past the right edge at 1920x1061 (the trailer shifts it);
-  Reaper and Seraph stand with their backs to the photo booth's starting camera.
+- Seen while filming, fixed 2026-12-23: the painting station's side panel ran 51 px past the right edge; humanoids stood with their backs to the photo booth's camera.
 
 ## Tutorial leads one step at a time, booklet pages turn by dragging - 2026-12-23, on main (owner's request)
 - `scripts/guides.gd`: until a step is done or skipped only that step works. `blocks()` (asked first by `StationHub._input`) holds back keys and
@@ -189,8 +201,7 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 ## Reaper (NF-08, catalogue 026) - 2026-12-22, on main
 - Winged black/white/violet frame with a war scythe in its left hand, built the Seraph way: 64 parts, 63 joints (3 clip joints: both head
   blades and the right thigh). Parts list and file map for other tools: `docs/reaper/README.md`. Game scale 2.6, 4.83 x 4.94 x 3.01 (fits a compartment).
-- **Waiting on the owner:** printed booklet (`booklet/reaper/`) and box art (`assets/kits/reaper/retail/`). Until then the box is generated
-  and there is no `assets/ui/box_thumbs/reaper.webp`.
+- Booklet and box art: done 2026-12-23, see the section near the top.
 - `cut.py` gained `RESCUE` (set in `bp_reaper.py`): sizeable loose pieces that no cut face claims (separate shells in the master) are joined
   to the nearest part instead of dropped. Reaper keeps all but 0.06% of its volume; Seraph loses about 4% without it and was not rebuilt.
 - Tests passed: smoke reaper, wolf, rhino; workbench_test reaper (windowed); achievements_test. Not checked: hand play, painting, web build,

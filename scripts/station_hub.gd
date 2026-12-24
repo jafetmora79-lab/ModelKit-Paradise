@@ -569,6 +569,7 @@ func _build_ui() -> void:
 	_side.anchor_bottom = 1.0
 	_side.offset_left = -290
 	_side.offset_right = -10
+	_side.grow_horizontal = Control.GROW_DIRECTION_BEGIN      # content wider than the panel pushes it into the room, never off the screen
 	_side.offset_top = 46
 	_side.offset_bottom = -58
 	_side.mouse_force_pass_scroll_events = false      # scrolling a panel must not zoom the room

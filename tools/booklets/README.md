@@ -13,6 +13,11 @@ module count and the parts of each module. Any difference (or a `_legacy` kit, o
 `godot --headless --path . -s tests/booklet_test.gd` (all 20 kits, or `-- rex lion eclipse`). Window screenshots: `tests/booklet_shots.gd`.
 The manifest hashes cover `assets/kits/<kit>/<kit>_blockout.glb` and `scripts/<kit>_kitdata.gd` (line endings normalised to LF). If either file changes, regenerate that kit.
 
+## New kits
+`python -I tools/booklets/make_booklet.py <kit> [--series "MYTHIC FRAME"]` draws a whole booklet from the game files (numpy, Pillow, PyMuPDF; about a minute).
+It follows the owner's supplied pages (checked against Seraph: same layout to about one point). Joint order is the game's step text, then the joints it leaves out.
+Then run `to_webp.py booklet/<kit>/pages.zip` and the booklet test.
+
 ## Regenerating
 * One kit with the supplied generator (needs the generator folder, a Python venv with numpy, Pillow, reportlab, PyMuPDF, numba):
   `python -I tools/booklets/regen_kit.py <kit> <generator dir> <game export dir> <staging dir> .` - the game export comes from

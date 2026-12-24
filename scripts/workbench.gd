@@ -3329,7 +3329,7 @@ func say(text: String) -> void:
 
 func refresh_coach() -> void:
 	var guides := main.get_node_or_null("Guides") as Guides
-	if guides != null and guides.leads():             # the tutorial card says what to do; a second voice would only confuse
+	if guides != null and guides.speaks():            # the tutorial card says what to do; a second voice would only confuse
 		say("")
 		return
 	if unwrap != null and unwrap.seal != null:

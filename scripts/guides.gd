@@ -102,11 +102,6 @@ func _reached(id: String) -> bool:
 	return ORDER.find(_step["id"]) >= ORDER.find(id)
 
 
-## The first-build card is telling the player exactly what to do (up to the first joined parts).
-func leads() -> bool:
-	return visible and _guide == "first" and _step.has("id") and not _reached("free")
-
-
 ## Cleaning parts one by one: clicking a second part must not open the joining view.
 func one_at_a_time() -> bool:
 	return visible and _guide == "first" and _step.get("id", "") in ["trim", "sand"]
@@ -115,6 +110,11 @@ func one_at_a_time() -> bool:
 ## The card explains the joining view step by step: the line at the bottom would say it twice.
 func explains() -> bool:
 	return visible and _guide == "first" and _step.get("id", "") == "join"
+
+
+## While the first-build card is up the standing line at the bottom stays empty; it still answers what the player does.
+func speaks() -> bool:
+	return visible and _guide == "first" and _step.has("id")
 
 
 ## Buttons that have to wait look like it.
@@ -292,7 +292,7 @@ func _follow() -> void:
 		if hub.current == "":
 			if _guide == "first":
 				wf.focus_build.clear_selection()
-				if _step["id"] in ["join", "display"] and not wf._ghosts:
+				if _step["id"] in ["join", "free", "display"] and not wf._ghosts:
 					wf._toggle_ghosts()                # Hints: the blue copy that shows where part 2 goes; H turns it off again
 			wf.refresh_coach()
 	visible = true

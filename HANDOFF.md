@@ -50,8 +50,12 @@ Fixed because of it:
   tutorial switches Hints on). A turn low over the mat lifts the part instead of stopping (`Workbench.place_checked`).
 - Markers point at a visible spot of the part or bag; parts 1 and 2 are marked in the final assembly too; if the booklet covers a needed
   part the card says so and marks the booklet.
-- One hint at a time: the bottom line is empty while the card explains joining, the top line in the close-up is gone. The card sits at the
+- One hint at a time: while the first-build card is up the bottom line only answers what the player does; the top line in the close-up is
+  gone. Continuing a saved first build switches Hints (blue copy) on again. The card sits at the
   bottom left at the painting station and hides behind the Model complete window.
+
+Web (live page, two transplanted saves): painting, Find, Next piece, Turn to fit, blue copy and joining checked by hand; the whole
+playthrough ran on Windows only.
 
 Not from this work, also fail on `258000d`: `paint_complete_test` (assembles only part of the kit), `paint_modes_test` ("after a cancelled
 build the kit starts at the finish choice").

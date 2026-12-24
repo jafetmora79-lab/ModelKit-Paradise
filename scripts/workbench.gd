@@ -274,6 +274,7 @@ func setup(m: Node3D, k: Kit, r: OrbitCamera, d: Dictionary, hud: Control) -> vo
 	booklet = BookletHost.new()
 	add_child(booklet)
 	booklet.setup(kit, def)
+	box.set_booklet_cover(booklet.cover())
 	booklet.closed.connect(_on_booklet_closed)
 	booklet.part_selected.connect(_locate_part)
 	booklet.page_changed.connect(func(_n):
@@ -2950,7 +2951,13 @@ func _left_up(event: InputEventMouseButton) -> void:
 		elif page.has("obj") and (page["obj"] as PhysObj).kind == "bag":
 			_bag_release(page)
 		elif page.has("obj") and (page["obj"] as PhysObj).kind == "part" and mode == "bench" and not done:
+			var guides := main.get_node_or_null("Guides") as Guides
+			var single := guides != null and guides.one_at_a_time()
+			if single:
+				focus_build.clear_selection()
 			focus_build.tap(page["obj"])
+			if single:
+				refresh_coach()
 		return
 	var o := _held
 	_held = null
@@ -3334,7 +3341,7 @@ func refresh_coach() -> void:
 	elif box.bag_state.any(func(s): return s == "table") and not _objs.keys().any(func(k): return String(k).begins_with("r:")):
 		say("Take a bag out of the box, then hold its sealed upper-left edge and drag to tear it open")
 	else:
-		say("Click two parts to join them, double-click to inspect. Dragging still works (Shift+wheel height)")
+		say("Click two parts that fit to join them, double-click to look closely. Dragging moves a part (Shift+wheel: height)")
 
 
 # ------------------------------------------------------------------ Paint It Myself (build -> painting station -> final assembly)

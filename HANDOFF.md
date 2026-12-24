@@ -37,6 +37,17 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
   about 2 s longer. The extra web loading time is not measured on an idle PC. Tests: smoke wolf / rhino, stations_test, bench_loading_test.
 - After every push the public game page shows the plain repo text for about 2 minutes, until the game is published over it (Settings -> Pages -> Source "GitHub Actions" ends that).
 
+## Tutorial rewritten from cutting to joining, matching booklet covers - 2026-12-24 (owner played it)
+- **Cut:** the step lasts until a whole runner is empty and counts the parts left. It used to end at the first snip and then blocked the nippers.
+- **Trim / sand:** click the marked part, then V (or hold F and rub). One part at a time: a second click no longer opens the joining view (`Guides.one_at_a_time`).
+- **Join:** the old text said to drag one part onto the other, which does nothing (`FREE_ASSEMBLY` is false). Now: parts marked 1 and 2, click 1, click 2, then a blue
+  see-through copy in the close-up shows where part 2 goes and how it is turned (`_show_goal`); the text follows what the player does. If nothing fits yet it points to the next runner or bag.
+- **Keep building:** says the next action; two fitting parts are marked after 8 seconds without progress.
+- The booklet on the bench wears page 1 of the printed booklet, in the page's proportions (`BookletHost.cover`, `BoxScene.set_booklet_cover`). Kits without a printed booklet keep the classic cover.
+- Font licences (`licences/OFL-*.txt`) are packed in the demo zip and in the full Windows zip, which also gets CREDITS and README.
+- Tests: `guides_test` (run it in a window: two checks need a real screen size), `guides_mouse_test` now goes on to the first joined parts (`-- <dir> quiet` leaves the real mouse alone and
+  makes the marked cuts by code), smoke wolf / rhino, booklet_test wolf / reaper. Not tested: the tutorial on the web, on touch, or by a new player.
+
 ## Loading screen, tab and app icon - 2026-12-23 (owner: no Godot logo)
 - Web page: `tools/web/shell.html` (set in `tools/export_presets.web.cfg`, so the full game and the demo both use it). The title is the progress bar:
   grey plastic that gets painted as the download runs, then "Opening the hobby room" while the engine starts. `split_web.py` copies its picture and font next to it.

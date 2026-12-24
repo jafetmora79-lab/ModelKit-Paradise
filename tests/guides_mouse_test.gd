@@ -1,11 +1,13 @@
 extends SceneTree
-## A player who only follows the tutorial's marker with the mouse, from the sealed box to the first cut part, and who also
+## A player who only follows the tutorial's marker with the mouse, from the sealed box to the first joined parts, and who also
 ## tries everything else on the way (isolated user dir only: it starts a new game; needs a window):
-##   godot --path . --rendering-method gl_compatibility -s tests/guides_mouse_test.gd
+##   godot --path . --rendering-method gl_compatibility -s tests/guides_mouse_test.gd [-- <screenshot dir> [quiet]]
+## "quiet" leaves the real mouse pointer alone; the nippers follow that pointer, so the marked cuts are then made by code.
 
 var fails := 0
 var main: Node
 var at := Vector2.ZERO
+var quiet := "quiet" in OS.get_cmdline_user_args()
 
 
 func check(ok: bool, what: String) -> void:
@@ -43,7 +45,8 @@ func ev(p: Vector2, down: Variant = null, mask := 1) -> void:
 	e.position = p
 	e.global_position = p
 	at = p
-	root.warp_mouse(p)
+	if not quiet:
+		root.warp_mouse(p)
 	root.push_input(e, true)
 
 
@@ -67,6 +70,38 @@ func click(p: Vector2) -> void:
 	await wait(0.4)
 
 
+func key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = down
+		root.push_input(e, true)
+		await wait(0.08)
+
+
+func shot(name: String) -> void:
+	var a := OS.get_cmdline_user_args()
+	print("CARD ", name, " [", g()._title.text, "] ", g()._text.text.replace("\n", " / "))
+	if a.size() > 0:
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("%s/%s.png" % [a[0], name])
+
+
+func marked_gate(wb: Workbench) -> Dictionary:
+	var best := {}
+	var least := 30.0
+	for key in wb.kit.runner_parts[wb._station.get_meta("rn")]:
+		for gi in (wb.kit._gates.get(key, []) as Array).size():
+			var seg: Array = [] if wb.kit._gates[key][gi]["cut"] or wb.kit.cut[key] else wb._gate_segment(wb.kit._gates[key][gi])
+			if seg.size() == 2:
+				var d: float = main.rig.camera.unproject_position((seg[0] as Vector3).lerp(seg[1], 0.7)).distance_to(mark())
+				if d < least:
+					least = d
+					best = {"part": key, "idx": gi}
+	return best if not best.is_empty() else {"part": wb.kit.runner_parts.values()[0][0], "idx": 0}
+
+
 func button(text: String) -> Vector2:
 	for b in main.wf._row.get_children():
 		if b is Button and (b as Button).text.begins_with(text):
@@ -75,7 +110,7 @@ func button(text: String) -> Vector2:
 
 
 func _initialize() -> void:
-	create_timer(80.0).timeout.connect(func():
+	create_timer(150.0).timeout.connect(func():
 		print("TIMEOUT at ", step())
 		quit(2))
 	await process_frame
@@ -149,10 +184,112 @@ func _initialize() -> void:
 		await drag(mark(), main.rig.camera.unproject_position(node.to_global(Vector3(0, 0, 9))))
 	await wait(1.0)
 	check(wb.mode == "cut" and step() == "cut", "the runner slides out (%s)" % step())
-	for n in 6:
-		if step() == "cut":
+	await shot("t1_cut")
+	var rn: String = wb._station.get_meta("rn") if is_instance_valid(wb._station) else ""
+	for n in 60:
+		if step() != "cut":
+			break
+		if n == 1:
+			check(not g().lets("part"), "parts wait until the runner is empty")
+		if quiet:
+			wb._cut(marked_gate(wb))
+		else:
 			await click(mark())
-			await wait(0.6)
-	check(not wb.quality.is_empty(), "clicking the marked gates frees a part (now %s)" % step())
+		await wait(0.35)
+	check(rn != "" and wb._runner_empty(rn), "the marked gates empty the whole runner (now %s)" % step())
+	await wait(1.5)
+	await shot("t2_after_cut")
+	for n in 20:
+		if step() != "trim":
+			break
+		await click(mark())
+		check(wb.mode == "bench" and wb.focus_build.sel.size() <= 1, "trimming never opens the joining view")
+		await key(KEY_V)
+		await wait(0.3)
+	check(step() == "sand", "trimmed (%s)" % step())
+	if step() == "sand" and not g()._step.has("done"):
+		g()._advance()
+	await wait(0.5)
+	check(step() == "join", "join (%s)" % step())
+	await shot("t3_join_start")
+	# the first runner may hold no two parts that fit: then more come out, the short way
+	for i2 in wb.box.bag_state.size():
+		if not g()._fitting(wb).is_empty():
+			break
+		if wb.box.bag_state[i2] == "box":
+			wb.take_bag(i2)
+			await wait(0.5)
+		if wb.box.bag_state[i2] == "table":
+			wb.box.finish_tear(i2)
+		for j2 in wb.box._bag_proxies[i2].size():
+			if not (wb.box.bag_out[i2] as Array).has(j2):
+				wb.box.take_runner(i2, j2, true)
+		await wait(1.0)
+		wb.leave_mode()
+		for r2 in wb.kit.runner_parts:
+			if wb._objs.has("r:" + r2) and g()._fitting(wb).is_empty():
+				for k in wb.kit.runner_parts[r2]:
+					for gi in (wb.kit._gates.get(k, []) as Array).size():
+						if not wb.kit.cut[k]:
+							wb.kit.clip_gate(k, gi)
+				await wait(1.5)
+	wb.leave_mode()
+	await wait(1.0)
+	var fb: FocusBuild = wb.focus_build
+	check(g()._ring_tag == "1" and g()._ring_more.size() == 1, "both parts are marked, 1 and 2")
+	await shot("t4_join_1_and_2")
+	await click(mark())
+	check(fb.sel.size() == 1 and g()._ring_tag == "2", "part 1 selected, now part 2 is marked")
+	await shot("t5_join_click_2")
+	await click(mark())
+	await wait(1.5)
+	check(wb.mode == "pair", "clicking the second marked part opens the close-up (%s)" % wb.mode)
+	check(is_instance_valid(g()._goal), "a see-through copy shows where part 2 goes")
+	print("TURN needed ", fb._frame_error())
+	await shot("t6_closeup")
+	var turns := 0
+	while wb.mode == "pair" and fb._usable(fb.mover) and fb._frame_error() > 10.0 and turns < 60:
+		var best := Vector2.ZERO
+		var least := fb._frame_error()
+		var cam := main.rig.camera.global_basis as Basis
+		var need := (wb._frame(fb.base).basis.orthonormalized() * wb._frame(fb.mover).basis.orthonormalized().inverse()).get_rotation_quaternion()
+		for dx in [-90, -30, 0, 30, 90]:
+			for dy in [-90, -30, 0, 30, 90]:
+				var q := (Basis(cam.y.normalized(), dx * 0.012) * Basis(cam.x.normalized(), dy * 0.012)).get_rotation_quaternion()
+				var e := rad_to_deg((need * q.inverse()).get_angle())
+				e = minf(e, 360.0 - e)
+				if e < least:
+					least = e
+					best = Vector2(dx, dy)
+		if best == Vector2.ZERO:
+			best = Vector2(40, 0)
+		await drag(Vector2(640, 500), Vector2(640, 500) + best, 2)
+		turns += 1
+	print("TURNS ", turns, " left ", fb._frame_error())
+	await shot("t7_turned")
+	if wb.mode == "pair" and fb._usable(fb.mover):
+		var from2: Vector2 = main.rig.camera.unproject_position(fb.center(fb.mover))
+		var goal: Vector3 = wb._body_from_frame(fb.mover, wb._frame(fb.base)) * wb._bounds_of(fb.mover).get_center()
+		var to2: Vector2 = main.rig.camera.unproject_position(goal)
+		ev(from2, null, 0)
+		await wait(0.1)
+		ev(from2, true)
+		for n in 40:
+			ev(from2.lerp(to2, (n + 1) / 40.0))
+			await wait(0.03)
+		await wait(1.0)
+		print("STATE ", fb.state)
+		await shot("t8_green")
+		ev(to2, false)
+	await wait(1.5)
+	check(Guides._largest(wb) >= 2 and step() == "helpers", "the two parts are joined with the mouse (%s)" % step())
+	check(not is_instance_valid(g()._goal), "the see-through copy is gone")
+	await shot("t9_joined")
+	await click(g()._next.get_global_rect().get_center())
+	await wait(0.5)
+	check(step() == "free", "keep building (%s)" % step())
+	await key(KEY_ESCAPE)
+	await wait(9.5)
+	await shot("t10_free")
 	print("FAILS ", fails)
 	quit(1 if fails > 0 else 0)

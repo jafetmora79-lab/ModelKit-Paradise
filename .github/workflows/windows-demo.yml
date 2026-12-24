@@ -43,6 +43,8 @@ jobs:
           test -s "$out/ModelKitParadiseDemo.exe"
           test -s "$out/ModelKitParadiseDemo.pck"
           cp CREDITS.md "$out/CREDITS.txt"
+          mkdir -p "$out/licences"
+          cp assets/ui/fonts/OFL-*.txt "$out/licences/"
           printf 'ModelKit Paradise - Demo\r\nUnzip everything into one folder and start ModelKitParadiseDemo.exe.\r\nThree kits: Wolf (with the tutorial), Chibi Phantom and Eclipse.\r\n' > "$out/README.txt"
           cd "$out"
           zip -r ../../ModelKitParadise-Demo-Windows.zip .

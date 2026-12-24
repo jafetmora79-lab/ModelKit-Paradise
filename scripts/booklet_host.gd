@@ -92,6 +92,22 @@ func _check(k: Kit, def: Dictionary) -> String:
 	return "" if ok else "page count differs"
 
 
+## The printed front cover (page 1), for the booklet lying on the bench.
+func cover() -> Texture2D:
+	if not usable():
+		return null
+	var z := ZIPReader.new()
+	if z.open(ROOT + kit_id + "/pages.zip") != OK:
+		return null
+	var data := z.read_file("01.webp")
+	z.close()
+	var img := Image.new()
+	if img.load_webp_from_buffer(data) != OK:
+		return null
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 func is_open() -> bool:
 	return visible
 

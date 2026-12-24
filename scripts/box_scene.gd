@@ -51,6 +51,7 @@ var _bag_w: Array[float] = []
 var _bag_proxies: Array = []      # per bag: Array of Node3D runner copies inside the bag
 var _proxy_parts: Array = []      # [[copy, part key]] so the copies can follow the chosen finish
 var _booklet: Node3D
+var _book_slab: MeshInstance3D
 var _book_face: MeshInstance3D
 var _bags: Array[Node3D] = []
 var _sfx: AudioStreamPlayer
@@ -92,7 +93,7 @@ func build(k_title: String, bags: Array) -> void:
 	_booklet.name = "Booklet"
 	_booklet.position = Vector3(0, 3.1, 0)
 	add_child(_booklet)
-	_slab(_booklet, _std(Color(0.97, 0.95, 0.89), 0.8), Vector3(0, 0, 0), Vector3(7.4, 0.22, 10.0))
+	_book_slab = _slab(_booklet, _std(Color(0.97, 0.95, 0.89), 0.8), Vector3(0, 0, 0), Vector3(7.4, 0.22, 10.0))
 	_book_face = MeshInstance3D.new()          # the printed front cover, set in set_art
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(7.4, 10.0)
@@ -479,6 +480,16 @@ func set_art(kit: Kit, meta: Dictionary) -> void:          # after fill_bags: th
 		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 		m.emission = Color.WHITE
 		m.emission_energy_multiplier = 0.12
+
+
+## The booklet on the bench wears page 1 of the printed booklet, in that page's proportions (null keeps the classic cover).
+func set_booklet_cover(tex: Texture2D) -> void:
+	if tex == null:
+		return
+	(_book_face.material_override as StandardMaterial3D).albedo_texture = tex
+	var k := 7.4 * tex.get_height() / tex.get_width() / 10.0
+	_book_face.scale.z = k
+	_book_slab.scale.z = k
 
 
 ## Puts scaled copies of the real moulded runners inside their bags (visible through the plastic).

@@ -39,7 +39,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	create_timer(500.0).timeout.connect(func():
+	create_timer(240.0).timeout.connect(func():
 		print("TIMEOUT")
 		quit(2))
 	var args := OS.get_cmdline_user_args()
@@ -110,11 +110,16 @@ func _run() -> void:
 	await expect("first.cut", "05_cut")
 	check(g().lets("gate") and not g().lets("part") and not g().lets("bag", 0), "only gates can be cut")
 	var rn: String = wb._station.get_meta("rn")
+	var last: String = kit.runner_parts[rn].back()
 	for key in kit.runner_parts[rn]:
+		if key == last:
+			await expect("first.cut", "05b_cut_more")
+			check(g().lets("gate") and not g().lets("part"), "the rest of the runner is cut first")
 		for gi in (kit._gates.get(key, []) as Array).size():
 			wb._cut({"part": key, "idx": gi})
 			await wait(0.4)
 	await wait(1.5)
+	check(at() in ["first.trim", "first.sand"], "runner empty: on to cleaning (is %s)" % at())
 	if at() == "first.trim":
 		for k in wb.quality:
 			for r in wb.quality[k]:

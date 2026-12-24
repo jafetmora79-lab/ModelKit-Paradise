@@ -660,7 +660,7 @@ func _show_hint() -> void:
 		_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
 		_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		_hint.position.y = 6
+		_hint.position.y = 46                        # below the kit name and progress
 		wb._hud.add_child(_hint)
 	if _hint != null:
 		_hint.visible = wb.mode == "pair"

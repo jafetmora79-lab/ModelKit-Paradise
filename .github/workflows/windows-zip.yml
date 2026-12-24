@@ -34,6 +34,10 @@ jobs:
           godot --headless --export-release Windows build/windows/ModelKitParadise.exe
           test -s build/windows/ModelKitParadise.exe
           test -s build/windows/ModelKitParadise.pck
+          cp CREDITS.md build/windows/CREDITS.txt
+          mkdir -p build/windows/licences
+          cp assets/ui/fonts/OFL-*.txt build/windows/licences/
+          printf 'ModelKit Paradise\r\nUnzip everything into one folder and start ModelKitParadise.exe.\r\n' > build/windows/README.txt
           cd build/windows
           zip -r ../../ModelKitParadise-Windows.zip .
       - uses: actions/upload-artifact@v4

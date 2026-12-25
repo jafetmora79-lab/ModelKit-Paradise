@@ -2,6 +2,11 @@
 
 Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.md`. Rules for AI agents are in `AGENTS.md`.
 
+## Owner decisions - 2026-12-24
+- Sabertooth Lion: the lion that is in the game (MagnaFit V2, `assets/kits/lion`) is APPROVED by the owner, surfaces included. Do not re-cut it.
+- The demo is released: page `/demo/`, Windows zip on the release `demo-windows`, both linked from Finnie's GameHub.
+- Not played from box to display yet: the demo kits Chibi Phantom and Eclipse, and every other kit except the Wolf.
+
 ## Demo version - 2026-12-23 (owner: tutorial, three kits, original colours only)
 - Page: https://jafetmora79-lab.github.io/ModelKit-Paradise/demo/ (same Pages run as the full game). Windows: `python tools/demo_presets.py windows > export_presets.cfg`,
   then export "Windows" (keep a copy of your own export_presets.cfg first).

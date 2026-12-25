@@ -5,6 +5,8 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 ## Owner decisions - 2026-12-24
 - Sabertooth Lion: the lion that is in the game (MagnaFit V2, `assets/kits/lion`) is APPROVED by the owner, surfaces included. Do not re-cut it.
 - The demo is released: page `/demo/`, Windows zip on the release `demo-windows`, both linked from Finnie's GameHub.
+- Narrow (4:3) windows: the tutorial card no longer covers the Pre-painted button (`guides.gd`, card goes below the finish question). guides_test windowed 47/0, full and demo; smoke tests skipped (UI only).
+- `paint_modes_test` passes again: the test forgot the .bak save; the game's Start over was always right.
 - Not played from box to display yet: the demo kits Chibi Phantom and Eclipse, and every other kit except the Wolf.
 
 ## Demo version - 2026-12-23 (owner: tutorial, three kits, original colours only)

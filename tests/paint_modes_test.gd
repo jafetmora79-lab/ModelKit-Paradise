@@ -52,7 +52,7 @@ func _run() -> void:
 	var id := "lion"
 	for a in OS.get_cmdline_user_args():
 		id = a
-	DirAccess.remove_absolute(_save_path(id))
+	SafeSave.remove("user://build_%s.json" % id)
 	await process_frame
 	# 1. pre-painted kit: no studio, whole-model flow, nothing deferred
 	await boot(id)
@@ -64,7 +64,7 @@ func _run() -> void:
 	wb = main.wf
 	check(wb.studio == null and wb.finish == "prepainted", "pre-painted: reload keeps the classic flow")
 	# 2. a build made before this feature (unpainted, no studio record) keeps the classic whole-model paint flow
-	DirAccess.remove_absolute(_save_path(id))
+	SafeSave.remove("user://build_%s.json" % id)
 	await boot(id)
 	wb = main.wf
 	wb.choose_finish("unpainted")
@@ -76,7 +76,7 @@ func _run() -> void:
 	check(wb.studio == null and wb.finish == "unpainted", "old unpainted save: classic flow, no studio")
 	check(not wb.asm.defer_cross, "old unpainted save: no connection is held back")
 	# 3. interrupted in the build stage: reload keeps the studio and the held-back connections
-	DirAccess.remove_absolute(_save_path(id))
+	SafeSave.remove("user://build_%s.json" % id)
 	await boot(id)
 	wb = main.wf
 	wb.choose_finish("unpainted")
@@ -95,12 +95,12 @@ func _run() -> void:
 	check(wb.studio != null and wb.studio.stage == "paint", "outdated paint: the painting stage is kept")
 	check(not wb.studio.module_finished(names[0]) and wb.studio.stale != "", "outdated paint: cleared with a message (%s)" % wb.studio.stale)
 	# 5. cancelled build, then a new build of the same kit starts clean
-	DirAccess.remove_absolute(_save_path(id))
+	SafeSave.remove("user://build_%s.json" % id)
 	await boot(id)
 	wb = main.wf
 	check(wb.studio == null and wb.finish == "", "after a cancelled build the kit starts at the finish choice")
 	wb.choose_finish("unpainted")
 	check(wb.studio != null and wb.studio.stage == "build" and not wb.studio.module_finished(names[0]), "a new build starts with no old paint")
-	DirAccess.remove_absolute(_save_path(id))
+	SafeSave.remove("user://build_%s.json" % id)
 	print("FAILS ", fails)
 	quit(1 if fails > 0 else 0)

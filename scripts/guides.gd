@@ -920,6 +920,10 @@ func _show(s: Dictionary, index: int, total: int, hub: StationHub, wf: Workbench
 	var size := _card.get_viewport_rect().size
 	var low := _guide == "pc"                      # the computer's screen fills the middle
 	_card.position = Vector2(16, size.y - _card.size.y - 16.0 if low else size.y - _card.size.y - 66.0 if _guide == "paint" else maxf(90.0, (size.y - _card.size.y) * 0.4))
+	if wf != null and is_instance_valid(wf._ask) and wf._ask.get_child_count() > 0:   # narrow window: below the finish question, not over its buttons
+		var question: Rect2 = (wf._ask.get_child(0).get_child(0) as Control).get_global_rect().grow(12)
+		if question.intersects(Rect2(_card.position, _card.size)):
+			_card.position.y = minf(question.end.y, size.y - _card.size.y - 60.0)
 	_warn.visible = _warn_left > 0.0
 	if _warn_left > 2.1:
 		_card.position.x += 7.0 * sin(_t * 55.0) * (_warn_left - 2.1) / 0.4

@@ -16,6 +16,8 @@ The manifest hashes cover `assets/kits/<kit>/<kit>_blockout.glb` and `scripts/<k
 ## New kits
 `python -I tools/booklets/make_booklet.py <kit> [--series "MYTHIC FRAME"]` draws a whole booklet from the game files (numpy, Pillow, PyMuPDF; about a minute).
 It follows the owner's supplied pages (checked against Seraph: same layout to about one point). Joint order is the game's step text, then the joints it leaves out.
+Moulded pins (`INT_pin`) are drawn blue-grey and holes (`INT_hole`) dark. A small part on a big one is shown as a framed close-up of the place it goes.
+Animals: `--beast 1 --series "MECHANICAL BEAST"` (rhino looks the other way: `--beast=-1`); chibis `--series "CHIBI FRAME"`; the rest `NEURAL FRAME` (default view).
 Then run `to_webp.py booklet/<kit>/pages.zip` and the booklet test.
 
 ## Regenerating

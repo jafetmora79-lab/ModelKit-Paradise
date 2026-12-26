@@ -22,9 +22,25 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - After it: import with a window, `tools/paint/rollout.sh <kit>` (animals), `tools/bake_bags.gd -- <kit>`. An unfinished "Paint it myself" animal loses its paint once (the shape changed).
 - Tests: connector, smoke and play_joints for all 12 kits, smoke wolf, paint data and paint_workflow for the seven animals, free_paint_kits for all 12, kit_packs: PASS. pair_input_test passes on phantom, bastion, scorpion; on rhino it fails one outline-colour check, the same with the old rhino. Give paint_workflow_test an empty APPDATA (it fails on leftovers of an earlier run).
   In-game close-ups: `tests/joint_shots.gd`. Not tested: hand play, a full build of these kits by mouse, the web build.
-- Not changed: **Lion** (approved, but it has 0 of 37 pins: owner to decide). **Reaper**: head blades and right leg have no pin, no room for a proper one.
-  **Seraph**: 9 loose parts, and its joints follow the wrong parts (left arm and helmet blade on the wing, left leg on the arm guard): needs a new joint plan.
-  Hyena `Head_Block_02` / `Chassis_Block_05` still end in a thin black sliver (original surface). Printed booklets are the old pages: they do not show the new pins.
+- The rest followed the same day, next section.
+
+## Lion, Reaper, Hyena, Seraph and all booklets - 2026-12-26 (owner: "Fix all that")
+- **Lion:** all 37 joints pinned (owner agreed). Nothing re-cut: only pins and holes on hidden faces. **Reaper:** head blades and right leg now pinned (the leg hangs on the right front skirt), 63 of 63.
+- **Hyena:** the two black slivers were loose crumbs of 1 to 5 triangles; `tools/magnafit/drop_shards.py <kit> <Part> --write` takes them out. (Godot refuses a whole GLB with an empty surface and then
+  remembers it as `valid=false` in the `.import` file: put `path=` back by hand or delete that file.)
+- **Seraph is cut again from the owner's master** (`tools/humanoid/bp_seraph.py`, new joint plan): still 64 parts with the same names, 63 of 63 joints pinned, one connected body, 63 of 63 in build order.
+  Both arms hang on the chest, legs on the hips, head parts on the helmet, feathers on their wing. The old cut had lost pieces of the side blades and had black slabs on the left wing: they are whole again
+  (compared with the master from 16 sides). In the owner's model the wings hover just off the back, so their pins show as short struts: left to the chest, right to the backpack.
+  Part numbers and build order changed; an unfinished Seraph starts over.
+- `cut.py` new: `("shell", box)` cells; `PLUGS` (solid wall inside a hollow feather where it is cut, proven covered by skin and in the skin's colour); `STEM` (weld size); `HNOPEG=1` (no pegs: `peg_joints.py` adds them later);
+  `HPRE=file` saves the stage before the walls. Seraph: `HNOPEG=1 HKEY=seraph blender -b -P tools/humanoid/cut.py`, `tools/dino/order.py`, `export_game.py`, `peg_joints.py`; about 8 minutes.
+- Seraph moves both arms and both wings now (`articulation_tuned.gd`; left arm raises only about 15 degrees, its wing is in the way). Its parts no longer share texture space: free paint needs 1 page instead of 4 (`PaintArt.PAGES`).
+- **Booklets redrawn: 17 kits** (lion, rhino, scorpion, cheetah, hyena, panther, bull, lobster, the seven NEURAL FRAME kits with new pins, both chibis, whose pages showed an old cut). Pins blue-grey, holes dark, small parts as framed close-ups.
+  They replace the owner's supplied pages for the kits that had them.
+- Tests PASS: connector, smoke, play_joints, articulation, booklet and free_paint_kits for lion, hyena, reaper, seraph; booklet_test for all 17; paint data and paint_workflow for lion and hyena; smoke wolf and rhino; kit_packs.
+  Not tested: hand play, a full build by mouse of these kits, the web build, touch.
+- Run every Godot test with `--audio-driver Dummy` (owner's wish: no sound while I work). `rollout.sh` does it.
+- Known: **Chibi Eclipse** left hand carries a thin ragged slice of the forearm cuff (old cut, seen while redrawing its booklet).
 
 ## Demo version - 2026-12-23 (owner: tutorial, three kits, original colours only)
 - Page: https://jafetmora79-lab.github.io/ModelKit-Paradise/demo/ (same Pages run as the full game). Windows: `python tools/demo_presets.py windows > export_presets.cfg`,

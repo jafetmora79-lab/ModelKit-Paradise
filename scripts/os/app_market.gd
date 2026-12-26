@@ -190,7 +190,7 @@ const SIZES := {
 	"riftspine": Vector3(11.971, 5.558, 4.616), "shatterback": Vector3(11.955, 5.592, 3.652), "hellhorn": Vector3(11.963, 7.115, 5.478),
 	"phantom": Vector3(3.607, 4.938, 1.484), "ravager": Vector3(3.514, 4.937, 1.394), "bastion": Vector3(3.565, 4.935, 1.626),
 	"velocity": Vector3(3.335, 4.937, 1.369), "eclipse": Vector3(3.028, 4.936, 1.104), "azure_emperor": Vector3(11.989, 5.532, 3.261),
-	"seraph": Vector3(4.556, 4.946, 1.648), "ronin": Vector3(3.150, 4.945, 2.345), "chibi_phantom": Vector3(2.958, 3.228, 1.430),
+	"seraph": Vector3(4.602, 4.946, 1.648), "ronin": Vector3(3.150, 4.945, 2.345), "chibi_phantom": Vector3(2.958, 3.228, 1.430),
 	"chibi_eclipse": Vector3(2.083, 3.227, 1.232), "reaper": Vector3(4.596, 4.939, 2.556),
 }
 

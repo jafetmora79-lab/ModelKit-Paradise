@@ -19,13 +19,20 @@ GREY, HOT = (0xE2, 0xED, 0xF4), (0xFF, 0x86, 0x2B)
 W, H, SCALE = 500, 640, 1.75
 FRONT = (0.45, 0.45, -1.0)            # camera direction in GLB axes; every kit's three-quarter view (humanoids look to -z)
 BEHIND = (-0.45, 0.45, 1.0)
+PIN, BORE = (0x8E, 0x9E, 0xAC), (0x1B, 0x2C, 0x3E)      # moulded pins and drilled holes, so that a joint can be read at a glance
 root = Path.cwd()
-PARTS = {}                             # part name -> (points, normals, triangles, uv), filled once per process
+PARTS = {}                             # part name -> (points, normals, triangles, uv, kind of triangle: 0 skin, 1 pin, 2 hole), filled once per process
 TEX = None
 
 
-def load(kit):
+def look(front):
+    global FRONT, BEHIND
+    FRONT = front; BEHIND = (-front[0], front[1], -front[2])
+
+
+def load(kit, front=FRONT):
     global TEX
+    look(front)
     raw = (root / f"assets/kits/{kit}/{kit}_blockout.glb").read_bytes()
     n = struct.unpack("<I", raw[12:16])[0]
     g = json.loads(raw[20:20 + n]); data = memoryview(raw)[20 + n + 8:]
@@ -40,11 +47,13 @@ def load(kit):
         if "mesh" not in o:
             continue
         assert not {"translation", "rotation", "scale", "matrix"} & set(o), "part %s is not flattened" % o["name"]
-        pr = g["meshes"][o["mesh"]]["primitives"]
-        assert len(pr) == 1
-        at = pr[0]["attributes"]
-        PARTS[o["name"]] = (arr(at["POSITION"]).astype("f8"), arr(at["NORMAL"]).astype("f8"),
-                            arr(pr[0]["indices"]).reshape(-1, 3).astype("i8"), arr(at["TEXCOORD_0"]).astype("f8"))
+        got = []; at0 = 0
+        for pr in g["meshes"][o["mesh"]]["primitives"]:
+            at = pr["attributes"]; mat = g["materials"][pr["material"]]["name"] if "material" in pr else ""; pts = arr(at["POSITION"]).astype("f8"); tri = arr(pr["indices"]).reshape(-1, 3).astype("i8")
+            uv = arr(at["TEXCOORD_0"]).astype("f8") if "TEXCOORD_0" in at else np.zeros((len(pts), 2))
+            got.append((pts, arr(at["NORMAL"]).astype("f8"), tri + at0, uv, np.full(len(tri), 1 if mat.startswith("INT_pin") else 2 if mat.startswith("INT_hole") else 0)))
+            at0 += len(pts)
+        PARTS[o["name"]] = tuple(np.concatenate(x) for x in zip(*got))
     TEX = np.asarray(Image.open(root / f"assets/kits/{kit}/{kit}_albedo.png").convert("RGB"))
 
 
@@ -60,18 +69,19 @@ def axes(cam):
     return np.array([x, y, z]).T
 
 
-def render(keys, hot=(), cam=FRONT, shift=None, box=(400, 400), colour=False):
-    """Picture of the parts fitted into `box` pixels, and the function that maps a 3D point to its pixel."""
+def render(keys, hot=(), cam=FRONT, shift=None, box=(400, 400), colour=False, near=None):
+    """Picture of the parts fitted into `box` pixels, and the function that maps a 3D point to its pixel.
+    near = (point, radius): a detail; the parts that are not hot are cut off at that distance."""
     shift = shift or {}
     R = axes(cam); P = {k: (PARTS[k][0] + shift.get(k, 0)) @ R for k in keys}
-    pts = np.concatenate(list(P.values())); mn = pts.min(0); span = np.ptp(pts, axis=0)
+    pts = np.concatenate([v if near is None or k in hot else np.clip(v, near[0] @ R - near[1], near[0] @ R + near[1]) for k, v in P.items()]); mn = pts.min(0); span = np.ptp(pts, axis=0)
     ss = 1                                                   # pictures are placed at half size: that smooths them, as in the supplied kit
     sc = min((box[0] * ss - 12) / span[0], (box[1] * ss - 12) / span[1])
     w, h = (span[:2] * sc + 12).astype(int) + 1
     Z = np.full(w * h, -1e9); ident = np.zeros(w * h, "i4"); img = np.zeros((w * h, 3), "f4")
     light = R @ norm([-0.42, -0.75, 0.55])
     for i, k in enumerate(keys):
-        _, ns, tri, uv = PARTS[k]
+        _, ns, tri, uv, sort = PARTS[k]
         q = (P[k] - mn) * sc + 6; lit = 0.73 + 0.27 * (ns @ light)
         a, b, c = q[tri[:, 0]], q[tri[:, 1]], q[tri[:, 2]]
         D = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
@@ -103,14 +113,22 @@ def render(keys, hot=(), cam=FRONT, shift=None, box=(400, 400), colour=False):
                 base = TEX[np.clip(px[:, 1], 0, TEX.shape[0] - 1), np.clip(px[:, 0], 0, TEX.shape[1] - 1)]
                 img[at] = np.clip(base * (l * 1.05)[:, None] + 8, 0, 255)
             else:
-                img[at] = np.clip(np.array(HOT if k in hot else GREY) * l[:, None], 0, 255)
+                img[at] = np.clip(np.array([HOT if k in hot else GREY, HOT if k in hot else PIN, BORE])[sort[f]] * l[:, None], 0, 255)
+            if colour and sort.any():
+                img[at[sort[f] > 0]] = 44
     Z = Z.reshape(h, w); A = ident.reshape(h, w); im = img.reshape(h, w, 3).astype("u1").copy()
     size = max(w, h); edge = np.zeros_like(A, bool)
     for ax in (0, 1):
         e = (np.roll(A, 1, ax) != A) | (np.abs(Z - np.roll(Z, 1, ax)) > size * 0.033)
         edge |= e | np.roll(e, -1, ax)
     im[edge] = (27, 44, 62)
-    out = Image.fromarray(np.dstack([im, 255 * ((A > 0) | edge).astype("u1")]), "RGBA")
+    solid = (A > 0) | edge
+    if near is not None:                                      # a detail sits in a thin frame
+        for x in (im[:2], im[-2:], im[:, :2], im[:, -2:]):
+            x[:] = (150, 160, 170)
+        for x in (solid[:2], solid[-2:], solid[:, :2], solid[:, -2:]):
+            x[:] = True
+    out = Image.fromarray(np.dstack([im, 255 * solid.astype("u1")]), "RGBA")
     return out, lambda p: ((np.asarray(p) @ R - mn) * sc + 6)[:2] / ss
 
 
@@ -144,11 +162,13 @@ def job(spec):
                 side = np.array([1.0, 0.45, -0.25]); side = side - d * (side @ d)
             cam = norm(norm(side) - 0.18 * d)
             A = PARTS[a][0] @ d; B = PARTS[b][0] @ d
-            size = max(np.ptp(PARTS[a][0], axis=0).max(), np.ptp(PARTS[b][0], axis=0).max())
-            gap = max(0.42 * size, 0.12)
-            off = A.max() - B.min() + gap
-            im, fn = render([a, b], [a], cam, {a: -d * off}, box)
-            tip = p + d * (B.min() - p @ d)
+            sa, sb = (np.ptp(PARTS[x][0], axis=0).max() for x in (a, b)); near = None; low = B.min()
+            size = max(sa, sb); gap = max(0.42 * size, 0.12)
+            if sa < 0.45 * sb:                               # a small part on a big one: show the place, not the whole big part
+                near = (p, 1.25 * sa); gap = max(0.6 * sa, 0.12); low = max(low, p @ d - 0.45 * sa)
+            off = A.max() - low + gap
+            im, fn = render([a, b], [a], cam, {a: -d * off}, box, near=near)
+            tip = p + d * (low - p @ d)
             arrow = [list(map(float, fn(tip - d * gap * 0.84))), list(map(float, fn(tip - d * gap * 0.12)))]
     buf = io.BytesIO(); im.save(buf, "PNG")
     return buf.getvalue(), im.size, arrow
@@ -186,8 +206,8 @@ def plan(kit):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("kit"); ap.add_argument("--series", default="NEURAL FRAME"); ap.add_argument("--out")
-    a = ap.parse_args(); kit = a.kit
+    ap = argparse.ArgumentParser(); ap.add_argument("kit"); ap.add_argument("--series", default="NEURAL FRAME"); ap.add_argument("--out"); ap.add_argument("--beast", type=int, choices=(1, -1), help="animals: 1 if the kit looks to +x, -1 if it looks to -x (rhino)")
+    a = ap.parse_args(); kit = a.kit; look((0.6 * a.beast, 0.45, a.beast) if a.beast else FRONT)
     try:
         import pymupdf as fitz
     except ImportError:
@@ -280,7 +300,7 @@ def main():
             n = frame("STEP %02d    /    %d OF %d" % (i + 1, c + 1, len(chunks)))
             assert c or n == first[s["name"]], (s["name"], n)
             rect(32, 64.8, 61, 49.5, ORANGE); t(62.5, 101.5, "%02d" % (i + 1), 35, "H", WHITE, "m"); t(107, 104, s["name"], 42, "H")
-            t(32, 147.5, "RUNNER %s    /    PARTS FOR THIS SPREAD" % s["letter"], 13, "M", ORANGE)
+            t(32, 147.5, "RUNNER %s    /    PARTS FOR THIS SPREAD" % s["letter"], 13, "M", ORANGE, limit=436)
             strip = []
             for f in fs:
                 strip += [p for p in (f["onto"], f["part"]) if p not in strip]
@@ -326,7 +346,7 @@ def main():
     if len(pages) % 2:
         frame("NOTES")
 
-    with ProcessPoolExecutor(3, initializer=load, initargs=(kit,)) as pool:
+    with ProcessPoolExecutor(3, initializer=load, initargs=(kit, FRONT)) as pool:
         art = list(pool.map(job, jobs, chunksize=2))
     doc = fitz.open()
     for calls in pages:

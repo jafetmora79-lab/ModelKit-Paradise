@@ -11,10 +11,6 @@ const PAGES := {
 	"lobster": {"Chassis_Block_17": 1, "Chassis_Block_21": 1, "Leg_1_R_Block_01": 1, "Leg_1_R_Block_02": 1},
 	"ronin": {"Arm_R_Elbow": 1, "Arm_R_Forearm": 1, "Arm_R_Guard": 1, "Arm_R_Hand": 1, "Arm_R_Upper": 1, "Skirt_Front_R": 1,
 		"Skirt_Rear_R": 1, "Skirt_Side_R": 1, "Sode_R_Low": 1},
-	"seraph": {"Abdomen": 1, "Arm_L_Elbow": 1, "Arm_L_Upper": 1, "Chest_Front": 1, "Face": 2, "Head_Crest": 1, "Leg_L_Calf": 1,
-		"Leg_L_Knee": 1, "Leg_L_Shin": 1, "Leg_L_Thigh": 1, "Leg_R_Foot": 1, "Leg_R_Thigh": 1, "Shoulder_L_Gold": 2, "Shoulder_L_Pad": 1,
-		"Skirt_Rear_L": 2, "Waist": 3, "Wing_L_F6": 2, "Wing_L_Root": 1, "Wing_R_F1": 1, "Wing_R_F3": 1, "Wing_R_F4": 1, "Wing_R_F5": 1,
-		"Wing_R_F6": 2, "Wing_R_F7": 2, "Wing_R_Root": 2},
 }
 ## Plain surfaces (inner rods, sword blades, cut faces) have no picture of their own: every one of them takes its colour from one
 ## single point of the texture, in 2048ths. A brush cannot draw there, so each plain area of a part takes one colour as a whole.

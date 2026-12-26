@@ -6,7 +6,7 @@
 G="${GODOT:-godot}"
 WORK="${PAINT_WORK:-${TMPDIR:-/tmp}/mkp_paint}"
 if [ "$1" = "--stale" ]; then
-  KITS=$("$G" --headless --path . -s tools/paint/stale_kits.gd 2>/dev/null | sed -n 's/^STALE //p')
+  KITS=$("$G" --headless --audio-driver Dummy --path . -s tools/paint/stale_kits.gd 2>/dev/null | sed -n 's/^STALE //p')
   echo "stale kits: $KITS"
 else
   KITS="$*"
@@ -22,8 +22,8 @@ for K in $KITS; do
   else
     python -I tools/paint/palette.py "assets/kits/$K/${K}_albedo.png" "$W/factory" auto >/dev/null || { FAILED="$FAILED $K"; continue; }
   fi
-  "$G" --path . --resolution 960x720 -s tools/paint/bake_visibility.gd -- "$K" "$W" exposed >"$W/bake.log" 2>&1 || { FAILED="$FAILED $K"; continue; }
-  "$G" --headless --path . -s tools/paint/make_paint_data.gd -- "$K" "$W" >"$W/make.log" 2>&1 || { FAILED="$FAILED $K"; continue; }
-  "$G" --headless --path . -s tests/paint_data_test.gd -- "$K" 2>&1 | grep -E "^FAILS 0" >/dev/null || FAILED="$FAILED $K"
+  "$G" --audio-driver Dummy --path . --resolution 960x720 -s tools/paint/bake_visibility.gd -- "$K" "$W" exposed >"$W/bake.log" 2>&1 || { FAILED="$FAILED $K"; continue; }
+  "$G" --headless --audio-driver Dummy --path . -s tools/paint/make_paint_data.gd -- "$K" "$W" >"$W/make.log" 2>&1 || { FAILED="$FAILED $K"; continue; }
+  "$G" --headless --audio-driver Dummy --path . -s tests/paint_data_test.gd -- "$K" 2>&1 | grep -E "^FAILS 0" >/dev/null || FAILED="$FAILED $K"
 done
 [ -z "$FAILED" ] && echo "all done" || { echo "FAILED:$FAILED"; exit 1; }

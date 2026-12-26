@@ -1,12 +1,12 @@
 {
   "bastion": {
     "title": "Bastion",
-    "pages": 28,
+    "pages": 34,
     "parts": 33
   },
   "bull": {
     "title": "Ironhorn Bull",
-    "pages": 28,
+    "pages": 26,
     "parts": 24
   },
   "cheetah": {
@@ -16,7 +16,7 @@
   },
   "eclipse": {
     "title": "Eclipse",
-    "pages": 20,
+    "pages": 26,
     "parts": 29
   },
   "hellhorn": {
@@ -26,7 +26,7 @@
   },
   "hyena": {
     "title": "Ashfang Hyena",
-    "pages": 28,
+    "pages": 26,
     "parts": 30
   },
   "ironcrest": {
@@ -41,27 +41,27 @@
   },
   "lion": {
     "title": "Sabertooth Lion",
-    "pages": 32,
+    "pages": 36,
     "parts": 38
   },
   "lobster": {
     "title": "Tidebreaker Lobster",
-    "pages": 36,
+    "pages": 38,
     "parts": 37
   },
   "panther": {
     "title": "Nightprowl Panther",
-    "pages": 24,
+    "pages": 32,
     "parts": 38
   },
   "phantom": {
     "title": "Phantom",
-    "pages": 28,
+    "pages": 34,
     "parts": 33
   },
   "ravager": {
     "title": "Ravager",
-    "pages": 28,
+    "pages": 32,
     "parts": 33
   },
   "rex": {
@@ -71,7 +71,7 @@
   },
   "rhino": {
     "title": "Rhino Mech",
-    "pages": 40,
+    "pages": 42,
     "parts": 50
   },
   "riftspine": {
@@ -91,7 +91,7 @@
   },
   "velocity": {
     "title": "Velocity",
-    "pages": 20,
+    "pages": 28,
     "parts": 29
   },
   "wolf": {
@@ -116,12 +116,12 @@
   },
   "chibi_phantom": {
     "title": "Chibi Phantom",
-    "pages": 20,
+    "pages": 18,
     "parts": 19
   },
   "chibi_eclipse": {
     "title": "Chibi Eclipse",
-    "pages": 20,
+    "pages": 18,
     "parts": 19
   },
   "reaper": {

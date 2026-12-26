@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import importlib; bp = importlib.import_module("bp_" + os.environ["HKEY"])
+import importlib; bp = importlib.import_module("bp_" + os.environ.get("HBP", os.environ["HKEY"]))
 KEY = os.environ["HKEY"]; out = "source/" + KEY; T0 = time.time(); CUT_ONLY = "cut-only" in sys.argv
 CLEAR = 0.0008                                          # radial socket clearance (model is 1.9 long)
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath("source/" + KEY + "/body.blend"))
@@ -100,6 +100,13 @@ parts = {"all": obj("all", sm.copy())}
 for src, new, cell in bp.OPS:
     if cell is None:
         o = parts.pop(src); o.name = new; parts[new] = o; continue
+    if cell[0] == "shell":                               # a loose shell of the master, picked by its bounding box (x0, y0, z0, x1, y1, z1)
+        bb = cell[1]; me_ = parts[src].data; hit = []
+        for g_ in components(me_):
+            vs_ = [me_.vertices[i].co for f_ in g_ for i in me_.polygons[f_].vertices]
+            if all(min(v[d] for v in vs_) > bb[d] and max(v[d] for v in vs_) < bb[d + 3] for d in range(3)): hit += g_
+        assert hit, ("no shell", new); keep_ = set(hit); a = subset(parts[src], hit, new); b = subset(parts[src], [f.index for f in me_.polygons if f.index not in keep_], src)
+        drop(parts[src]); parts[src] = b; b.name = src; parts[new] = a; print("shell", new, len(a.data.polygons)); continue
     c = prism(cell); a = boolean(parts[src], c, "INTERSECT", new); b = boolean(parts[src], c, "DIFFERENCE", src)
     if not len(a.data.polygons) and len(b.data.polygons):          # nothing of this part lies in the box: the part does not exist
         print('EMPTY CUT skipped', src, new); drop(a); drop(b); drop(c); bp.TREE.pop(new.lstrip('+'), None); continue
@@ -160,6 +167,7 @@ for part, to, cell in bp.TRIM:                           # trim a flap off one p
 settle()
 for o in parts.values():                                # triangles only: a face's centre must lie on the face for the contact tests
     nb = bmesh.new(); nb.from_mesh(o.data); bmesh.ops.triangulate(nb, faces=nb.faces[:]); nb.to_mesh(o.data); nb.free()
+STEM = getattr(bp, "STEM", 0.006)                          # radius of the hidden welds
 def rescue():
     for frm, o in sorted(rescued, key=lambda x: -abs(volume(x[1]))):
         def gap(n):
@@ -175,11 +183,16 @@ def rescue():
             drop(u); axis = p1 - p0
             if axis.length < 1e-4: axis = Vector((0, 0, 0.001))
             axis.normalize(); bm = bmesh.new()
-            bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.006, radius2=0.006, depth=d + 0.02)
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=STEM, radius2=STEM, depth=d + 3.4 * STEM)
             bmesh.ops.transform(bm, matrix=Matrix.Translation((p0 + p1) / 2) @ axis.to_track_quat("Z", "Y").to_matrix().to_4x4(), verts=bm.verts)
             me = bpy.data.meshes.new("stem"); bm.to_mesh(me); bm.free()
             for m in o.data.materials: me.materials.append(m)
             for f in me.polygons: f.material_index = 1
+            near = min((q for q in o.data.polygons if o.data.materials[q.material_index].name != "cap"), key=lambda q: (q.center - p0).length_squared, default=None)
+            if near is not None and STEM < 0.006:                                                      # a hair-thin weld in the colour of the skin beside it
+                uv_ = [o.data.uv_layers.active.data[i].uv.copy() for i in near.loop_indices]; own = sum(uv_, Vector((0, 0))) / len(uv_); L_ = me.uv_layers.new(name=o.data.uv_layers.active.name)
+                for q in L_.data: q.uv = own
+                for f in me.polygons: f.material_index = 0
             st = bpy.data.objects.new("stem", me); SC.collection.objects.link(st)
             t1 = boolean(parts[to], st, "UNION", to); u = boolean(t1, o, "UNION", to); drop(t1); drop(st)
         print("RESCUE", frm, "->", to, len(o.data.polygons), round(d, 4), "pieces now", len(components(u.data)), "open", open_edges(u))
@@ -193,6 +206,93 @@ def rescue():
         for o in bits[1:]: drop(o)
         drop(parts[n]); parts[n] = bits[0]; bits[0].name = n
 rescue()
+def plug(name, parent, p1, p2, depth=0.036):
+    """Hollow shell cut open: a solid wall inside the outline of the cut, on both sides of it (front-view line p1-p2, material "cap")."""
+    a = Vector((p1[0], 0, p1[1])); u = (Vector((p2[0], 0, p2[1])) - a).normalized(); d = Vector((0, 1, 0)).cross(u); vs = [v.co for v in parts[name].data.vertices]
+    if sum((v - a).dot(d) for v in vs) < 0: d = -d                                                     # d points into the tip
+    pts = sorted({(round((v - a).dot(u), 5), round(v.y, 5)) for v in vs if abs((v - a).dot(d)) < 2e-5})
+    deep = []                                                                                          # the outline one wall thickness further into the tip: feathers run at a slant to their cut
+    for e in parts[name].data.edges:
+        p, q = vs[e.vertices[0]], vs[e.vertices[1]]; s0, s1 = (p - a).dot(d) - depth, (q - a).dot(d) - depth
+        if (s0 < 0) != (s1 < 0): x = p.lerp(q, s0 / (s0 - s1)); deep.append((round((x - a).dot(u), 5), round(x.y, 5)))
+    deep.sort()
+    def half(q):
+        h = []
+        for x in q:
+            while len(h) > 1 and (h[-1][0] - h[-2][0]) * (x[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (x[0] - h[-2][0]) <= 0: h.pop()
+            h.append(x)
+        return h[:-1]
+    hull = half(pts) + half(pts[::-1]); far = half(deep) + half(deep[::-1])
+    x0, x1 = min(x for x, y in hull), max(x for x, y in hull); y0, y1 = min(y for x, y in hull), max(y for x, y in hull); my, mt = (y0 + y1) / 2, (y1 - y0) * 0.2
+    mid = [x for x, y in pts if abs(y - my) < mt]                                                      # the shell is open on the side without material at half thickness
+    lo, hi = (min(mid), max(mid)) if mid else (x0, x1); wide = x1 - x0
+    def clip(h, c, s):                                                                                 # keep s * x <= s * c
+        q = []
+        for i in range(len(h)):
+            a_, b_ = h[i - 1], h[i]; ia, ib = s * a_[0] <= s * c, s * b_[0] <= s * c
+            if ia != ib: t = (c - a_[0]) / (b_[0] - a_[0]); q.append((c, a_[1] + (b_[1] - a_[1]) * t))
+            if ib: q.append(b_)
+        return q
+    side = 1 if x1 - hi > 0.12 * wide and x1 - hi >= lo - x0 else -1 if lo - x0 > 0.12 * wide else 0
+    def ring(h, k):
+        cx = (min(x for x, y in h) + max(x for x, y in h)) / 2; cy = (min(y for x, y in h) + max(y for x, y in h)) / 2
+        return [(cx + (x - cx) * k, cy + (y - cy) * k) for x, y in h]
+    def inner(h, l, r, k):                                                                             # the wall keeps away from both edges, and the more from an open one
+        a_, b_ = min(x for x, y in h), max(x for x, y in h); w_ = b_ - a_
+        return ring(clip(clip(h, a_ + l * w_, -1), b_ - r * w_, 1), k)
+    c0, c1 = ([sum(q[i] for q in ring(h, 0)) / len(h) for i in (0, 1)] for h in (hull, far)); back_ = [(x - (c1[0] - c0[0]), y - (c1[1] - c0[1])) for x, y in hull]
+    for n, sg, h1 in ((name, 1, far), (parent, -1, back_)):
+        skin = tree(parts[n]); best = None
+        def covered(r0, r1):                                                                           # skin of the part in front of and behind every point of the wall: it cannot be seen
+            for t in (0.03, 0.5, 1.0):
+                for (xa, ya), (xb, yb) in zip(r0, r1):
+                    c_ = a + u * (xa + (xb - xa) * t) + Vector((0, ya + (yb - ya) * t, 0)) + d * (sg * depth * t)
+                    for dy in (1, -1):
+                        if skin.ray_cast(c_, Vector((0, dy, 0)), 0.8 * (y1 - y0))[0] is None: return False
+            return True
+        def even(h, m=40):                                                                             # the same number of points on both rings
+            L_ = [((h[i][0] - h[i - 1][0]) ** 2 + (h[i][1] - h[i - 1][1]) ** 2) ** 0.5 for i in range(len(h))]; T_ = sum(L_); q = []; i = 0; run = 0.0
+            for g in range(m):
+                while run + L_[i] < T_ * g / m and i < len(h) - 1: run += L_[i]; i += 1
+                f = (T_ * g / m - run) / max(L_[i], 1e-9); q.append((h[i - 1][0] + (h[i][0] - h[i - 1][0]) * f, h[i - 1][1] + (h[i][1] - h[i - 1][1]) * f))
+            return q
+        for l in [x * 0.04 for x in range(1 if side >= 0 else 7, 14)]:
+            for r in [x * 0.04 for x in range(1 if side <= 0 else 7, 14)]:
+                if l + r > 0.76 or best and l + r >= best[0]: continue
+                for k in (0.94, 0.86, 0.78):
+                    r0, r1 = even(inner(hull, l, r, k)), even(inner(h1, l, r, k - 0.05))
+                    if covered(r0, r1): best = (l + r, l, r, k, r0, r1); break
+        if best is None: print("PLUG none fits", n, "at", name); continue
+        side_ = "l %.2f r %.2f k %.2f" % best[1:4]
+        nb = bmesh.new(); vv = [nb.verts.new(a + u * x + Vector((0, y, 0)) + d * t) for h, t in ((best[4], 0.0), (best[5], sg * depth)) for x, y in h]
+        bmesh.ops.convex_hull(nb, input=vv); bmesh.ops.delete(nb, geom=[v for v in nb.verts if not v.link_faces], context="VERTS")
+        w = from_bm("plug", nb); src = parts[n].data; own = None
+        for x, y in best[4][::4]:                                                                      # its sides take the colour of the skin beside them, so that nothing dark shows down in a groove
+            hit = parts[n].closest_point_on_mesh(a + u * x + Vector((0, y, 0)) + d * (sg * depth * 0.6))
+            if hit[0] and src.materials[src.polygons[hit[3]].material_index].name != "cap":
+                c_ = [src.uv_layers.active.data[i].uv for i in src.polygons[hit[3]].loop_indices]; own = sum((Vector(q) for q in c_), Vector((0, 0))) / len(c_); break
+        if own is not None:
+            for f in w.data.polygons:
+                if abs(f.normal.dot(d)) > 0.98 and abs((f.center - a).dot(d)) < 1e-4: continue         # the joint face itself is a cut face like any other
+                f.material_index = 0
+                for i in f.loop_indices: w.data.uv_layers.active.data[i].uv = own
+        else: print("PLUG no skin colour", n)
+        v0 = volume(parts[n]); q = boolean(parts[n], w, "UNION", n); drop(w); drop(parts[n])
+        bm = bmesh.new(); bm.from_mesh(q.data); seen = set(); dead = []
+        for v in bm.verts:                                                                             # sealed pockets and specks the union leaves behind
+            if v in seen: continue
+            st = [v]; seen.add(v); comp = []
+            while st:
+                x = st.pop(); comp.append(x)
+                for e in x.link_edges:
+                    y = e.other_vert(x)
+                    if y not in seen: seen.add(y); st.append(y)
+            if sum(g.calc_center_median().dot(g.normal) * g.calc_area() for g in {g for x in comp for g in x.link_faces}) / 3 < 1e-6: dead += comp
+        if dead: bmesh.ops.delete(bm, geom=dead, context="VERTS"); bm.to_mesh(q.data)
+        bm.free(); parts[n] = q; q.name = n
+        print("PLUG", side, side_, n, "at", name, "outline", len(hull), "added volume", round(volume(q) - v0, 7), "pieces", len(components(q.data)), "open", open_edges(q))
+if os.environ.get("HPRE"): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ["HPRE"]), copy=True)
+for args in getattr(bp, "PLUGS", []): plug(*args)
 for n, o in parts.items(): repair(o, n)
 cut_volume = {n: volume(o) for n, o in parts.items()}
 print("volume after cut", sum(cut_volume.values()), "of", SOURCE_VOLUME)
@@ -202,7 +302,7 @@ def surface_tree(o):
     return BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], fs) if fs else None
 strees = [t for t in (surface_tree(o) for o in parts.values()) if t]
 dev = []
-for v in sV[::5]:
+for v in sV[::25 if CUT_ONLY or os.environ.get("HNOPEG") else 5]:
     best = 1.0
     for t in strees:
         h = t.find_nearest(v, best)
@@ -329,7 +429,7 @@ if CUT_ONLY:
         if o.name not in parts: bpy.data.objects.remove(o)
     for n, o in parts.items():
         o.name = n; o.data.name = n; print("PART", n, "faces", len(o.data.polygons), "open", open_edges(o), "vol", round(volume(o), 6))
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(out, "cut.blend")), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(out, os.environ.get("HOUT","cut.blend"))), compress=True)
     sys.exit(0)
 # ---- humanoids: the assembly tree is derived from real contact (maximum spanning tree by shared cut-face area from the root)
 if getattr(bp, "AUTO", False):
@@ -365,6 +465,10 @@ if getattr(bp, "AUTO", False):
 joints = []; order = {n: p for n, g, p, c in PARTS}; done = {}
 for name, group, parent, cells in PARTS:
     if parent is None: continue
+    if os.environ.get("HNOPEG"):                              # pins are added later on the finished kit by tools/magnafit/peg_joints.py
+        d_ = (sum((v.co for v in parts[parent].data.vertices), Vector()) / len(parts[parent].data.vertices) - sum((v.co for v in parts[name].data.vertices), Vector()) / len(parts[name].data.vertices)).normalized()
+        c_ = sum((v.co for v in parts[name].data.vertices), Vector()) / len(parts[name].data.vertices)
+        joints.append(dict(child=name, parent=parent, planned_parent=parent, contact_area=0.0, peg=dict(point=list(c_), axis=list(d_), radius=0.012, depth=0.02, anchor=0.0, shape="round", spin=0.0, marker_radius=0.012, offset=0.0, count=1, second=[], virtual=True))); continue
     child = parts[name]; faces = interface(child, parts[parent]); wanted = parent
     if not faces:                                          # say so, and use the part it really touches
         def below_(x):

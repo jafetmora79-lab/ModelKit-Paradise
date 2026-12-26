@@ -1,5 +1,5 @@
 """Real pins and drilled holes for installed kits whose joints have none (marker "geometry": false).
-  blender -b -P tools/magnafit/peg_joints.py -- <kit> <repo> <outdir>
+  blender -b -P tools/magnafit/peg_joints.py -- <kit> <repo> <outdir> [Part:Parent ...]
 Reads the installed GLBs and kit data, writes new ones to <outdir>; the repo is not touched.
 For each joint a site is searched on the hidden mating surface: flat enough, covered by the child part when assembled, solid behind
 the pin and around the hole. The child gets a chamfered round pin, the parent a hole that is really cut into its surface (only
@@ -10,6 +10,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 KIT, REPO, OUT = sys.argv[sys.argv.index("--") + 1:][:3]
+JOIN = dict(x.split(":") for x in sys.argv[sys.argv.index("--") + 4:])       # optional "Part:Parent": use this parent for the part
 os.makedirs(OUT, exist_ok=True); random.seed(5)
 A = os.path.join(REPO, "assets", "kits", KIT)
 SRC = open(os.path.join(REPO, "scripts", KIT + "_kitdata.gd"), encoding="utf-8").read()
@@ -95,9 +96,9 @@ def site(ch, pa, p, d, r):
         if not any(C.inside(q + d * (h - g)) for g in (0.01, 0.04, 0.08, GAP)): return None
     if not C.inside(p + d * (min(tc, 0) - 0.7 * r)): return None
     L = None
-    for m in (2.4, 1.9, 1.5):
+    for m in ((2.4, 1.9, 1.5) if r > 0.022 else (3.4, 2.8, 2.4)):      # the game wants at least 0.03 of pin
         e = max(tc, 0) + m * r
-        if e > 3.4 * r: continue
+        if e > (3.4 if r > 0.022 else 4.6) * r or e - hs[0] < 0.031: continue
         far = p + d * (e + 0.35 * r)
         if P.inside(far) and all(P.inside(q) for q in ring(far, d, 1.25 * R, 6)) and all(P.inside(q) for q in ring(p + d * (max(hs) + 0.5 * r), d, 1.25 * R, 6)): L = e; break
     if L is None: return None
@@ -260,6 +261,8 @@ GRP = {n: n for n in part}                    # parts already held together by p
 def grp(n):
     while GRP[n] != n: n = GRP[n]
     return n
+for mk in kd["markers"]:
+    if mk["a"] in JOIN and not mk.get("geometry", True): JOINED = (mk["a"], mk["b"]); mk["b"] = JOIN[mk["a"]]; RETOLD = globals().setdefault("RETOLD", {}); RETOLD[JOINED] = (mk["a"], mk["b"])
 for mk in kd["markers"]:                      # pins the kit already has: leave them alone and keep clear of them
     if mk.get("geometry", True):
         GRP[grp(mk["a"])] = grp(mk["b"]); q, e = Vector(mk["p"]), Vector(mk["d"]).normalized()
@@ -318,6 +321,7 @@ export(os.path.join(OUT, KIT + "_blockout.glb"), list(part.values()))
 ghost = {(m["a"], m["b"]) for m in kd["markers"] if not m.get("geometry", True) and grp(m["a"]) == grp(m["b"]) and apart(m["a"], m["b"]) > 0.12}   # "joints" between parts that never touch
 kd["markers"] = [m for m in kd["markers"] if (m["a"], m["b"]) not in ghost]; ghost = {(inv[a], inv[b]) for a, b in ghost}
 new = {(inv[a], inv[b]): (inv[x], inv[y]) for a, b, x, y in moved}
+new.update({(inv[a], inv[b]): (inv[x], inv[y]) for (a, b), (x, y) in globals().get("RETOLD", {}).items()})
 for st in kd["steps"]:
     keep = []
     for t in st["text"]:                      # moved joints name their new parts, ghost joints disappear

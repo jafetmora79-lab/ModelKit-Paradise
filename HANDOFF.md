@@ -40,7 +40,9 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - Tests PASS: connector, smoke, play_joints, articulation, booklet and free_paint_kits for lion, hyena, reaper, seraph; booklet_test for all 17; paint data and paint_workflow for lion and hyena; smoke wolf and rhino; kit_packs.
   Not tested: hand play, a full build by mouse of these kits, the web build, touch.
 - Run every Godot test with `--audio-driver Dummy` (owner's wish: no sound while I work). `rollout.sh` does it.
-- Known: **Chibi Eclipse** left hand carries a thin ragged slice of the forearm cuff (old cut, seen while redrawing its booklet).
+- **Chibi hands fixed** (same day, owner OK): on Chibi Eclipse (both hands) and Chibi Phantom the wrist cut ran through the forearm cuff, so the hand kept a thin ragged brim of it. The cut now sits just below the cuff
+  (`WRIST` in `bp_chibi_eclipse.py` / `bp_chibi_phantom.py`), wrist joints moved with it (`articulation_tuned.gd`). Only the hands and forearms changed (Phantom's upper arms were rebuilt too, same triangle count); textures, part
+  numbers and build order are the same. Bags baked, both booklets redrawn. PASS for both: connector, smoke, play_joints, articulation, booklet, free_paint_kits, kit_packs. Skipped: smoke wolf / rhino (no shared code changed). Not tested: hand play, web, demo build.
 
 ## Demo version - 2026-12-23 (owner: tutorial, three kits, original colours only)
 - Page: https://jafetmora79-lab.github.io/ModelKit-Paradise/demo/ (same Pages run as the full game). Windows: `python tools/demo_presets.py windows > export_presets.cfg`,

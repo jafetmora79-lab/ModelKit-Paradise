@@ -9,6 +9,23 @@ Read this first, then `docs/ARCHITECTURE.md`, `docs/PIPELINE.md`, `docs/ROADMAP.
 - `paint_modes_test` passes again: the test forgot the .bak save; the game's Start over was always right.
 - Not played from box to display yet: the demo kits Chibi Phantom and Eclipse, and every other kit except the Wolf.
 
+## Real pins and holes on 12 kits - 2026-12-26 (owner: "find any uncanny pegs or weird cuts and fix them")
+- Audit of all kits: rhino, scorpion, cheetah, hyena, panther, bull, lobster and lion had **no pin on any joint**; the five first humanoids had whole limbs and
+  heads that no pin held; their right leg and right arm were listed as joining the LEFT half of the pelvis / chest. The six dinosaurs, Azure Emperor, Ronin and both
+  chibis have a pin on every joint (counted, not looked at again).
+- `tools/magnafit/peg_joints.py` (`blender -b -P ... -- <kit> <repo> <outdir>`, reads installed kits, about 10 s each): a chamfered round pin on one part and a hole really cut in
+  the other, on the hidden mating face, second pin on large joints, slim pin across the space where parts stand apart (lobster shell, panther hips). Only faces inside a hole are removed
+  or split; every other surface, UV, normal and texture stays. Materials `INT_pin`, `INT_hole`. Close-ups: `docs/pins/closeups.jpg`.
+- Animals: 255 of 255 joints pinned (were 0). Phantom, Ravager, Bastion, Velocity, Eclipse: every part is now held (was 7 to 10 loose groups); "joints" between parts that
+  never touch were removed from their data. Part names, numbers and runners are unchanged. Build text says "Plug" where there is a pin.
+- **It cannot be run twice on the same kit** (pinned joints are skipped). To redo one, start from the GLBs and kit data of b148ab2.
+- After it: import with a window, `tools/paint/rollout.sh <kit>` (animals), `tools/bake_bags.gd -- <kit>`. An unfinished "Paint it myself" animal loses its paint once (the shape changed).
+- Tests: connector, smoke and play_joints for all 12 kits, smoke wolf, paint data and paint_workflow for the seven animals, free_paint_kits for all 12, kit_packs: PASS. pair_input_test passes on phantom, bastion, scorpion; on rhino it fails one outline-colour check, the same with the old rhino. Give paint_workflow_test an empty APPDATA (it fails on leftovers of an earlier run).
+  In-game close-ups: `tests/joint_shots.gd`. Not tested: hand play, a full build of these kits by mouse, the web build.
+- Not changed: **Lion** (approved, but it has 0 of 37 pins: owner to decide). **Reaper**: head blades and right leg have no pin, no room for a proper one.
+  **Seraph**: 9 loose parts, and its joints follow the wrong parts (left arm and helmet blade on the wing, left leg on the arm guard): needs a new joint plan.
+  Hyena `Head_Block_02` / `Chassis_Block_05` still end in a thin black sliver (original surface). Printed booklets are the old pages: they do not show the new pins.
+
 ## Demo version - 2026-12-23 (owner: tutorial, three kits, original colours only)
 - Page: https://jafetmora79-lab.github.io/ModelKit-Paradise/demo/ (same Pages run as the full game). Windows: `python tools/demo_presets.py windows > export_presets.cfg`,
   then export "Windows" (keep a copy of your own export_presets.cfg first).
